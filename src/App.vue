@@ -1,37 +1,6 @@
 <template>
   <div class="common-layout">
     <el-container class="layout-container">
-      <!-- 顶部菜单栏 -->
-      <el-header class="top-header">
-        <div class="logo">
-          <h1>🌟 StarDraft - 星尘手稿</h1>
-        </div>
-        <div class="menu-bar">
-          <el-menu mode="horizontal" default-active="file" @select="handleMenuSelect">
-            <el-sub-menu index="file">
-              <template #title>文件</template>
-              <el-menu-item index="new-project">新建项目</el-menu-item>
-              <el-menu-item index="open-project">打开项目</el-menu-item>
-              <el-menu-item index="save-project">保存项目</el-menu-item>
-            </el-sub-menu>
-            <el-sub-menu index="view">
-              <template #title>视图</template>
-              <el-menu-item index="toggle-sidebar">切换侧边栏</el-menu-item>
-            </el-sub-menu>
-            <el-sub-menu index="ai">
-              <template #title>AI</template>
-              <el-menu-item index="ai-settings">AI 设置</el-menu-item>
-              <el-menu-item index="generate-content">生成内容</el-menu-item>
-            </el-sub-menu>
-            <el-sub-menu index="help">
-              <template #title>帮助</template>
-              <el-menu-item index="docs">文档</el-menu-item>
-              <el-menu-item index="feedback">反馈</el-menu-item>
-            </el-sub-menu>
-          </el-menu>
-        </div>
-      </el-header>
-      
       <el-container class="main-content">
         <!-- 左侧：小说项目列表与内容树 -->
         <el-aside width="300px" class="sidebar">
@@ -256,22 +225,6 @@ const getNodeIcon = (data: any) => {
   }
 }
 
-// 菜单选择事件
-const handleMenuSelect = (key: string) => {
-  switch(key) {
-    case 'new-project':
-      ElMessage.success('新建项目')
-      break
-    case 'open-project':
-      ElMessage.success('打开项目')
-      break
-    case 'save-project':
-      ElMessage.success('保存项目')
-      break
-    default:
-      ElMessage.info(`点击了 ${key}`)
-  }
-}
 
 // 创建新项目
 const createNewProject = () => {
@@ -344,25 +297,6 @@ const selectHistoryItem = (item: any) => {
   overflow: hidden;
 }
 
-.top-header {
-  background-color: #409EFF;
-  color: white;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 20px;
-}
-
-.logo h1 {
-  margin: 0;
-  font-size: 1.5em;
-}
-
-.menu-bar {
-  flex-grow: 1;
-  margin-left: 20px;
-}
-
 .main-content {
   height: calc(100vh - 60px);
 }
@@ -391,7 +325,7 @@ const selectHistoryItem = (item: any) => {
 }
 
 .main-editor {
-  padding: 10px;
+  /* padding: 10px; */
   background-color: #fff;
 }
 

@@ -1,5 +1,5 @@
 // main.js
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
 const DatabaseManager = require('./src/sqlite/database');
 
@@ -14,6 +14,59 @@ function createWindow() {
       contextIsolation: true,
     },
   });
+
+  // 创建原生菜单栏
+  const template = [
+    {
+      label: '文件',
+      submenu: [
+        { label: '新建项目', click: () => win.webContents.send('menu-new-project') },
+        { label: '打开项目', click: () => win.webContents.send('menu-open-project') },
+        { type: 'separator' },
+        { label: '保存项目', click: () => win.webContents.send('menu-save-project') },
+        { type: 'separator' },
+        { label: '退出', role: 'quit' }
+      ]
+    },
+    {
+      label: '编辑',
+      submenu: [
+        { label: '撤销', role: 'undo' },
+        { label: '重做', role: 'redo' },
+        { type: 'separator' },
+        { label: '剪切', role: 'cut' },
+        { label: '复制', role: 'copy' },
+        { label: '粘贴', role: 'paste' }
+      ]
+    },
+    {
+      label: '视图',
+      submenu: [
+        { label: '重新加载', role: 'reload' },
+        { label: '切换全屏', role: 'togglefullscreen' },
+        { type: 'separator' },
+        { label: '切换开发者工具', role: 'toggleDevTools' }
+      ]
+    },
+    {
+      label: 'AI',
+      submenu: [
+        { label: 'AI 设置', click: () => win.webContents.send('menu-ai-settings') },
+        { type: 'separator' },
+        { label: '生成内容', click: () => win.webContents.send('menu-generate-content') }
+      ]
+    },
+    {
+      label: '帮助',
+      submenu: [
+        { label: '文档', click: () => win.webContents.send('menu-docs') },
+        { label: '反馈', click: () => win.webContents.send('menu-feedback') }
+      ]
+    }
+  ];
+
+  const menu = Menu.buildFromTemplate(template);
+  Menu.setApplicationMenu(menu);
 
   // 初始化数据库
   dbManager = new DatabaseManager();
