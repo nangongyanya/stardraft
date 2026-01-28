@@ -19,7 +19,7 @@ function createWindow() {
   if (app.isPackaged) {
     win.loadFile(path.join(__dirname, 'dist/index.html'));
   } else {
-    win.loadURL('http://localhost:5174');  // 更新为新端口
+    win.loadURL('http://localhost:5173');  
   }
 
   // 开发时自动打开 DevTools

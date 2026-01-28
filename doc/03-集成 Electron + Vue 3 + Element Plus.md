@@ -218,7 +218,7 @@ export default defineConfig({
 |-------|-------------|
 | `outDir: 'dist'` | Electron 打包时会读取此目录作为应用内容，**必须与主进程中的路径一致** |
 | `port: 5173` | Electron 的 `main.js` 中写死了 `http://localhost:5173`，**端口必须匹配** |
-| `strictPort: true` | 防止 Vite 自动换端口（如 5174），导致 Electron 加载空白页 |
+| `strictPort: true` | 防止 Vite 自动换端口（如 5173），导致 Electron 加载空白页 |
 | `host: 'localhost'` | 限制仅本机访问，提升安全性；若需真机调试可改为 `'0.0.0.0'` |
 
 ---

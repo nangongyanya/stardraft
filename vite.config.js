@@ -26,6 +26,10 @@ export default defineConfig({
     // 构建前清空输出目录，避免旧文件残留
     emptyOutDir: true,
 
+    // 指定相对于构建输出目录的公共基础路径
+    // 如果需要将构建产物部署到非根路径，可以在这里设置相对路径
+    // publicPath: './',  // 如果需要相对路径部署，取消注释
+
     // （可选）其他常用构建选项：
     // sourcemap: true,        // 生成 source map，便于调试生产代码
     // minify: 'terser',       // 使用 terser 压缩（更强大）
@@ -38,7 +42,7 @@ export default defineConfig({
   server: {
     // 指定开发服务器监听的端口
     // Electron 主进程在开发模式下会加载 http://localhost:5173
-    port: 5174,  // 修改为 5174 避免端口冲突
+    port: 5173,  
 
     // 如果指定端口被占用，是否直接报错退出（而不是自动换端口）
     // 设为 true 可避免端口冲突导致 Electron 加载错误地址
@@ -53,5 +57,8 @@ export default defineConfig({
     // open: true,             // 启动时自动打开浏览器（Electron 项目通常不需要）
     // proxy: { ... },         // 配置 API 代理，解决跨域问题
     // cors: true,             // 启用 CORS
+
+    // Vite 会自动服务 ./index.html 作为根路由
+    // root: 'src/index/index.html', // HTML 文件所在目录，已更新为新位置
   },
 });
