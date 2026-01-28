@@ -1,7 +1,8 @@
 // preload.js
 const { contextBridge, ipcRenderer } = require('electron');
 
-// 安全地将 electron 版本暴露给页面
-contextBridge.exposeInMainWorld('versions', {
+contextBridge.exposeInMainWorld('electronAPI', {
+  // 示例：未来可扩展文件保存、系统通知等
   electron: process.versions.electron,
+  platform: process.platform,
 });
