@@ -1,0 +1,143 @@
+<template>
+  <div class="character-card-editor">
+    <el-form :model="characterData" label-width="100px" style="max-width: 600px;">
+      <el-form-item label="姓名">
+        <el-input v-model="characterData.name" placeholder="请输入角色姓名" />
+      </el-form-item>
+      
+      <el-form-item label="性别">
+        <el-radio-group v-model="characterData.gender">
+          <el-radio label="男">男</el-radio>
+          <el-radio label="女">女</el-radio>
+          <el-radio label="其他">其他</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      
+      <el-form-item label="年龄">
+        <el-input-number v-model="characterData.age" :min="0" :max="150" />
+      </el-form-item>
+      
+      <el-form-item label="外貌">
+        <el-input 
+          v-model="characterData.appearance" 
+          type="textarea" 
+          :rows="3" 
+          placeholder="描述角色外貌特征"
+        />
+      </el-form-item>
+      
+      <el-form-item label="性格">
+        <el-input 
+          v-model="characterData.personality" 
+          type="textarea" 
+          :rows="3" 
+          placeholder="描述角色性格特点，可用关键词"
+        />
+      </el-form-item>
+      
+      <el-form-item label="背景故事">
+        <el-input 
+          v-model="characterData.background" 
+          type="textarea" 
+          :rows="4" 
+          placeholder="详细描述角色背景故事"
+        />
+      </el-form-item>
+      
+      <el-form-item label="角色关系">
+        <el-table :data="characterData.relationships" style="width: 100%">
+          <el-table-column prop="name" label="角色名" width="180" />
+          <el-table-column prop="relation" label="关系" width="180" />
+          <el-table-column label="操作">
+            <template #default="scope">
+              <el-button size="small" @click="editRelationship(scope.$index)">编辑</el-button>
+              <el-button size="small" type="danger" @click="removeRelationship(scope.$index)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-button @click="addRelationship" style="margin-top: 10px;">添加关系</el-button>
+      </el-form-item>
+      
+      <el-form-item label="AI提示词模板">
+        <el-input 
+          v-model="characterData.promptTemplate" 
+          type="textarea" 
+          :rows="4" 
+          placeholder="例如：请以{{name}}的视角，表现出其{{性格}}..."
+        />
+      </el-form-item>
+      
+      <el-form-item>
+        <el-button type="primary" @click="saveCharacter">保存角色</el-button>
+        <el-button @click="resetForm">重置</el-button>
+      </el-form-item>
+    </el-form>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { defineProps, defineEmits, reactive } from 'vue'
+
+const props = defineProps({
+  characterData: {
+    type: Object,
+    default: () => ({
+      name: '',
+      gender: '',
+      age: null,
+      appearance: '',
+      personality: '',
+      background: '',
+      relationships: [],
+      promptTemplate: ''
+    })
+  }
+})
+
+const emit = defineEmits(['update'])
+
+// 添加关系
+const addRelationship = () => {
+  props.characterData.relationships.push({
+    name: '',
+    relation: ''
+  })
+}
+
+// 删除关系
+const removeRelationship = (index: number) => {
+  props.characterData.relationships.splice(index, 1)
+}
+
+// 编辑关系
+const editRelationship = (index: number) => {
+  console.log('Edit relationship at index:', index)
+  // 这里可以打开一个对话框来编辑关系
+}
+
+// 保存角色
+const saveCharacter = () => {
+  emit('update', props.characterData)
+}
+
+// 重置表单
+const resetForm = () => {
+  // 重置为初始状态
+  Object.assign(props.characterData, {
+    name: '',
+    gender: '',
+    age: null,
+    appearance: '',
+    personality: '',
+    background: '',
+    relationships: [],
+    promptTemplate: ''
+  })
+}
+</script>
+
+<style scoped>
+.character-card-editor {
+  padding: 20px 0;
+}
+</style>
