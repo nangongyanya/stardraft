@@ -1,12 +1,14 @@
+/* Layout Styles */
 .layout-container {
   height: 100vh;
   overflow: hidden;
 }
 
 .main-content {
-  height: calc(100vh - 60px);
+  height: 100vh;
 }
 
+/* Sidebar Styles */
 .sidebar {
   background-color: #f2f3f5;
   border-right: 1px solid #dcdfe6;
@@ -30,8 +32,9 @@
   padding-right: 8px;
 }
 
+/* Main Editor Styles */
 .main-editor {
-  /* padding: 10px; */
+  padding: 10px;
   background-color: #fff;
 }
 
@@ -49,6 +52,7 @@
   min-height: 500px;
 }
 
+/* AI Panel Styles */
 .ai-panel {
   background-color: #f8f9ff;
   border-left: 1px solid #dcdfe6;
@@ -83,6 +87,7 @@
   align-items: center;
 }
 
+/* Context Menu Styles */
 .tree-node-context-menu {
   position: fixed;
   background: white;

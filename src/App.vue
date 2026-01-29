@@ -1,13 +1,6 @@
 <template>
   <div class="common-layout">
     <el-container class="layout-container">
-      <!-- 顶部标题 -->
-      <!-- <el-header class="top-header">
-        <div class="logo">
-          <h1>🌟 StarDraft - 星尘手稿</h1>
-        </div>
-      </el-header> -->
-      
       <el-container class="main-content">
         <!-- 左侧：小说书籍列表与内容树 -->
         <el-aside width="300px" class="sidebar">
@@ -15,7 +8,7 @@
             <template #header>
               <div class="card-header">
                 <span>📚 我的书籍</span>
-                <el-button icon="Plus" size="small" circle @click="createNewBook" />
+                <el-button :icon="Plus" size="small" circle @click="createNewBook" />
               </div>
             </template>
             <div class="project-list">
@@ -163,6 +156,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, ElTree } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
+import './styles/app.css'
 import CharacterCardEditor from './components/CharacterCardEditor.vue'
 
 // 当前编辑状态
@@ -625,123 +619,3 @@ const exportCurrentNode = () => {
   ElMessage.info('导出功能开发中...')
 }
 </script>
-
-<style>
-.layout-container {
-  height: 100vh;
-  overflow: hidden;
-}
-
-.top-header {
-  background-color: #409EFF;
-  color: white;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 20px;
-}
-
-.logo h1 {
-  margin: 0;
-  font-size: 1.5em;
-}
-
-.main-content {
-  height: calc(100vh - 60px);
-}
-
-.sidebar {
-  background-color: #f2f3f5;
-  border-right: 1px solid #dcdfe6;
-  height: 100%;
-  overflow-y: auto;
-}
-
-.project-card {
-  height: 100%;
-  border: none;
-  border-radius: 0;
-  overflow-y: auto;
-}
-
-.custom-tree-node {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 14px;
-  padding-right: 8px;
-}
-
-.main-editor {
-  padding: 10px;
-  background-color: #fff;
-}
-
-.editor-card {
-  height: 100%;
-}
-
-.editor-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.editor-container {
-  min-height: 500px;
-}
-
-.ai-panel {
-  background-color: #f8f9ff;
-  border-left: 1px solid #dcdfe6;
-  height: 100%;
-  overflow-y: auto;
-}
-
-.prompt-card {
-  height: 100%;
-  border: none;
-  border-radius: 0;
-}
-
-.ai-controls {
-  display: flex;
-  flex-direction: column;
-}
-
-.generate-btn {
-  width: 100%;
-  margin-bottom: 20px;
-}
-
-.history-list {
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.tree-node-context-menu {
-  position: fixed;
-  background: white;
-  border: 1px solid #e4e7ed;
-  border-radius: 4px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
-}
-
-.tree-node-context-menu button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 8px 16px;
-  border: none;
-  background: none;
-  cursor: pointer;
-}
-</style>
