@@ -7,7 +7,7 @@
           <el-card class="project-card">
             <template #header>
               <div class="card-header">
-                <span>📚 我的项目</span>
+                <span>📚 我的书籍</span>
                 <el-button icon="Plus" size="small" circle @click="createNewProject" />
               </div>
             </template>
@@ -130,9 +130,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import CharacterCardEditor from './components/CharacterCardEditor.vue'
+import './styles/app.css' // 引入外部CSS文件
 
 // 当前编辑状态
 const currentEditing = ref('')
@@ -141,14 +142,14 @@ const outlineContent = ref('')
 const markdownContent = ref('')
 const generatedPrompt = ref('')
 const menuVisible = ref(false)
-const rightClickedNode = ref(null)
+const rightClickedNode = ref<HTMLElement | null>(null)
 
-// 项目树数据
+// 书籍树数据
 const projectsTree = ref([
   {
     id: 1,
-    label: '小说《星辰传说》',
-    type: 'project',
+    label: '书籍《星辰传说》',
+    type: 'book',
     children: [
       {
         id: 2,
@@ -213,6 +214,7 @@ const updateCharacter = (data: any) => {
 // 获取节点图标
 const getNodeIcon = (data: any) => {
   switch (data.type) {
+    case 'book': return 'el-icon-folder'
     case 'project': return 'el-icon-folder'
     case 'volume': return 'el-icon-folder'
     case 'chapter': return 'el-icon-document'
@@ -226,9 +228,9 @@ const getNodeIcon = (data: any) => {
 }
 
 
-// 创建新项目
+// 创建新书籍
 const createNewProject = () => {
-  ElMessage.success('创建新项目')
+  ElMessage.success('创建新书籍')
 }
 
 // 右键菜单事件

@@ -1,0 +1,103 @@
+.layout-container {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.main-content {
+  height: calc(100vh - 60px);
+}
+
+.sidebar {
+  background-color: #f2f3f5;
+  border-right: 1px solid #dcdfe6;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.project-card {
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  overflow-y: auto;
+}
+
+.custom-tree-node {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  padding-right: 8px;
+}
+
+.main-editor {
+  /* padding: 10px; */
+  background-color: #fff;
+}
+
+.editor-card {
+  height: 100%;
+}
+
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.editor-container {
+  min-height: 500px;
+}
+
+.ai-panel {
+  background-color: #f8f9ff;
+  border-left: 1px solid #dcdfe6;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.prompt-card {
+  height: 100%;
+  border: none;
+  border-radius: 0;
+}
+
+.ai-controls {
+  display: flex;
+  flex-direction: column;
+}
+
+.generate-btn {
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.history-list {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tree-node-context-menu {
+  position: fixed;
+  background: white;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+}
+
+.tree-node-context-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 16px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
