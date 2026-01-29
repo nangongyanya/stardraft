@@ -106,3 +106,24 @@
   background: none;
   cursor: pointer;
 }
+
+/* Characters List Styles */
+.characters-list {
+  margin-top: 20px;
+}
+
+.character-item {
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.character-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.character-name {
+  font-weight: bold;
+  font-size: 16px;
+}

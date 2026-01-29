@@ -72,11 +72,11 @@ class DatabaseManager {
       )
     `);
 
-    // 创建全局大纲表
+    // 创建全局大纲表 - 添加UNIQUE约束
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        project_id INTEGER NOT NULL,
+        project_id INTEGER NOT NULL UNIQUE,
         content TEXT NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -84,12 +84,12 @@ class DatabaseManager {
       )
     `);
 
-    // 创建章节细纲表
+    // 创建章节细纲表 - 添加UNIQUE约束
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS chapter_outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         project_id INTEGER NOT NULL,
-        chapter_id INTEGER NOT NULL,
+        chapter_id INTEGER NOT NULL UNIQUE,
         content TEXT NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -422,54 +422,95 @@ class DatabaseManager {
 
   // 全局大纲相关操作
   createOutline(projectId, content) {
-    const stmt = this.db.prepare(`
-      INSERT INTO outlines (project_id, content)
-      VALUES (?, ?)
-      ON CONFLICT(project_id) DO UPDATE SET content = excluded.content, updated_at = CURRENT_TIMESTAMP
+    // 先尝试更新，如果不存在则插入
+    const updateStmt = this.db.prepare(`
+      UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE project_id = ?
     `);
-    const result = stmt.run(projectId, content);
-    return result.lastInsertRowid;
+    const updateResult = updateStmt.run(content, projectId);
+    
+    if (updateResult.changes === 0) {
+      // 如果更新没有影响任何行，则插入新记录
+      const insertStmt = this.db.prepare(`
+        INSERT INTO outlines (project_id, content)
+        VALUES (?, ?)
+      `);
+      const result = insertStmt.run(projectId, content);
+      return result.lastInsertRowid;
+    }
+    return this.getOutlineByProjectId(projectId).id;
   }
 
   getOutlineByProjectId(projectId) {
-    return this.db.prepare('SELECT content FROM outlines WHERE project_id = ?').get(projectId);
+    return this.db.prepare('SELECT * FROM outlines WHERE project_id = ?').get(projectId);
   }
 
   updateOutline(projectId, content) {
-    const stmt = this.db.prepare(`
-      INSERT INTO outlines (project_id, content)
-      VALUES (?, ?)
-      ON CONFLICT(project_id) DO UPDATE SET content = excluded.content, updated_at = CURRENT_TIMESTAMP
+    // 先尝试更新，如果不存在则插入
+    const updateStmt = this.db.prepare(`
+      UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE project_id = ?
     `);
-    const result = stmt.run(projectId, content);
-    return result.changes > 0;
+    const updateResult = updateStmt.run(content, projectId);
+    
+    if (updateResult.changes === 0) {
+      // 如果更新没有影响任何行，则插入新记录
+      const insertStmt = this.db.prepare(`
+        INSERT INTO outlines (project_id, content)
+        VALUES (?, ?)
+      `);
+      const result = insertStmt.run(projectId, content);
+      return result.changes > 0;
+    }
+    return updateResult.changes > 0;
   }
 
   // 章节细纲相关操作
   createChapterOutline(projectId, chapterId, content) {
-    const stmt = this.db.prepare(`
-      INSERT INTO chapter_outlines (project_id, chapter_id, content)
-      VALUES (?, ?, ?)
-      ON CONFLICT(chapter_id) DO UPDATE SET content = excluded.content, updated_at = CURRENT_TIMESTAMP
+    // 先尝试更新，如果不存在则插入
+    const updateStmt = this.db.prepare(`
+      UPDATE chapter_outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE chapter_id = ?
     `);
-    const result = stmt.run(projectId, chapterId, content);
-    return result.lastInsertRowid;
+    const updateResult = updateStmt.run(content, chapterId);
+    
+    if (updateResult.changes === 0) {
+      // 如果更新没有影响任何行，则插入新记录
+      const insertStmt = this.db.prepare(`
+        INSERT INTO chapter_outlines (project_id, chapter_id, content)
+        VALUES (?, ?, ?)
+      `);
+      const result = insertStmt.run(projectId, chapterId, content);
+      return result.lastInsertRowid;
+    }
+    return this.getChapterOutlineByChapterId(chapterId).id;
   }
 
   getChapterOutlineByChapterId(chapterId) {
-    return this.db.prepare('SELECT content FROM chapter_outlines WHERE chapter_id = ?').get(chapterId);
+    return this.db.prepare('SELECT * FROM chapter_outlines WHERE chapter_id = ?').get(chapterId);
   }
 
   updateChapterOutline(chapterId, content) {
-    const stmt = this.db.prepare(`
-      INSERT INTO chapter_outlines (project_id, chapter_id, content)
-      SELECT c.project_id, ?, ?
-      FROM chapters c
-      WHERE c.id = ?
-      ON CONFLICT(chapter_id) DO UPDATE SET content = excluded.content, updated_at = CURRENT_TIMESTAMP
+    // 先查询章节对应的项目ID
+    const chapterInfo = this.db.prepare('SELECT project_id FROM chapters WHERE id = ?').get(chapterId);
+    
+    if (!chapterInfo) {
+      throw new Error(`Chapter with id ${chapterId} does not exist`);
+    }
+    
+    // 尝试更新现有记录
+    const updateStmt = this.db.prepare(`
+      UPDATE chapter_outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE chapter_id = ?
     `);
-    const result = stmt.run(chapterId, content, chapterId);
-    return result.changes > 0;
+    const updateResult = updateStmt.run(content, chapterId);
+    
+    if (updateResult.changes === 0) {
+      // 如果没有更新任何记录，说明该章节的大纲记录不存在，需要插入
+      const insertStmt = this.db.prepare(`
+        INSERT INTO chapter_outlines (project_id, chapter_id, content)
+        VALUES (?, ?, ?)
+      `);
+      const result = insertStmt.run(chapterInfo.project_id, chapterId, content);
+      return result.changes > 0;
+    }
+    return updateResult.changes > 0;
   }
 }
 

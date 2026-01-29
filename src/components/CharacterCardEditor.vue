@@ -72,11 +72,30 @@
         <el-button @click="resetForm">重置</el-button>
       </el-form-item>
     </el-form>
+    
+    <!-- 编辑关系对话框 -->
+    <el-dialog v-model="dialogVisible" title="编辑关系" width="400px">
+      <el-form :model="editingRelation" label-width="80px">
+        <el-form-item label="角色名">
+          <el-input v-model="editingRelation.name" placeholder="请输入角色名" />
+        </el-form-item>
+        <el-form-item label="关系">
+          <el-input v-model="editingRelation.relation" placeholder="请输入关系描述" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="confirmEditRelation">确定</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { defineProps, defineEmits, reactive } from 'vue'
+import { defineProps, defineEmits, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 
 const props = defineProps({
   characterData: {
@@ -96,28 +115,52 @@ const props = defineProps({
 
 const emit = defineEmits(['update'])
 
+// 关系编辑相关变量
+const dialogVisible = ref(false)
+const editingIndex = ref(-1)
+const editingRelation = ref({
+  name: '',
+  relation: ''
+})
+
 // 添加关系
 const addRelationship = () => {
   props.characterData.relationships.push({
     name: '',
     relation: ''
   })
+  // 编辑最新添加的关系
+  editRelationship(props.characterData.relationships.length - 1)
 }
 
 // 删除关系
 const removeRelationship = (index: number) => {
   props.characterData.relationships.splice(index, 1)
+  ElMessage.success('关系删除成功')
 }
 
 // 编辑关系
 const editRelationship = (index: number) => {
-  console.log('Edit relationship at index:', index)
-  // 这里可以打开一个对话框来编辑关系
+  editingIndex.value = index
+  editingRelation.value = { ...props.characterData.relationships[index] }
+  dialogVisible.value = true
+}
+
+// 确认编辑关系
+const confirmEditRelation = () => {
+  if (editingIndex.value >= 0) {
+    props.characterData.relationships[editingIndex.value] = { ...editingRelation.value }
+    dialogVisible.value = false
+    editingIndex.value = -1
+    editingRelation.value = { name: '', relation: '' }
+    ElMessage.success('关系保存成功')
+  }
 }
 
 // 保存角色
 const saveCharacter = () => {
   emit('update', props.characterData)
+  ElMessage.success('角色信息已保存')
 }
 
 // 重置表单
@@ -133,6 +176,7 @@ const resetForm = () => {
     relationships: [],
     promptTemplate: ''
   })
+  ElMessage.info('表单已重置')
 }
 </script>
 
