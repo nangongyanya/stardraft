@@ -3,9 +3,8 @@
     <el-container class="layout-container">
       <el-container class="main-content">
         <!-- 左侧：小说书籍列表与内容树 -->
-        <TreeView 
+        <ProjectExplorer 
           @node-click="handleNodeClick" 
-          @node-right-click="handleNodeRightClick"
         />
         
         <!-- 中央：当前编辑内容 -->
@@ -14,297 +13,294 @@
             <template #header>
               <div class="card-header">
                 <span>{{ getEditorTitle() }}</span>
-                <div>
+                <!-- <div>
                   <el-button size="small" @click="saveCurrentNode" :disabled="!currentNodeData">
                     <el-icon><Edit /></el-icon>
                     保存
                   </el-button>
-                </div>
+                </div> -->
               </div>
             </template>
             <div class="editor-container">
-              <!-- 编辑器内容区域，不再显示重复标题 -->
-              <div class="editor-container">
-                <!-- 人物卡编辑器 -->
-                <div v-if="currentNodeType === 'character'" class="character-editor">
-                  <CharacterCardEditor 
-                    :character-data="currentCharacter" 
-                    @update="updateCharacter" 
-                  />
-                </div>
+              <!-- 大纲编辑器 - 使用独立组件 -->
+              <div v-if="['outline'].includes(currentNodeType)" class="outline-editor-wrapper">
+                <OutlineEditor 
+                  :book-id="parseInt(currentNodeId.replace('outline-', ''))"
+                  :content="outlineContent"
+                  :placeholder="outlinePlaceholder"
+                />
+              </div>
+
+              <!-- 人物卡编辑器 -->
+              <div v-else-if="currentNodeType === 'character'" class="character-editor">
+                <CharacterCardEditor 
+                  :character-data="currentCharacter" 
+                  @update="updateCharacter" 
+                />
+              </div>
+              
+              <!-- 人物卡列表编辑器 -->
+              <div v-else-if="currentNodeType === 'characters'" class="characters-list-editor">
+                <h3>人物卡管理</h3>
+                <el-button type="primary" @click="addNewCharacter">添加人物卡</el-button>
                 
-                <!-- 人物卡列表编辑器 -->
-                <div v-else-if="currentNodeType === 'characters'" class="characters-list-editor">
-                  <h3>人物卡管理</h3>
-                  <el-button type="primary" @click="addNewCharacter">添加人物卡</el-button>
-                  
-                  <div class="characters-list">
-                    <el-card 
-                      v-for="character in charactersList" 
-                      :key="character.id"
-                      class="character-item"
-                      @click="selectCharacter(character)"
-                    >
-                      <template #header>
-                        <div class="character-header">
-                          <span class="character-name">{{ character.name || '未命名角色' }}</span>
-                          <div>
-                            <el-button size="small" @click.stop="editCharacter(character)">编辑</el-button>
-                            <el-button size="small" type="danger" @click.stop="deleteCharacterItem(character)">删除</el-button>
-                          </div>
-                        </div>
-                      </template>
-                      <p><strong>性别：</strong>{{ character.gender || '未设置' }}</p>
-                      <p><strong>年龄：</strong>{{ character.age || '未设置' }}</p>
-                      <p><strong>外貌：</strong>{{ character.appearance || '未设置' }}</p>
-                      <p><strong>性格：</strong>{{ character.personality || '未设置' }}</p>
-                    </el-card>
-                  </div>
-                </div>
-                
-                <!-- 大纲编辑器 - 使用独立组件 -->
-                <div v-else-if="['outline', 'chapter-outline'].includes(currentNodeType)" class="outline-editor-wrapper">
-                  <OutlineEditor 
-                    :content="outlineContent"
-                    :placeholder="outlinePlaceholder"
-                    @update:content="onOutlineChange"
-                  />
-                </div>
-                
-                <!-- 章节内容编辑器 -->
-                <div v-else-if="currentNodeType === 'chapter'" class="chapter-editor">
-                  <el-tabs v-model="activeTab" type="border-card">
-                    <el-tab-pane label="大纲编辑" name="outline">
-                      <div class="outline-editor">
-                        <div class="editor-toolbar">
-                          <el-button-group>
-                            <el-button size="small" @click="insertTextAtCursor('\n')">换行</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('\n# ')">标题</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('\n## ')">副标题</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('\n- ')">列表项</el-button>
-                          </el-button-group>
-                        </div>
-                        <el-input 
-                          v-model="outlineContent" 
-                          type="textarea" 
-                          :rows="15" 
-                          :placeholder="outlinePlaceholder"
-                          @input="onOutlineChange"
-                        />
-                      </div>
-                    </el-tab-pane>
-                    <el-tab-pane label="Markdown 编辑" name="markdown">
-                      <div class="markdown-editor">
-                        <div class="editor-toolbar">
-                          <el-button-group>
-                            <el-button size="small" @click="insertTextAtCursor('# ', 'markdown')">标题</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('**', 'markdown')">粗体</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('*', 'markdown')">斜体</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('> ', 'markdown')">引用</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('`', 'markdown')">代码</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('\n- ', 'markdown')">列表</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('[', 'markdown')">链接</el-button>
-                            <el-button size="small" @click="insertTextAtCursor('![', 'markdown')">图片</el-button>
-                          </el-button-group>
-                        </div>
-                        <el-input 
-                          v-model="outlineContent" 
-                          type="textarea" 
-                          :rows="15" 
-                          :placeholder="outlinePlaceholder"
-                          @input="onOutlineChange"
-                        />
-                      </div>
-                    </el-tab-pane>
-                  </el-tabs>
-                </div>
-                
-                <!-- 章节目录 -->
-                <div v-else-if="currentNodeType === 'chapters'" class="chapters-list-editor">
-                  <h3>章节目录</h3>
-                  <el-button type="primary" @click="showAddVolumeDialog">添加分卷</el-button>
-                  
-                  <div class="chapters-list">
-                    <el-card 
-                      v-for="volume in volumesList" 
-                      :key="volume.id" 
-                      class="volume-card"
-                    >
-                      <template #header>
-                        <div class="volume-header">
-                          <div>
-                            <strong class="volume-title">{{ volume.title || '未命名分卷' }}</strong>
-                            <p class="volume-description">{{ volume.description || '暂无描述' }}</p>
-                          </div>
-                          <div>
-                            <el-button size="small" @click="showEditVolumeDialog(volume)">编辑</el-button>
-                            <el-button size="small" type="danger" @click="deleteVolume(volume)">删除</el-button>
-                          </div>
-                        </div>
-                      </template>
-                      
-                      <div class="volume-chapters">
-                        <div 
-                          v-for="chapter in chaptersList.filter(c => c.volume_id === volume.id)" 
-                          :key="chapter.id" 
-                          class="chapter-item"
-                        >
-                          <el-card class="chapter-card" @click="openChapterEditor(chapter)">
-                            <div class="chapter-header">
-                              <span class="chapter-title">{{ chapter.title || '未命名章节' }}</span>
-                              <div>
-                                <el-button size="small" @click.stop="openChapterEditor(chapter)">编辑</el-button>
-                                <el-button size="small" type="danger" @click.stop="deleteChapter(chapter)">删除</el-button>
-                              </div>
-                            </div>
-                            <p class="chapter-meta">
-                              <span>字数: {{ chapter.word_count || 0 }}</span>
-                              <span>状态: {{ chapter.content && chapter.content.trim().length > 0 ? '已写作' : '待写作' }}</span>
-                            </p>
-                          </el-card>
-                        </div>
-                        
-                        <!-- 添加章节按钮 -->
-                        <div class="add-chapter-section">
-                          <el-button 
-                            size="small" 
-                            @click="showAddChapterDialog(volume.id)"
-                          >
-                            + 添加章节
-                          </el-button>
+                <div class="characters-list">
+                  <el-card 
+                    v-for="character in charactersList" 
+                    :key="character.id"
+                    class="character-item"
+                    @click="selectCharacter(character)"
+                  >
+                    <template #header>
+                      <div class="character-header">
+                        <span class="character-name">{{ character.name || '未命名角色' }}</span>
+                        <div>
+                          <el-button size="small" @click.stop="editCharacter(character)">编辑</el-button>
+                          <el-button size="small" type="danger" @click.stop="deleteCharacterItem(character)">删除</el-button>
                         </div>
                       </div>
-                    </el-card>
-                    
-                    <!-- 没有分卷的章节 -->
-                    <el-card v-if="ungroupedChapters.length > 0" class="volume-card">
-                      <template #header>
-                        <div class="volume-header">
-                          <div>
-                            <strong class="volume-title">未分卷章节</strong>
-                          </div>
-                        </div>
-                      </template>
-                      <div class="volume-chapters">
-                        <div 
-                          v-for="chapter in ungroupedChapters" 
-                          :key="chapter.id" 
-                          class="chapter-item"
-                        >
-                          <el-card class="chapter-card" @click="openChapterEditor(chapter)">
-                            <div class="chapter-header">
-                              <span class="chapter-title">{{ chapter.title || '未命名章节' }}</span>
-                              <div>
-                                <el-button size="small" @click.stop="openChapterEditor(chapter)">编辑</el-button>
-                                <el-button size="small" type="danger" @click.stop="deleteChapter(chapter)">删除</el-button>
-                              </div>
-                            </div>
-                            <p class="chapter-meta">
-                              <span>字数: {{ chapter.word_count || 0 }}</span>
-                              <span>状态: {{ chapter.content && chapter.content.trim().length > 0 ? '已写作' : '待写作' }}</span>
-                            </p>
-                          </el-card>
-                        </div>
-                      </div>
-                    </el-card>
-                  </div>
+                    </template>
+                    <p><strong>性别：</strong>{{ character.gender || '未设置' }}</p>
+                    <p><strong>年龄：</strong>{{ character.age || '未设置' }}</p>
+                    <p><strong>外貌：</strong>{{ character.appearance || '未设置' }}</p>
+                    <p><strong>性格：</strong>{{ character.personality || '未设置' }}</p>
+                  </el-card>
                 </div>
-                
-                <!-- 项目进度 -->
-                <div v-else-if="currentNodeType === 'progress'" class="progress-statistics">
-                  <h3>项目进度统计</h3>
-                  
-                  <el-row :gutter="20">
-                    <el-col :span="6">
-                      <el-card class="statistic-card">
-                        <div class="statistic-item">
-                          <div class="statistic-number">{{ currentProgress.totalWords }}</div>
-                          <div class="statistic-label">总字数</div>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6">
-                      <el-card class="statistic-card">
-                        <div class="statistic-item">
-                          <div class="statistic-number">{{ currentProgress.totalChapters }}</div>
-                          <div class="statistic-label">总章节数</div>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6">
-                      <el-card class="statistic-card">
-                        <div class="statistic-item">
-                          <div class="statistic-number">{{ currentProgress.completedChapters }}</div>
-                          <div class="statistic-label">已完成章节</div>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6">
-                      <el-card class="statistic-card">
-                        <div class="statistic-item">
-                          <div class="statistic-number">{{ currentProgress.completionRate }}%</div>
-                          <div class="statistic-label">完成率</div>
-                        </div>
-                      </el-card>
-                    </el-col>
-                  </el-row>
-                  
-                  <el-progress 
-                    :percentage="currentProgress.completionRate" 
-                    :status="currentProgress.completionRate === 100 ? 'success' : null"
-                    :stroke-width="20"
-                    class="progress-bar"
-                  />
-                  
-                  <el-card class="progress-details">
-                    <h4>详细统计</h4>
-                    <p>您已完成 {{ currentProgress.completedChapters }} / {{ currentProgress.totalChapters }} 个章节，共计 {{ currentProgress.totalWords }} 字。</p>
-                    
-                    <div class="progress-tips" v-if="currentProgress.completionRate < 100">
-                      <p>💡 写作提示：</p>
-                      <ul>
-                        <li v-if="currentProgress.completionRate === 0">开始您的创作之旅，写下第一个故事章节</li>
-                        <li v-else-if="currentProgress.completionRate < 25">您刚开始创作，坚持下去会有意想不到的收获</li>
-                        <li v-else-if="currentProgress.completionRate < 50">您已经完成了一部分作品，继续努力</li>
-                        <li v-else-if="currentProgress.completionRate < 75">您已经过了创作中期，加油完成剩余部分</li>
-                        <li v-else>您即将完成作品，坚持到最后！</li>
-                      </ul>
+              </div>
+              
+              <!-- 章节内容编辑器 -->
+              <div v-else-if="currentNodeType === 'chapter'" class="chapter-editor">
+                <el-tabs v-model="activeTab" type="border-card">
+                  <el-tab-pane label="大纲编辑" name="outline">
+                    <div class="outline-editor">
+                      <div class="editor-toolbar">
+                        <el-button-group>
+                          <el-button size="small" @click="insertTextAtCursor('\n')">换行</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('\n# ')">标题</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('\n## ')">副标题</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('\n- ')">列表项</el-button>
+                        </el-button-group>
+                      </div>
+                      <el-input 
+                        v-model="outlineContent" 
+                        type="textarea" 
+                        :rows="15" 
+                        :placeholder="outlinePlaceholder"
+                        @input="onOutlineChange"
+                      />
                     </div>
-                    <div class="progress-tips" v-else>
-                      <p>🎉 恭喜您完成了整个项目！这是一个了不起的成就。</p>
+                  </el-tab-pane>
+                  <el-tab-pane label="Markdown 编辑" name="markdown">
+                    <div class="markdown-editor">
+                      <div class="editor-toolbar">
+                        <el-button-group>
+                          <el-button size="small" @click="insertTextAtCursor('# ', 'markdown')">标题</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('**', 'markdown')">粗体</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('*', 'markdown')">斜体</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('> ', 'markdown')">引用</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('`', 'markdown')">代码</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('\n- ', 'markdown')">列表</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('[', 'markdown')">链接</el-button>
+                          <el-button size="small" @click="insertTextAtCursor('![', 'markdown')">图片</el-button>
+                        </el-button-group>
+                      </div>
+                      <el-input 
+                        v-model="outlineContent" 
+                        type="textarea" 
+                        :rows="15" 
+                        :placeholder="outlinePlaceholder"
+                        @input="onOutlineChange"
+                      />
+                    </div>
+                  </el-tab-pane>
+                </el-tabs>
+              </div>
+              
+              <!-- 章节目录 -->
+              <div v-else-if="currentNodeType === 'chapters'" class="chapters-list-editor">
+                <h3>章节目录</h3>
+                <el-button type="primary" @click="showAddVolumeDialog">添加分卷</el-button>
+                
+                <div class="chapters-list">
+                  <el-card 
+                    v-for="volume in volumesList" 
+                    :key="volume.id" 
+                    class="volume-card"
+                  >
+                    <template #header>
+                      <div class="volume-header">
+                        <div>
+                          <strong class="volume-title">{{ volume.title || '未命名分卷' }}</strong>
+                          <p class="volume-description">{{ volume.description || '暂无描述' }}</p>
+                        </div>
+                        <div>
+                          <el-button size="small" @click="showEditVolumeDialog(volume)">编辑</el-button>
+                          <el-button size="small" type="danger" @click="deleteVolume(volume)">删除</el-button>
+                        </div>
+                      </div>
+                    </template>
+                    
+                    <div class="volume-chapters">
+                      <div 
+                        v-for="chapter in chaptersList.filter(c => c.volume_id === volume.id)" 
+                        :key="chapter.id" 
+                        class="chapter-item"
+                      >
+                        <el-card class="chapter-card" @click="openChapterEditor(chapter)">
+                          <div class="chapter-header">
+                            <span class="chapter-title">{{ chapter.title || '未命名章节' }}</span>
+                            <div>
+                              <el-button size="small" @click.stop="openChapterEditor(chapter)">编辑</el-button>
+                              <el-button size="small" type="danger" @click.stop="deleteChapter(chapter)">删除</el-button>
+                            </div>
+                          </div>
+                          <p class="chapter-meta">
+                            <span>字数: {{ chapter.word_count || 0 }}</span>
+                            <span>状态: {{ chapter.content && chapter.content.trim().length > 0 ? '已写作' : '待写作' }}</span>
+                          </p>
+                        </el-card>
+                      </div>
+                      
+                      <!-- 添加章节按钮 -->
+                      <div class="add-chapter-section">
+                        <el-button 
+                          size="small" 
+                          @click="showAddChapterDialog(volume.id)"
+                        >
+                          + 添加章节
+                        </el-button>
+                      </div>
+                    </div>
+                  </el-card>
+                  
+                  <!-- 没有分卷的章节 -->
+                  <el-card v-if="ungroupedChapters.length > 0" class="volume-card">
+                    <template #header>
+                      <div class="volume-header">
+                        <div>
+                          <strong class="volume-title">未分卷章节</strong>
+                        </div>
+                      </div>
+                    </template>
+                    <div class="volume-chapters">
+                      <div 
+                        v-for="chapter in ungroupedChapters" 
+                        :key="chapter.id" 
+                        class="chapter-item"
+                      >
+                        <el-card class="chapter-card" @click="openChapterEditor(chapter)">
+                          <div class="chapter-header">
+                            <span class="chapter-title">{{ chapter.title || '未命名章节' }}</span>
+                            <div>
+                              <el-button size="small" @click.stop="openChapterEditor(chapter)">编辑</el-button>
+                              <el-button size="small" type="danger" @click.stop="deleteChapter(chapter)">删除</el-button>
+                            </div>
+                          </div>
+                          <p class="chapter-meta">
+                            <span>字数: {{ chapter.word_count || 0 }}</span>
+                            <span>状态: {{ chapter.content && chapter.content.trim().length > 0 ? '已写作' : '待写作' }}</span>
+                          </p>
+                        </el-card>
+                      </div>
                     </div>
                   </el-card>
                 </div>
+              </div>
+              
+              <!-- 项目进度 -->
+              <div v-else-if="currentNodeType === 'progress'" class="progress-statistics">
+                <h3>项目进度统计</h3>
                 
-                <!-- 章节编辑器 -->
-                <div v-else-if="isEditingChapter" class="chapter-editor">
-                  <h3>{{ currentChapter.title || '新章节' }}</h3>
-                  <div class="chapter-editor-actions">
-                    <el-button @click="closeChapterEditor">返回目录</el-button>
-                    <el-button type="primary" @click="saveChapter">保存</el-button>
-                    <el-button type="success" @click="completeChapter">完成</el-button>
+                <el-row :gutter="20">
+                  <el-col :span="6">
+                    <el-card class="statistic-card">
+                      <div class="statistic-item">
+                        <div class="statistic-number">{{ currentProgress.totalWords }}</div>
+                        <div class="statistic-label">总字数</div>
+                      </div>
+                    </el-card>
+                  </el-col>
+                  <el-col :span="6">
+                    <el-card class="statistic-card">
+                      <div class="statistic-item">
+                        <div class="statistic-number">{{ currentProgress.totalChapters }}</div>
+                        <div class="statistic-label">总章节数</div>
+                      </div>
+                    </el-card>
+                  </el-col>
+                  <el-col :span="6">
+                    <el-card class="statistic-card">
+                      <div class="statistic-item">
+                        <div class="statistic-number">{{ currentProgress.completedChapters }}</div>
+                        <div class="statistic-label">已完成章节</div>
+                      </div>
+                    </el-card>
+                  </el-col>
+                  <el-col :span="6">
+                    <el-card class="statistic-card">
+                      <div class="statistic-item">
+                        <div class="statistic-number">{{ currentProgress.completionRate }}%</div>
+                        <div class="statistic-label">完成率</div>
+                      </div>
+                    </el-card>
+                  </el-col>
+                </el-row>
+                
+                <el-progress 
+                  :percentage="currentProgress.completionRate" 
+                  :status="currentProgress.completionRate === 100 ? 'success' : null"
+                  :stroke-width="20"
+                  class="progress-bar"
+                />
+                
+                <el-card class="progress-details">
+                  <h4>详细统计</h4>
+                  <p>您已完成 {{ currentProgress.completedChapters }} / {{ currentProgress.totalChapters }} 个章节，共计 {{ currentProgress.totalWords }} 字。</p>
+                  
+                  <div class="progress-tips" v-if="currentProgress.completionRate < 100">
+                    <p>💡 写作提示：</p>
+                    <ul>
+                      <li v-if="currentProgress.completionRate === 0">开始您的创作之旅，写下第一个故事章节</li>
+                      <li v-else-if="currentProgress.completionRate < 25">您刚开始创作，坚持下去会有意想不到的收获</li>
+                      <li v-else-if="currentProgress.completionRate < 50">您已经完成了一部分作品，继续努力</li>
+                      <li v-else-if="currentProgress.completionRate < 75">您已经过了创作中期，加油完成剩余部分</li>
+                      <li v-else>您即将完成作品，坚持到最后！</li>
+                    </ul>
                   </div>
-                  
-                  <el-input 
-                    v-model="currentChapter.title" 
-                    placeholder="请输入章节标题"
-                    class="chapter-title-input"
-                  />
-                  
-                  <el-input 
-                    v-model="currentChapter.content" 
-                    type="textarea" 
-                    :rows="20" 
-                    placeholder="在此撰写章节内容..."
-                  />
+                  <div class="progress-tips" v-else>
+                    <p>🎉 恭喜您完成了整个项目！这是一个了不起的成就。</p>
+                  </div>
+                </el-card>
+              </div>
+              
+              <!-- 章节编辑器 -->
+              <div v-else-if="isEditingChapter" class="chapter-editor">
+                <h3>{{ currentChapter.title || '新章节' }}</h3>
+                <div class="chapter-editor-actions">
+                  <el-button @click="closeChapterEditor">返回目录</el-button>
+                  <el-button type="primary" @click="saveChapter">保存</el-button>
+                  <el-button type="success" @click="completeChapter">完成</el-button>
                 </div>
                 
-                <!-- 默认编辑器（其他节点类型） -->
-                <div v-else class="default-editor">
-                  <p>该节点类型暂无专用编辑器</p>
-                  <p>节点类型: {{ currentNodeType }}</p>
-                  <p>节点ID: {{ currentNodeId }}</p>
-                </div>
+                <el-input 
+                  v-model="currentChapter.title" 
+                  placeholder="请输入章节标题"
+                  class="chapter-title-input"
+                />
+                
+                <el-input 
+                  v-model="currentChapter.content" 
+                  type="textarea" 
+                  :rows="20" 
+                  placeholder="在此撰写章节内容..."
+                />
+              </div>
+              
+              <!-- 默认编辑器（其他节点类型） -->
+              <div v-else class="default-editor">
+                <p>该节点类型暂无专用编辑器</p>
+                <p>节点类型: {{ currentNodeType }}</p>
+                <p>节点ID: {{ currentNodeId }}</p>
               </div>
             </div>
           </el-card>
@@ -411,16 +407,15 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick, computed } from 'vue'
 import { 
-  ElContainer, ElAside, ElMain, ElHeader, ElCard, 
-  ElButton, ElTree, ElInput, ElTabs, ElTabPane, 
-  ElButtonGroup, ElDivider, ElPopover, ElDialog, 
-  ElForm, ElFormItem, ElMessage, ElMessageBox, ElDropdown, 
-  ElDropdownItem, ElDropdownMenu
+  ElContainer, ElAside, ElMain, ElCard, 
+  ElButton, ElInput, ElTabs, ElTabPane, 
+  ElButtonGroup, ElDialog, 
+  ElForm, ElFormItem, ElMessage, ElMessageBox
 } from 'element-plus'
-import { Plus, Edit, Delete, Download, MagicStick } from '@element-plus/icons-vue'  // 更正：使用MagicStick而不是Wand2或Wand
+import { Edit, MagicStick } from '@element-plus/icons-vue'
 import CharacterCardEditor from './components/CharacterCardEditor.vue'  // 人物卡编辑器组件
-import OutlineEditor from './components/OutlineEditor.vue'  // 新增：大纲编辑器组件
-import TreeView from './components/TreeView.vue'  // 新增：树视图组件
+import OutlineEditor from './components/OutlineEditor.vue'  // 大纲编辑器组件
+import ProjectExplorer from './components/ProjectExplorer.vue'  // 项目资源管理器组件
 import './styles/app.css'
 
 // 当前编辑状态
@@ -431,13 +426,6 @@ const activeTab = ref('outline')
 const outlineContent = ref('')
 const markdownContent = ref('')
 const generatedPrompt = ref('')
-const rightClickedNode = ref<HTMLElement | null>(null)
-const editingDialogVisible = ref(false)
-const editingNodeForm = ref({
-  id: 0,
-  label: '',
-  type: ''
-})
 const currentNodeData = ref<any>(null)
 
 // 大纲占位符
@@ -517,172 +505,6 @@ const getEditorTitle = () => {
   }
 }
 
-// 是否显示保存按钮
-const showSaveButton = () => {
-  return ['character', 'outline', 'chapter-outline', 'chapter'].includes(currentNodeType.value);
-}
-
-// 初始化数据
-onMounted(async () => {
-  // 获取书籍列表
-  try {
-    const books = await window.electronAPI.getBooks();
-    booksTree.value = books.map((book: any) => ({
-      id: book.id,
-      label: book.name,
-      type: 'book',
-      children: [
-        {
-          id: `outline-${book.id}`,
-          label: '📋 故事大纲（全局）',
-          type: 'outline',
-        },
-        {
-          id: `chars-${book.id}`,
-          label: '👥 人物卡（角色库）',
-          type: 'characters',
-          children: [] // 将动态加载
-        },
-        {
-          id: `chapters-${book.id}`,
-          label: '📚 章节目录',
-          type: 'chapters',
-          children: [] // 将动态加载
-        },
-        {
-          id: `stats-${book.id}`,
-          label: '📊 当前进度（自动统计）',
-          type: 'progress',
-        },
-      ]
-    }));
-  } catch (error) {
-    console.error('Failed to load books:', error);
-    // 初始化默认数据
-    booksTree.value = [
-      {
-        id: 1,
-        label: '小说《星辰传说》',
-        type: 'book',
-        children: [
-          {
-            id: 2,
-            label: '📁 分卷 1：序章之始',
-            type: 'volume',
-            children: [
-              { id: 3, label: '📄 第1章：风起青萍', type: 'chapter' },
-              { id: 4, label: '📄 第2章：暗流涌动', type: 'chapter' },
-            ],
-          },
-          {
-            id: 5,
-            label: '📋 故事大纲（全局）',
-            type: 'outline',
-          },
-          {
-            id: 6,
-            label: '📝 章节细纲（按章关联）',
-            type: 'chapter-outline',
-          },
-          {
-            id: 7,
-            label: '👥 人物卡（角色库）',
-            type: 'characters',
-            children: [
-              { id: 8, label: '👤 林风（主角）', type: 'character' },
-              { id: 9, label: '👤 赵天宇（反派）', type: 'character' },
-            ],
-          },
-          {
-            id: 10,
-            label: '📊 当前进度（自动统计）',
-            type: 'progress',
-          },
-        ],
-      },
-    ];
-  }
-})
-
-// 更新人物卡
-const updateCharacter = (data: any) => {
-  currentCharacter.value = data
-}
-
-// 获取节点图标
-const getNodeIcon = (data: any) => {
-  switch (data.type) {
-    case 'book': return 'el-icon-folder'
-    case 'volume': return 'el-icon-folder'
-    case 'chapter': return 'el-icon-document'
-    case 'outline': return 'el-icon-tickets'
-    case 'chapter-outline': return 'el-icon-edit-outline'
-    case 'characters': return 'el-icon-user'
-    case 'character': return 'el-icon-user-filled'
-    case 'progress': return 'el-icon-data-analysis'
-    case 'chapters': return 'el-icon-notebook'
-    default: return 'el-icon-folder'
-  }
-}
-
-// 创建新书籍
-const createNewBook = async () => {
-  try {
-    const bookName = await ElMessageBox.prompt('请输入书籍名称', '新建书籍', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      inputValidator: (value) => !!value,
-      inputErrorMessage: '书籍名称不能为空'
-    })
-
-    const newBookId = await window.electronAPI.createBook({
-      name: bookName.value,
-      description: '新书籍',
-      genre: '小说',
-      target_word_count: 0,
-      current_progress: 0
-    })
-
-    // 添加到树中
-    booksTree.value.push({
-      id: newBookId,
-      label: bookName.value,
-      type: 'book',
-      children: [
-        {
-          id: `outline-${newBookId}`,
-          label: '📋 故事大纲（全局）',
-          type: 'outline',
-        },
-        {
-          id: `chars-${newBookId}`,
-          label: '👥 人物卡（角色库）',
-          type: 'characters',
-          children: []
-        },
-        {
-          id: `chapters-${newBookId}`,
-          label: '📚 章节目录',
-          type: 'chapters',
-          children: []
-        },
-        {
-          id: `stats-${newBookId}`,
-          label: '📊 当前进度（自动统计）',
-          type: 'progress',
-        },
-      ]
-    })
-
-    ElMessage.success('书籍创建成功！')
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to create book:', error)
-      ElMessage.error('创建书籍失败')
-    }
-  }
-}
-
 // 节点点击事件处理
 const handleNodeClick = async (data: any) => {
   currentEditing.value = data.label
@@ -692,21 +514,20 @@ const handleNodeClick = async (data: any) => {
 
   // 根据节点类型加载相应内容
   switch(data.type) {
+    // 加载大纲内容
     case 'outline':
-      // 尝试获取大纲内容
       try {
         const outline = await window.electronAPI.getOutlineByBookId(data.id.replace('outline-', ''))
         outlineContent.value = outline?.content || ''
         outlinePlaceholder.value = '请输入全局故事大纲...'
-        activeTab.value = 'outline'
       } catch (error) {
         console.error('Failed to load outline:', error)
         outlineContent.value = ''
         outlinePlaceholder.value = '请输入全局故事大纲...'
       }
       break
+    // 加载章节细纲内容
     case 'chapter-outline':
-      // 尝试获取章节细纲内容
       try {
         const outline = await window.electronAPI.getChapterOutlineByChapterId(data.id.replace('chapter-outline-', ''))
         outlineContent.value = outline?.content || ''
@@ -718,8 +539,8 @@ const handleNodeClick = async (data: any) => {
         outlinePlaceholder.value = '请输入章节细纲...'
       }
       break
+    // 加载人物卡
     case 'character':
-      // 加载人物卡
       try {
         const parts = data.id.split('-')
         if (parts.length >= 3) {
@@ -768,8 +589,8 @@ const handleNodeClick = async (data: any) => {
         }
       }
       break
+    // 加载人物卡列表
     case 'characters':
-      // 加载人物卡列表
       try {
         const projectId = parseInt(data.id.replace('chars-', ''))
         if (!isNaN(projectId)) {
@@ -782,8 +603,8 @@ const handleNodeClick = async (data: any) => {
         charactersList.value = []
       }
       break
+    // 加载章节目录
     case 'chapters':
-      // 加载章节目录
       try {
         const projectId = parseInt(data.id.replace('chapters-', ''))
         if (!isNaN(projectId)) {
@@ -796,8 +617,8 @@ const handleNodeClick = async (data: any) => {
         chaptersList.value = []
       }
       break
+    // 计算项目进度
     case 'progress':
-      // 计算项目进度
       try {
         const projectId = parseInt(data.id.replace('progress-', ''))
         if (!isNaN(projectId)) {
@@ -820,8 +641,8 @@ const handleNodeClick = async (data: any) => {
         }
       }
       break
+    // 加载章节内容
     case 'chapter':
-      // 加载章节内容
       try {
         const chapterOutline = await window.electronAPI.getChapterOutlineByChapterId(data.id.split('-')[1])
         outlineContent.value = chapterOutline?.content || ''
@@ -834,143 +655,22 @@ const handleNodeClick = async (data: any) => {
         outlinePlaceholder.value = '请输入章节内容大纲...'
       }
       break
+    // 对于其他类型，清空内容
     default:
-      // 对于其他类型，清空内容
       outlineContent.value = ''
       markdownContent.value = ''
       outlinePlaceholder.value = '请输入内容...'
   }
 }
 
-// 处理节点右键点击
-const handleNodeRightClick = (data: any) => {
-  currentNodeData.value = data
-}
-// 右键菜单事件
-const handleRightClick = (event: Event, data: any, node: any) => {
-  event.preventDefault()
-  rightClickedNode.value = event.target as HTMLElement
-  menuVisible.value = true
-  currentNodeData.value = data
-}
+// 初始化数据
+onMounted(async () => {
+  
+})
 
-
-// 编辑节点
-const editNode = () => {
-  if (currentNodeData.value) {
-    editingNodeForm.value = {
-      id: currentNodeData.value.id,
-      label: currentNodeData.value.label,
-      type: currentNodeData.value.type
-    }
-    editingDialogVisible.value = true
-    menuVisible.value = false
-  }
-}
-
-// 确认编辑节点
-const confirmEditNode = async () => {
-  if (currentNodeData.value) {
-    // 更新节点数据
-    currentNodeData.value.label = editingNodeForm.value.label
-    
-    // 如果是书籍类型，更新数据库
-    if (currentNodeData.value.type === 'book') {
-      try {
-        await window.electronAPI.updateBook(currentNodeData.value.id, {
-          name: editingNodeForm.value.label
-        })
-        ElMessage.success('书籍名称更新成功')
-      } catch (error) {
-        console.error('Failed to update book:', error)
-        ElMessage.error('更新书籍失败')
-      }
-    }
-    
-    editingDialogVisible.value = false
-  }
-}
-
-// 删除节点
-const deleteNode = async () => {
-  if (!currentNodeData.value) {
-    menuVisible.value = false
-    return
-  }
-
-  try {
-    await ElMessageBox.confirm(
-      `确定要删除 "${currentNodeData.value.label}" 吗？`,
-      '删除确认',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-
-    // 根据节点类型执行不同的删除操作
-    if (currentNodeData.value.type === 'book') {
-      // 删除书籍
-      const success = await window.electronAPI.deleteBook(currentNodeData.value.id)
-      if (success) {
-        // 从树中移除
-        const index = booksTree.value.findIndex(b => b.id === currentNodeData.value.id)
-        if (index !== -1) {
-          booksTree.value.splice(index, 1)
-        }
-        ElMessage.success('书籍删除成功')
-      } else {
-        ElMessage.error('书籍删除失败')
-      }
-    } else if (currentNodeData.value.type === 'character') {
-      // 删除人物卡
-      const parts = currentNodeData.value.id.split('-')
-      if (parts.length >= 3) {
-        const characterId = parseInt(parts[2])
-        const success = await window.electronAPI.deleteCharacter(characterId)
-        if (success) {
-          // 从树中移除
-          const bookId = parseInt(parts[1])
-          const bookNode = booksTree.value.find(b => {
-            const idPart = isNaN(b.id) ? b.id.replace('chars-', '') : b.id
-            return parseInt(idPart) === bookId
-          })
-          if (bookNode) {
-            const charsNode = bookNode.children.find((c: any) => c.type === 'characters')
-            if (charsNode && charsNode.children) {
-              const charIndex = charsNode.children.findIndex((c: any) => c.id === currentNodeData.value.id)
-              if (charIndex !== -1) {
-                charsNode.children.splice(charIndex, 1)
-              }
-            }
-          }
-          ElMessage.success('人物卡删除成功')
-        } else {
-          ElMessage.error('人物卡删除失败')
-        }
-      }
-    }
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to delete node:', error)
-      ElMessage.error('删除失败')
-    }
-  }
-
-  menuVisible.value = false
-}
-
-// 导出节点
-const exportNode = () => {
-  ElMessage.info('导出功能开发中...')
-  menuVisible.value = false
-}
-
-// 从节点生成Prompt
-const generatePromptFromNode = () => {
-  ElMessage.info('从节点生成Prompt功能开发中...')
-  menuVisible.value = false
+// 更新人物卡
+const updateCharacter = (data: any) => {
+  currentCharacter.value = data
 }
 
 // 生成Prompt
@@ -1345,16 +1045,7 @@ const saveCurrentNode = async () => {
   }
 
   try {
-    if (currentNodeType.value === 'outline') {
-      // 保存全局大纲
-      const bookId = currentNodeId.value.replace('outline-', '')
-      const success = await window.electronAPI.updateOutline(parseInt(bookId), outlineContent.value)
-      if (success) {
-        ElMessage.success('大纲保存成功')
-      } else {
-        ElMessage.error('大纲保存失败')
-      }
-    } else if (currentNodeType.value === 'chapter-outline') {
+    if (currentNodeType.value === 'chapter-outline') {
       // 保存章节细纲
       const chapterId = parseInt(currentNodeId.value.replace('chapter-outline-', ''))
       const success = await window.electronAPI.updateChapterOutline(chapterId, outlineContent.value)
@@ -1516,11 +1207,6 @@ const insertTextAtCursor = (text: string, editorType: string = 'outline') => {
       markdownContent.value += text;
     }
   }
-};
-
-// 大纲内容变化处理
-const onOutlineChange = (value: string) => {
-  // 这里可以添加实时保存或其他处理逻辑
 };
 
 // 显示添加分卷弹窗

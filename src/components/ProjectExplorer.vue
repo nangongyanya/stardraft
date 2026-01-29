@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <span>📚 我的书籍</span>
-          <el-button :icon="Plus" size="small" circle @click="createNewBook" />
+          <el-button :icon="Plus" size="small" @click="createNewBook" />
         </div>
       </template>
       <div class="project-list">
@@ -18,7 +18,7 @@
         >
           <template #default="{ node, data }">
             <span class="custom-tree-node">
-              <span><i :class="getNodeIcon(data)" /> {{ node.label }}</span>
+              <span>{{ node.label }}</span>
             </span>
           </template>
         </el-tree>
@@ -34,10 +34,20 @@
     v-model:visible="menuVisible"
     :virtual-ref="rightClickedNode"
   >
-    <el-button link @click="editNode">编辑</el-button>
-    <el-button link @click="deleteNode">删除</el-button>
-    <el-button link @click="exportNode">导出</el-button>
-    <el-button link @click="generatePromptFromNode">生成 Prompt</el-button>
+    <div class="context-menu-buttons">
+      <el-button class="context-menu-btn edit-btn" link @click="editNode">
+        编辑
+      </el-button>
+      <el-button class="context-menu-btn delete-btn" link @click="deleteNode">
+        删除
+      </el-button>
+      <el-button class="context-menu-btn export-btn" link @click="exportNode">
+        导出
+      </el-button>
+      <el-button class="context-menu-btn prompt-btn" link @click="generatePromptFromNode">
+        生成 Prompt
+      </el-button>
+    </div>
   </el-popover>
   
   <!-- 编辑节点对话框 -->
@@ -70,7 +80,7 @@ import {
 import { Plus } from '@element-plus/icons-vue'
 
 // 定义事件
-const emit = defineEmits(['node-click', 'node-right-click'])
+const emit = defineEmits(['node-click'])
 
 // 数据定义
 const booksTree = ref<any[]>([])
@@ -143,7 +153,7 @@ const createNewBook = async () => {
     booksTree.value.push({
       id: newBookId,
       label: bookName.value,
-      type: 'book',
+        
       children: [
         {
           id: `outline-${newBookId}`,
@@ -191,8 +201,6 @@ const handleRightClick = (event: Event, data: any, node: any) => {
     label: data.label,
     type: data.type
   }
-  
-  emit('node-right-click', data)
 }
 
 // 节点点击事件
@@ -288,22 +296,6 @@ const generatePromptFromNode = () => {
   ElMessage.info('从节点生成Prompt功能开发中...')
   menuVisible.value = false
 }
-
-// 获取节点图标
-const getNodeIcon = (data: any) => {
-  switch (data.type) {
-    case 'book': return 'el-icon-folder'
-    case 'volume': return 'el-icon-folder'
-    case 'chapter': return 'el-icon-document'
-    case 'outline': return 'el-icon-tickets'
-    case 'chapter-outline': return 'el-icon-edit-outline'
-    case 'characters': return 'el-icon-user'
-    case 'character': return 'el-icon-user-filled'
-    case 'progress': return 'el-icon-data-analysis'
-    case 'chapters': return 'el-icon-notebook'
-    default: return 'el-icon-folder'
-  }
-}
 </script>
 
 <style scoped>
@@ -334,5 +326,42 @@ const getNodeIcon = (data: any) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+/* 右键菜单按钮样式 */
+.context-menu-buttons {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 为每个按钮定义样式，使用更高特异性的选择器 */
+.context-menu-buttons :deep(.el-button) {
+  text-align: left;
+  margin: 2px 0;
+  padding: 8px 16px !important;
+  border-radius: 4px;
+  width: 100%;
+  justify-content: flex-start;
+  transition: all 0.2s ease-in-out;
+}
+
+.context-menu-buttons :deep(.el-button:hover) {
+  background-color: #f5f5f5;
+}
+
+.context-menu-buttons :deep(.el-button.edit-btn) {
+  color: #409eff !important; /* 蓝色 */
+}
+
+.context-menu-buttons :deep(.el-button.delete-btn) {
+  color: #f56c6c !important; /* 红色 */
+}
+
+.context-menu-buttons :deep(.el-button.export-btn) {
+  color: #67c23a !important; /* 绿色 */
+}
+
+.context-menu-buttons :deep(.el-button.prompt-btn) {
+  color: #e6a23c !important; /* 橙色 */
 }
 </style>

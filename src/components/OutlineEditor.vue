@@ -3,21 +3,24 @@
     <div class="markdown-editor">
       <div class="editor-toolbar">
         <el-button-group>
-          <el-button size="small" @click="insertTextAtCursor('# ')">标题</el-button>
-          <el-button size="small" @click="insertTextAtCursor('**')">粗体</el-button>
-          <el-button size="small" @click="insertTextAtCursor('*')">斜体</el-button>
-          <el-button size="small" @click="insertTextAtCursor('> ')">引用</el-button>
-          <el-button size="small" @click="insertTextAtCursor('`')">代码</el-button>
-          <el-button size="small" @click="insertTextAtCursor('\n- ')">列表</el-button>
-          <el-button size="small" @click="insertTextAtCursor('[')">链接</el-button>
-          <el-button size="small" @click="insertTextAtCursor('![')">图片</el-button>
+          <el-button size="small" @click="insertTextAtCursor('## ')">大章节</el-button>
+          <el-button size="small" @click="insertTextAtCursor('### ')">小章节</el-button>
+          <el-button size="small" @click="insertTextAtCursor('- 角色：')">角色</el-button>
+          <el-button size="small" @click="insertTextAtCursor('- 地点：')">地点</el-button>
+          <el-button size="small" @click="insertTextAtCursor('- 事件：')">事件</el-button>
+          <el-button size="small" @click="insertTextAtCursor('- 冲突：')">冲突</el-button>
+          <el-button size="small" @click="insertTextAtCursor('- 解决：')">解决</el-button>
+          <el-button size="small" @click="insertTextAtCursor('- 伏笔：')">伏笔</el-button>
+        </el-button-group>
+        <el-button-group style="margin-left: 10px;">
+          <el-button size="small" type="success" @click="saveOutline">保存</el-button>
         </el-button-group>
       </div>
       <el-input 
         ref="textareaRef"
         v-model="localContent" 
         type="textarea" 
-        :rows="15" 
+        :rows="25" 
         :placeholder="placeholder"
         @input="onContentChange"
       />
@@ -26,7 +29,8 @@
 </template>
 
 <script setup>
-import { ref, defineProps, defineEmits, watch, nextTick } from 'vue'
+import { ref, defineProps, watch, nextTick } from 'vue'
+import { ElMessage } from 'element-plus'
 
 // 定义属性
 const props = defineProps({
@@ -37,11 +41,12 @@ const props = defineProps({
   placeholder: {
     type: String,
     default: '请输入内容...'
+  },
+  bookId: {
+    type: Number,
+    required: true
   }
 })
-
-// 定义事件
-const emit = defineEmits(['update:content', 'change'])
 
 // 本地内容状态
 const localContent = ref(props.content)
@@ -52,10 +57,12 @@ watch(() => props.content, (newVal) => {
   localContent.value = newVal
 })
 
-// 内容变化处理
-const onContentChange = (value) => {
-  emit('update:content', value)
-  emit('change', value)
+// 内容变化通知父组件
+const onContentChange = () => {
+  // 通知父组件内容已更改
+  if (typeof props.onContentChange === 'function') {
+    props.onContentChange(localContent.value)
+  }
 }
 
 // 插入文本到光标位置
@@ -70,10 +77,6 @@ const insertTextAtCursor = async (text) => {
       // 在光标位置插入文本
       localContent.value = oldValue.substring(0, start) + text + oldValue.substring(end)
       
-      // 更新模型值
-      emit('update:content', localContent.value)
-      emit('change', localContent.value)
-      
       // 等待DOM更新后移动光标到插入文本之后
       await nextTick()
       textarea.setSelectionRange(start + text.length, start + text.length)
@@ -82,8 +85,26 @@ const insertTextAtCursor = async (text) => {
   } else {
     // 如果没有聚焦的textarea，就在末尾追加
     localContent.value += text
-    emit('update:content', localContent.value)
-    emit('change', localContent.value)
+  }
+}
+
+// 保存大纲
+const saveOutline = async () => {
+  if (!props.bookId) {
+    ElMessage.error('缺少书籍ID，无法保存')
+    return
+  }
+  
+  try {
+    const success = await window.electronAPI.updateOutline(props.bookId, localContent.value)
+    if (success) {
+      ElMessage.success('大纲保存成功')
+    } else {
+      ElMessage.error('大纲保存失败')
+    }
+  } catch (error) {
+    console.error('Failed to save outline:', error)
+    ElMessage.error('大纲保存失败')
   }
 }
 </script>
@@ -95,5 +116,7 @@ const insertTextAtCursor = async (text) => {
 
 .editor-toolbar {
   margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
 }
 </style>

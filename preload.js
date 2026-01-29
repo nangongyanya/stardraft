@@ -7,13 +7,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getBookById: (id) => ipcRenderer.invoke('get-book-by-id', id),
   updateBook: (id, bookData) => ipcRenderer.invoke('update-book', id, bookData),
   deleteBook: (id) => ipcRenderer.invoke('delete-book', id),
-  
-  // 项目管理API (保留以向后兼容)
-  createProject: (projectData) => ipcRenderer.invoke('create-project', projectData),
-  getProjects: () => ipcRenderer.invoke('get-projects'),
-  getProjectById: (id) => ipcRenderer.invoke('get-project-by-id', id),
-  updateProject: (id, projectData) => ipcRenderer.invoke('update-project', id, projectData),
-  deleteProject: (id) => ipcRenderer.invoke('delete-project', id),
 
   // 分卷管理API
   createVolume: (volumeData) => ipcRenderer.invoke('create-volume', volumeData),

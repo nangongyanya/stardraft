@@ -92,27 +92,6 @@ function createWindow() {
     return dbManager.deleteProject(id);
   });
 
-  // IPC处理程序 - 项目管理 (保留以向后兼容)
-  ipcMain.handle('create-project', (event, projectData) => {
-    return dbManager.createProject(projectData);
-  });
-
-  ipcMain.handle('get-projects', () => {
-    return dbManager.getProjects();
-  });
-
-  ipcMain.handle('get-project-by-id', (event, id) => {
-    return dbManager.getProjectById(id);
-  });
-
-  ipcMain.handle('update-project', (event, id, projectData) => {
-    return dbManager.updateProject(id, projectData);
-  });
-
-  ipcMain.handle('delete-project', (event, id) => {
-    return dbManager.deleteProject(id);
-  });
-
   // IPC处理程序 - 分卷管理
   ipcMain.handle('create-volume', (event, volumeData) => {
     return dbManager.createVolume(volumeData);
