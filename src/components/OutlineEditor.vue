@@ -54,16 +54,6 @@ const loadOutline = async () => {
     }
 }
 
-// 组件挂载时加载大纲内容
-onMounted(async () => {
-  loadOutline()
-})
-
-// 自动追踪依赖并响应变化
-watchEffect(() => {
-  loadOutline()
-})
-
 // 插入文本到光标位置
 const insertTextAtCursor = async (text) => {
   if (textareaRef.value) {
@@ -106,6 +96,16 @@ const saveOutline = async () => {
     ElMessage.error('大纲保存失败')
   }
 }
+
+// 组件挂载时加载大纲内容
+onMounted(async () => {
+  loadOutline()
+})
+
+// 自动追踪依赖并响应变化
+watchEffect(() => {
+  loadOutline()
+})
 </script>
 
 <style scoped>

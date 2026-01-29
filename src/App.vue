@@ -15,6 +15,7 @@
                 <span>{{ getEditorTitle() }}</span>
               </div>
             </template>
+
             <div class="editor-container">
               <!-- 大纲编辑器 - 使用独立组件 -->
               <div v-if="['outline'].includes(currentNodeType)" class="outline-editor-wrapper">
@@ -27,6 +28,15 @@
               <div v-else-if="currentNodeType === 'characters'" class="characters-manager-wrapper">
                 <CharactersManager 
                   :book-id="currentBookId"
+                />
+              </div>
+              
+              <!-- 章节目录 -->
+              <div v-else-if="currentNodeType === 'chapters'" class="chapters-list-editor">
+                <VolumeManager
+                  :book-id="currentBookId"
+                  :chapters-list="chaptersList"
+                  @update:chaptersList="chaptersList = $event"
                 />
               </div>
               
@@ -47,8 +57,6 @@
                         v-model="outlineContent" 
                         type="textarea" 
                         :rows="15" 
-                        :placeholder="outlinePlaceholder"
-                        @input="onOutlineChange"
                       />
                     </div>
                   </el-tab-pane>
@@ -70,103 +78,10 @@
                         v-model="outlineContent" 
                         type="textarea" 
                         :rows="15" 
-                        :placeholder="outlinePlaceholder"
-                        @input="onOutlineChange"
                       />
                     </div>
                   </el-tab-pane>
                 </el-tabs>
-              </div>
-              
-              <!-- 章节目录 -->
-              <div v-else-if="currentNodeType === 'chapters'" class="chapters-list-editor">
-                <h3>章节目录</h3>
-                <el-button type="primary" @click="showAddVolumeDialog">添加分卷</el-button>
-                
-                <div class="chapters-list">
-                  <el-card 
-                    v-for="volume in volumesList" 
-                    :key="volume.id" 
-                    class="volume-card"
-                  >
-                    <template #header>
-                      <div class="volume-header">
-                        <div>
-                          <strong class="volume-title">{{ volume.title || '未命名分卷' }}</strong>
-                          <p class="volume-description">{{ volume.description || '暂无描述' }}</p>
-                        </div>
-                        <div>
-                          <el-button size="small" type="primary" @click="showEditVolumeDialog(volume)">编辑</el-button>
-                          <el-button size="small" type="danger" @click="deleteVolume(volume)">删除</el-button>
-                        </div>
-                      </div>
-                    </template>
-                    
-                    <div class="volume-chapters">
-                      <div 
-                        v-for="chapter in chaptersList.filter(c => c.volume_id === volume.id)" 
-                        :key="chapter.id" 
-                        class="chapter-item"
-                      >
-                        <el-card class="chapter-card" @click="openChapterEditor(chapter)">
-                          <div class="chapter-header">
-                            <span class="chapter-title">{{ chapter.title || '未命名章节' }}</span>
-                            <div>
-                              <el-button size="small" @click.stop="openChapterEditor(chapter)">编辑</el-button>
-                              <el-button size="small" type="danger" @click.stop="deleteChapter(chapter)">删除</el-button>
-                            </div>
-                          </div>
-                          <p class="chapter-meta">
-                            <span>字数: {{ chapter.word_count || 0 }}</span>
-                            <span>状态: {{ chapter.content && chapter.content.trim().length > 0 ? '已写作' : '待写作' }}</span>
-                          </p>
-                        </el-card>
-                      </div>
-                      
-                      <!-- 添加章节按钮 -->
-                      <div class="add-chapter-section">
-                        <el-button 
-                          size="small" 
-                          @click="showAddChapterDialog(volume.id)"
-                        >
-                          + 添加章节
-                        </el-button>
-                      </div>
-                    </div>
-                  </el-card>
-                  
-                  <!-- 没有分卷的章节 -->
-                  <el-card v-if="ungroupedChapters.length > 0" class="volume-card">
-                    <template #header>
-                      <div class="volume-header">
-                        <div>
-                          <strong class="volume-title">未分卷章节</strong>
-                        </div>
-                      </div>
-                    </template>
-                    <div class="volume-chapters">
-                      <div 
-                        v-for="chapter in ungroupedChapters" 
-                        :key="chapter.id" 
-                        class="chapter-item"
-                      >
-                        <el-card class="chapter-card" @click="openChapterEditor(chapter)">
-                          <div class="chapter-header">
-                            <span class="chapter-title">{{ chapter.title || '未命名章节' }}</span>
-                            <div>
-                              <el-button size="small" @click.stop="openChapterEditor(chapter)">编辑</el-button>
-                              <el-button size="small" type="danger" @click.stop="deleteChapter(chapter)">删除</el-button>
-                            </div>
-                          </div>
-                          <p class="chapter-meta">
-                            <span>字数: {{ chapter.word_count || 0 }}</span>
-                            <span>状态: {{ chapter.content && chapter.content.trim().length > 0 ? '已写作' : '待写作' }}</span>
-                          </p>
-                        </el-card>
-                      </div>
-                    </div>
-                  </el-card>
-                </div>
               </div>
               
               <!-- 项目进度 -->
@@ -308,33 +223,6 @@
         
       </el-container>
       
-      <!-- 分卷编辑弹窗 -->
-      <el-dialog 
-        v-model="volumeDialogVisible" 
-        :title="currentVolume.id ? '编辑分卷' : '添加分卷'"
-        width="500px"
-      >
-        <el-form :model="currentVolume" label-width="80px">
-          <el-form-item label="分卷标题">
-            <el-input v-model="currentVolume.title" placeholder="请输入分卷标题" />
-          </el-form-item>
-          <el-form-item label="分卷描述">
-            <el-input 
-              v-model="currentVolume.description" 
-              type="textarea" 
-              :rows="3" 
-              placeholder="请输入分卷描述" 
-            />
-          </el-form-item>
-        </el-form>
-        <template #footer>
-          <span class="dialog-footer">
-            <el-button @click="volumeDialogVisible = false">取消</el-button>
-            <el-button type="primary" @click="saveVolume">确定</el-button>
-          </span>
-        </template>
-      </el-dialog>
-      
       <!-- 章节编辑弹窗（可选，如果上面的章节编辑器不满足需求） -->
       <el-dialog 
         v-model="chapterDialogVisible" 
@@ -375,11 +263,11 @@ import {
   ElForm, ElFormItem, ElMessage, ElMessageBox,
   ElIcon
 } from 'element-plus'
-import { Plus, ArrowLeft, MagicStick } from '@element-plus/icons-vue'
+import { MagicStick } from '@element-plus/icons-vue'
 import ProjectExplorer from './components/ProjectExplorer.vue'  // 项目资源管理器组件
 import OutlineEditor from './components/OutlineEditor.vue'  // 大纲编辑器组件
 import CharactersManager from './components/CharactersManager.vue' // 人物卡管理器组件
-import CharacterCardEditor from './components/CharacterCardEditor.vue'  // 人物卡编辑器组件
+import VolumeManager from './components/VolumeManager.vue' // 人章节管理器组件
 import './styles/app.css'
 
 // 当前编辑状态
@@ -392,15 +280,6 @@ const generatedPrompt = ref('')
 const currentNodeData = ref<any>(null)
 
 const currentBookId = ref<number>(0)       // 当前书籍ID
-
-// 大纲占位符
-const outlinePlaceholder = ref('请输入内容...')
-
-// 历史记录
-const promptHistory = ref([
-  { id: 1, title: '第1章 Prompt', content: '...' },
-  { id: 2, title: '人物卡 Prompt', content: '...' },
-])
 
 // 当前章节数据
 const currentChapter = ref({
@@ -422,16 +301,6 @@ const currentProgress = ref({
 
 // 章节目录数据
 const chaptersList = ref([])
-const volumesList = ref([])
-
-// 分卷管理相关
-const volumeDialogVisible = ref(false)
-const currentVolume = ref({
-  id: null,
-  projectId: null,
-  title: '',
-  description: ''
-})
 
 // 章节编辑相关
 const chapterDialogVisible = ref(false)
@@ -464,79 +333,7 @@ const handleNodeClick = async (data: any) => {
 
   currentBookId.value = parseInt(data.id.split('-')[1], 10)
 
-  // 根据节点类型加载相应内容
-  switch(data.type) {
-    // 加载章节细纲内容
-    case 'chapter-outline':
-      try {
-        const outline = await window.electronAPI.getChapterOutlineByChapterId(data.id.replace('chapter-outline-', ''))
-        outlineContent.value = outline?.content || ''
-        outlinePlaceholder.value = '请输入章节细纲...'
-        activeTab.value = 'outline'
-      } catch (error) {
-        console.error('Failed to load chapter outline:', error)
-        outlineContent.value = ''
-        outlinePlaceholder.value = '请输入章节细纲...'
-      }
-      break
-    // 加载章节目录
-    case 'chapters':
-      try {
-        const projectId = parseInt(data.id.replace('chapters-', ''))
-        if (!isNaN(projectId)) {
-          await loadChaptersList(projectId)
-        } else {
-          chaptersList.value = []
-        }
-      } catch (error) {
-        console.error('Failed to load chapters list:', error)
-        chaptersList.value = []
-      }
-      break
-    // 计算项目进度
-    case 'progress':
-      try {
-        const projectId = parseInt(data.id.replace('progress-', ''))
-        if (!isNaN(projectId)) {
-          await calculateProgress(projectId)
-        } else {
-          currentProgress.value = {
-            totalWords: 0,
-            totalChapters: 0,
-            completedChapters: 0,
-            completionRate: 0
-          }
-        }
-      } catch (error) {
-        console.error('Failed to calculate progress:', error)
-        currentProgress.value = {
-          totalWords: 0,
-          totalChapters: 0,
-          completedChapters: 0,
-          completionRate: 0
-        }
-      }
-      break
-    // 加载章节内容
-    case 'chapter':
-      try {
-        const chapterOutline = await window.electronAPI.getChapterOutlineByChapterId(data.id.split('-')[1])
-        outlineContent.value = chapterOutline?.content || ''
-        outlinePlaceholder.value = '请输入章节内容大纲...'
-        activeTab.value = 'outline'
-        markdownContent.value = ''
-      } catch (error) {
-        console.error('Failed to load chapter outline:', error)
-        outlineContent.value = ''
-        outlinePlaceholder.value = '请输入章节内容大纲...'
-      }
-      break
-    // 对于其他类型，清空内容
-    default:
-      outlineContent.value = ''
-      markdownContent.value = ''
-      outlinePlaceholder.value = '请输入内容...'
-  }
+  console.log('点击节点：', data)
 }
 
 // 初始化数据
@@ -569,44 +366,6 @@ const generatePrompt = () => {
 const selectHistoryItem = (item: any) => {
   generatedPrompt.value = item.content
   ElMessage.info(`已加载历史记录: ${item.title}`)
-}
-
-// 加载章节列表
-const loadChaptersList = async (projectId: number) => {
-  try {
-    // 获取分卷
-    const volumes = await window.electronAPI.getVolumesByProjectId(projectId)
-    volumesList.value = volumes
-    
-    // 获取所有章节
-    const chapters = await window.electronAPI.getChaptersByProjectId(projectId)
-    chaptersList.value = chapters
-    
-    // 将章节按分卷分组
-    const groupedChapters = volumes.map(volume => {
-      return {
-        ...volume,
-        chapters: chapters.filter((chapter: any) => chapter.volume_id === volume.id)
-      }
-    })
-    
-    // 添加没有分卷的章节
-    const ungroupedChapters = chapters.filter(chapter => !chapter.volume_id)
-    if (ungroupedChapters.length > 0) {
-      groupedChapters.push({
-        id: 0,
-        title: '未分卷章节',
-        description: '不属于任何分卷的章节',
-        chapters: ungroupedChapters
-      })
-    }
-    
-    chaptersList.value = groupedChapters
-  } catch (error) {
-    console.error('Failed to load chapters:', error)
-    chaptersList.value = []
-    ElMessage.error('加载章节目录失败')
-  }
 }
 
 // 计算项目进度
@@ -728,43 +487,6 @@ const deleteChapter = async (chapter: any) => {
   }
 }
 
-// 编辑分卷
-const editVolume = (volume: any) => {
-  console.log('Edit volume:', volume)
-  // TODO: 实现分卷编辑功能
-}
-
-// 删除分卷
-const deleteVolume = async (volume: any) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要删除 "${volume.title || '未命名分卷'}" 吗？这将会删除该分卷下的所有章节！`,
-      '删除确认',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    
-    const success = await window.electronAPI.deleteVolume(volume.id)
-    if (success) {
-      // 重新加载章节列表
-      const projectId = parseInt(currentNodeId.value.replace('chapters-', ''))
-      await loadChaptersList(projectId)
-      
-      ElMessage.success('分卷删除成功')
-    } else {
-      ElMessage.error('分卷删除失败')
-    }
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to delete volume:', error)
-      ElMessage.error('删除分卷失败')
-    }
-  }
-}
-
 // 保存当前节点
 const saveCurrentNode = async () => {
   if (!currentNodeData.value) {
@@ -851,71 +573,6 @@ const insertTextAtCursor = (text: string, editorType: string = 'outline') => {
     }
   }
 };
-
-// 显示添加分卷弹窗
-const showAddVolumeDialog = () => {
-  currentVolume.value = {
-    id: null,
-    projectId: parseInt(currentNodeId.value.replace('chapters-', '')),
-    title: '',
-    description: ''
-  }
-  volumeDialogVisible.value = true
-}
-
-// 显示编辑分卷弹窗
-const showEditVolumeDialog = (volume: any) => {
-  currentVolume.value = {
-    id: volume.id,
-    projectId: parseInt(currentNodeId.value.replace('chapters-', '')),
-    title: volume.title,
-    description: volume.description
-  }
-  volumeDialogVisible.value = true
-}
-
-// 保存分卷
-const saveVolume = async () => {
-  if (!currentVolume.value.title.trim()) {
-    ElMessage.error('请输入分卷标题')
-    return
-  }
-
-  try {
-    let success;
-    if (currentVolume.value.id) {
-      // 更新现有分卷
-      success = await window.electronAPI.updateVolume(currentVolume.value.id, {
-        title: currentVolume.value.title,
-        description: currentVolume.value.description
-      })
-    } else {
-      // 创建新分卷
-      const projectId = parseInt(currentNodeId.value.replace('chapters-', ''))
-      const newVolume = {
-        project_id: projectId,
-        title: currentVolume.value.title,
-        description: currentVolume.value.description
-      }
-      const volumeId = await window.electronAPI.createVolume(newVolume)
-      success = volumeId > 0
-    }
-
-    if (success) {
-      ElMessage.success(currentVolume.value.id ? '分卷更新成功' : '分卷创建成功')
-      volumeDialogVisible.value = false
-      
-      // 重新加载分卷列表
-      const projectId = parseInt(currentNodeId.value.replace('chapters-', ''))
-      await loadChaptersList(projectId)
-    } else {
-      ElMessage.error(currentVolume.value.id ? '分卷更新失败' : '分卷创建失败')
-    }
-  } catch (error) {
-    console.error('Failed to save volume:', error)
-    ElMessage.error(currentVolume.value.id ? '分卷更新失败' : '分卷创建失败')
-  }
-}
 
 // 显示添加章节弹窗
 const showAddChapterDialog = async (volumeId: number) => {
