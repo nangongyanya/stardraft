@@ -30,7 +30,6 @@
   <el-popover
     ref="contextMenuRef"
     placement="bottom-start"
-    trigger="manual"
     v-model:visible="menuVisible"
     :virtual-ref="rightClickedNode"
   >
@@ -71,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, defineEmits } from 'vue'
+import { ref, onMounted } from 'vue'
 import { 
   ElAside, ElCard, ElTree, ElButton, ElPopover, 
   ElDialog, ElForm, ElFormItem, ElInput, 
@@ -163,8 +162,7 @@ const createNewBook = async () => {
         {
           id: `chars-${newBookId}`,
           label: '👥 人物卡（角色库）',
-          type: 'characters',
-          children: []
+          type: 'characters'
         },
         {
           id: `chapters-${newBookId}`,

@@ -18,52 +18,51 @@
       </div>
       <el-input 
         ref="textareaRef"
-        v-model="localContent" 
+        v-model="outlineContent" 
         type="textarea" 
         :rows="25" 
-        :placeholder="placeholder"
-        @input="onContentChange"
+        placeholder="请输入大纲内容..."
       />
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, defineProps, watch, nextTick } from 'vue'
+import { ref, defineProps, onMounted, watchEffect } from 'vue'
 import { ElMessage } from 'element-plus'
 
 // 定义属性
 const props = defineProps({
-  content: {
-    type: String,
-    default: ''
-  },
-  placeholder: {
-    type: String,
-    default: '请输入内容...'
-  },
   bookId: {
     type: Number,
     required: true
   }
 })
 
-// 本地内容状态
-const localContent = ref(props.content)
+// 本地大纲内容状态
+const outlineContent = ref('')
 const textareaRef = ref(null)
 
-// 监听外部内容变化
-watch(() => props.content, (newVal) => {
-  localContent.value = newVal
+// 获取大纲内容 
+const loadOutline = async () => {
+  try {
+      const outline = await window.electronAPI.getOutlineByBookId(props.bookId)
+      outlineContent.value = outline?.content || ''
+    } catch (error) {
+      console.error('Failed to load outline:', error)
+      ElMessage.error('加载大纲失败')
+    }
+}
+
+// 组件挂载时加载大纲内容
+onMounted(async () => {
+  loadOutline()
 })
 
-// 内容变化通知父组件
-const onContentChange = () => {
-  // 通知父组件内容已更改
-  if (typeof props.onContentChange === 'function') {
-    props.onContentChange(localContent.value)
-  }
-}
+// 自动追踪依赖并响应变化
+watchEffect(() => {
+  loadOutline()
+})
 
 // 插入文本到光标位置
 const insertTextAtCursor = async (text) => {
@@ -94,9 +93,9 @@ const saveOutline = async () => {
     ElMessage.error('缺少书籍ID，无法保存')
     return
   }
-  
+
   try {
-    const success = await window.electronAPI.updateOutline(props.bookId, localContent.value)
+    const success = await window.electronAPI.updateOutline(props.bookId, outlineContent.value)
     if (success) {
       ElMessage.success('大纲保存成功')
     } else {
