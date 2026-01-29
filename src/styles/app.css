@@ -34,12 +34,15 @@
 
 /* Main Editor Styles */
 .main-editor {
-  padding: 10px;
+  padding: 0;
   background-color: #fff;
+  height: 100%;
 }
 
 .editor-card {
   height: 100%;
+  border: none;
+  border-radius: 0;
 }
 
 .editor-header {
@@ -49,7 +52,9 @@
 }
 
 .editor-container {
-  min-height: 500px;
+  height: calc(100% - 60px);
+  padding: 10px;
+  overflow-y: auto;
 }
 
 /* AI Panel Styles */
@@ -126,4 +131,142 @@
 .character-name {
   font-weight: bold;
   font-size: 16px;
+}
+
+/* Volume Styles */
+.volume-card {
+  margin-bottom: 20px;
+}
+
+.volume-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.volume-title {
+  font-weight: bold;
+  font-size: 16px;
+}
+
+/* Chapter Styles */
+.chapter-item {
+  margin-bottom: 10px;
+}
+
+.chapter-card {
+  cursor: pointer;
+  transition: box-shadow 0.3s;
+}
+
+.chapter-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.chapter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chapter-title {
+  font-weight: bold;
+  font-size: 15px;
+}
+
+.chapter-meta {
+  margin: 8px 0 0 0;
+  color: #909399;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.add-chapter-section {
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* Volume Styles */
+.volume-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.volume-title {
+  font-weight: bold;
+  font-size: 16px;
+  display: block;
+}
+
+.volume-description {
+  color: #909399;
+  font-size: 14px;
+  margin: 5px 0 0 0;
+}
+
+.volume-chapters {
+  margin-top: 15px;
+}
+
+/* Progress Statistics Styles */
+.progress-statistics {
+  padding: 20px 0;
+}
+
+/* Chapter Editor Styles */
+.chapter-editor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.chapter-editor h3 {
+  margin: 0 0 20px 0;
+}
+
+.chapter-editor-actions {
+  margin-bottom: 20px;
+}
+
+.chapter-title-input {
+  margin-bottom: 20px;
+}
+
+.chapter-editor .el-textarea__inner {
+  min-height: 400px !important;
+  font-family: 'Courier New', monospace;
+}
+
+.statistic-card {
+  text-align: center;
+  padding: 20px 10px;
+}
+
+.statistic-number {
+  font-size: 24px;
+  font-weight: bold;
+  color: #409eff;
+}
+
+.statistic-label {
+  margin-top: 10px;
+  color: #909399;
+}
+
+.progress-bar {
+  margin: 30px 0;
+}
+
+.progress-details {
+  margin-top: 20px;
+}
+
+.progress-tips ul {
+  padding-left: 20px;
+}
+
+.progress-tips li {
+  margin: 5px 0;
 }
