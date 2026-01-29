@@ -1,103 +1,253 @@
 <template>
   <div class="character-card-editor">
-    <el-form :model="localCharacter" label-width="100px" style="max-width: 600px;">
-      <el-form-item label="姓名">
-        <el-input v-model="localCharacter.name" placeholder="请输入角色姓名" />
-      </el-form-item>
+    <el-form 
+      ref="formRef"
+      :model="formModel" 
+      :rules="formRules"
+      label-width="100px" 
+      label-position="top"
+      class="character-form"
+    >
+      <div class="form-section">
+        <h3 class="section-title">基础信息</h3>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="姓名" prop="name">
+              <el-input 
+                v-model="formModel.name" 
+                placeholder="请输入角色姓名"
+                clearable
+                maxlength="50"
+                show-word-limit
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="性别" prop="gender">
+              <el-select
+                v-model="formModel.gender"
+                placeholder="请选择性别"
+                clearable
+                class="full-width"
+              >
+                <el-option label="男" value="男" />
+                <el-option label="女" value="女" />
+                <el-option label="其他" value="其他" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="年龄" prop="age">
+              <el-input-number
+                v-model="formModel.age"
+                :min="0"
+                :max="150"
+                placeholder="年龄"
+                class="full-width"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </div>
 
-      <el-form-item label="性别">
-        <el-radio-group v-model="localCharacter.gender">
-          <el-radio label="男">男</el-radio>
-          <el-radio label="女">女</el-radio>
-          <el-radio label="其他">其他</el-radio>
-        </el-radio-group>
-      </el-form-item>
+      <div class="form-section">
+        <h3 class="section-title">角色特征</h3>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="外貌" prop="appearance">
+              <el-input
+                v-model="formModel.appearance"
+                type="textarea"
+                :rows="3"
+                placeholder="描述角色外貌特征"
+                maxlength="500"
+                show-word-limit
+                resize="none"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="性格" prop="personality">
+              <el-input
+                v-model="formModel.personality"
+                type="textarea"
+                :rows="3"
+                placeholder="描述角色性格特点，可用关键词"
+                maxlength="500"
+                show-word-limit
+                resize="none"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </div>
 
-      <el-form-item label="年龄">
-        <el-input-number v-model="localCharacter.age" :min="0" :max="150" />
-      </el-form-item>
+      <div class="form-section">
+        <h3 class="section-title">背景故事</h3>
+        <el-form-item prop="background">
+          <el-input
+            v-model="formModel.background"
+            type="textarea"
+            :rows="4"
+            placeholder="详细描述角色背景故事"
+            maxlength="1000"
+            show-word-limit
+            resize="vertical"
+          />
+        </el-form-item>
+      </div>
 
-      <el-form-item label="外貌">
-        <el-input
-          v-model="localCharacter.appearance"
-          type="textarea"
-          :rows="3"
-          placeholder="描述角色外貌特征"
-        />
-      </el-form-item>
+      <div class="form-section">
+        <h3 class="section-title">
+          角色关系
+          <span class="section-subtitle">({{ formModel.relationships.length }})</span>
+        </h3>
+        <el-form-item prop="relationships">
+          <div class="relationships-container">
+            <el-table 
+              :data="formModel.relationships" 
+              :border="true"
+              :stripe="true"
+              class="relationships-table"
+              empty-text="暂无角色关系"
+            >
+              <el-table-column 
+                prop="name" 
+                label="角色名" 
+                width="180"
+                show-overflow-tooltip
+              />
+              <el-table-column 
+                prop="relation" 
+                label="关系" 
+                width="180"
+                show-overflow-tooltip
+              />
+              <el-table-column label="操作" width="120" align="center">
+                <template #default="scope">
+                  <div class="action-buttons">
+                    <el-button 
+                      size="small" 
+                      type="primary" 
+                      link
+                      @click="handleEditRelationship(scope.$index)"
+                    >
+                      编辑
+                    </el-button>
+                    <el-button 
+                      size="small" 
+                      type="danger" 
+                      link
+                      @click="handleRemoveRelationship(scope.$index)"
+                    >
+                      删除
+                    </el-button>
+                  </div>
+                </template>
+              </el-table-column>
+            </el-table>
+            <el-button 
+              type="primary" 
+              plain 
+              @click="handleAddRelationship"
+              class="add-relationship-btn"
+            >
+              <el-icon><Plus /></el-icon>
+              添加关系
+            </el-button>
+          </div>
+        </el-form-item>
+      </div>
 
-      <el-form-item label="性格">
-        <el-input
-          v-model="localCharacter.personality"
-          type="textarea"
-          :rows="3"
-          placeholder="描述角色性格特点，可用关键词"
-        />
-      </el-form-item>
+      <div class="form-section">
+        <h3 class="section-title">提示词模板</h3>
+        <el-form-item prop="promptTemplate">
+          <el-input
+            v-model="formModel.promptTemplate"
+            type="textarea"
+            :rows="4"
+            placeholder="例如：请以{{name}}的视角，表现出其{{personality}}..."
+            maxlength="1000"
+            show-word-limit
+            resize="vertical"
+          />
+          <div class="prompt-tips">
+            <el-icon><InfoFilled /></el-icon>
+            <span>提示：可使用 {{name}}、{{gender}}、{{personality}} 等变量</span>
+          </div>
+        </el-form-item>
+      </div>
 
-      <el-form-item label="背景故事">
-        <el-input
-          v-model="localCharacter.background"
-          type="textarea"
-          :rows="4"
-          placeholder="详细描述角色背景故事"
-        />
-      </el-form-item>
-
-      <el-form-item label="角色关系">
-        <el-table :data="localCharacter.relationships" style="width: 100%">
-          <el-table-column prop="name" label="角色名" width="180" />
-          <el-table-column prop="relation" label="关系" width="180" />
-          <el-table-column label="操作">
-            <template #default="scope">
-              <el-button size="small" @click="editRelationship(scope.$index)">编辑</el-button>
-              <el-button size="small" type="danger" @click="removeRelationship(scope.$index)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <el-button @click="addRelationship" style="margin-top: 10px;">添加关系</el-button>
-      </el-form-item>
-
-      <el-form-item label="提示词模板">
-        <el-input
-          v-model="localCharacter.promptTemplate"
-          type="textarea"
-          :rows="4"
-          placeholder="例如：请以{{name}}的视角，表现出其{{性格}}..."
-        />
-      </el-form-item>
-
-      <el-form-item>
-        <el-button type="primary" @click="saveCharacter">提交</el-button>
-        <el-button @click="resetForm">重置</el-button>
-      </el-form-item>
+      <div class="form-actions">
+        <el-button 
+          type="primary" 
+          @click="handleSave" 
+          :loading="isSaving"
+          :disabled="!isFormModified"
+        >
+          {{ isSaving ? '保存中...' : '保存角色' }}
+        </el-button>
+        <el-button @click="handleReset" :disabled="!isFormModified">
+          重置
+        </el-button>
+        <el-button @click="handleCancel">
+          取消
+        </el-button>
+      </div>
     </el-form>
 
     <!-- 编辑关系对话框 -->
-    <el-dialog v-model="dialogVisible" title="编辑关系" width="400px">
-      <el-form :model="editingRelation" label-width="80px">
-        <el-form-item label="角色名">
-          <el-input v-model="editingRelation.name" placeholder="请输入角色名" />
+    <el-dialog
+      v-model="relationshipDialogVisible"
+      :title="relationshipDialogTitle"
+      width="400px"
+      :before-close="handleDialogClose"
+    >
+      <el-form 
+        ref="relationFormRef"
+        :model="editingRelation" 
+        :rules="relationRules"
+        label-width="80px"
+      >
+        <el-form-item label="角色名" prop="name">
+          <el-input 
+            v-model="editingRelation.name" 
+            placeholder="请输入角色名"
+            maxlength="50"
+            show-word-limit
+          />
         </el-form-item>
-        <el-form-item label="关系">
-          <el-input v-model="editingRelation.relation" placeholder="请输入关系描述" />
+        <el-form-item label="关系" prop="relation">
+          <el-input 
+            v-model="editingRelation.relation" 
+            placeholder="请输入关系描述"
+            maxlength="100"
+            show-word-limit
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="cancelEditRelation">取消</el-button>
-          <el-button type="primary" @click="confirmEditRelation">确定</el-button>
-        </span>
+        <div class="dialog-footer">
+          <el-button @click="relationshipDialogVisible = false">取消</el-button>
+          <el-button 
+            type="primary" 
+            @click="handleConfirmEditRelation"
+            :loading="isSavingRelation"
+          >
+            确定
+          </el-button>
+        </div>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { Plus, InfoFilled } from '@element-plus/icons-vue'
 
-// 定义类型
+// ==================== 类型定义 ====================
 interface Relationship {
   name: string
   relation: string
@@ -113,68 +263,28 @@ interface Character {
   background: string
   relationships: Relationship[]
   promptTemplate: string
+  bookId?: number
 }
 
-const props = defineProps<{
-  characterData: Character
+interface SaveResult {
+  character: Character
+  isNew: boolean
+}
+
+interface Props {
+  character: Character
   bookId: number
-}>()
-
-const emit = defineEmits<{
-  (e: 'save-success', payload: { character: Character; isNew: boolean }): void
-}>()
-
-// 使用 local copy 避免直接修改 props
-const localCharacter = ref<Character>({ ...props.characterData })
-
-// 同步 props 变化（如果父组件动态切换角色）
-watch(
-  () => props.characterData,
-  (newVal) => {
-    localCharacter.value = { ...newVal }
-  },
-  { deep: true }
-)
-
-// ====== 关系编辑逻辑 ======
-const dialogVisible = ref(false)
-const editingIndex = ref(-1)
-const editingRelation = ref<Relationship>({ name: '', relation: '' })
-
-const addRelationship = () => {
-  localCharacter.value.relationships.push({ name: '', relation: '' })
-  editRelationship(localCharacter.value.relationships.length - 1)
 }
 
-const removeRelationship = (index: number) => {
-  localCharacter.value.relationships.splice(index, 1)
-  ElMessage.success('关系删除成功')
+interface Emits {
+  (e: 'save', payload: SaveResult): void
+  (e: 'cancel'): void
+  (e: 'reset'): void
 }
 
-const editRelationship = (index: number) => {
-  editingIndex.value = index
-  // 深拷贝确保响应式
-  editingRelation.value = { ...localCharacter.value.relationships[index] }
-  dialogVisible.value = true
-}
-
-const cancelEditRelation = () => {
-  dialogVisible.value = false
-  editingIndex.value = -1
-  editingRelation.value = { name: '', relation: '' }
-}
-
-const confirmEditRelation = () => {
-  if (editingIndex.value >= 0) {
-    localCharacter.value.relationships[editingIndex.value] = { ...editingRelation.value }
-    cancelEditRelation()
-    ElMessage.success('关系保存成功')
-  }
-}
-
-// ====== 表单操作 ======
-const resetForm = () => {
-  localCharacter.value = {
+// ==================== Props & Emits ====================
+const props = withDefaults(defineProps<Props>(), {
+  character: () => ({
     id: null,
     name: '',
     gender: '',
@@ -184,82 +294,410 @@ const resetForm = () => {
     background: '',
     relationships: [],
     promptTemplate: ''
-  }
-  // ElMessage.info('表单已重置')
+  })
+})
+
+const emit = defineEmits<Emits>()
+
+// ==================== 响应式状态 ====================
+const formRef = ref<FormInstance>()
+const relationFormRef = ref<FormInstance>()
+const isSaving = ref(false)
+const isSavingRelation = ref(false)
+const relationshipDialogVisible = ref(false)
+const relationshipDialogTitle = ref('')
+const editingIndex = ref(-1)
+const isFormModified = ref(false)
+
+const originalData = ref<Character>({ ...props.character })
+
+const formModel = reactive<Character>({
+  id: null,
+  name: '',
+  gender: '',
+  age: null,
+  appearance: '',
+  personality: '',
+  background: '',
+  relationships: [],
+  promptTemplate: ''
+})
+
+const editingRelation = reactive<Relationship>({
+  name: '',
+  relation: ''
+})
+
+// ==================== 表单验证规则 ====================
+const formRules: FormRules = {
+  name: [
+    { required: true, message: '请输入角色姓名', trigger: 'blur' },
+    { min: 1, max: 50, message: '长度在 1 到 50 个字符', trigger: 'blur' }
+  ],
+  gender: [
+    { required: true, message: '请选择性别', trigger: 'change' }
+  ],
+  age: [
+    { type: 'number', min: 0, max: 150, message: '年龄必须在 0 到 150 之间', trigger: 'blur' }
+  ],
+  appearance: [
+    { max: 500, message: '不能超过 500 个字符', trigger: 'blur' }
+  ],
+  personality: [
+    { max: 500, message: '不能超过 500 个字符', trigger: 'blur' }
+  ],
+  background: [
+    { max: 1000, message: '不能超过 1000 个字符', trigger: 'blur' }
+  ],
+  promptTemplate: [
+    { max: 1000, message: '不能超过 1000 个字符', trigger: 'blur' }
+  ]
 }
 
-// ====== 保存逻辑 ======
-const saveCharacter = async () => {
-  console.log('localCharacter.value.id： ', localCharacter.value.id)
-  const isCreating = localCharacter.value.id === null || localCharacter.value.id === undefined || localCharacter.value.id <= 0
-  const characterToSave = { ...localCharacter.value }
+const relationRules: FormRules = {
+  name: [
+    { required: true, message: '请输入角色名', trigger: 'blur' },
+    { min: 1, max: 50, message: '长度在 1 到 50 个字符', trigger: 'blur' }
+  ],
+  relation: [
+    { required: true, message: '请输入关系描述', trigger: 'blur' },
+    { min: 1, max: 100, message: '长度在 1 到 100 个字符', trigger: 'blur' }
+  ]
+}
+
+// ==================== 计算属性 ====================
+const isCreating = computed(() => !formModel.id)
+const characterToSave = computed(() => ({ ...formModel, bookId: props.bookId }))
+
+// ==================== 生命周期和监听 ====================
+const initForm = () => {
+  Object.assign(formModel, { ...props.character })
+  originalData.value = { ...props.character }
+  isFormModified.value = false
+}
+
+onMounted(() => {
+  initForm()
+})
+
+watch(() => props.character, (newVal) => {
+  initForm()
+}, { deep: true })
+
+watch(formModel, () => {
+  checkFormModified()
+}, { deep: true })
+
+// ==================== 表单方法 ====================
+const checkFormModified = () => {
+  const current = JSON.stringify(formModel)
+  const original = JSON.stringify(originalData.value)
+  isFormModified.value = current !== original
+}
+
+const handleSave = async () => {
+  if (!formRef.value) return
 
   try {
-    let savedId: number | null = null
-    let success = false
+    const valid = await formRef.value.validate()
+    if (!valid) return
 
-    if (isCreating) {
-      // 创建新角色
-      const newCharacter = {
-        project_id: props.bookId,
-        name: characterToSave.name,
-        gender: characterToSave.gender,
-        age: characterToSave.age,
-        appearance: characterToSave.appearance,
-        personality: characterToSave.personality,
-        background: characterToSave.background,
-        relationships: JSON.stringify(characterToSave.relationships),
-        prompt_template: characterToSave.promptTemplate
+    isSaving.value = true
+
+    try {
+      let savedId: number | null = null
+      let success = false
+
+      if (isCreating.value) {
+        // 创建新角色
+        const newCharacter = {
+          book_id: props.bookId,
+          name: formModel.name,
+          gender: formModel.gender,
+          age: formModel.age,
+          appearance: formModel.appearance,
+          personality: formModel.personality,
+          background: formModel.background,
+          relationships: JSON.stringify(formModel.relationships),
+          prompt_template: formModel.promptTemplate
+        }
+
+        savedId = await window.electronAPI.createCharacter(newCharacter)
+        success = typeof savedId === 'number' && savedId > 0
+      } else {
+        // 更新现有角色
+        success = await window.electronAPI.updateCharacter(formModel.id!, {
+          book_id: props.bookId,
+          name: formModel.name,
+          gender: formModel.gender,
+          age: formModel.age,
+          appearance: formModel.appearance,
+          personality: formModel.personality,
+          background: formModel.background,
+          relationships: JSON.stringify(formModel.relationships),
+          prompt_template: formModel.promptTemplate
+        })
+        savedId = formModel.id!
       }
 
-      savedId = await window.electronAPI.createCharacter(newCharacter)
-      success = typeof savedId === 'number' && savedId > 0
-    } else {
-      console.log('更新角色： ', characterToSave)
-      console.log('更新角色 ID： ', localCharacter.value.id!)
-      // 更新现有角色
-      success = await window.electronAPI.updateCharacter(localCharacter.value.id!, {
-        book_id: props.bookId,
-        name: characterToSave.name,
-        gender: characterToSave.gender,
-        age: characterToSave.age,
-        appearance: characterToSave.appearance,
-        personality: characterToSave.personality,
-        background: characterToSave.background,
-        relationships: JSON.stringify(characterToSave.relationships),
-        prompt_template: characterToSave.promptTemplate
-      })
-      savedId = localCharacter.value.id!
-    }
+      if (success) {
+        const resultCharacter: Character = {
+          ...characterToSave.value,
+          id: savedId
+        }
 
-    if (success) {
-      // 先 emit 成功事件（使用保存前的数据 + 新 ID）
-      const resultCharacter: Character = {
-        ...characterToSave,
-        id: savedId
+        emit('save', {
+          character: resultCharacter,
+          isNew: isCreating.value
+        })
+
+        ElMessage.success(isCreating.value ? '角色创建成功' : '角色更新成功')
+        originalData.value = { ...resultCharacter }
+        isFormModified.value = false
+      } else {
+        ElMessage.error(isCreating.value ? '角色创建失败' : '角色更新失败')
       }
-
-      emit('save-success', {
-        character: resultCharacter,
-        isNew: isCreating
-      })
-
-      // 再重置表单（不影响 emit 数据）
-      resetForm()
-
-      ElMessage.success(isCreating ? '角色创建成功' : '角色更新成功')
-    } else {
-      ElMessage.error(isCreating ? '角色创建失败' : '角色更新失败')
+    } catch (error) {
+      console.error('保存角色失败:', error)
+      ElMessage.error('保存角色时发生错误')
     }
   } catch (error) {
-    console.error('Failed to save character:', error)
-    ElMessage.error('保存角色时发生错误')
+    console.error('表单验证失败:', error)
+    ElMessage.warning('请检查表单数据')
+  } finally {
+    isSaving.value = false
   }
+}
+
+const handleReset = () => {
+  ElMessageBox.confirm(
+    '确定要重置表单吗？所有未保存的更改将会丢失。',
+    '重置确认',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(() => {
+    initForm()
+    ElMessage.success('表单已重置')
+    emit('reset')
+  }).catch(() => {
+    // 取消重置
+  })
+}
+
+const handleCancel = () => {
+  if (isFormModified.value) {
+    ElMessageBox.confirm(
+      '您有未保存的更改，确定要取消吗？',
+      '确认离开',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    ).then(() => {
+      emit('cancel')
+    }).catch(() => {
+      // 取消操作
+    })
+  } else {
+    emit('cancel')
+  }
+}
+
+// ==================== 角色关系方法 ====================
+const handleAddRelationship = () => {
+  editingIndex.value = -1
+  relationshipDialogTitle.value = '添加角色关系'
+  editingRelation.name = ''
+  editingRelation.relation = ''
+  relationshipDialogVisible.value = true
+  nextTick(() => {
+    relationFormRef.value?.clearValidate()
+  })
+}
+
+const handleEditRelationship = (index: number) => {
+  editingIndex.value = index
+  relationshipDialogTitle.value = '编辑角色关系'
+  const relation = formModel.relationships[index]
+  editingRelation.name = relation.name
+  editingRelation.relation = relation.relation
+  relationshipDialogVisible.value = true
+  nextTick(() => {
+    relationFormRef.value?.clearValidate()
+  })
+}
+
+const handleRemoveRelationship = async (index: number) => {
+  try {
+    await ElMessageBox.confirm(
+      '确定要删除这条关系吗？',
+      '删除确认',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    formModel.relationships.splice(index, 1)
+    ElMessage.success('关系删除成功')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除关系失败:', error)
+    }
+  }
+}
+
+const handleConfirmEditRelation = async () => {
+  if (!relationFormRef.value) return
+
+  try {
+    const valid = await relationFormRef.value.validate()
+    if (!valid) return
+
+    isSavingRelation.value = true
+
+    if (editingIndex.value >= 0) {
+      formModel.relationships[editingIndex.value] = { ...editingRelation }
+      ElMessage.success('关系更新成功')
+    } else {
+      formModel.relationships.push({ ...editingRelation })
+      ElMessage.success('关系添加成功')
+    }
+
+    relationshipDialogVisible.value = false
+    editingIndex.value = -1
+  } catch (error) {
+    console.error('保存关系失败:', error)
+  } finally {
+    isSavingRelation.value = false
+  }
+}
+
+const handleDialogClose = (done: () => void) => {
+  ElMessageBox.confirm('确定要关闭吗？编辑的内容将不会保存。', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    done()
+  }).catch(() => {
+    // 取消关闭
+  })
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .character-card-editor {
-  padding: 20px 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.character-form {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.form-section {
+  margin-bottom: 32px;
+  
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  margin: 0 0 16px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e4e7ed;
+  
+  .section-subtitle {
+    font-size: 14px;
+    color: #909399;
+    margin-left: 8px;
+  }
+}
+
+.full-width {
+  width: 100%;
+}
+
+.relationships-container {
+  .relationships-table {
+    margin-bottom: 16px;
+    border-radius: 4px;
+    overflow: hidden;
+    
+    :deep(.el-table__body) {
+      .action-buttons {
+        display: flex;
+        gap: 8px;
+      }
+    }
+  }
+  
+  .add-relationship-btn {
+    width: 100%;
+  }
+}
+
+.prompt-tips {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #909399;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  
+  .el-icon {
+    font-size: 14px;
+    color: #409eff;
+  }
+}
+
+.form-actions {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid #e4e7ed;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+// 响应式调整
+@media (max-width: 768px) {
+  .character-card-editor {
+    padding: 12px;
+  }
+  
+  .form-section {
+    margin-bottom: 24px;
+  }
+  
+  .form-actions {
+    flex-direction: column;
+    
+    .el-button {
+      width: 100%;
+      margin-bottom: 8px;
+      
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+  }
 }
 </style>

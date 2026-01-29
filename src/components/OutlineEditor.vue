@@ -3,119 +3,198 @@
     <div class="markdown-editor">
       <div class="editor-toolbar">
         <el-button-group>
-          <el-button size="small" @click="insertTextAtCursor('## ')">大章节</el-button>
-          <el-button size="small" @click="insertTextAtCursor('### ')">小章节</el-button>
-          <el-button size="small" @click="insertTextAtCursor('- 角色：')">角色</el-button>
-          <el-button size="small" @click="insertTextAtCursor('- 地点：')">地点</el-button>
-          <el-button size="small" @click="insertTextAtCursor('- 事件：')">事件</el-button>
-          <el-button size="small" @click="insertTextAtCursor('- 冲突：')">冲突</el-button>
-          <el-button size="small" @click="insertTextAtCursor('- 解决：')">解决</el-button>
-          <el-button size="small" @click="insertTextAtCursor('- 伏笔：')">伏笔</el-button>
+          <el-button size="small" @click="handleInsertText('## ')">大章节</el-button>
+          <el-button size="small" @click="handleInsertText('### ')">小章节</el-button>
+          <el-button size="small" @click="handleInsertText('- 角色：')">角色</el-button>
+          <el-button size="small" @click="handleInsertText('- 地点：')">地点</el-button>
+          <el-button size="small" @click="handleInsertText('- 事件：')">事件</el-button>
+          <el-button size="small" @click="handleInsertText('- 冲突：')">冲突</el-button>
+          <el-button size="small" @click="handleInsertText('- 解决：')">解决</el-button>
+          <el-button size="small" @click="handleInsertText('- 伏笔：')">伏笔</el-button>
         </el-button-group>
-        <el-button-group style="margin-left: 10px;">
-          <el-button size="small" type="success" @click="saveOutline">保存</el-button>
+        <el-button-group class="action-buttons">
+          <el-button size="small" type="success" @click="handleSave" :loading="isSaving">
+            {{ isSaving ? '保存中...' : '保存' }}
+          </el-button>
         </el-button-group>
       </div>
-      <el-input 
+      <el-input
         ref="textareaRef"
-        v-model="outlineContent" 
-        type="textarea" 
-        :rows="25" 
+        v-model="outlineContent"
+        type="textarea"
+        :rows="25"
         placeholder="请输入大纲内容..."
+        class="outline-textarea"
+        @input="handleContentChange"
       />
     </div>
   </div>
 </template>
 
-<script setup>
-import { ref, defineProps, onMounted, watchEffect } from 'vue'
-import { ElMessage } from 'element-plus'
+<script setup lang="ts">
+import { ref, onMounted, watch, nextTick } from 'vue'
+import { ElMessage, ElInput } from 'element-plus'
+import type { Ref } from 'vue'
 
-// 定义属性
-const props = defineProps({
-  bookId: {
-    type: Number,
-    required: true
-  }
-})
+interface Props {
+  bookId: number
+}
 
-// 本地大纲内容状态
-const outlineContent = ref('')
-const textareaRef = ref(null)
+const props = defineProps<Props>()
+const textareaRef = ref<InstanceType<typeof ElInput> | null>(null)
+const outlineContent = ref<string>('')
+const isSaving = ref<boolean>(false)
+const hasUnsavedChanges = ref<boolean>(false)
+let autoSaveTimer: number | null = null
 
-// 获取大纲内容 
-const loadOutline = async () => {
+const loadOutline = async (): Promise<void> => {
   try {
-      const outline = await window.electronAPI.getOutlineByBookId(props.bookId)
-      outlineContent.value = outline?.content || ''
-    } catch (error) {
-      console.error('Failed to load outline:', error)
-      ElMessage.error('加载大纲失败')
-    }
-}
-
-// 插入文本到光标位置
-const insertTextAtCursor = async (text) => {
-  if (textareaRef.value) {
-    const textarea = textareaRef.value.$el.querySelector('textarea')
-    if (textarea) {
-      const start = textarea.selectionStart
-      const end = textarea.selectionEnd
-      const oldValue = localContent.value
-      
-      // 在光标位置插入文本
-      localContent.value = oldValue.substring(0, start) + text + oldValue.substring(end)
-      
-      // 等待DOM更新后移动光标到插入文本之后
-      await nextTick()
-      textarea.setSelectionRange(start + text.length, start + text.length)
-      textarea.focus()
-    }
-  } else {
-    // 如果没有聚焦的textarea，就在末尾追加
-    localContent.value += text
+    const outline = await window.electronAPI.getOutlineByBookId(props.bookId)
+    outlineContent.value = outline?.content || ''
+    hasUnsavedChanges.value = false
+  } catch (error) {
+    console.error('加载大纲失败:', error)
+    ElMessage.error('加载大纲失败，请重试')
   }
 }
 
-// 保存大纲
-const saveOutline = async () => {
+const handleInsertText = async (text: string): Promise<void> => {
+  const textarea = textareaRef.value?.$el?.querySelector('textarea')
+  
+  if (!textarea) {
+    outlineContent.value += text
+    return
+  }
+
+  const start = textarea.selectionStart
+  const end = textarea.selectionEnd
+  const currentValue = outlineContent.value
+  
+  outlineContent.value = 
+    currentValue.substring(0, start) + 
+    text + 
+    currentValue.substring(end)
+  
+  await nextTick()
+  textarea.focus()
+  const newPosition = start + text.length
+  textarea.setSelectionRange(newPosition, newPosition)
+  
+  handleContentChange()
+}
+
+const handleContentChange = (): void => {
+  hasUnsavedChanges.value = true
+  
+  // 自动保存功能（可选）
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer)
+  }
+  autoSaveTimer = window.setTimeout(() => {
+    if (hasUnsavedChanges.value) {
+      handleAutoSave()
+    }
+  }, 3000) // 3秒后自动保存
+}
+
+const handleAutoSave = async (): Promise<void> => {
+  if (!props.bookId) return
+  
+  try {
+    const success = await window.electronAPI.updateOutline(props.bookId, outlineContent.value)
+    if (success) {
+      hasUnsavedChanges.value = false
+      console.log('大纲已自动保存')
+    }
+  } catch (error) {
+    console.error('自动保存失败:', error)
+  }
+}
+
+const handleSave = async (): Promise<void> => {
   if (!props.bookId) {
     ElMessage.error('缺少书籍ID，无法保存')
     return
   }
 
+  if (!hasUnsavedChanges.value) {
+    ElMessage.info('没有需要保存的更改')
+    return
+  }
+
+  isSaving.value = true
+  
   try {
     const success = await window.electronAPI.updateOutline(props.bookId, outlineContent.value)
     if (success) {
       ElMessage.success('大纲保存成功')
+      hasUnsavedChanges.value = false
     } else {
       ElMessage.error('大纲保存失败')
     }
   } catch (error) {
-    console.error('Failed to save outline:', error)
-    ElMessage.error('大纲保存失败')
+    console.error('保存大纲失败:', error)
+    ElMessage.error('大纲保存失败，请重试')
+  } finally {
+    isSaving.value = false
   }
 }
 
-// 组件挂载时加载大纲内容
-onMounted(async () => {
-  loadOutline()
-})
+// 监听 bookId 变化重新加载大纲
+watch(() => props.bookId, () => {
+  if (props.bookId) {
+    loadOutline()
+  }
+}, { immediate: true })
 
-// 自动追踪依赖并响应变化
-watchEffect(() => {
-  loadOutline()
+onMounted(() => {
+  if (props.bookId) {
+    loadOutline()
+  }
+  
+  // 监听页面卸载前是否有未保存的更改
+  window.addEventListener('beforeunload', (e) => {
+    if (hasUnsavedChanges.value) {
+      e.preventDefault()
+      e.returnValue = '您有未保存的更改，确定要离开吗？'
+    }
+  })
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+.outline-editor-wrapper {
+  width: 100%;
+  height: 100%;
+}
+
 .markdown-editor {
   width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .editor-toolbar {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.action-buttons {
+  margin-left: 10px;
+}
+
+.outline-textarea {
+  flex: 1;
+  min-height: 0;
+  
+  :deep(.el-textarea__inner) {
+    font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+    line-height: 1.6;
+    resize: none;
+  }
 }
 </style>

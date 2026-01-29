@@ -10,30 +10,30 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // 分卷管理API
   createVolume: (volumeData) => ipcRenderer.invoke('create-volume', volumeData),
-  getVolumesByProjectId: (projectId) => ipcRenderer.invoke('get-volumes-by-project-id', projectId),
+  getVolumesByBookId: (bookId) => ipcRenderer.invoke('get-volumes-by-book-id', bookId),
   updateVolume: (id, volumeData) => ipcRenderer.invoke('update-volume', id, volumeData),
   deleteVolume: (id) => ipcRenderer.invoke('delete-volume', id),
 
   // 章节管理API
   createChapter: (chapterData) => ipcRenderer.invoke('create-chapter', chapterData),
-  getChaptersByProjectId: (projectId) => ipcRenderer.invoke('get-chapters-by-project-id', projectId),
+  getChaptersByBookId: (bookId) => ipcRenderer.invoke('get-chapters-by-book-id', bookId),
   getChaptersByVolumeId: (volumeId) => ipcRenderer.invoke('get-chapters-by-volume-id', volumeId),
   updateChapter: (id, chapterData) => ipcRenderer.invoke('update-chapter', id, chapterData),
   deleteChapter: (id) => ipcRenderer.invoke('delete-chapter', id),
 
   // 人物卡管理API
   createCharacter: (characterData) => ipcRenderer.invoke('create-character', characterData),
-  getCharactersByProjectId: (projectId) => ipcRenderer.invoke('get-characters-by-project-id', projectId),
+  getCharactersByBookId: (bookId) => ipcRenderer.invoke('get-characters-by-book-id', bookId),
   getCharactersByBookId: (bookId) => ipcRenderer.invoke('get-characters-by-book-id', bookId),
   updateCharacter: (id, characterData) => ipcRenderer.invoke('update-character', id, characterData),
   deleteCharacter: (id) => ipcRenderer.invoke('delete-character', id),
 
   // 大纲管理API
-  createOutline: (projectId, content) => ipcRenderer.invoke('create-outline', projectId, content),
-  getOutlineByProjectId: (projectId) => ipcRenderer.invoke('get-outline-by-project-id', projectId),
+  createOutline: (bookId, content) => ipcRenderer.invoke('create-outline', bookId, content),
   getOutlineByBookId: (bookId) => ipcRenderer.invoke('get-outline-by-book-id', bookId),
-  updateOutline: (projectId, content) => ipcRenderer.invoke('update-outline', projectId, content),
-  createChapterOutline: (projectId, chapterId, content) => ipcRenderer.invoke('create-chapter-outline', projectId, chapterId, content),
+  getOutlineByBookId: (bookId) => ipcRenderer.invoke('get-outline-by-book-id', bookId),
+  updateOutline: (bookId, content) => ipcRenderer.invoke('update-outline', bookId, content),
+  createChapterOutline: (bookId, chapterId, content) => ipcRenderer.invoke('create-chapter-outline', bookId, chapterId, content),
   getChapterOutlineByChapterId: (chapterId) => ipcRenderer.invoke('get-chapter-outline-by-chapter-id', chapterId),
   updateChapterOutline: (chapterId, content) => ipcRenderer.invoke('update-chapter-outline', chapterId, content)
 })

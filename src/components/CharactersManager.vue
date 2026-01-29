@@ -1,79 +1,124 @@
 <template>
   <div class="characters-manager">
-    <div v-if="viewMode === 'list'" class="characters-list-header">
-      <el-button size="small" type="success" @click="createCharacter">
-        <el-icon><Plus /></el-icon>
-        新增
-      </el-button>
-    </div>
-    <!-- 人物卡列表视图 -->
-    <div v-if="viewMode === 'list'" class="characters-list-view">
-      <CharactersListEditor 
+    <!-- 角色列表视图 -->
+    <div v-if="viewMode === 'list'" class="list-view">
+      <div class="view-header">
+        <h1 class="view-title">角色管理</h1>
+        <div class="view-actions">
+          <el-button 
+            type="primary" 
+            @click="switchToCreateView"
+            :disabled="!bookId"
+          >
+            <el-icon><Plus /></el-icon>
+            新建角色
+          </el-button>
+          <el-button 
+            @click="handleRefresh"
+            :loading="refreshing"
+            :disabled="refreshing"
+          >
+            <el-icon><Refresh /></el-icon>
+            刷新
+          </el-button>
+        </div>
+      </div>
+      
+      <CharactersListEditor
         :book-id="bookId"
-        @character-selected="selectCharacter"
-        @character-edited="editCharacter"
-        @characters-loaded="onCharactersLoaded"
-        @add-new-character="createCharacter"
+        @select="handleSelectCharacter"
+        @edit="handleEditCharacter"
+        @add="switchToCreateView"
+        @load="handleCharactersLoaded"
+        @delete="handleCharacterDeleted"
+        @duplicate="handleDuplicateCharacter"
+        ref="listEditorRef"
       />
     </div>
 
-    <!-- 人物卡编辑视图 -->
-    <div v-else-if="viewMode === 'edit'" class="character-edit-view">
-      <div class="character-editor-header">
-        <el-button size="small" @click="goBackToList">
+    <!-- 角色编辑/创建视图 -->
+    <div v-else class="editor-view">
+      <div class="editor-header">
+        <el-button 
+          type="text" 
+          @click="switchToListView"
+          class="back-button"
+        >
           <el-icon><ArrowLeft /></el-icon>
           返回列表
         </el-button>
+        <h2 class="editor-title">
+          {{ isEditing ? '编辑角色' : '新建角色' }}
+        </h2>
       </div>
-      <CharacterCardEditor 
-        :character-data="currentCharacter" 
+
+      <CharacterCardEditor
+        ref="editorRef"
+        :character="currentCharacter"
         :book-id="bookId"
-        @save-success="onCharacterSaveSuccess"
+        @save="handleSaveSuccess"
+        @cancel="handleCancelEdit"
+        @reset="handleResetEdit"
       />
     </div>
 
-    <!-- 新建人物卡视图 -->
-    <div v-else-if="viewMode === 'create'" class="character-create-view">
-      <div class="character-editor-header">
-        <el-button size="small" @click="goBackToList">
-          <el-icon><ArrowLeft /></el-icon>
-          返回列表
-        </el-button>
+    <!-- 全局加载状态 -->
+    <el-dialog
+      v-model="showLoading"
+      title="处理中"
+      width="300px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+      :show-close="false"
+    >
+      <div class="loading-content">
+        <el-icon class="loading-icon" :size="36"><Loading /></el-icon>
+        <p>{{ loadingMessage }}</p>
       </div>
-      <CharacterCardEditor 
-        :character-data="emptyCharacter"
-        :book-id="bookId"
-        @save-success="onCharacterSaveSuccess"
-      />
-    </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-import { ElButton, ElIcon } from 'element-plus'
-import { Plus, ArrowLeft } from '@element-plus/icons-vue'
+import { ref, reactive, computed, onMounted, nextTick } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { 
+  Plus, 
+  ArrowLeft, 
+  Refresh, 
+  Loading 
+} from '@element-plus/icons-vue'
 import CharactersListEditor from './CharactersListEditor.vue'
 import CharacterCardEditor from './CharacterCardEditor.vue'
+import type { Character, SaveResult } from './CharacterCardEditor.vue'
 
-// 定义 props
+// ==================== 类型定义 ====================
 interface Props {
   bookId: number
 }
-const props = withDefaults(defineProps<Props>(), {})
 
-// 定义 emits
 interface Emits {
-  (e: 'character-saved', result: { character: any; isNew: boolean }): void
-  (e: 'character-deleted', characterId: number): void
+  (e: 'save', payload: SaveResult): void
+  (e: 'delete', characterId: number): void
+  (e: 'load', characters: Character[]): void
+  (e: 'close'): void
 }
+
+// ==================== Props & Emits ====================
+const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// 视图模式
-const viewMode = ref<'list' | 'edit' | 'create'>('list')
+// ==================== 响应式状态 ====================
+const viewMode = ref<'list' | 'editor'>('list')
+const refreshing = ref(false)
+const showLoading = ref(false)
+const loadingMessage = ref('')
+const listEditorRef = ref<InstanceType<typeof CharactersListEditor>>()
+const editorRef = ref<InstanceType<typeof CharacterCardEditor>>()
 
-// 当前人物卡数据
-const currentCharacter = ref<any>({
+// ==================== 角色数据 ====================
+const currentCharacter = ref<Character>({
+  id: null,
   name: '',
   gender: '',
   age: null,
@@ -84,9 +129,8 @@ const currentCharacter = ref<any>({
   promptTemplate: ''
 })
 
-// 空人物卡数据（用于新建）
-const emptyCharacter = reactive({
-  id: null, 
+const emptyCharacter: Character = {
+  id: null,
   name: '',
   gender: '',
   age: null,
@@ -95,77 +139,329 @@ const emptyCharacter = reactive({
   background: '',
   relationships: [],
   promptTemplate: ''
+}
+
+// ==================== 计算属性 ====================
+const isEditing = computed(() => {
+  return currentCharacter.value.id !== null && currentCharacter.value.id !== undefined
 })
 
-// 人物卡列表数据
-const charactersList = ref<any[]>([])
+const hasUnsavedChanges = computed(() => {
+  return editorRef.value?.isFormModified || false
+})
 
-// 选择人物卡进行编辑
-const selectCharacter = (character: any) => {
-  currentCharacter.value = {
-    id: character.id,
-    name: character.name,
-    gender: character.gender,
-    age: character.age,
-    appearance: character.appearance,
-    personality: character.personality,
-    background: character.background,
-    relationships: JSON.parse(character.relationships || '[]'),
-    promptTemplate: character.prompt_template
+// ==================== 视图切换方法 ====================
+const switchToCreateView = () => {
+  if (!props.bookId) {
+    ElMessage.warning('请先选择书籍')
+    return
   }
-  viewMode.value = 'edit'
-}
-
-// 编辑人物卡
-const editCharacter = (character: any) => {
-  selectCharacter(character)
-}
-
-// 新建人物卡
-const createCharacter = () => {
+  
   currentCharacter.value = { ...emptyCharacter }
-  viewMode.value = 'create'
+  viewMode.value = 'editor'
+  
+  nextTick(() => {
+    editorRef.value?.$el?.scrollTo(0, 0)
+  })
 }
 
-// 从编辑/创建视图返回列表视图
-const goBackToList = () => {
+const switchToListView = async () => {
+  if (hasUnsavedChanges.value) {
+    try {
+      await ElMessageBox.confirm(
+        '您有未保存的更改，确定要返回列表吗？',
+        '确认离开',
+        {
+          confirmButtonText: '确定离开',
+          cancelButtonText: '继续编辑',
+          type: 'warning'
+        }
+      )
+    } catch (error) {
+      if (error !== 'cancel') {
+        console.error('离开确认失败:', error)
+      }
+      return
+    }
+  }
+  
   viewMode.value = 'list'
   currentCharacter.value = { ...emptyCharacter }
+  
+  nextTick(() => {
+    listEditorRef.value?.refresh()
+  })
 }
 
-// 处理人物卡保存成功
-const onCharacterSaveSuccess = (result: { character: any; isNew: boolean }) => {
-  goBackToList()
+// ==================== 角色操作方法 ====================
+const handleSelectCharacter = (character: Character) => {
+  // 可以在这里添加选中角色的预览逻辑
+  console.log('选中角色:', character)
 }
 
-// 处理人物卡列表加载完成
-const onCharactersLoaded = (characters: any[]) => {
-  charactersList.value = characters
+const handleEditCharacter = (character: Character) => {
+  currentCharacter.value = {
+    ...character,
+    relationships: Array.isArray(character.relationships) 
+      ? character.relationships 
+      : JSON.parse(character.relationships || '[]')
+  }
+  viewMode.value = 'editor'
+  
+  nextTick(() => {
+    editorRef.value?.$el?.scrollTo(0, 0)
+  })
 }
+
+const handleDuplicateCharacter = async (character: Character) => {
+  try {
+    showLoading.value = true
+    loadingMessage.value = '正在复制角色...'
+    
+    // 创建新的角色对象，清除ID
+    const duplicatedCharacter = {
+      ...character,
+      id: null,
+      name: `${character.name} (副本)`,
+      created_at: undefined,
+      updated_at: undefined
+    }
+    
+    const newCharacterId = await window.electronAPI.createCharacter({
+      book_id: props.bookId,
+      name: duplicatedCharacter.name,
+      gender: duplicatedCharacter.gender,
+      age: duplicatedCharacter.age,
+      appearance: duplicatedCharacter.appearance,
+      personality: duplicatedCharacter.personality,
+      background: duplicatedCharacter.background,
+      relationships: JSON.stringify(duplicatedCharacter.relationships),
+      prompt_template: duplicatedCharacter.promptTemplate
+    })
+    
+    if (newCharacterId) {
+      ElMessage.success('角色复制成功')
+      await refreshList()
+    } else {
+      ElMessage.error('角色复制失败')
+    }
+  } catch (error) {
+    console.error('复制角色失败:', error)
+    ElMessage.error('复制角色失败')
+  } finally {
+    showLoading.value = false
+  }
+}
+
+const handleSaveSuccess = async (result: SaveResult) => {
+  showLoadingMessage('正在保存...')
+  
+  try {
+    emit('save', result)
+    
+    // 返回列表视图
+    await switchToListView()
+    
+    ElMessage.success(result.isNew ? '角色创建成功' : '角色更新成功')
+  } catch (error) {
+    console.error('保存角色失败:', error)
+    ElMessage.error('保存角色失败')
+  } finally {
+    hideLoadingMessage()
+  }
+}
+
+const handleCancelEdit = () => {
+  switchToListView()
+}
+
+const handleResetEdit = () => {
+  // 重置表单时的额外逻辑
+  console.log('表单已重置')
+}
+
+const handleCharacterDeleted = (characterId: number) => {
+  emit('delete', characterId)
+  ElMessage.success('角色删除成功')
+}
+
+const handleCharactersLoaded = (characters: Character[]) => {
+  emit('load', characters)
+}
+
+// ==================== 辅助方法 ====================
+const handleRefresh = async () => {
+  refreshing.value = true
+  
+  try {
+    await listEditorRef.value?.refresh()
+    ElMessage.success('刷新成功')
+  } catch (error) {
+    console.error('刷新失败:', error)
+    ElMessage.error('刷新失败')
+  } finally {
+    refreshing.value = false
+  }
+}
+
+const refreshList = async () => {
+  if (listEditorRef.value) {
+    await listEditorRef.value.refresh()
+  }
+}
+
+const showLoadingMessage = (message: string) => {
+  loadingMessage.value = message
+  showLoading.value = true
+}
+
+const hideLoadingMessage = () => {
+  showLoading.value = false
+  loadingMessage.value = ''
+}
+
+// ==================== 生命周期 ====================
+onMounted(() => {
+  if (props.bookId) {
+    refreshList()
+  }
+})
+
+// 监听书籍ID变化
+watch(() => props.bookId, (newBookId) => {
+  if (newBookId) {
+    if (viewMode.value === 'list') {
+      refreshList()
+    } else {
+      // 如果在编辑视图，询问用户是否保存
+      switchToListView()
+    }
+  } else {
+    currentCharacter.value = { ...emptyCharacter }
+  }
+})
 
 // 暴露方法供父组件调用
 defineExpose({
-  createCharacter,
-  refreshList: () => {
-    viewMode.value = 'list'
-  }
+  createCharacter: switchToCreateView,
+  refresh: refreshList,
+  switchToListView
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .characters-manager {
-  width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-.characters-list-view,
-.character-edit-view,
-.character-create-view {
-  width: 100%;
+.list-view,
+.editor-view {
   height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-.character-editor-header {
-  margin-bottom: 1rem;
+.view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e4e7ed;
+  flex-shrink: 0;
+  
+  .view-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: #303133;
+  }
+  
+  .view-actions {
+    display: flex;
+    gap: 12px;
+  }
+}
+
+.editor-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e4e7ed;
+  flex-shrink: 0;
+  
+  .back-button {
+    margin-right: 16px;
+    font-size: 14px;
+    
+    .el-icon {
+      margin-right: 4px;
+    }
+  }
+  
+  .editor-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #303133;
+  }
+}
+
+.loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  
+  .loading-icon {
+    color: #409eff;
+    margin-bottom: 12px;
+    animation: rotating 2s linear infinite;
+  }
+  
+  p {
+    margin: 0;
+    color: #606266;
+    text-align: center;
+  }
+}
+
+@keyframes rotating {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// 响应式调整
+@media (max-width: 768px) {
+  .view-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    
+    .view-actions {
+      justify-content: flex-end;
+    }
+  }
+  
+  .editor-header {
+    .back-button {
+      flex-shrink: 0;
+    }
+    
+    .editor-title {
+      font-size: 16px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 }
 </style>

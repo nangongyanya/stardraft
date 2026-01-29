@@ -10,7 +10,7 @@ class DatabaseManager {
   initDatabase() {
     // 创建项目表
     this.db.exec(`
-      CREATE TABLE IF NOT EXISTS projects (
+      CREATE TABLE IF NOT EXISTS books (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         cover_image TEXT,
@@ -27,12 +27,12 @@ class DatabaseManager {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS volumes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        project_id INTEGER NOT NULL,
+        book_id INTEGER NOT NULL,
         title TEXT NOT NULL,
         description TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     `);
 
@@ -40,7 +40,7 @@ class DatabaseManager {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS chapters (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        project_id INTEGER NOT NULL,
+        book_id INTEGER NOT NULL,
         volume_id INTEGER,
         title TEXT NOT NULL,
         content TEXT,
@@ -48,7 +48,7 @@ class DatabaseManager {
         word_count INTEGER DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
         FOREIGN KEY (volume_id) REFERENCES volumes(id) ON DELETE SET NULL
       )
     `);
@@ -57,7 +57,7 @@ class DatabaseManager {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS characters (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        project_id INTEGER NOT NULL,
+        book_id INTEGER NOT NULL,
         name TEXT NOT NULL,
         gender TEXT,
         age INTEGER,
@@ -68,7 +68,7 @@ class DatabaseManager {
         prompt_template TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     `);
 
@@ -76,11 +76,11 @@ class DatabaseManager {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        project_id INTEGER NOT NULL UNIQUE,
+        book_id INTEGER NOT NULL UNIQUE,
         content TEXT NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     `);
 
@@ -88,22 +88,22 @@ class DatabaseManager {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS chapter_outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        project_id INTEGER NOT NULL,
+        book_id INTEGER NOT NULL,
         chapter_id INTEGER NOT NULL UNIQUE,
         content TEXT NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
         FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE CASCADE
       )
     `);
 
     // 创建触发器，用于自动更新updated_at字段
     this.db.exec(`
-      CREATE TRIGGER IF NOT EXISTS update_projects_updated_at
-      AFTER UPDATE ON projects
+      CREATE TRIGGER IF NOT EXISTS update_books_updated_at
+      AFTER UPDATE ON books
       FOR EACH ROW BEGIN
-        UPDATE projects SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+        UPDATE books SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
       END
     `);
 
@@ -149,71 +149,71 @@ class DatabaseManager {
   }
 
   // 项目相关操作
-  createProject(project) {
+  createBook(book) {
     const stmt = this.db.prepare(`
-      INSERT INTO projects (name, cover_image, description, genre, target_word_count, current_progress)
+      INSERT INTO books (name, cover_image, description, genre, target_word_count, current_progress)
       VALUES (?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
-      project.name, 
-      project.cover_image, 
-      project.description, 
-      project.genre, 
-      project.target_word_count, 
-      project.current_progress
+      book.name, 
+      book.cover_image, 
+      book.description, 
+      book.genre, 
+      book.target_word_count, 
+      book.current_progress
     );
     return result.lastInsertRowid;
   }
 
-  getProjects() {
-    return this.db.prepare('SELECT * FROM projects ORDER BY updated_at DESC').all();
+  getBooks() {
+    return this.db.prepare('SELECT * FROM books ORDER BY updated_at DESC').all();
   }
 
-  getProjectById(id) {
-    return this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
+  getbookById(id) {
+    return this.db.prepare('SELECT * FROM books WHERE id = ?').get(id);
   }
 
-  updateProject(id, project) {
+  updateBook(id, book) {
     const fields = [];
     const values = [];
     
-    if (project.name !== undefined) {
+    if (book.name !== undefined) {
       fields.push('name = ?');
-      values.push(project.name);
+      values.push(book.name);
     }
-    if (project.cover_image !== undefined) {
+    if (book.cover_image !== undefined) {
       fields.push('cover_image = ?');
-      values.push(project.cover_image);
+      values.push(book.cover_image);
     }
-    if (project.description !== undefined) {
+    if (book.description !== undefined) {
       fields.push('description = ?');
-      values.push(project.description);
+      values.push(book.description);
     }
-    if (project.genre !== undefined) {
+    if (book.genre !== undefined) {
       fields.push('genre = ?');
-      values.push(project.genre);
+      values.push(book.genre);
     }
-    if (project.target_word_count !== undefined) {
+    if (book.target_word_count !== undefined) {
       fields.push('target_word_count = ?');
-      values.push(project.target_word_count);
+      values.push(book.target_word_count);
     }
-    if (project.current_progress !== undefined) {
+    if (book.current_progress !== undefined) {
       fields.push('current_progress = ?');
-      values.push(project.current_progress);
+      values.push(book.current_progress);
     }
 
     if (fields.length === 0) return false;
 
     values.push(id); // for WHERE clause
     
-    const sql = `UPDATE projects SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
+    const sql = `UPDATE books SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
     const stmt = this.db.prepare(sql);
     const result = stmt.run(...values);
     return result.changes > 0;
   }
 
-  deleteProject(id) {
-    const stmt = this.db.prepare('DELETE FROM projects WHERE id = ?');
+  deleteBook(id) {
+    const stmt = this.db.prepare('DELETE FROM books WHERE id = ?');
     const result = stmt.run(id);
     return result.changes > 0;
   }
@@ -221,24 +221,24 @@ class DatabaseManager {
   // 分卷相关操作
   createVolume(volume) {
     const stmt = this.db.prepare(`
-      INSERT INTO volumes (project_id, title, description)
+      INSERT INTO volumes (book_id, title, description)
       VALUES (?, ?, ?)
     `);
-    const result = stmt.run(volume.project_id, volume.title, volume.description);
+    const result = stmt.run(volume.book_id, volume.title, volume.description);
     return result.lastInsertRowid;
   }
 
-  getVolumesByProjectId(projectId) {
-    return this.db.prepare('SELECT * FROM volumes WHERE project_id = ? ORDER BY id').all(projectId);
+  getVolumesByBookId(bookId) {
+    return this.db.prepare('SELECT * FROM volumes WHERE book_id = ? ORDER BY id').all(bookId);
   }
 
   updateVolume(id, volume) {
     const fields = [];
     const values = [];
     
-    if (volume.project_id !== undefined) {
-      fields.push('project_id = ?');
-      values.push(volume.project_id);
+    if (volume.book_id !== undefined) {
+      fields.push('book_id = ?');
+      values.push(volume.book_id);
     }
     if (volume.title !== undefined) {
       fields.push('title = ?');
@@ -268,11 +268,11 @@ class DatabaseManager {
   // 章节相关操作
   createChapter(chapter) {
     const stmt = this.db.prepare(`
-      INSERT INTO chapters (project_id, volume_id, title, content, outline)
+      INSERT INTO chapters (book_id, volume_id, title, content, outline)
       VALUES (?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
-      chapter.project_id, 
+      chapter.book_id, 
       chapter.volume_id, 
       chapter.title, 
       chapter.content, 
@@ -281,12 +281,12 @@ class DatabaseManager {
     return result.lastInsertRowid;
   }
 
-  getChaptersByProjectId(projectId) {
+  getChaptersByBookId(bookId) {
     return this.db.prepare(`
       SELECT * FROM chapters 
-      WHERE project_id = ? 
+      WHERE book_id = ? 
       ORDER BY id
-    `).all(projectId);
+    `).all(bookId);
   }
 
   getChaptersByVolumeId(volumeId) {
@@ -301,9 +301,9 @@ class DatabaseManager {
     const fields = [];
     const values = [];
     
-    if (chapter.project_id !== undefined) {
-      fields.push('project_id = ?');
-      values.push(chapter.project_id);
+    if (chapter.book_id !== undefined) {
+      fields.push('book_id = ?');
+      values.push(chapter.book_id);
     }
     if (chapter.volume_id !== undefined) {
       fields.push('volume_id = ?');
@@ -341,12 +341,12 @@ class DatabaseManager {
   // 人物卡相关操作
   createCharacter(character) {
     const stmt = this.db.prepare(`
-      INSERT INTO characters (project_id, name, gender, age, appearance, personality, 
+      INSERT INTO characters (book_id, name, gender, age, appearance, personality, 
                              background, relationships, prompt_template)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
-      character.project_id, 
+      character.book_id, 
       character.name, 
       character.gender, 
       character.age, 
@@ -359,17 +359,17 @@ class DatabaseManager {
     return result.lastInsertRowid;
   }
 
-  getCharactersByProjectId(projectId) {
-    return this.db.prepare('SELECT * FROM characters WHERE project_id = ? ORDER BY id').all(projectId);
+  getCharactersByBookId(bookId) {
+    return this.db.prepare('SELECT * FROM characters WHERE book_id = ? ORDER BY id').all(bookId);
   }
 
   updateCharacter(id, character) {
     const fields = [];
     const values = [];
     
-    if (character.project_id !== undefined) {
-      fields.push('project_id = ?');
-      values.push(character.project_id);
+    if (character.book_id !== undefined) {
+      fields.push('book_id = ?');
+      values.push(character.book_id);
     }
     if (character.name !== undefined) {
       fields.push('name = ?');
@@ -421,50 +421,50 @@ class DatabaseManager {
   }
 
   // 全局大纲相关操作
-  createOutline(projectId, content) {
+  createOutline(bookId, content) {
     // 先尝试更新，如果不存在则插入
     const updateStmt = this.db.prepare(`
-      UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE project_id = ?
+      UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE book_id = ?
     `);
-    const updateResult = updateStmt.run(content, projectId);
+    const updateResult = updateStmt.run(content, bookId);
     
     if (updateResult.changes === 0) {
       // 如果更新没有影响任何行，则插入新记录
       const insertStmt = this.db.prepare(`
-        INSERT INTO outlines (project_id, content)
+        INSERT INTO outlines (book_id, content)
         VALUES (?, ?)
       `);
-      const result = insertStmt.run(projectId, content);
+      const result = insertStmt.run(bookId, content);
       return result.lastInsertRowid;
     }
-    return this.getOutlineByProjectId(projectId).id;
+    return this.getOutlineByBookId(bookId).id;
   }
 
-  getOutlineByProjectId(projectId) {
-    return this.db.prepare('SELECT * FROM outlines WHERE project_id = ?').get(projectId);
+  getOutlineByBookId(bookId) {
+    return this.db.prepare('SELECT * FROM outlines WHERE book_id = ?').get(bookId);
   }
 
-  updateOutline(projectId, content) {
+  updateOutline(bookId, content) {
     // 先尝试更新，如果不存在则插入
     const updateStmt = this.db.prepare(`
-      UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE project_id = ?
+      UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE book_id = ?
     `);
-    const updateResult = updateStmt.run(content, projectId);
+    const updateResult = updateStmt.run(content, bookId);
     
     if (updateResult.changes === 0) {
       // 如果更新没有影响任何行，则插入新记录
       const insertStmt = this.db.prepare(`
-        INSERT INTO outlines (project_id, content)
+        INSERT INTO outlines (book_id, content)
         VALUES (?, ?)
       `);
-      const result = insertStmt.run(projectId, content);
+      const result = insertStmt.run(bookId, content);
       return result.changes > 0;
     }
     return updateResult.changes > 0;
   }
 
   // 章节细纲相关操作
-  createChapterOutline(projectId, chapterId, content) {
+  createChapterOutline(bookId, chapterId, content) {
     // 先尝试更新，如果不存在则插入
     const updateStmt = this.db.prepare(`
       UPDATE chapter_outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE chapter_id = ?
@@ -474,10 +474,10 @@ class DatabaseManager {
     if (updateResult.changes === 0) {
       // 如果更新没有影响任何行，则插入新记录
       const insertStmt = this.db.prepare(`
-        INSERT INTO chapter_outlines (project_id, chapter_id, content)
+        INSERT INTO chapter_outlines (book_id, chapter_id, content)
         VALUES (?, ?, ?)
       `);
-      const result = insertStmt.run(projectId, chapterId, content);
+      const result = insertStmt.run(bookId, chapterId, content);
       return result.lastInsertRowid;
     }
     return this.getChapterOutlineByChapterId(chapterId).id;
@@ -489,7 +489,7 @@ class DatabaseManager {
 
   updateChapterOutline(chapterId, content) {
     // 先查询章节对应的项目ID
-    const chapterInfo = this.db.prepare('SELECT project_id FROM chapters WHERE id = ?').get(chapterId);
+    const chapterInfo = this.db.prepare('SELECT book_id FROM chapters WHERE id = ?').get(chapterId);
     
     if (!chapterInfo) {
       throw new Error(`Chapter with id ${chapterId} does not exist`);
@@ -504,10 +504,10 @@ class DatabaseManager {
     if (updateResult.changes === 0) {
       // 如果没有更新任何记录，说明该章节的大纲记录不存在，需要插入
       const insertStmt = this.db.prepare(`
-        INSERT INTO chapter_outlines (project_id, chapter_id, content)
+        INSERT INTO chapter_outlines (book_id, chapter_id, content)
         VALUES (?, ?, ?)
       `);
-      const result = insertStmt.run(chapterInfo.project_id, chapterId, content);
+      const result = insertStmt.run(chapterInfo.book_id, chapterId, content);
       return result.changes > 0;
     }
     return updateResult.changes > 0;
