@@ -71,7 +71,28 @@ function createWindow() {
   // 初始化数据库
   dbManager = new DatabaseManager();
 
-  // IPC处理程序 - 项目管理
+  // IPC处理程序 - 书籍管理
+  ipcMain.handle('create-book', (event, bookData) => {
+    return dbManager.createProject(bookData);
+  });
+
+  ipcMain.handle('get-books', () => {
+    return dbManager.getProjects();
+  });
+
+  ipcMain.handle('get-book-by-id', (event, id) => {
+    return dbManager.getProjectById(id);
+  });
+
+  ipcMain.handle('update-book', (event, id, bookData) => {
+    return dbManager.updateProject(id, bookData);
+  });
+
+  ipcMain.handle('delete-book', (event, id) => {
+    return dbManager.deleteProject(id);
+  });
+
+  // IPC处理程序 - 项目管理 (保留以向后兼容)
   ipcMain.handle('create-project', (event, projectData) => {
     return dbManager.createProject(projectData);
   });
@@ -139,6 +160,10 @@ function createWindow() {
     return dbManager.getCharactersByProjectId(projectId);
   });
 
+  ipcMain.handle('get-characters-by-book-id', (event, bookId) => {
+    return dbManager.getCharactersByProjectId(bookId);
+  });
+
   ipcMain.handle('update-character', (event, id, characterData) => {
     return dbManager.updateCharacter(id, characterData);
   });
@@ -154,6 +179,10 @@ function createWindow() {
 
   ipcMain.handle('get-outline-by-project-id', (event, projectId) => {
     return dbManager.getOutlineByProjectId(projectId);
+  });
+
+  ipcMain.handle('get-outline-by-book-id', (event, bookId) => {
+    return dbManager.getOutlineByProjectId(bookId);
   });
 
   ipcMain.handle('update-outline', (event, projectId, content) => {
