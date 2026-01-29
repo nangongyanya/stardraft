@@ -13,37 +13,32 @@
             <template #header>
               <div class="card-header">
                 <span>{{ getEditorTitle() }}</span>
-                <!-- <div>
-                  <el-button size="small" @click="saveCurrentNode" :disabled="!currentNodeData">
-                    <el-icon><Edit /></el-icon>
-                    保存
+                <div v-if="currentNodeType === 'characters'">
+                  <el-button size="small" @click="addNewCharacter">
+                    <el-icon><Plus /></el-icon>
+                    新增
                   </el-button>
-                </div> -->
+                </div>
+                <div v-if="currentNodeType === 'character'">
+                  <el-button size="small" @click="char2Chars">
+                    <el-icon><ArrowLeft /></el-icon>
+                    返回
+                  </el-button>
+                </div>
               </div>
             </template>
             <div class="editor-container">
               <!-- 大纲编辑器 - 使用独立组件 -->
               <div v-if="['outline'].includes(currentNodeType)" class="outline-editor-wrapper">
                 <OutlineEditor 
-                  :book-id="parseInt(currentNodeId.replace('outline-', ''))"
+                  :book-id="currentBookId"
                   :content="outlineContent"
                   :placeholder="outlinePlaceholder"
-                />
-              </div>
-
-              <!-- 人物卡编辑器 -->
-              <div v-else-if="currentNodeType === 'character'" class="character-editor">
-                <CharacterCardEditor 
-                  :character-data="currentCharacter" 
-                  @update="updateCharacter" 
                 />
               </div>
               
               <!-- 人物卡列表编辑器 -->
               <div v-else-if="currentNodeType === 'characters'" class="characters-list-editor">
-                <h3>人物卡管理</h3>
-                <el-button type="primary" @click="addNewCharacter">添加人物卡</el-button>
-                
                 <div class="characters-list">
                   <el-card 
                     v-for="character in charactersList" 
@@ -66,6 +61,15 @@
                     <p><strong>性格：</strong>{{ character.personality || '未设置' }}</p>
                   </el-card>
                 </div>
+              </div>
+
+              <!-- 人物卡编辑器 -->
+              <div v-else-if="currentNodeType === 'character'" class="character-editor">
+                <CharacterCardEditor 
+                  :character-data="currentCharacter" 
+                  :book-id="currentBookId"
+                  @save-success="onCharacterSaveSuccess"
+                />
               </div>
               
               <!-- 章节内容编辑器 -->
@@ -412,7 +416,7 @@ import {
   ElButtonGroup, ElDialog, 
   ElForm, ElFormItem, ElMessage, ElMessageBox
 } from 'element-plus'
-import { Edit, MagicStick } from '@element-plus/icons-vue'
+import { Plus, ArrowLeft, MagicStick } from '@element-plus/icons-vue'
 import CharacterCardEditor from './components/CharacterCardEditor.vue'  // 人物卡编辑器组件
 import OutlineEditor from './components/OutlineEditor.vue'  // 大纲编辑器组件
 import ProjectExplorer from './components/ProjectExplorer.vue'  // 项目资源管理器组件
@@ -422,11 +426,12 @@ import './styles/app.css'
 const currentEditing = ref('')
 const currentNodeId = ref('')
 const currentNodeType = ref('')
-const activeTab = ref('outline')
 const outlineContent = ref('')
 const markdownContent = ref('')
 const generatedPrompt = ref('')
 const currentNodeData = ref<any>(null)
+
+const currentBookId = ref<number | null>(null)       // 当前书籍ID
 
 // 大纲占位符
 const outlinePlaceholder = ref('请输入内容...')
@@ -508,16 +513,17 @@ const getEditorTitle = () => {
 // 节点点击事件处理
 const handleNodeClick = async (data: any) => {
   currentEditing.value = data.label
-  currentNodeData.value = data
   currentNodeId.value = data.id
   currentNodeType.value = data.type
+  currentNodeData.value = data
 
   // 根据节点类型加载相应内容
   switch(data.type) {
     // 加载大纲内容
     case 'outline':
       try {
-        const outline = await window.electronAPI.getOutlineByBookId(data.id.replace('outline-', ''))
+        currentBookId.value = parseInt(data.id.replace('outline-', ''))
+        const outline = await window.electronAPI.getOutlineByBookId(currentBookId.value)
         outlineContent.value = outline?.content || ''
         outlinePlaceholder.value = '请输入全局故事大纲...'
       } catch (error) {
@@ -546,7 +552,6 @@ const handleNodeClick = async (data: any) => {
         if (parts.length >= 3) {
           const bookId = parseInt(parts[1])
           const characterId = parseInt(parts[2])
-          
           const characters = await window.electronAPI.getCharactersByBookId(bookId)
           const char = characters.find((c: any) => c.id === characterId)
           if (char) {
@@ -592,12 +597,8 @@ const handleNodeClick = async (data: any) => {
     // 加载人物卡列表
     case 'characters':
       try {
-        const projectId = parseInt(data.id.replace('chars-', ''))
-        if (!isNaN(projectId)) {
-          await loadCharactersList(projectId)
-        } else {
-          charactersList.value = []
-        }
+        currentBookId.value = parseInt(data.id.replace('chars-', ''))
+        await loadCharactersList(currentBookId.value)
       } catch (error) {
         console.error('Failed to load characters list:', error)
         charactersList.value = []
@@ -663,15 +664,123 @@ const handleNodeClick = async (data: any) => {
   }
 }
 
+// 加载人物卡列表
+const loadCharactersList = async (projectId: number) => {
+  try {
+    const characters = await window.electronAPI.getCharactersByBookId(projectId)
+    charactersList.value = characters
+  } catch (error) {
+    console.error('Failed to load characters:', error)
+    charactersList.value = []
+    ElMessage.error('加载人物卡列表失败')
+  }
+}
+
+// 角色卡编辑页面返回角色卡列表
+const char2Chars = () => {
+  currentEditing.value = '👥 人物卡（角色库）'
+  currentNodeId.value = `chars-${currentBookId}`
+  currentNodeType.value = 'characters'
+  currentNodeData.value =  {
+      id: `chars-${currentBookId}`,
+      label: '👥 人物卡（角色库）',
+      type: 'characters'
+    }
+}
+
+// 添加处理角色保存成功的方法
+const onCharacterSaveSuccess = (result: { character: any; isNew: boolean }) => {
+  const { character, isNew } = result
+  
+  if (isNew) {
+    // 如果是新角色，添加到列表中
+    charactersList.value.push({
+      ...character,
+      id: character.id // 假设保存成功后会返回ID
+    })
+  } else {
+    // 如果是更新现有角色，更新列表中的角色信息
+    const listIndex = charactersList.value.findIndex((c: any) => c.id === currentCharacter.value.id)
+    if (listIndex !== -1) {
+      charactersList.value[listIndex] = {
+        ...charactersList.value[listIndex],
+        ...character
+      }
+    }
+  }
+  
+  char2Chars()
+}
+
+// 选择一个人物卡进行编辑
+const selectCharacter = (character: any) => {
+  // 更新当前编辑状态
+  currentEditing.value = `${character.name || '未命名角色'} (人物卡)`
+  currentNodeData.value = {
+    id: `char-${character.book_id}-${character.id}`,
+    label: character.name || '未命名角色',
+    type: 'character'
+  }
+  currentNodeId.value = `char-${character.book_id}-${character.id}`
+  currentNodeType.value = 'character'
+  
+  // 设置当前人物卡数据
+  currentCharacter.value = {
+    id: character.id,
+    name: character.name,
+    gender: character.gender,
+    age: character.age,
+    appearance: character.appearance,
+    personality: character.personality,
+    background: character.background,
+    relationships: JSON.parse(character.relationships || '[]'),
+    promptTemplate: character.prompt_template
+  }
+}
+
+// 编辑人物卡
+const editCharacter = (character: any) => {
+  console.log('编辑人物卡:', character)
+  selectCharacter(character)
+}
+
+// 删除人物卡
+const deleteCharacterItem = async (character: any) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除 "${character.name || '未命名角色'}" 吗？`,
+      '删除确认',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    const success = await window.electronAPI.deleteCharacter(character.id)
+    if (success) {
+      // 从列表中移除
+      const index = charactersList.value.findIndex((c: any) => c.id === character.id)
+      if (index !== -1) {
+        charactersList.value.splice(index, 1)
+      }
+      
+      ElMessage.success('人物卡删除成功')
+    } else {
+      ElMessage.error('人物卡删除失败')
+    }
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to delete character:', error)
+      ElMessage.error('删除人物卡失败')
+    }
+  }
+}
+
 // 初始化数据
 onMounted(async () => {
   
 })
-
-// 更新人物卡
-const updateCharacter = (data: any) => {
-  currentCharacter.value = data
-}
 
 // 生成Prompt
 const generatePrompt = () => {
@@ -708,52 +817,18 @@ const addNewCharacter = async () => {
   }
   
   try {
-    // 从当前节点ID中提取项目ID
-    const projectId = parseInt(currentNodeId.value.replace('chars-', ''))
-    if (isNaN(projectId)) {
-      ElMessage.error('无效的项目ID')
-      return
-    }
-    
     // 设置当前编辑状态为新建人物卡
     currentEditing.value = '新建人物卡'
+    currentNodeId.value = `new-char-${currentBookId}-0`
+    currentNodeType.value = 'character'
     currentNodeData.value = {
-      id: `new-char-${projectId}-0`,
+      id: `new-char-${currentBookId}-0`,
       label: '新建人物卡',
       type: 'character'
     }
-    currentNodeId.value = `new-char-${projectId}-0`
-    currentNodeType.value = 'character'
-    
-    // 初始化空白人物卡数据
-    currentCharacter.value = {
-      name: '',
-      gender: '',
-      age: null,
-      appearance: '',
-      personality: '',
-      background: '',
-      relationships: [],
-      promptTemplate: ''
-    }
-    
-    // 切换到人物卡编辑器
-    activeTab.value = 'character'
   } catch (error) {
     console.error('Failed to prepare new character form:', error)
     ElMessage.error('准备新建人物卡表单失败')
-  }
-}
-
-// 加载人物卡列表
-const loadCharactersList = async (projectId: number) => {
-  try {
-    const characters = await window.electronAPI.getCharactersByBookId(projectId)
-    charactersList.value = characters
-  } catch (error) {
-    console.error('Failed to load characters:', error)
-    charactersList.value = []
-    ElMessage.error('加载人物卡列表失败')
   }
 }
 
@@ -820,74 +895,6 @@ const calculateProgress = async (projectId: number) => {
       completionRate: 0
     }
     ElMessage.error('计算项目进度失败')
-  }
-}
-
-// 选择一个人物卡进行编辑
-const selectCharacter = (character: any) => {
-  // 更新当前编辑状态
-  currentEditing.value = `${character.name || '未命名角色'} (人物卡)`
-  currentNodeData.value = {
-    id: `char-${character.book_id}-${character.id}`,
-    label: character.name || '未命名角色',
-    type: 'character'
-  }
-  currentNodeId.value = `char-${character.book_id}-${character.id}`
-  currentNodeType.value = 'character'
-  
-  // 设置当前人物卡数据
-  currentCharacter.value = {
-    name: character.name,
-    gender: character.gender,
-    age: character.age,
-    appearance: character.appearance,
-    personality: character.personality,
-    background: character.background,
-    relationships: JSON.parse(character.relationships || '[]'),
-    promptTemplate: character.prompt_template
-  }
-}
-
-// 编辑人物卡
-const editCharacter = (character: any) => {
-  selectCharacter(character)
-}
-
-// 删除人物卡
-const deleteCharacterItem = async (character: any) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要删除 "${character.name || '未命名角色'}" 吗？`,
-      '删除确认',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    
-    const success = await window.electronAPI.deleteCharacter(character.id)
-    if (success) {
-      // 从列表中移除
-      const index = charactersList.value.findIndex((c: any) => c.id === character.id)
-      if (index !== -1) {
-        charactersList.value.splice(index, 1)
-      }
-      
-      // 如果当前正在编辑这个角色，清空编辑器
-      if (currentNodeId.value === `char-${character.book_id}-${character.id}`) {
-        resetCharacterEditor()
-      }
-      
-      ElMessage.success('人物卡删除成功')
-    } else {
-      ElMessage.error('人物卡删除失败')
-    }
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to delete character:', error)
-      ElMessage.error('删除人物卡失败')
-    }
   }
 }
 
@@ -1019,24 +1026,6 @@ const deleteVolume = async (volume: any) => {
   }
 }
 
-// 重置人物卡编辑器
-const resetCharacterEditor = () => {
-  currentEditing.value = ''
-  currentNodeData.value = null
-  currentNodeId.value = ''
-  currentNodeType.value = ''
-  currentCharacter.value = {
-    name: '',
-    gender: '',
-    age: null,
-    appearance: '',
-    personality: '',
-    background: '',
-    relationships: [],
-    promptTemplate: ''
-  }
-}
-
 // 保存当前节点
 const saveCurrentNode = async () => {
   if (!currentNodeData.value) {
@@ -1053,91 +1042,6 @@ const saveCurrentNode = async () => {
         ElMessage.success('章节细纲保存成功')
       } else {
         ElMessage.error('章节细纲保存失败')
-      }
-    } else if (currentNodeType.value === 'character') {
-      // 保存人物卡
-      const parts = currentNodeId.value.split('-')
-      if (parts.length >= 3) {
-        const bookId = parseInt(parts[1])
-        let characterId = parseInt(parts[2])
-        
-        let success;
-        
-        if (isNaN(characterId)) { // 新建人物卡
-          // 创建新人物卡
-          const newCharacter = {
-            project_id: bookId,
-            name: currentCharacter.value.name,
-            gender: currentCharacter.value.gender,
-            age: currentCharacter.value.age,
-            appearance: currentCharacter.value.appearance,
-            personality: currentCharacter.value.personality,
-            background: currentCharacter.value.background,
-            relationships: JSON.stringify(currentCharacter.value.relationships),
-            prompt_template: currentCharacter.value.promptTemplate
-          }
-          
-          characterId = await window.electronAPI.createCharacter(newCharacter)
-          success = characterId > 0
-        } else { // 更新现有角色
-          success = await window.electronAPI.updateCharacter(characterId, {
-            book_id: bookId,
-            name: currentCharacter.value.name,
-            gender: currentCharacter.value.gender,
-            age: currentCharacter.value.age,
-            appearance: currentCharacter.value.appearance,
-            personality: currentCharacter.value.personality,
-            background: currentCharacter.value.background,
-            relationships: JSON.stringify(currentCharacter.value.relationships),
-            prompt_template: currentCharacter.value.promptTemplate
-          })
-        }
-        
-        if (success) {
-          ElMessage.success(isNaN(characterId) ? '人物卡创建成功' : '人物卡保存成功')
-          
-          // 更新列表中的角色信息
-          if (!isNaN(characterId)) {
-            const listIndex = charactersList.value.findIndex((c: any) => c.id === characterId)
-            if (listIndex !== -1) {
-              charactersList.value[listIndex].name = currentCharacter.value.name
-              charactersList.value[listIndex].gender = currentCharacter.value.gender
-              charactersList.value[listIndex].age = currentCharacter.value.age
-              charactersList.value[listIndex].appearance = currentCharacter.value.appearance
-              charactersList.value[listIndex].personality = currentCharacter.value.personality
-              charactersList.value[listIndex].background = currentCharacter.value.background
-            } else {
-              // 如果列表中没有该角色，重新加载列表
-              await loadCharactersList(bookId)
-            }
-          } else {
-            // 如果是新建的角色，重新加载列表
-            await loadCharactersList(bookId)
-          }
-          
-          // 如果是从新建角色页面保存的，返回到角色列表页面
-          if (currentNodeId.value.startsWith('new-char-')) {
-            // 切换回角色列表页面
-            const charsNodeId = `chars-${bookId}`
-            
-            // 更新当前节点信息
-            const projectNode = treeData.value.find((node: any) => node.id === `book-${bookId}`)
-            if (projectNode) {
-              const charsNode = projectNode.children?.find((child: any) => child.id === charsNodeId)
-              if (charsNode) {
-                currentEditing.value = charsNode.label
-                currentNodeData.value = charsNode
-                currentNodeId.value = charsNodeId
-                currentNodeType.value = charsNode.type
-                
-                // 加载角色列表
-                await loadCharactersList(bookId)
-              }
-            }
-          }
-        } else {
-          ElMessage.error(isNaN(characterId) ? '人物卡创建失败' : '人物卡保存失败')
-        }
       }
     } else if (currentNodeType.value === 'chapter') {
       // 保存章节大纲
@@ -1399,13 +1303,4 @@ const completeChapter = async () => {
 const ungroupedChapters = computed(() => {
   return chaptersList.value.filter((chapter: any) => !chapter.volume_id)
 })
-
-// Markdown内容变化处理
-const onMarkdownChange = (value: string) => {
-  // 这里可以添加实时保存或其他处理逻辑
-};
 </script>
-
-<style>
-/* 引入app.css后这里不需要定义样式 */
-</style>
