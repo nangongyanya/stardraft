@@ -344,7 +344,7 @@ const handleNodeClick = async (data: TreeNode) => {
       case 'characters':
         // 初始化人物卡管理
         if (charactersManagerRef.value) {
-          charactersManagerRef.value.refresh()
+          await charactersManagerRef.value.refresh()
         }
         break
     }

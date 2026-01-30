@@ -210,7 +210,9 @@ const paginatedCharacters = computed(() => {
 
 // ==================== 生命周期 ====================
 onMounted(() => {
-  loadCharacters()
+  if (props.bookId) {
+    loadCharacters()
+  }
 })
 
 watch(() => props.bookId, (newBookId) => {
@@ -220,7 +222,7 @@ watch(() => props.bookId, (newBookId) => {
     characters.value = []
     pagination.value.total = 0
   }
-}, { immediate: true })
+})
 
 // ==================== 数据方法 ====================
 const loadCharacters = async () => {
