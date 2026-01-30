@@ -20,12 +20,33 @@
       </div>
     </div>
 
+    <!-- 分卷快速导航 -->
+    <div v-if="volumes.length > 1" class="volume-navigation">
+      <div class="nav-label">
+        <el-icon><Location /></el-icon>
+        <span>快速跳转：</span>
+      </div>
+      <div class="nav-buttons">
+        <el-button 
+          v-for="volume in volumes" 
+          :key="volume.id"
+          size="small"
+          type="primary"
+          link
+          @click="scrollToVolume(volume.id)"
+        >
+          {{ volume.title || '未命名分卷' }}
+        </el-button>
+      </div>
+    </div>
+
     <!-- 分卷列表 -->
     <div class="volumes-container">
       <!-- 已分卷内容 -->
       <div 
         v-for="volume in volumes" 
         :key="volume.id" 
+        :ref="(el) => { if (el) volumeRefs[volume.id] = el as HTMLElement }"
         class="volume-section"
       >
         <el-card class="volume-card" :shadow="hoveredVolume === volume.id ? 'hover' : 'never'">
@@ -38,8 +59,8 @@
                     {{ volume.description }}
                   </el-tag>
                 </div>
-                <p class="chapter-count">
-                  {{ getVolumeChapters(volume.id).length }} 个章节
+                <p class="chapter-summary">
+                  {{ getVolumeChapters(volume.id).length }} 个章节，共 {{ getVolumeTotalWords(volume.id) }} 字
                 </p>
               </div>
               <div class="volume-actions">
@@ -74,77 +95,97 @@
             </div>
           </template>
 
-          <!-- 章节列表 -->
-          <div class="chapters-list">
-            <div 
-              v-for="chapter in getVolumeChapters(volume.id)" 
-              :key="chapter.id" 
-              class="chapter-item"
-              @mouseenter="hoveredChapter = chapter.id"
-              @mouseleave="hoveredChapter = null"
-            >
-              <el-card 
-                class="chapter-card"
-                :class="{ 'chapter-card-hover': hoveredChapter === chapter.id }"
-                @click="handleEditChapter(chapter)"
+          <!-- 章节列表（带折叠功能） -->
+          <div class="chapters-container">
+            <div class="chapters-list">
+              <div 
+                v-for="chapter in getVisibleChapters(volume.id)" 
+                :key="chapter.id || 0" 
+                class="chapter-item"
+                @mouseenter="hoveredChapter = chapter.id"
+                @mouseleave="hoveredChapter = null"
               >
-                <div class="chapter-content">
-                  <div class="chapter-header">
-                    <div class="chapter-title-section">
-                      <h4 class="chapter-title">{{ chapter.title || '未命名章节' }}</h4>
-                      <el-tag 
-                        :type="chapter.content?.trim() ? 'success' : 'warning'" 
-                        size="small"
-                      >
-                        {{ chapter.content?.trim() ? '已写作' : '待写作' }}
-                      </el-tag>
+                <el-card 
+                  class="chapter-card"
+                  :class="{ 'chapter-card-hover': hoveredChapter === chapter.id }"
+                  @click="handleEditChapter(chapter)"
+                >
+                  <div class="chapter-content">
+                    <div class="chapter-header">
+                      <div class="chapter-title-section">
+                        <h4 class="chapter-title">{{ chapter.title || '未命名章节' }}</h4>
+                        <el-tag 
+                          :type="chapter.content?.trim() ? 'success' : 'warning'" 
+                          size="small"
+                        >
+                          {{ chapter.content?.trim() ? '已写作' : '待写作' }}
+                        </el-tag>
+                      </div>
+                      <div class="chapter-actions" v-show="hoveredChapter === chapter.id">
+                        <el-button 
+                          size="small" 
+                          type="primary" 
+                          link
+                          @click.stop="handleEditChapter(chapter)"
+                        >
+                          编辑
+                        </el-button>
+                        <el-button 
+                          size="small" 
+                          type="danger" 
+                          link
+                          @click.stop="handleDeleteChapter(chapter)"
+                        >
+                          删除
+                        </el-button>
+                      </div>
                     </div>
-                    <div class="chapter-actions" v-show="hoveredChapter === chapter.id">
-                      <el-button 
-                        size="small" 
-                        type="primary" 
-                        link
-                        @click.stop="handleEditChapter(chapter)"
-                      >
-                        编辑
-                      </el-button>
-                      <el-button 
-                        size="small" 
-                        type="danger" 
-                        link
-                        @click.stop="handleDeleteChapter(chapter)"
-                      >
-                        删除
-                      </el-button>
+                    <div class="chapter-meta">
+                      <div class="meta-item">
+                        <el-icon><Document /></el-icon>
+                        <span>{{ chapter.wordCount || 0 }} 字</span>
+                      </div>
+                      <div class="meta-item">
+                        <el-icon><Clock /></el-icon>
+                        <span>{{ formatTime(chapter.updated_at) }}</span>
+                      </div>
                     </div>
+                    <p class="chapter-preview" v-if="chapter.content">
+                      {{ getContentPreview(chapter.content) }}
+                    </p>
                   </div>
-                  <div class="chapter-meta">
-                    <div class="meta-item">
-                      <el-icon><Document /></el-icon>
-                      <span>{{ chapter.wordCount || 0 }} 字</span>
-                    </div>
-                    <div class="meta-item">
-                      <el-icon><Clock /></el-icon>
-                      <span>{{ formatTime(chapter.updated_at) }}</span>
-                    </div>
-                  </div>
-                  <p class="chapter-preview" v-if="chapter.content">
-                    {{ getContentPreview(chapter.content) }}
-                  </p>
-                </div>
-              </el-card>
-            </div>
+                </el-card>
+              </div>
 
-            <!-- 空状态 -->
-            <div 
-              v-if="getVolumeChapters(volume.id).length === 0" 
-              class="empty-chapters"
-            >
-              <el-empty description="暂无章节">
-                <el-button type="primary" size="small" @click="handleAddChapterToVolume(volume)">
-                  添加第一个章节
+              <!-- 折叠/展开按钮 -->
+              <div 
+                v-if="shouldShowExpandButton(volume.id)" 
+                class="expand-toggle"
+              >
+                <el-button 
+                  link 
+                  type="primary" 
+                  @click="toggleVolumeExpansion(volume.id)"
+                >
+                  <el-icon>
+                    <ArrowUp v-if="isVolumeExpanded(volume.id)" />
+                    <ArrowDown v-else />
+                  </el-icon>
+                  {{ isVolumeExpanded(volume.id) ? '收起章节' : `展开剩余 ${getVolumeChapters(volume.id).length - 3} 个章节` }}
                 </el-button>
-              </el-empty>
+              </div>
+
+              <!-- 空状态 -->
+              <div 
+                v-if="getVolumeChapters(volume.id).length === 0" 
+                class="empty-chapters"
+              >
+                <el-empty description="暂无章节">
+                  <el-button type="primary" size="small" @click="handleAddChapterToVolume(volume)">
+                    添加第一个章节
+                  </el-button>
+                </el-empty>
+              </div>
             </div>
           </div>
         </el-card>
@@ -163,7 +204,7 @@
           <div class="chapters-list">
             <div 
               v-for="chapter in ungroupedChapters" 
-              :key="chapter.id" 
+              :key="chapter.id || 0" 
               class="chapter-item"
             >
               <el-card 
@@ -264,11 +305,11 @@
         <div class="dialog-footer">
           <el-button @click="volumeDialogVisible = false">取消</el-button>
           <el-button 
-            type="primary" 
-            @click="handleSaveVolume"
+            type="primary"
             :loading="isSavingVolume"
+            @click="handleSaveVolume"
           >
-            确定
+            {{ isSavingVolume ? '保存中...' : '确定' }}
           </el-button>
         </div>
       </template>
@@ -298,7 +339,10 @@ import {
   Edit, 
   Delete, 
   Document, 
-  Clock 
+  Clock,
+  ArrowDown,
+  ArrowUp,
+  Location
 } from '@element-plus/icons-vue'
 import ChapterEditor from './ChapterEditor.vue'
 
@@ -344,6 +388,8 @@ const chapters = ref<Chapter[]>([])
 const loading = ref(false)
 const hoveredVolume = ref<number | null>(null)
 const hoveredChapter = ref<number | null>(null)
+const expandedVolumes = ref<Set<number>>(new Set()) // 记录展开的分卷
+const volumeRefs = ref<Record<number, HTMLElement>>({}) // 分卷DOM引用
 
 // 分卷对话框相关
 const volumeDialogVisible = ref(false)
@@ -371,13 +417,6 @@ const currentChapter = ref<Chapter>({
   wordCount: 0
 })
 
-// ==================== 计算属性 ====================
-const totalChapters = computed(() => chapters.value.length)
-
-const ungroupedChapters = computed(() => {
-  return chapters.value.filter(chapter => !chapter.volumeId)
-})
-
 // ==================== 表单验证规则 ====================
 const volumeFormRules: FormRules = {
   title: [
@@ -395,6 +434,53 @@ onMounted(() => {
     loadData()
   }
 })
+
+// ==================== 计算属性 ====================
+const totalChapters = computed(() => chapters.value.length)
+
+const ungroupedChapters = computed(() => {
+  return chapters.value.filter(chapter => !chapter.volumeId)
+})
+
+// 获取分卷的可见章节（用于折叠显示）
+const getVisibleChapters = (volumeId: number): Chapter[] => {
+  const allChapters = getVolumeChapters(volumeId)
+  if (expandedVolumes.value.has(volumeId)) {
+    return allChapters
+  }
+  return allChapters.slice(0, 3) // 默认只显示前3个章节
+}
+
+// 判断分卷是否需要折叠按钮
+const shouldShowExpandButton = (volumeId: number): boolean => {
+  return getVolumeChapters(volumeId).length > 3
+}
+
+// 判断分卷是否已展开
+const isVolumeExpanded = (volumeId: number): boolean => {
+  return expandedVolumes.value.has(volumeId)
+}
+
+// ==================== 方法 ====================
+// 切换分卷展开状态
+const toggleVolumeExpansion = (volumeId: number) => {
+  if (expandedVolumes.value.has(volumeId)) {
+    expandedVolumes.value.delete(volumeId)
+  } else {
+    expandedVolumes.value.add(volumeId)
+  }
+}
+
+// 跳转到指定分卷
+const scrollToVolume = (volumeId: number) => {
+  const volumeElement = volumeRefs.value[volumeId]
+  if (volumeElement) {
+    volumeElement.scrollIntoView({ 
+      behavior: 'smooth',
+      block: 'start'
+    })
+  }
+}
 
 // ==================== 数据加载方法 ====================
 const loadData = async () => {
@@ -455,6 +541,10 @@ const loadChapters = async () => {
 // ==================== 辅助方法 ====================
 const getVolumeChapters = (volumeId: number): Chapter[] => {
   return chapters.value.filter(chapter => chapter.volumeId === volumeId)
+}
+
+const getVolumeTotalWords = (volumeId: number): number => {
+  return getVolumeChapters(volumeId).reduce((total, chapter) => total + (chapter.wordCount || 0), 0)
 }
 
 const getContentPreview = (content: string): string => {
@@ -732,6 +822,8 @@ defineExpose({
   height: 100%;
   display: flex;
   flex-direction: column;
+  padding: 20px;
+  background-color: #f5f7fa;
 }
 
 .manager-header {
@@ -741,12 +833,11 @@ defineExpose({
   margin-bottom: 24px;
   padding-bottom: 16px;
   border-bottom: 1px solid #e4e7ed;
-  flex-shrink: 0;
   
   .header-left {
     .manager-title {
-      margin: 0;
-      font-size: 20px;
+      margin: 0 0 8px 0;
+      font-size: 24px;
       font-weight: 600;
       color: #303133;
     }
@@ -754,8 +845,6 @@ defineExpose({
     .statistics {
       font-size: 14px;
       color: #909399;
-      margin-top: 4px;
-      display: block;
     }
   }
   
@@ -765,10 +854,61 @@ defineExpose({
   }
 }
 
+// 分卷快速导航
+.volume-navigation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  
+  .nav-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    color: #606266;
+    font-weight: 500;
+    
+    .el-icon {
+      color: #409eff;
+    }
+  }
+  
+  .nav-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+  }
+}
+
 .volumes-container {
   flex: 1;
   overflow-y: auto;
   padding-right: 4px;
+  
+  // 自定义滚动条样式
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+    
+    &:hover {
+      background: #a8a8a8;
+    }
+  }
 }
 
 .volume-section {
@@ -799,16 +939,17 @@ defineExpose({
         
         .volume-title {
           margin: 0;
-          font-size: 16px;
+          font-size: 18px;
           font-weight: 600;
           color: #303133;
         }
       }
       
-      .chapter-count {
+      .chapter-summary {
         margin: 0;
         font-size: 14px;
-        color: #909399;
+        color: #606266;
+        font-weight: 500;
       }
     }
     
@@ -819,11 +960,14 @@ defineExpose({
   }
 }
 
+.chapters-container {
+  margin-top: 16px;
+}
+
 .chapters-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 16px;
-  margin-top: 16px;
 }
 
 .chapter-item {
@@ -901,6 +1045,20 @@ defineExpose({
   }
 }
 
+.expand-toggle {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 16px 0;
+  
+  .el-button {
+    font-size: 14px;
+    
+    .el-icon {
+      margin-right: 4px;
+    }
+  }
+}
+
 .empty-chapters {
   grid-column: 1 / -1;
   padding: 20px;
@@ -932,46 +1090,42 @@ defineExpose({
 }
 
 .empty-state {
-  height: 400px;
+  height: 300px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
+  align-items: center;
   
   .empty-actions {
+    margin-top: 20px;
     display: flex;
     gap: 12px;
-    margin-top: 16px;
   }
 }
 
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-// 响应式调整
+// 响应式设计
 @media (max-width: 768px) {
+  .volume-manager {
+    padding: 16px;
+  }
+  
   .manager-header {
     flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  
+  .volume-navigation {
+    flex-direction: column;
+    align-items: flex-start;
     
-    .header-right {
-      justify-content: flex-end;
+    .nav-buttons {
+      width: 100%;
     }
   }
   
   .chapters-list {
     grid-template-columns: 1fr;
-  }
-  
-  .chapter-card {
-    .chapter-header {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-    }
   }
 }
 </style>
