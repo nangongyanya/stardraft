@@ -73,7 +73,7 @@
           <span class="word-count">({{ wordCount }} 字)</span>
         </h3>
         <el-form-item prop="content">
-          <div class="editor-toolbar">
+          <!-- <div class="editor-toolbar">
             <el-button-group>
               <el-button 
                 size="small" 
@@ -106,7 +106,7 @@
                 列表
               </el-button>
             </el-button-group>
-          </div>
+          </div> -->
           <el-input
             ref="contentInputRef"
             v-model="formModel.content"
@@ -147,7 +147,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { Document, Edit, Operation, Collection, Menu } from '@element-plus/icons-vue'
+// import { Document, Edit, Operation, Collection, Menu } from '@element-plus/icons-vue'
 
 interface Chapter {
   id: number | null
@@ -248,40 +248,40 @@ const handleContentChange = (content: string) => {
   calculateWordCount(content)
 }
 
-const handleInsertText = (text: string) => {
-  const textarea = contentInputRef.value?.$el?.querySelector('textarea')
-  if (!textarea) return
+// const handleInsertText = (text: string) => {
+//   const textarea = contentInputRef.value?.$el?.querySelector('textarea')
+//   if (!textarea) return
 
-  const start = textarea.selectionStart
-  const end = textarea.selectionEnd
-  const currentContent = formModel.content
+//   const start = textarea.selectionStart
+//   const end = textarea.selectionEnd
+//   const currentContent = formModel.content
   
-  let newContent = ''
-  let newCursorPos = start + text.length
+//   let newContent = ''
+//   let newCursorPos = start + text.length
 
-  if (text === '**' || text === '*') {
-    // 对于粗体和斜体，如果有选中文本，则包裹选中文本
-    if (start !== end) {
-      const selectedText = currentContent.substring(start, end)
-      newContent = currentContent.substring(0, start) + text + selectedText + text + currentContent.substring(end)
-      newCursorPos = end + text.length * 2
-    } else {
-      newContent = currentContent.substring(0, start) + text + text + currentContent.substring(start)
-      newCursorPos = start + text.length
-    }
-  } else {
-    newContent = currentContent.substring(0, start) + text + currentContent.substring(start)
-  }
+//   if (text === '**' || text === '*') {
+//     // 对于粗体和斜体，如果有选中文本，则包裹选中文本
+//     if (start !== end) {
+//       const selectedText = currentContent.substring(start, end)
+//       newContent = currentContent.substring(0, start) + text + selectedText + text + currentContent.substring(end)
+//       newCursorPos = end + text.length * 2
+//     } else {
+//       newContent = currentContent.substring(0, start) + text + text + currentContent.substring(start)
+//       newCursorPos = start + text.length
+//     }
+//   } else {
+//     newContent = currentContent.substring(0, start) + text + currentContent.substring(start)
+//   }
 
-  formModel.content = newContent
+//   formModel.content = newContent
 
-  nextTick(() => {
-    if (textarea) {
-      textarea.focus()
-      textarea.setSelectionRange(newCursorPos, newCursorPos)
-    }
-  })
-}
+//   nextTick(() => {
+//     if (textarea) {
+//       textarea.focus()
+//       textarea.setSelectionRange(newCursorPos, newCursorPos)
+//     }
+//   })
+// }
 
 const handleSave = async () => {
   if (!formRef.value) return

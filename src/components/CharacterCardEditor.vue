@@ -173,7 +173,7 @@
           />
           <div class="prompt-tips">
             <el-icon><InfoFilled /></el-icon>
-            <span>提示：可使用 {{name}}、{{gender}}、{{personality}} 等变量</span>
+            <span v-text="'提示：可使用 {{name}}、{{gender}}、{{personality}} 等变量'"></span>
           </div>
         </el-form-item>
       </div>

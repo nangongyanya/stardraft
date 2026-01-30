@@ -822,8 +822,8 @@ defineExpose({
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 20px;
-  background-color: #f5f7fa;
+  // padding: 20px;
+  // background-color: #f5f7fa;
 }
 
 .manager-header {
