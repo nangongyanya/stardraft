@@ -73,23 +73,23 @@ function createWindow() {
 
   // IPC处理程序 - 书籍管理
   ipcMain.handle('create-book', (event, bookData) => {
-    return dbManager.createProject(bookData);
+    return dbManager.createBook(bookData);
   });
 
   ipcMain.handle('get-books', () => {
-    return dbManager.getProjects();
+    return dbManager.getBooks();
   });
 
   ipcMain.handle('get-book-by-id', (event, id) => {
-    return dbManager.getProjectById(id);
+    return dbManager.getBookById(id);
   });
 
   ipcMain.handle('update-book', (event, id, bookData) => {
-    return dbManager.updateProject(id, bookData);
+    return dbManager.updateBook(id, bookData);
   });
 
   ipcMain.handle('delete-book', (event, id) => {
-    return dbManager.deleteProject(id);
+    return dbManager.deleteBook(id);
   });
 
   // IPC处理程序 - 分卷管理
@@ -97,8 +97,8 @@ function createWindow() {
     return dbManager.createVolume(volumeData);
   });
 
-  ipcMain.handle('get-volumes-by-project-id', (event, projectId) => {
-    return dbManager.getVolumesByProjectId(projectId);
+  ipcMain.handle('get-volumes-by-book-id', (event, bookId) => {
+    return dbManager.getVolumesByBookId(bookId);
   });
 
   ipcMain.handle('update-volume', (event, id, volumeData) => {
@@ -114,8 +114,8 @@ function createWindow() {
     return dbManager.createChapter(chapterData);
   });
 
-  ipcMain.handle('get-chapters-by-project-id', (event, projectId) => {
-    return dbManager.getChaptersByProjectId(projectId);
+  ipcMain.handle('get-chapters-by-book-id', (event, bookId) => {
+    return dbManager.getChaptersByBookId(bookId);
   });
 
   ipcMain.handle('get-chapters-by-volume-id', (event, volumeId) => {
@@ -135,12 +135,8 @@ function createWindow() {
     return dbManager.createCharacter(characterData);
   });
 
-  ipcMain.handle('get-characters-by-project-id', (event, projectId) => {
-    return dbManager.getCharactersByProjectId(projectId);
-  });
-
   ipcMain.handle('get-characters-by-book-id', (event, bookId) => {
-    return dbManager.getCharactersByProjectId(bookId);
+    return dbManager.getCharactersByBookId(bookId);
   });
 
   ipcMain.handle('update-character', (event, id, characterData) => {
@@ -152,24 +148,20 @@ function createWindow() {
   });
 
   // IPC处理程序 - 大纲管理
-  ipcMain.handle('create-outline', (event, projectId, content) => {
-    return dbManager.createOutline(projectId, content);
-  });
-
-  ipcMain.handle('get-outline-by-project-id', (event, projectId) => {
-    return dbManager.getOutlineByProjectId(projectId);
+  ipcMain.handle('create-outline', (event, bookId, content) => {
+    return dbManager.createOutline(bookId, content);
   });
 
   ipcMain.handle('get-outline-by-book-id', (event, bookId) => {
-    return dbManager.getOutlineByProjectId(bookId);
+    return dbManager.getOutlineByBookId(bookId);
   });
 
-  ipcMain.handle('update-outline', (event, projectId, content) => {
-    return dbManager.updateOutline(projectId, content);
+  ipcMain.handle('update-outline', (event, bookId, content) => {
+    return dbManager.updateOutline(bookId, content);
   });
 
-  ipcMain.handle('create-chapter-outline', (event, projectId, chapterId, content) => {
-    return dbManager.createChapterOutline(projectId, chapterId, content);
+  ipcMain.handle('create-chapter-outline', (event, bookId, chapterId, content) => {
+    return dbManager.createChapterOutline(bookId, chapterId, content);
   });
 
   ipcMain.handle('get-chapter-outline-by-chapter-id', (event, chapterId) => {

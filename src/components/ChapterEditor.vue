@@ -78,31 +78,31 @@
               <el-button 
                 size="small" 
                 @click="handleInsertText('# ')">
-                <el-icon><Heading /></el-icon>
+                <el-icon><Document /></el-icon>
                 标题
               </el-button>
               <el-button 
                 size="small" 
                 @click="handleInsertText('**')">
-                <el-icon><Bold /></el-icon>
+                <el-icon><Edit /></el-icon>
                 粗体
               </el-button>
               <el-button 
                 size="small" 
                 @click="handleInsertText('*')">
-                <el-icon><Italic /></el-icon>
+                <el-icon><Operation /></el-icon>
                 斜体
               </el-button>
               <el-button 
                 size="small" 
                 @click="handleInsertText('> ')">
-                <el-icon><Quote /></el-icon>
+                <el-icon><Collection /></el-icon>
                 引用
               </el-button>
               <el-button 
                 size="small" 
                 @click="handleInsertText('- ')">
-                <el-icon><List /></el-icon>
+                <el-icon><Menu /></el-icon>
                 列表
               </el-button>
             </el-button-group>
@@ -147,7 +147,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { Heading, Bold, Italic, Quote, List } from '@element-plus/icons-vue'
+import { Document, Edit, Operation, Collection, Menu } from '@element-plus/icons-vue'
 
 interface Chapter {
   id: number | null
@@ -186,7 +186,7 @@ const emit = defineEmits<Emits>()
 
 // ==================== 响应式状态 ====================
 const formRef = ref<FormInstance>()
-const contentInputRef = ref<HTMLElement>()
+const contentInputRef = ref<InstanceType<typeof import('element-plus').ElInput>>()
 const isSaving = ref(false)
 const loadingVolumes = ref(false)
 const wordCount = ref(0)

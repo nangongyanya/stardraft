@@ -209,7 +209,7 @@
                   <el-tag 
                     v-for="tag in template.tags" 
                     :key="tag" 
-                    size="mini"
+                    size="small"
                     type="info"
                   >
                     {{ tag }}
@@ -251,7 +251,7 @@
         
         <div class="result-content">
           <el-input
-            v-model="currentResult?.content"
+            :value="currentResult?.content"
             type="textarea"
             :rows="20"
             readonly

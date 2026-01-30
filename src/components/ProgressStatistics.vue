@@ -154,7 +154,7 @@
     <!-- 写作提示 -->
     <div class="writing-tips">
       <h3 class="tips-title">
-        <el-icon><Lightbulb /></el-icon>
+        <el-icon><Star /></el-icon>
         写作提示
       </h3>
       <el-card class="tips-card">
@@ -199,7 +199,7 @@ import {
   Document, 
   Clock, 
   TrendCharts, 
-  Lightbulb 
+  Star 
 } from '@element-plus/icons-vue'
 
 interface Props {

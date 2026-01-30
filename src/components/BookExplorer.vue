@@ -27,9 +27,18 @@
         >
           <template #default="{ node, data }">
             <div class="custom-tree-node">
-              <span :class="['node-label', `node-type-${data.type}`]">
-                {{ node.label }}
-              </span>
+              <el-tooltip 
+                :content="node.label" 
+                placement="top-start"
+                :disabled="node.label.length <= 20"
+              >
+                <span 
+                  :class="['node-label', `node-type-${data.type}`]"
+                  :title="node.label"
+                >
+                  {{ node.label }}
+                </span>
+              </el-tooltip>
               <span v-if="data.count" class="node-count">
                 ({{ data.count }})
               </span>
@@ -500,6 +509,12 @@ watch(contextMenuVisible, (visible) => {
 }
 
 .node-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+  
   &.node-type-book {
     font-weight: 600;
     color: #409eff;
@@ -526,6 +541,7 @@ watch(contextMenuVisible, (visible) => {
   font-size: 12px;
   color: #909399;
   margin-left: 4px;
+  flex-shrink: 0;
 }
 
 .empty-state {

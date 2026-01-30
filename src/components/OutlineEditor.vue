@@ -13,6 +13,12 @@
           <el-button size="small" @click="handleInsertText('- 伏笔：')">伏笔</el-button>
         </el-button-group>
         <el-button-group class="action-buttons">
+          <el-button size="small" type="warning" @click="handleCopyAll">
+            复制
+          </el-button>
+          <el-button size="small" type="danger" @click="handleClearAll">
+            清空
+          </el-button>
           <el-button size="small" type="success" @click="handleSave" :loading="isSaving">
             {{ isSaving ? '保存中...' : '保存' }}
           </el-button>
@@ -33,7 +39,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, nextTick } from 'vue'
-import { ElMessage, ElInput } from 'element-plus'
+import { ElMessage, ElInput, ElMessageBox } from 'element-plus'
 import type { Ref } from 'vue'
 
 interface Props {
@@ -95,6 +101,39 @@ const handleContentChange = (): void => {
       handleAutoSave()
     }
   }, 3000) // 3秒后自动保存
+}
+
+const handleCopyAll = async (): Promise<void> => {
+  try {
+    await navigator.clipboard.writeText(outlineContent.value)
+    ElMessage.success('大纲内容已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败，请手动复制')
+  }
+}
+
+const handleClearAll = async (): Promise<void> => {
+  try {
+    await ElMessageBox.confirm(
+      '确定要清空所有大纲内容吗？此操作不可恢复。',
+      '清空确认',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    outlineContent.value = ''
+    hasUnsavedChanges.value = true
+    ElMessage.success('大纲内容已清空')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('清空操作失败:', error)
+      ElMessage.error('清空操作失败')
+    }
+  }
 }
 
 const handleAutoSave = async (): Promise<void> => {
