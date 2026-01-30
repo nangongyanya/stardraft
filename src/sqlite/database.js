@@ -8,7 +8,7 @@ class DatabaseManager {
   }
 
   initDatabase() {
-    // 创建项目表
+    // 创建书籍表
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS books (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -148,7 +148,7 @@ class DatabaseManager {
     `);
   }
 
-  // 项目相关操作
+  // 书籍相关操作
   createBook(book) {
     const stmt = this.db.prepare(`
       INSERT INTO books (name, cover_image, description, genre, target_word_count, current_progress)
@@ -267,16 +267,20 @@ class DatabaseManager {
 
   // 章节相关操作
   createChapter(chapter) {
+    // 计算字数（简单计算，包含中英文）
+    const wordCount = chapter.content ? chapter.content.length : 0;
+    
     const stmt = this.db.prepare(`
-      INSERT INTO chapters (book_id, volume_id, title, content, outline)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO chapters (book_id, volume_id, title, content, outline, word_count)
+      VALUES (?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
       chapter.book_id, 
       chapter.volume_id, 
       chapter.title, 
       chapter.content, 
-      chapter.outline
+      chapter.outline,
+      wordCount
     );
     return result.lastInsertRowid;
   }
@@ -316,6 +320,10 @@ class DatabaseManager {
     if (chapter.content !== undefined) {
       fields.push('content = ?');
       values.push(chapter.content);
+      // 同时更新字数
+      fields.push('word_count = ?');
+      const wordCount = chapter.content ? chapter.content.length : 0;
+      values.push(wordCount);
     }
     if (chapter.outline !== undefined) {
       fields.push('outline = ?');
@@ -488,7 +496,7 @@ class DatabaseManager {
   }
 
   updateChapterOutline(chapterId, content) {
-    // 先查询章节对应的项目ID
+    // 先查询章节对应的书籍ID
     const chapterInfo = this.db.prepare('SELECT book_id FROM chapters WHERE id = ?').get(chapterId);
     
     if (!chapterInfo) {
