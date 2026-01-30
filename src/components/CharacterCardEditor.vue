@@ -371,17 +371,33 @@ const characterToSave = computed(() => ({ ...formModel, bookId: props.bookId }))
 
 // ==================== 生命周期和监听 ====================
 const initForm = () => {
+  console.log('initForm called with props.character:', props.character)
   Object.assign(formModel, { ...props.character })
   originalData.value = { ...props.character }
   isFormModified.value = false
 }
 
 onMounted(() => {
+  console.log('Component mounted with props.character:', props.character)
   initForm()
 })
 
-watch(() => props.character, (newVal) => {
-  initForm()
+// 恢复并改进watcher逻辑
+watch(() => props.character, (newVal, oldVal) => {
+  // 只有当角色ID发生变化或者从空状态变为有数据状态时才重新初始化
+  const shouldReinit = 
+    (oldVal?.id !== newVal?.id) || 
+    (!oldVal?.id && newVal?.id) ||
+    (oldVal && !newVal);
+  
+  if (shouldReinit) {
+    console.log('props.character changed, reinitializing form:')
+    console.log('  old:', oldVal)
+    console.log('  new:', newVal)
+    console.log('  formModel before init:', { ...formModel })
+    initForm()
+    console.log('  formModel after init:', { ...formModel })
+  }
 }, { deep: true })
 
 watch(formModel, () => {
@@ -552,6 +568,11 @@ const handleRemoveRelationship = async (index: number) => {
 }
 
 const handleConfirmEditRelation = async () => {
+  console.log('handleConfirmEditRelation called')
+  console.log('  editingIndex:', editingIndex.value)
+  console.log('  editingRelation:', { ...editingRelation })
+  console.log('  formModel before update:', { ...formModel })
+  
   if (!relationFormRef.value) return
 
   try {
@@ -568,8 +589,15 @@ const handleConfirmEditRelation = async () => {
       ElMessage.success('关系添加成功')
     }
 
+    console.log('  formModel after update:', { ...formModel })
+    
     relationshipDialogVisible.value = false
     editingIndex.value = -1
+    // 重置编辑关系对象，避免残留数据
+    editingRelation.name = ''
+    editingRelation.relation = ''
+    
+    console.log('  editingRelation after reset:', { ...editingRelation })
   } catch (error) {
     console.error('保存关系失败:', error)
   } finally {
@@ -583,6 +611,10 @@ const handleDialogClose = (done: () => void) => {
     cancelButtonText: '取消',
     type: 'warning'
   }).then(() => {
+    // 重置编辑关系对象
+    editingRelation.name = ''
+    editingRelation.relation = ''
+    editingIndex.value = -1
     done()
   }).catch(() => {
     // 取消关闭
