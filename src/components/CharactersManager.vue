@@ -2,28 +2,6 @@
   <div class="characters-manager">
     <!-- 角色列表视图 -->
     <div v-if="viewMode === 'list'" class="list-view">
-      <div class="view-header">
-        <h1 class="view-title">角色管理</h1>
-        <div class="view-actions">
-          <el-button 
-            type="primary" 
-            @click="switchToCreateView"
-            :disabled="!bookId"
-          >
-            <el-icon><Plus /></el-icon>
-            新建角色
-          </el-button>
-          <el-button 
-            @click="handleRefresh"
-            :loading="refreshing"
-            :disabled="refreshing"
-          >
-            <el-icon><Refresh /></el-icon>
-            刷新
-          </el-button>
-        </div>
-      </div>
-      
       <CharactersListEditor
         :book-id="bookId"
         @select="handleSelectCharacter"

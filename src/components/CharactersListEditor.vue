@@ -3,19 +3,38 @@
     <div class="list-header">
       <div class="header-left">
         <h2 class="list-title">角色列表</h2>
-        <span class="list-count">
+        <span class="character-count">
           {{ pagination.total > 0 ? `共 ${pagination.total} 个角色` : '暂无角色' }}
         </span>
       </div>
       <div class="header-right">
-        <el-input
-          v-model="searchQuery"
-          placeholder="搜索角色..."
-          clearable
-          prefix-icon="Search"
-          class="search-input"
-          @input="handleSearch"
-        />
+        <div class="search-container">
+          <el-select
+            v-model="searchField"
+            placeholder="搜索范围"
+            size="small"
+            class="search-field-select"
+            @change="handleSearch"
+          >
+            <el-option label="全部字段" value="all" />
+            <el-option label="角色姓名" value="name" />
+            <el-option label="性格特征" value="personality" />
+            <el-option label="背景故事" value="background" />
+            <el-option label="外貌描述" value="appearance" />
+            <el-option label="性别" value="gender" />
+          </el-select>
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索角色..."
+            clearable
+            class="search-input"
+            @input="handleSearch"
+          >
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+        </div>
         <el-button 
           type="primary" 
           size="small" 
@@ -142,8 +161,11 @@
         :page-sizes="[12, 24, 48, 96]"
         :total="pagination.total"
         layout="total, sizes, prev, pager, next, jumper"
+        :pager-count="5"
+        background
         @size-change="handleSizeChange"
         @current-change="handleCurrentChange"
+        small
       />
     </div>
   </div>
@@ -154,12 +176,12 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   Plus, 
-  Search, 
   Edit, 
   Delete, 
   User, 
   More, 
-  CopyDocument 
+  CopyDocument,
+  Search
 } from '@element-plus/icons-vue'
 import type { Character } from './CharacterCardEditor.vue'
 
@@ -183,6 +205,7 @@ const emit = defineEmits<Emits>()
 const characters = ref<Character[]>([])
 const loading = ref(false)
 const searchQuery = ref('')
+const searchField = ref('all') // 搜索字段：all/name/personality/background/appearance/gender
 const pagination = ref({
   currentPage: 1,
   pageSize: 12,
@@ -191,15 +214,65 @@ const pagination = ref({
 
 // ==================== 计算属性 ====================
 const filteredCharacters = computed(() => {
-  if (!searchQuery.value.trim()) return characters.value
+  if (!searchQuery.value.trim()) {
+    console.log('无搜索关键词，返回全部数据')
+    return characters.value
+  }
   
-  const query = searchQuery.value.toLowerCase()
-  return characters.value.filter(character => 
-    character.name.toLowerCase().includes(query) ||
-    character.personality.toLowerCase().includes(query) ||
-    character.background.toLowerCase().includes(query) ||
-    character.appearance.toLowerCase().includes(query)
-  )
+  const query = searchQuery.value.toLowerCase().trim()
+  console.log('执行搜索，关键词:', query, '搜索字段:', searchField.value)
+  
+  const result = characters.value.filter(character => {
+    // 根据选择的搜索字段进行匹配
+    switch (searchField.value) {
+      case 'name':
+        const nameMatch = character.name?.toLowerCase().includes(query) || false
+        if (nameMatch) {
+          console.log('姓名匹配:', character.name)
+        }
+        return nameMatch
+      case 'personality':
+        const personalityMatch = character.personality?.toLowerCase().includes(query) || false
+        if (personalityMatch) {
+          console.log('性格匹配:', character.name)
+        }
+        return personalityMatch
+      case 'background':
+        const backgroundMatch = character.background?.toLowerCase().includes(query) || false
+        if (backgroundMatch) {
+          console.log('背景匹配:', character.name)
+        }
+        return backgroundMatch
+      case 'appearance':
+        const appearanceMatch = character.appearance?.toLowerCase().includes(query) || false
+        if (appearanceMatch) {
+          console.log('外貌匹配:', character.name)
+        }
+        return appearanceMatch
+      case 'gender':
+        const genderMatch = character.gender?.toLowerCase().includes(query) || false
+        if (genderMatch) {
+          console.log('性别匹配:', character.name)
+        }
+        return genderMatch
+      case 'all':
+      default:
+        // 多字段搜索
+        const nameAllMatch = character.name?.toLowerCase().includes(query) || false
+        const personalityAllMatch = character.personality?.toLowerCase().includes(query) || false
+        const backgroundAllMatch = character.background?.toLowerCase().includes(query) || false
+        const appearanceAllMatch = character.appearance?.toLowerCase().includes(query) || false
+        const genderAllMatch = character.gender?.toLowerCase().includes(query) || false
+        const isMatch = nameAllMatch || personalityAllMatch || backgroundAllMatch || appearanceAllMatch || genderAllMatch
+        if (isMatch) {
+          console.log('多字段匹配:', character.name)
+        }
+        return isMatch
+    }
+  })
+  
+  console.log('搜索结果数量:', result.length)
+  return result
 })
 
 const paginatedCharacters = computed(() => {
@@ -274,6 +347,10 @@ const handleAddNew = () => {
 }
 
 const handleSearch = () => {
+  console.log('搜索关键词:', searchQuery.value)
+  console.log('过滤前数据量:', characters.value.length)
+  console.log('过滤后数据量:', filteredCharacters.value.length)
+  
   pagination.value.currentPage = 1
   pagination.value.total = filteredCharacters.value.length
 }
@@ -398,7 +475,7 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
-  flex-shrink: 0;
+  gap: 16px;
   
   .header-left {
     display: flex;
@@ -406,15 +483,18 @@ defineExpose({
     gap: 12px;
     
     .list-title {
-      margin: 0;
-      font-size: 18px;
+      font-size: 20px;
       font-weight: 600;
       color: #303133;
+      margin: 0;
     }
     
-    .list-count {
+    .character-count {
       font-size: 14px;
       color: #909399;
+      background-color: #f5f7fa;
+      padding: 2px 8px;
+      border-radius: 12px;
     }
   }
   
@@ -423,8 +503,18 @@ defineExpose({
     align-items: center;
     gap: 12px;
     
-    .search-input {
-      width: 200px;
+    .search-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      
+      .search-field-select {
+        width: 120px;
+      }
+      
+      .search-input {
+        width: 240px;
+      }
     }
   }
 }
@@ -461,10 +551,13 @@ defineExpose({
   cursor: pointer;
   transition: all 0.3s ease;
   height: fit-content;
+  position: relative;
+  z-index: 1;
   
   &:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+    z-index: 10;
     
     .card-actions {
       opacity: 1;
@@ -568,8 +661,15 @@ defineExpose({
     gap: 12px;
     
     .header-right {
-      .search-input {
-        flex: 1;
+      .search-container {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        
+        .search-field-select,
+        .search-input {
+          width: 100%;
+        }
       }
     }
   }
