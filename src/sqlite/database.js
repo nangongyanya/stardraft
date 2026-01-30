@@ -72,7 +72,7 @@ class DatabaseManager {
       )
     `);
 
-    // 创建全局大纲表 - 添加UNIQUE约束
+    // 创建全局大纲表
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,7 +84,7 @@ class DatabaseManager {
       )
     `);
 
-    // 创建章节细纲表 - 添加UNIQUE约束
+    // 创建章节大纲表
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS chapter_outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -471,7 +471,7 @@ class DatabaseManager {
     return updateResult.changes > 0;
   }
 
-  // 章节细纲相关操作
+  // 章节大纲相关操作
   createChapterOutline(bookId, chapterId, content) {
     // 先尝试更新，如果不存在则插入
     const updateStmt = this.db.prepare(`
