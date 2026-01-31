@@ -1,0 +1,412 @@
+<template>
+  <div class="templates-panel">
+    <div class="templates-header">
+      <div class="header-left">
+        <h4 class="section-title">
+          <el-icon><Collection /></el-icon>
+          <span>提示词模板库</span>
+        </h4>
+        <el-tag type="info" size="small">{{ filteredTemplates.length }} 个模板</el-tag>
+      </div>
+      
+      <div class="header-right">
+        <el-input
+          v-model="searchText"
+          placeholder="搜索模板..."
+          size="small"
+          clearable
+          class="search-input"
+          @input="handleSearch"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+        
+        <el-select
+          v-model="selectedCategory"
+          placeholder="全部分类"
+          size="small"
+          clearable
+          @change="handleCategoryChange"
+          class="category-filter"
+        >
+          <el-option
+            v-for="category in categories"
+            :key="category.value"
+            :label="category.label"
+            :value="category.value"
+          />
+        </el-select>
+        
+        <el-button
+          size="small"
+          type="primary"
+          @click="showCreateDialog = true"
+          class="create-btn"
+        >
+          <el-icon><Plus /></el-icon>
+          创建模板
+        </el-button>
+      </div>
+    </div>
+
+    <div class="templates-content">
+      <el-tabs v-model="activeTab" class="template-tabs">
+        <el-tab-pane label="官方模板" name="official">
+          <div class="template-grid">
+            <template-card
+              v-for="template in officialTemplates"
+              :key="template.id"
+              :template="template"
+              type="official"
+              @apply="handleApplyTemplate"
+              @edit="handleEditTemplate"
+              @delete="handleDeleteTemplate"
+            />
+          </div>
+        </el-tab-pane>
+        
+        <el-tab-pane label="我的模板" name="custom">
+          <div v-if="customTemplates.length === 0" class="empty-templates">
+            <el-empty description="暂无自定义模板">
+              <el-button size="small" @click="showCreateDialog = true">
+                <el-icon><Plus /></el-icon>
+                创建第一个模板
+              </el-button>
+            </el-empty>
+          </div>
+          
+          <div v-else class="template-grid">
+            <template-card
+              v-for="template in customTemplates"
+              :key="template.id"
+              :template="template"
+              type="custom"
+              @apply="handleApplyTemplate"
+              @edit="handleEditTemplate"
+              @delete="handleDeleteTemplate"
+            />
+          </div>
+        </el-tab-pane>
+        
+        <el-tab-pane label="收藏模板" name="favorite">
+          <div v-if="favoriteTemplates.length === 0" class="empty-templates">
+            <el-empty description="暂无收藏模板">
+              <el-button size="small" @click="activeTab = 'official'">
+                去官方模板库看看
+              </el-button>
+            </el-empty>
+          </div>
+          
+          <div v-else class="template-grid">
+            <template-card
+              v-for="template in favoriteTemplates"
+              :key="template.id"
+              :template="template"
+              type="favorite"
+              @apply="handleApplyTemplate"
+              @edit="handleEditTemplate"
+              @delete="handleDeleteTemplate"
+            />
+          </div>
+        </el-tab-pane>
+      </el-tabs>
+    </div>
+
+    <!-- 创建/编辑模板对话框 -->
+    <el-dialog
+      v-model="showCreateDialog"
+      :title="editingTemplate ? '编辑模板' : '创建新模板'"
+      width="600px"
+    >
+      <template-form
+        v-if="showCreateDialog"
+        :template="editingTemplate"
+        @submit="handleTemplateSubmit"
+        @cancel="showCreateDialog = false"
+      />
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import { 
+  Collection, 
+  Search, 
+  Plus 
+} from '@element-plus/icons-vue'
+import TemplateCard from './TemplateCard.vue'
+import TemplateForm from './TemplateForm.vue'
+import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../constants/templates'
+import type { PromptTemplate } from '../types'
+
+interface Emits {
+  (e: 'apply-template', template: PromptTemplate): void
+}
+
+const emit = defineEmits<Emits>()
+
+// 状态
+const activeTab = ref('official')
+const searchText = ref('')
+const selectedCategory = ref('')
+const showCreateDialog = ref(false)
+const editingTemplate = ref<PromptTemplate | null>(null)
+
+// 模板数据
+const officialTemplates = computed(() => {
+  return [...PROMPT_TEMPLATES, ...SPECIALIZED_TEMPLATES]
+})
+
+const customTemplates = ref<PromptTemplate[]>([
+  {
+    id: 'custom_1',
+    title: '玄幻开场模板',
+    description: '适合玄幻小说的开场描写模板',
+    content: '在遥远的{世界名}大陆，{主角名}从{起始地点}醒来...',
+    tags: ['玄幻', '开场', '自定义'],
+    type: 'custom_scene',
+    category: 'scene'
+  }
+])
+
+const favoriteTemplates = ref<PromptTemplate[]>([])
+
+// 分类选项
+const categories = computed(() => {
+  const allTemplates = [...officialTemplates.value, ...customTemplates.value, ...favoriteTemplates.value]
+  const categorySet = new Set<string>()
+  
+  allTemplates.forEach(template => {
+    if (template.category) {
+      categorySet.add(template.category)
+    }
+  })
+  
+  return Array.from(categorySet).map(category => ({
+    value: category,
+    label: getCategoryLabel(category)
+  }))
+})
+
+// 过滤后的模板
+const filteredTemplates = computed(() => {
+  const templates = (() => {
+    switch (activeTab.value) {
+      case 'official': return officialTemplates.value
+      case 'custom': return customTemplates.value
+      case 'favorite': return favoriteTemplates.value
+      default: return []
+    }
+  })()
+  
+  return templates.filter(template => {
+    // 搜索过滤
+    if (searchText.value) {
+      const searchLower = searchText.value.toLowerCase()
+      const matches = 
+        template.title.toLowerCase().includes(searchLower) ||
+        template.description.toLowerCase().includes(searchLower) ||
+        template.tags.some(tag => tag.toLowerCase().includes(searchLower))
+      if (!matches) return false
+    }
+    
+    // 分类过滤
+    if (selectedCategory.value && template.category !== selectedCategory.value) {
+      return false
+    }
+    
+    return true
+  })
+})
+
+// 方法
+const handleSearch = () => {
+  // 搜索时切换到对应的标签页
+  if (searchText.value) {
+    if (filteredTemplates.value.length === 0) {
+      // 如果没有搜索结果，切换到下一个有结果的标签页
+      if (officialTemplates.value.length > 0) activeTab.value = 'official'
+      else if (customTemplates.value.length > 0) activeTab.value = 'custom'
+      else activeTab.value = 'favorite'
+    }
+  }
+}
+
+const handleCategoryChange = () => {
+  // 分类变化处理
+}
+
+const handleApplyTemplate = (template: PromptTemplate) => {
+  emit('apply-template', template)
+  ElMessage.success(`已应用模板：${template.title}`)
+}
+
+const handleEditTemplate = (template: PromptTemplate) => {
+  editingTemplate.value = { ...template }
+  showCreateDialog.value = true
+}
+
+const handleDeleteTemplate = (templateId: string) => {
+  if (activeTab.value === 'custom') {
+    const index = customTemplates.value.findIndex(t => t.id === templateId)
+    if (index > -1) {
+      customTemplates.value.splice(index, 1)
+      ElMessage.success('模板已删除')
+    }
+  } else if (activeTab.value === 'favorite') {
+    const index = favoriteTemplates.value.findIndex(t => t.id === templateId)
+    if (index > -1) {
+      favoriteTemplates.value.splice(index, 1)
+      ElMessage.success('已取消收藏')
+    }
+  }
+}
+
+const handleTemplateSubmit = (templateData: any) => {
+  if (editingTemplate.value) {
+    // 更新现有模板
+    const index = customTemplates.value.findIndex(t => t.id === editingTemplate.value!.id)
+    if (index > -1) {
+      customTemplates.value[index] = { ...editingTemplate.value, ...templateData }
+    }
+    editingTemplate.value = null
+    ElMessage.success('模板更新成功')
+  } else {
+    // 创建新模板
+    const newTemplate: PromptTemplate = {
+      id: 'custom_' + Date.now(),
+      ...templateData
+    }
+    customTemplates.value.push(newTemplate)
+    ElMessage.success('模板创建成功')
+  }
+  
+  showCreateDialog.value = false
+}
+
+const getCategoryLabel = (category: string): string => {
+  const categoryMap: Record<string, string> = {
+    'outline': '大纲规划',
+    'chapter': '章节生成',
+    'content': '内容创作',
+    'character': '角色设定',
+    'scene': '场景描写'
+  }
+  return categoryMap[category] || category
+}
+
+// 初始化：加载保存的模板
+onMounted(() => {
+  const savedCustomTemplates = localStorage.getItem('ai_custom_templates')
+  if (savedCustomTemplates) {
+    try {
+      customTemplates.value = JSON.parse(savedCustomTemplates)
+    } catch (error) {
+      console.error('加载自定义模板失败:', error)
+    }
+  }
+  
+  const savedFavoriteTemplates = localStorage.getItem('ai_favorite_templates')
+  if (savedFavoriteTemplates) {
+    try {
+      favoriteTemplates.value = JSON.parse(savedFavoriteTemplates)
+    } catch (error) {
+      console.error('加载收藏模板失败:', error)
+    }
+  }
+})
+
+// 保存模板到本地存储
+const saveTemplates = () => {
+  localStorage.setItem('ai_custom_templates', JSON.stringify(customTemplates.value))
+  localStorage.setItem('ai_favorite_templates', JSON.stringify(favoriteTemplates.value))
+}
+</script>
+
+<style scoped lang="scss">
+.templates-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.templates-header {
+  margin-bottom: 20px;
+  
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    
+    .section-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #303133;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  }
+  
+  .header-right {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    
+    .search-input {
+      flex: 1;
+      max-width: 300px;
+    }
+    
+    .category-filter {
+      width: 150px;
+    }
+    
+    @media (max-width: 768px) {
+      flex-direction: column;
+      align-items: stretch;
+      
+      .search-input,
+      .category-filter {
+        width: 100%;
+        max-width: none;
+      }
+    }
+  }
+}
+
+.templates-content {
+  flex: 1;
+  overflow: hidden;
+  
+  .template-tabs {
+    height: 100%;
+    
+    :deep(.el-tabs__content) {
+      height: calc(100% - 55px);
+      overflow-y: auto;
+    }
+  }
+  
+  .template-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+    padding: 8px;
+  }
+  
+  .empty-templates {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+</style>

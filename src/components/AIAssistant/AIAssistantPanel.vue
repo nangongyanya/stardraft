@@ -1,0 +1,347 @@
+<template>
+  <div class="ai-assistant-panel">
+    <!-- AI 助手头部 -->
+    <div class="panel-header">
+      <h3 class="panel-title">
+        <el-icon><MagicStick /></el-icon>
+        AI 创作助手
+      </h3>
+      <div class="panel-actions">
+        <el-button 
+          size="small" 
+          :icon="Setting" 
+          @click="showSettings = true"
+          title="设置"
+        />
+        <el-button 
+          size="small" 
+          :icon="Refresh" 
+          @click="clearHistory"
+          title="清空历史"
+        />
+      </div>
+    </div>
+
+    <!-- AI 功能选择 -->
+    <div class="ai-functions">
+      <el-tabs v-model="activeFunction" class="function-tabs">
+        <el-tab-pane label="智能生成" name="generate">
+          <GeneratePanel
+            :book-id="bookId"
+            :current-node-type="currentNodeType"
+            :current-node-data="currentNodeData"
+            @generate="handleGenerate"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane label="历史记录" name="history">
+          <HistoryPanel
+            :history-list="historyList"
+            @select-item="selectHistoryItem"
+            @clear="clearHistory"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane label="提示模板" name="templates">
+          <TemplatesPanel @apply-template="applyTemplate" />
+        </el-tab-pane>
+      </el-tabs>
+    </div>
+
+    <!-- 生成结果对话框 -->
+    <ResultDialog
+      v-model="resultDialogVisible"
+      :result="currentResult"
+      @apply="applyResult"
+      @regenerate="regenerate"
+      @copy="copyToClipboard"
+      @save-template="saveToTemplate"
+      @discard="discardResult"
+    />
+
+    <!-- AI 设置对话框 -->
+    <SettingsDialog
+      v-model="showSettings"
+      :settings="aiSettings"
+      @save="saveSettings"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { MagicStick, Setting, Refresh } from '@element-plus/icons-vue'
+
+// 组件引入
+import GeneratePanel from './components/GeneratePanel.vue'
+import HistoryPanel from './components/HistoryPanel.vue'
+import TemplatesPanel from './components/TemplatesPanel.vue'
+import ResultDialog from './components/ResultDialog.vue'
+import SettingsDialog from './components/SettingsDialog.vue'
+
+// 类型引入
+import type { 
+  GenerateResult, 
+  HistoryItem, 
+  AISettings,
+  PromptTemplate 
+} from './types'
+
+interface Props {
+  bookId: number
+  currentNodeType: string
+  currentNodeData: any
+}
+
+interface Emits {
+  (e: 'generate', result: GenerateResult): void
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<Emits>()
+
+// ==================== 响应式状态 ====================
+const activeFunction = ref('generate')
+const resultDialogVisible = ref(false)
+const showSettings = ref(false)
+const currentResult = ref<GenerateResult | null>(null)
+
+// 历史记录
+const historyList = ref<HistoryItem[]>([])
+
+// AI 设置
+const aiSettings = reactive<AISettings>({
+  model: 'gpt4',
+  temperature: 0.7,
+  maxTokens: 2000,
+  autoSaveHistory: true,
+  hotkey: 'Ctrl+Alt+G',
+  apiKey: '',
+  apiEndpoint: 'https://api.openai.com/v1/chat/completions'
+})
+
+// ==================== 生命周期 ====================
+onMounted(() => {
+  loadHistory()
+  loadSettings()
+  window.addEventListener('keydown', handleGlobalHotkey)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleGlobalHotkey)
+})
+
+// ==================== 数据加载方法 ====================
+const loadHistory = async () => {
+  try {
+    const savedHistory = localStorage.getItem('ai_generation_history')
+    if (savedHistory) {
+      historyList.value = JSON.parse(savedHistory)
+    }
+  } catch (error) {
+    console.error('加载历史记录失败:', error)
+  }
+}
+
+const loadSettings = async () => {
+  try {
+    const savedSettings = localStorage.getItem('ai_assistant_settings')
+    if (savedSettings) {
+      Object.assign(aiSettings, JSON.parse(savedSettings))
+    }
+  } catch (error) {
+    console.error('加载设置失败:', error)
+  }
+}
+
+// ==================== 事件处理 ====================
+const handleGenerate = async (data: {
+  type: string
+  params: any
+  context: string
+  mode: 'content' | 'prompt'
+}) => {
+  try {
+    // 调用 AI API 生成内容
+    const result = await generateWithAI(data)
+    
+    if (data.mode === 'content') {
+      // 内容模式：直接显示结果
+      currentResult.value = result
+      resultDialogVisible.value = true
+    } else {
+      // 提示词模式：只显示提示词，不调用AI
+      currentResult.value = {
+        ...result,
+        content: generatePrompt(data.type, data.params, data.context)
+      }
+      resultDialogVisible.value = true
+    }
+
+    // 保存到历史记录
+    if (aiSettings.autoSaveHistory) {
+      saveToHistoryList(currentResult.value)
+    }
+
+    ElMessage.success(data.mode === 'content' ? '生成成功！' : '提示词已生成！')
+  } catch (error) {
+    console.error('生成失败:', error)
+    ElMessage.error('生成失败，请重试')
+  }
+}
+
+const applyResult = () => {
+  if (!currentResult.value) return
+  emit('generate', currentResult.value)
+  resultDialogVisible.value = false
+}
+
+const regenerate = () => {
+  resultDialogVisible.value = false
+  // TODO: 重新生成逻辑
+}
+
+const copyToClipboard = async () => {
+  if (!currentResult.value) return
+  try {
+    await navigator.clipboard.writeText(currentResult.value.content)
+    ElMessage.success('已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
+  }
+}
+
+const discardResult = () => {
+  currentResult.value = null
+  resultDialogVisible.value = false
+}
+
+const selectHistoryItem = (item: HistoryItem) => {
+  currentResult.value = item
+  resultDialogVisible.value = true
+}
+
+const clearHistory = () => {
+  ElMessageBox.confirm('确定要清空所有历史记录吗？', '确认清空', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    historyList.value = []
+    localStorage.removeItem('ai_generation_history')
+    ElMessage.success('历史记录已清空')
+  })
+}
+
+const applyTemplate = (template: PromptTemplate) => {
+  activeFunction.value = 'generate'
+  ElMessage.success(`已应用模板：${template.title}`)
+}
+
+const saveSettings = (settings: AISettings) => {
+  Object.assign(aiSettings, settings)
+  localStorage.setItem('ai_assistant_settings', JSON.stringify(aiSettings))
+  showSettings.value = false
+  ElMessage.success('设置已保存')
+}
+
+// ==================== AI 生成方法 ====================
+const generateWithAI = async (data: any): Promise<GenerateResult> => {
+  // TODO: 实现实际的 AI API 调用
+  return {
+    id: Date.now().toString(),
+    type: data.type,
+    content: '这是生成的示例内容...',
+    title: '生成结果',
+    wordCount: 500,
+    createdAt: new Date().toISOString(),
+    mode: data.mode
+  }
+}
+
+const generatePrompt = (type: string, params: any, context: string): string => {
+  // TODO: 根据类型和参数生成提示词
+  return `提示词：${type} - ${JSON.stringify(params)}`
+}
+
+const saveToHistoryList = (result: GenerateResult) => {
+  const historyItem: HistoryItem = {
+    ...result,
+    preview: result.content.substring(0, 100) + (result.content.length > 100 ? '...' : '')
+  }
+  historyList.value.unshift(historyItem)
+  
+  if (historyList.value.length > 50) {
+    historyList.value = historyList.value.slice(0, 50)
+  }
+
+  localStorage.setItem('ai_generation_history', JSON.stringify(historyList.value))
+}
+
+const handleGlobalHotkey = (event: KeyboardEvent) => {
+  const hotkey = aiSettings.hotkey.toLowerCase().split('+')
+  const pressed = []
+  
+  if (event.ctrlKey) pressed.push('ctrl')
+  if (event.altKey) pressed.push('alt')
+  if (event.shiftKey) pressed.push('shift')
+  pressed.push(event.key.toLowerCase())
+  
+  if (hotkey.sort().join('+') === pressed.sort().join('+')) {
+    // TODO: 触发生成
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.ai-assistant-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: #f8f9fa;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background-color: white;
+  border-bottom: 1px solid #e4e7ed;
+  
+  .panel-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #303133;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    
+    .el-icon {
+      color: #409eff;
+    }
+  }
+  
+  .panel-actions {
+    display: flex;
+    gap: 8px;
+  }
+}
+
+.ai-functions {
+  flex: 1;
+  overflow: hidden;
+  
+  .function-tabs {
+    height: 100%;
+    
+    :deep(.el-tabs__content) {
+      height: calc(100% - 55px);
+      overflow-y: auto;
+    }
+  }
+}
+</style>

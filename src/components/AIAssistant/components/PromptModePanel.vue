@@ -1,0 +1,740 @@
+<template>
+  <div class="prompt-mode-panel">
+    <!-- 提示词模板选择 -->
+    <div class="template-selection">
+      <h4 class="section-title">
+        <el-icon><Collection /></el-icon>
+        <span>选择提示词模板</span>
+      </h4>
+      <el-select
+        v-model="selectedTemplate"
+        placeholder="选择提示词模板"
+        class="template-selector"
+        size="small"
+        @change="handleTemplateChange"
+      >
+        <el-option-group label="核心创作模板">
+          <el-option 
+            v-for="template in CORE_TEMPLATES" 
+            :key="template.id"
+            :label="template.title" 
+            :value="template.id"
+          />
+        </el-option-group>
+        <el-option-group label="专业功能模板">
+          <el-option 
+            v-for="template in SPECIALIZED_TEMPLATES" 
+            :key="template.id"
+            :label="template.title" 
+            :value="template.id"
+          />
+        </el-option-group>
+        <el-option-group label="我的模板">
+          <el-option 
+            v-for="template in customTemplates" 
+            :key="template.id"
+            :label="template.title" 
+            :value="template.id"
+          />
+        </el-option-group>
+      </el-select>
+    </div>
+
+    <!-- 模板参数填写 -->
+    <div class="template-params" v-if="selectedTemplate">
+      <h4 class="section-title">
+        <el-icon><EditPen /></el-icon>
+        <span>填写模板参数</span>
+      </h4>
+      
+      <div class="params-grid">
+        <div 
+          v-for="param in templateParams" 
+          :key="param.key"
+          class="param-item"
+        >
+          <div class="param-label">
+            <span>{{ param.label }}</span>
+            <el-tooltip v-if="param.description" :content="param.description">
+              <el-icon class="tip-icon"><InfoFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          
+          <div class="param-input">
+            <el-input
+              v-if="param.type === 'text' || param.type === 'textarea'"
+              v-model="paramValues[param.key]"
+              :type="param.type === 'textarea' ? 'textarea' : 'text'"
+              :rows="param.type === 'textarea' ? 4 : 2"
+              :placeholder="param.placeholder"
+              resize="none"
+            />
+            
+            <el-select
+              v-else-if="param.type === 'select'"
+              v-model="paramValues[param.key]"
+              :placeholder="param.placeholder"
+              size="small"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="option in param.options"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+            
+            <el-input-number
+              v-else-if="param.type === 'number'"
+              v-model="paramValues[param.key]"
+              :min="param.min || 0"
+              :max="param.max || 100"
+              :step="param.step || 1"
+              :placeholder="param.placeholder"
+              style="width: 100%"
+            />
+            
+            <el-select
+              v-else-if="param.type === 'multi-select'"
+              v-model="paramValues[param.key]"
+              multiple
+              :placeholder="param.placeholder"
+              size="small"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="option in param.options"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+            
+            <el-switch
+              v-else-if="param.type === 'switch'"
+              v-model="paramValues[param.key]"
+              :active-text="param.activeText || '是'"
+              :inactive-text="param.inactiveText || '否'"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 提示词预览 -->
+    <div class="preview-section" v-if="selectedTemplate && templateParams.length > 0">
+      <h4 class="section-title">
+        <el-icon><View /></el-icon>
+        <span>提示词预览</span>
+        <el-button 
+          size="small" 
+          type="primary" 
+          text 
+          @click="copyPrompt"
+          class="copy-btn"
+        >
+          <el-icon><CopyDocument /></el-icon>
+          复制
+        </el-button>
+      </h4>
+      
+      <div class="preview-container">
+        <el-input
+          v-model="generatedPrompt"
+          type="textarea"
+          :rows="12"
+          readonly
+          resize="none"
+          class="preview-textarea"
+        />
+        <div class="preview-info">
+          <span class="word-count">{{ promptWordCount }} 字</span>
+          <span class="param-count">已填写 {{ filledParamCount }}/{{ templateParams.length }} 个参数</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模板说明 -->
+    <div class="template-description" v-if="currentTemplate">
+      <el-alert
+        :title="currentTemplate.title"
+        :description="currentTemplate.description"
+        type="info"
+        :closable="false"
+        show-icon
+      />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { 
+  Collection, 
+  EditPen, 
+  View, 
+  CopyDocument,
+  InfoFilled 
+} from '@element-plus/icons-vue'
+import { 
+  PROMPT_TEMPLATES, 
+  SPECIALIZED_TEMPLATES 
+} from '../constants/templates'
+import type { PromptTemplate } from '../types'
+
+interface Props {
+  bookId: number
+  currentNodeType: string
+  currentNodeData: any
+}
+
+interface Emits {
+  (e: 'submit', data: any): void
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<Emits>()
+
+// 模板数据
+const CORE_TEMPLATES = PROMPT_TEMPLATES
+const selectedTemplate = ref('')
+const paramValues = ref<Record<string, any>>({})
+const customTemplates = ref<PromptTemplate[]>([])
+
+// 获取当前选中的模板
+const currentTemplate = computed(() => {
+  const allTemplates = [...CORE_TEMPLATES, ...SPECIALIZED_TEMPLATES, ...customTemplates.value]
+  return allTemplates.find(t => t.id === selectedTemplate.value)
+})
+
+// 模板参数定义
+const templateParams = computed(() => {
+  if (!currentTemplate.value) return []
+  
+  // 根据模板ID返回对应的参数配置
+  return getTemplateParams(currentTemplate.value.id)
+})
+
+// 生成的提示词
+const generatedPrompt = computed(() => {
+  if (!currentTemplate.value || !templateParams.value.length) {
+    return currentTemplate.value?.content || ''
+  }
+  
+  let prompt = currentTemplate.value.content
+  
+  // 替换模板中的变量
+  templateParams.value.forEach(param => {
+    const value = paramValues.value[param.key] || ''
+    const placeholder = `{${param.key}}`
+    prompt = prompt.replaceAll(placeholder, value.toString())
+  })
+  
+  return prompt
+})
+
+// 统计信息
+const promptWordCount = computed(() => {
+  return generatedPrompt.value.replace(/\s/g, '').length
+})
+
+const filledParamCount = computed(() => {
+  return templateParams.value.filter(param => {
+    const value = paramValues.value[param.key]
+    return value !== undefined && value !== null && value !== ''
+  }).length
+})
+
+const canGenerate = computed(() => {
+  return !!selectedTemplate.value && templateParams.value.length > 0
+})
+
+// 方法
+const handleTemplateChange = () => {
+  paramValues.value = {}
+  
+  // 为参数设置默认值
+  templateParams.value.forEach(param => {
+    if (param.defaultValue !== undefined) {
+      paramValues.value[param.key] = param.defaultValue
+    }
+  })
+  
+  // 根据当前节点数据自动填充
+  if (props.currentNodeData) {
+    autoFillParams()
+  }
+}
+
+const autoFillParams = () => {
+  const data = props.currentNodeData
+  
+  // 根据不同模板自动填充
+  switch (selectedTemplate.value) {
+    case 'novel_outline':
+      paramValues.value.novelName = data.title || ''
+      paramValues.value.genre = data.genre || '玄幻'
+      break
+      
+    case 'chapter_outline_multi':
+      paramValues.value.novelName = data.bookTitle || ''
+      paramValues.value.startChapter = data.currentChapter || 1
+      paramValues.value.endChapter = (data.currentChapter || 1) + 4
+      break
+      
+    case 'chapter_content':
+      paramValues.value.novelName = data.bookTitle || ''
+      paramValues.value.chapterNumber = data.chapterNumber || 1
+      paramValues.value.chapterTitle = data.chapterTitle || ''
+      paramValues.value.prevChapterContent = data.prevContent || ''
+      break
+  }
+}
+
+const copyPrompt = async () => {
+  try {
+    await navigator.clipboard.writeText(generatedPrompt.value)
+    ElMessage.success('提示词已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
+  }
+}
+
+const getGenerateData = () => {
+  return {
+    type: selectedTemplate.value,
+    params: paramValues.value,
+    context: generatedPrompt.value,
+    mode: 'prompt'
+  }
+}
+
+const getTemplateParams = (templateId: string) => {
+  // 这里定义各个模板的参数配置
+  const paramsConfig: Record<string, any[]> = {
+    'novel_outline': [
+      {
+        key: 'novelName',
+        label: '作品名称',
+        type: 'text',
+        placeholder: '请输入小说名称',
+        required: true
+      },
+      {
+        key: 'genre',
+        label: '作品类型',
+        type: 'select',
+        options: [
+          { label: '玄幻', value: '玄幻' },
+          { label: '奇幻', value: '奇幻' },
+          { label: '武侠', value: '武侠' },
+          { label: '仙侠', value: '仙侠' },
+          { label: '都市', value: '都市' },
+          { label: '历史', value: '历史' },
+          { label: '科幻', value: '科幻' },
+          { label: '悬疑', value: '悬疑' },
+          { label: '言情', value: '言情' },
+          { label: '耽美', value: '耽美' }
+        ],
+        required: true
+      },
+      {
+        key: 'theme',
+        label: '核心主题',
+        type: 'textarea',
+        placeholder: '例如：成长、复仇、爱情、友情、正义等',
+        required: true
+      },
+      {
+        key: 'targetWordCount',
+        label: '目标字数',
+        type: 'number',
+        placeholder: '单位：万字',
+        min: 10,
+        max: 1000,
+        step: 10,
+        defaultValue: 100
+      },
+      {
+        key: 'targetAudience',
+        label: '目标读者',
+        type: 'text',
+        placeholder: '例如：青少年、成年人、女性读者等',
+        defaultValue: '网络文学爱好者'
+      },
+      {
+        key: 'summary',
+        label: '故事梗概',
+        type: 'textarea',
+        placeholder: '简要描述故事的核心情节',
+        required: true
+      },
+      {
+        key: 'characters',
+        label: '主要角色',
+        type: 'textarea',
+        placeholder: '描述主要角色的基本信息、性格特点、背景故事等',
+        defaultValue: '待补充'
+      }
+    ],
+    
+    'chapter_outline_multi': [
+      {
+        key: 'novelName',
+        label: '作品名称',
+        type: 'text',
+        placeholder: '请输入小说名称',
+        required: true
+      },
+      {
+        key: 'startChapter',
+        label: '起始章节',
+        type: 'number',
+        placeholder: '从第几章开始',
+        min: 1,
+        max: 1000,
+        defaultValue: 1
+      },
+      {
+        key: 'endChapter',
+        label: '结束章节',
+        type: 'number',
+        placeholder: '到第几章结束',
+        min: 1,
+        max: 1000,
+        defaultValue: 5
+      },
+      {
+        key: 'overallOutline',
+        label: '整体大纲',
+        type: 'textarea',
+        placeholder: '小说的整体故事大纲',
+        required: true
+      },
+      {
+        key: 'prevContent',
+        label: '前情提要',
+        type: 'textarea',
+        placeholder: '上一章或之前章节的主要内容',
+        defaultValue: '无'
+      },
+      {
+        key: 'currentProgress',
+        label: '当前进展',
+        type: 'textarea',
+        placeholder: '故事当前发展到什么阶段',
+        required: true
+      },
+      {
+        key: 'characterStatus',
+        label: '角色状态',
+        type: 'textarea',
+        placeholder: '主要角色当前的状态和关系',
+        required: true
+      }
+    ],
+    
+    'chapter_content': [
+      {
+        key: 'novelName',
+        label: '作品名称',
+        type: 'text',
+        placeholder: '请输入小说名称',
+        required: true
+      },
+      {
+        key: 'chapterNumber',
+        label: '章节序号',
+        type: 'number',
+        placeholder: '第几章',
+        min: 1,
+        max: 1000,
+        required: true
+      },
+      {
+        key: 'chapterTitle',
+        label: '章节标题',
+        type: 'text',
+        placeholder: '本章的标题',
+        required: true
+      },
+      {
+        key: 'targetWordCount',
+        label: '目标字数',
+        type: 'number',
+        placeholder: '单位：字',
+        min: 1000,
+        max: 10000,
+        step: 500,
+        defaultValue: 3000
+      },
+      {
+        key: 'writingStyle',
+        label: '写作风格',
+        type: 'select',
+        options: [
+          { label: '文学优美', value: '文学优美' },
+          { label: '通俗易懂', value: '通俗易懂' },
+          { label: '悬疑紧张', value: '悬疑紧张' },
+          { label: '幽默风趣', value: '幽默风趣' },
+          { label: '史诗宏大', value: '史诗宏大' },
+          { label: '轻松愉快', value: '轻松愉快' }
+        ],
+        defaultValue: '通俗易懂'
+      },
+      {
+        key: 'perspective',
+        label: '叙述视角',
+        type: 'select',
+        options: [
+          { label: '第一人称', value: '第一人称' },
+          { label: '第三人称', value: '第三人称' },
+          { label: '上帝视角', value: '上帝视角' },
+          { label: '多视角切换', value: '多视角切换' }
+        ],
+        defaultValue: '第三人称'
+      },
+      {
+        key: 'prevChapterContent',
+        label: '上一章内容',
+        type: 'textarea',
+        placeholder: '上一章的详细内容',
+        required: true
+      },
+      {
+        key: 'currentChapterOutline',
+        label: '本章大纲',
+        type: 'textarea',
+        placeholder: '本章的详细大纲和要求',
+        required: true
+      },
+      {
+        key: 'nextChapterOutline',
+        label: '下一章大纲',
+        type: 'textarea',
+        placeholder: '下一章的规划大纲',
+        defaultValue: '待定'
+      },
+      {
+        key: 'storyFlow',
+        label: '故事脉络',
+        type: 'textarea',
+        placeholder: '整体故事的发展脉络',
+        required: true
+      },
+      {
+        key: 'keyPlotPoints',
+        label: '关键情节',
+        type: 'textarea',
+        placeholder: '本章需要包含的关键情节点',
+        required: true
+      },
+      {
+        key: 'themes',
+        label: '体现主题',
+        type: 'textarea',
+        placeholder: '本章需要体现的主题思想',
+        defaultValue: '成长、奋斗'
+      },
+      {
+        key: 'characterCards',
+        label: '角色卡',
+        type: 'textarea',
+        placeholder: '本章涉及的角色信息和关系',
+        defaultValue: '待补充'
+      },
+      {
+        key: 'scenes',
+        label: '场景设定',
+        type: 'textarea',
+        placeholder: '本章发生的场景和环境设定',
+        defaultValue: '待补充'
+      },
+      {
+        key: 'continueFrom',
+        label: '续写起始',
+        type: 'textarea',
+        placeholder: '如果要续写，从什么内容开始续写',
+        defaultValue: '从本章开头开始'
+      }
+    ],
+    
+    'character_dialogue': [
+      {
+        key: 'characterName',
+        label: '角色名称',
+        type: 'text',
+        placeholder: '主要角色姓名',
+        required: true
+      },
+      {
+        key: 'characterDescription',
+        label: '角色描述',
+        type: 'textarea',
+        placeholder: '角色的性格、背景、特点等',
+        required: true
+      },
+      {
+        key: 'dialogueContext',
+        label: '对话背景',
+        type: 'textarea',
+        placeholder: '对话发生的时间、地点、情境',
+        required: true
+      },
+      {
+        key: 'personalityTraits',
+        label: '性格特点',
+        type: 'text',
+        placeholder: '需要体现的性格特点',
+        defaultValue: '符合角色设定'
+      },
+      {
+        key: 'otherCharacters',
+        label: '对话对象',
+        type: 'text',
+        placeholder: '与谁对话，多个用逗号分隔',
+        defaultValue: '其他角色'
+      },
+      {
+        key: 'dialogueTopic',
+        label: '对话主题',
+        type: 'textarea',
+        placeholder: '对话的主要内容',
+        required: true
+      },
+      {
+        key: 'emotionalTone',
+        label: '情感基调',
+        type: 'select',
+        options: [
+          { label: '轻松愉快', value: '轻松愉快' },
+          { label: '紧张刺激', value: '紧张刺激' },
+          { label: '悲伤沉重', value: '悲伤沉重' },
+          { label: '浪漫温馨', value: '浪漫温馨' },
+          { label: '悬疑神秘', value: '悬疑神秘' },
+          { label: '激烈争吵', value: '激烈争吵' }
+        ],
+        defaultValue: '符合情境'
+      }
+    ]
+  }
+  
+  return paramsConfig[templateId] || []
+}
+
+// 监听参数变化，自动生成提示词预览
+watch(paramValues, () => {
+  // 参数变化时触发生成
+}, { deep: true })
+
+defineExpose({
+  canGenerate,
+  getGenerateData
+})
+</script>
+
+<style scoped lang="scss">
+.prompt-mode-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.template-selection {
+  .template-selector {
+    width: 100%;
+  }
+}
+
+.params-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.param-item {
+  .param-label {
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: #606266;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    
+    .tip-icon {
+      color: #909399;
+      cursor: help;
+    }
+  }
+  
+  .param-input {
+    :deep(.el-textarea__inner),
+    :deep(.el-input__inner) {
+      font-size: 13px;
+    }
+  }
+}
+
+.preview-section {
+  .section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    
+    .copy-btn {
+      padding: 0;
+    }
+  }
+  
+  .preview-container {
+    position: relative;
+    
+    .preview-textarea {
+      :deep(.el-textarea__inner) {
+        font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+        line-height: 1.6;
+        font-size: 13px;
+      }
+    }
+    
+    .preview-info {
+      position: absolute;
+      bottom: 8px;
+      right: 12px;
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: #909399;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+  }
+}
+
+.template-description {
+  margin-top: auto;
+}
+
+.section-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .params-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

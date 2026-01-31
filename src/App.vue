@@ -121,7 +121,7 @@
           </div>
         </el-card>
       </el-main>
-      
+    
       <!-- 右侧：AI 创作助手面板 -->
       <el-aside width="350px" class="ai-panel">
         <AIAssistantPanel
@@ -199,7 +199,7 @@ import OutlineEditor from './components/OutlineEditor.vue'
 import CharactersManager from './components/CharactersManager.vue'
 import VolumeManager from './components/VolumeManager.vue'
 import ProgressStatistics from './components/ProgressStatistics.vue'
-import AIAssistantPanel from './components/AIAssistantPanel.vue'
+import AIAssistantPanel from './components/AIAssistant/AIAssistantPanel.vue'
 
 // ==================== 类型定义 ====================
 interface Book {
