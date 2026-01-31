@@ -7,129 +7,27 @@
         ref="bookExplorerRef"
       />
       
-      <!-- 中央：主编辑区域 -->
-      <el-main class="main-editor">
-        <el-card class="editor-card" :body-style="{ padding: 0, height: '100%' }">
-          <template #header>
-            <div class="card-header">
-              <div class="header-content">
-                <div class="header-left">
-                  <h2 class="editor-title">{{ getEditorTitle() }}</h2>
-                  <div v-if="currentBook" class="book-info">
-                    <el-tag type="info" size="small">{{ currentBook.genre }}</el-tag>
-                    <span class="word-count">目标字数: {{ currentBook.target_word_count }}</span>
-                  </div>
-                </div>
-                <div class="header-right" v-if="showActionButtons">
-                  <el-button 
-                    v-if="currentNodeType === 'chapters'" 
-                    type="primary" 
-                    size="small"
-                    @click="handleAddChapter"
-                  >
-                    <el-icon><Plus /></el-icon>
-                    新建章节
-                  </el-button>
-                  <el-button 
-                    v-if="currentNodeType === 'outline'" 
-                    type="primary" 
-                    size="small"
-                    @click="handleSaveOutline"
-                    :loading="isSavingOutline"
-                  >
-                    <el-icon><Check /></el-icon>
-                    保存大纲
-                  </el-button>
-                  <el-button 
-                    v-if="currentNodeType === 'characters'" 
-                    type="primary" 
-                    size="small"
-                    @click="handleCreateCharacter"
-                  >
-                    <el-icon><User /></el-icon>
-                    新建角色
-                  </el-button>
-                  <el-button 
-                    v-if="currentNodeType === 'progress'"
-                    type="info"
-                    size="small"
-                    @click="handleRefreshProgress"
-                    :loading="refreshingProgress"
-                  >
-                    <el-icon><Refresh /></el-icon>
-                    刷新进度
-                  </el-button>
-                </div>
-              </div>
-            </div>
-          </template>
-
-          <div class="editor-container">
-            <!-- 大纲编辑器 -->
-            <div v-if="currentNodeType === 'outline'" class="editor-wrapper">
-              <OutlineEditor 
-                :book-id="currentBookId"
-                @save="handleOutlineSaved"
-                ref="outlineEditorRef"
-              />
-            </div>
-            
-            <!-- 章节大纲编辑器 -->
-            <div v-else-if="currentNodeType === 'chapter_outlines'" class="editor-wrapper">
-              <ChapterOutlinesEditor 
-                :book-id="currentBookId"
-                @save="handleChapterOutlinesSaved"
-                ref="chapterOutlinesEditorRef"
-              />
-            </div>
-            
-            <!-- 人物卡管理器 -->
-            <div v-else-if="currentNodeType === 'characters'" class="editor-wrapper">
-              <CharactersManager 
-                :book-id="currentBookId"
-                @save="handleCharacterSaved"
-                @delete="handleCharacterDeleted"
-                ref="charactersManagerRef"
-              />
-            </div>
-            
-            <!-- 章节目录管理器 -->
-            <div v-else-if="currentNodeType === 'chapters'" class="editor-wrapper">
-              <VolumeManager
-                :book-id="currentBookId"
-                @update:chaptersList="handleChaptersUpdated"
-                @chapter-saved="handleChapterSaved"
-                @chapter-deleted="handleChapterDeleted"
-                @volume-saved="handleVolumeSaved"
-                @volume-deleted="handleVolumeDeleted"
-                ref="volumeManagerRef"
-              />
-            </div>
-            
-            <!-- 项目进度统计 -->
-            <div v-else-if="currentNodeType === 'progress'" class="editor-wrapper">
-              <ProgressStatistics
-                :book-id="currentBookId"
-                :chapters="chaptersList"
-                @refresh="handleRefreshProgress"
-                ref="progressStatisticsRef"
-              />
-            </div>
-            
-            <!-- 默认编辑器（用于未识别的节点类型） -->
-            <div v-else class="default-editor">
-              <el-empty description="请选择要编辑的内容">
-                <template #image>
-                  <el-icon :size="64"><Edit /></el-icon>
-                </template>
-                <p class="empty-hint">
-                  从左侧项目树中选择一个节点开始编辑
-                </p>
-              </el-empty>
-            </div>
-          </div>
-        </el-card>
-      </el-main>
+      <!-- 中央：主编辑区域（已提取为组件） -->
+      <MainEditor
+        :book-id="currentBookId"
+        :book-info="currentBook"
+        :current-node="currentNodeData"
+        :chapters-list="chaptersList"
+        @add-chapter="handleAddChapter"
+        @create-character="handleCreateCharacter"
+        @refresh-progress="handleRefreshProgress"
+        @save-outline="handleSaveOutline"
+        @outline-saved="handleOutlineSaved"
+        @chapter-outlines-saved="handleChapterOutlinesSaved"
+        @character-saved="handleCharacterSaved"
+        @character-deleted="handleCharacterDeleted"
+        @chapters-updated="handleChaptersUpdated"
+        @chapter-saved="handleChapterSaved"
+        @chapter-deleted="handleChapterDeleted"
+        @volume-saved="handleVolumeSaved"
+        @volume-deleted="handleVolumeDeleted"
+        ref="mainEditorRef"
+      />
     
       <!-- 右侧：AI 创作助手面板 -->
       <el-aside width="350px" class="ai-panel">
@@ -191,24 +89,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { 
-  Plus, 
-  Check, 
-  User, 
-  Refresh, 
-  Edit, 
-  Loading 
-} from '@element-plus/icons-vue'
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Loading } from '@element-plus/icons-vue'
 
 // 组件导入
 import BookExplorer from './components/Explorer/BookExplorer.vue'
-import OutlineEditor from './components/Editor/components/outline/OutlineEditor.vue'
-import ChapterOutlinesEditor from './components/Editor/components/outline/ChapterOutlinesEditor.vue'
-import CharactersManager from './components/Editor/components/characters/CharactersManager.vue'
-import VolumeManager from './components/VolumeManager.vue'
-import ProgressStatistics from './components/ProgressStatistics.vue'
+import MainEditor from './components/Editor/MainEditor.vue'
 import AIAssistantPanel from './components/AIAssistant/AIAssistantPanel.vue'
 
 // ==================== 类型定义 ====================
@@ -247,23 +134,16 @@ interface Chapter {
 // 当前编辑状态
 const currentNodeData = ref<TreeNode | null>(null)
 const currentNodeType = ref<string>('')
-const currentNodeId = ref<string | number>('')
 const currentBookId = ref<number>(0)
 const currentBook = ref<Book | null>(null)
 
 // 组件引用
 const bookExplorerRef = ref<InstanceType<typeof BookExplorer>>()
-const outlineEditorRef = ref<InstanceType<typeof OutlineEditor>>()
-const chapterOutlinesEditorRef = ref<InstanceType<typeof ChapterOutlinesEditor>>()
-const charactersManagerRef = ref<InstanceType<typeof CharactersManager>>()
-const volumeManagerRef = ref<InstanceType<typeof VolumeManager>>()
-const progressStatisticsRef = ref<InstanceType<typeof ProgressStatistics>>()
+const mainEditorRef = ref<InstanceType<typeof MainEditor>>()
 const aiAssistantRef = ref<InstanceType<typeof AIAssistantPanel>>()
 
 // 数据状态
 const chaptersList = ref<Chapter[]>([])
-const isSavingOutline = ref(false)
-const refreshingProgress = ref(false)
 
 // 全局对话框状态
 const globalLoading = reactive({
@@ -282,34 +162,7 @@ const confirmDialog = reactive({
   onCancel: null as (() => void) | null
 })
 
-// ==================== 计算属性 ====================
-const showActionButtons = computed(() => {
-  return ['outline', 'chapter_outlines', 'characters', 'chapters', 'progress'].includes(currentNodeType.value)
-})
-
 // ==================== 方法 ====================
-/**
- * 获取编辑器标题
- */
-const getEditorTitle = (): string => {
-  if (!currentNodeData.value) {
-    return '📝 编辑区域 - 请选择要编辑的内容'
-  }
-  
-  const typeMap: Record<string, string> = {
-    'character': '👤 人物卡编辑',
-    'characters': '👥 人物角色',
-    'outline': '📋 故事大纲',
-    'chapter_outlines': '📑 章节大纲',
-    'chapters': '📚 章节管理',
-    'progress': '📊 项目进度',
-    'book': '📖 书籍信息'
-  }
-  
-  const typeText = typeMap[currentNodeType.value] || currentNodeData.value.label
-  return `${typeText} - ${currentBook.value?.name || '未命名书籍'}`
-}
-
 /**
  * 处理节点点击事件
  */
@@ -320,7 +173,6 @@ const handleNodeClick = async (data: TreeNode) => {
     // 更新当前节点信息
     currentNodeData.value = data
     currentNodeType.value = data.type
-    currentNodeId.value = data.id
     
     // 提取书籍ID
     if (data.type !== 'book') {
@@ -337,28 +189,6 @@ const handleNodeClick = async (data: TreeNode) => {
       // 如果是直接点击书籍节点
       currentBookId.value = data.id as number
       await loadBookInfo(data.id as number)
-    }
-    
-    // 根据节点类型执行相应的初始化
-    switch (data.type) {
-      case 'chapters':
-        // 初始化章节管理
-        if (volumeManagerRef.value) {
-          await volumeManagerRef.value.refresh()
-        }
-        break
-      case 'progress':
-        // 初始化进度统计
-        if (progressStatisticsRef.value) {
-          await progressStatisticsRef.value.refresh()
-        }
-        break
-      case 'characters':
-        // 初始化人物卡管理
-        if (charactersManagerRef.value) {
-          await charactersManagerRef.value.refresh()
-        }
-        break
     }
     
     hideGlobalLoading()
@@ -399,20 +229,9 @@ const loadBookInfo = async (bookId: number): Promise<void> => {
  * 处理大纲保存
  */
 const handleSaveOutline = async () => {
-  if (!outlineEditorRef.value) return
-  
-  try {
-    isSavingOutline.value = true
-    // 大纲编辑器组件内部会处理保存逻辑
-    // 这里可以添加一些额外的保存后处理
-    await new Promise(resolve => setTimeout(resolve, 500)) // 模拟保存过程
-    ElMessage.success('大纲保存成功')
-  } catch (error) {
-    console.error('保存大纲失败:', error)
-    ElMessage.error('保存大纲失败')
-  } finally {
-    isSavingOutline.value = false
-  }
+  // 主编辑器组件内部会处理保存逻辑
+  // 这里可以添加一些额外的保存后处理
+  await new Promise(resolve => setTimeout(resolve, 500)) // 模拟保存过程
 }
 
 /**
@@ -420,7 +239,6 @@ const handleSaveOutline = async () => {
  */
 const handleOutlineSaved = () => {
   ElMessage.success('大纲已保存')
-  // 可以在这里添加大纲保存后的逻辑，比如更新进度等
 }
 
 /**
@@ -428,40 +246,35 @@ const handleOutlineSaved = () => {
  */
 const handleChapterOutlinesSaved = () => {
   ElMessage.success('章节大纲已保存')
-  // 可以在这里添加章节大纲保存后的逻辑
 }
 
 /**
  * 处理新建章节
  */
 const handleAddChapter = () => {
-  if (!volumeManagerRef.value) return
-  volumeManagerRef.value.addChapter()
+  // 主编辑器组件内部会处理
+  ElMessage.info('开始新建章节')
 }
 
 /**
  * 处理新建角色
  */
 const handleCreateCharacter = () => {
-  if (!charactersManagerRef.value) return
-  charactersManagerRef.value.createCharacter()
+  // 主编辑器组件内部会处理
+  ElMessage.info('开始新建角色')
 }
 
 /**
  * 处理刷新进度
  */
 const handleRefreshProgress = async () => {
-  if (!progressStatisticsRef.value) return
-  
   try {
-    refreshingProgress.value = true
-    await progressStatisticsRef.value.refresh()
+    // 主编辑器组件内部会处理刷新逻辑
+    await new Promise(resolve => setTimeout(resolve, 1000))
     ElMessage.success('进度已刷新')
   } catch (error) {
     console.error('刷新进度失败:', error)
     ElMessage.error('刷新进度失败')
-  } finally {
-    refreshingProgress.value = false
   }
 }
 
@@ -470,10 +283,6 @@ const handleRefreshProgress = async () => {
  */
 const handleChaptersUpdated = (chapters: Chapter[]) => {
   chaptersList.value = chapters
-  // 如果当前正在查看进度，刷新进度统计
-  if (currentNodeType.value === 'progress' && progressStatisticsRef.value) {
-    progressStatisticsRef.value.refresh()
-  }
 }
 
 /**
@@ -481,7 +290,6 @@ const handleChaptersUpdated = (chapters: Chapter[]) => {
  */
 const handleChapterSaved = (chapter: any) => {
   ElMessage.success('章节保存成功')
-  // 可以在这里添加章节保存后的逻辑
 }
 
 /**
@@ -529,8 +337,18 @@ const handleCharacterDeleted = (characterId: number) => {
  */
 const handleAIGenerate = (result: any) => {
   console.log('AI 生成结果:', result)
+  
   // 根据生成的内容类型，将其插入到相应的编辑器中
-  // 这里可以根据 result.type 来决定如何处理生成的内容
+  const aiResult = result as AIGenerateResult
+  
+  // 通知主编辑器应用 AI 生成的内容
+  if (mainEditorRef.value) {
+    // 这里可以根据需要调用主编辑器的方法来处理 AI 生成的内容
+    ElMessage.success(`AI 生成完成：${aiResult.title}`)
+    
+    // 可以在这里添加逻辑，将 AI 生成的内容应用到当前编辑器
+    // 例如：mainEditorRef.value.applyAIContent(aiResult)
+  }
 }
 
 // ==================== 全局对话框控制 ====================
@@ -544,38 +362,12 @@ const showGlobalLoading = (message: string, progress: number | null = null) => {
 }
 
 /**
- * 更新全局加载进度
- */
-const updateGlobalLoadingProgress = (progress: number) => {
-  globalLoading.progress = progress
-}
-
-/**
  * 隐藏全局加载对话框
  */
 const hideGlobalLoading = () => {
   globalLoading.visible = false
   globalLoading.message = ''
   globalLoading.progress = null
-}
-
-/**
- * 显示确认对话框
- */
-const showConfirmDialog = (options: {
-  title: string
-  message: string
-  confirmText?: string
-  onConfirm: () => void
-  onCancel?: () => void
-}) => {
-  confirmDialog.visible = true
-  confirmDialog.title = options.title
-  confirmDialog.message = options.message
-  confirmDialog.confirmText = options.confirmText || '确定'
-  confirmDialog.onConfirm = options.onConfirm
-  confirmDialog.onCancel = options.onCancel ?? null
-  confirmDialog.loading = false
 }
 
 /**
@@ -602,6 +394,18 @@ const handleConfirmCancel = () => {
     confirmDialog.onCancel()
   }
   confirmDialog.visible = false
+}
+
+// ==================== 类型定义 ====================
+interface AIGenerateResult {
+  id: string
+  type: string
+  content: string
+  title: string
+  wordCount: number
+  createdAt: string
+  mode: 'content' | 'prompt'
+  params?: Record<string, any>
 }
 
 // ==================== 生命周期 ====================
@@ -638,82 +442,6 @@ defineExpose({
 
 .layout-container {
   height: 100%;
-}
-
-.main-editor {
-  padding: 20px;
-  height: 100%;
-  overflow: hidden;
-}
-
-.editor-card {
-  height: 100%;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-  
-  :deep(.el-card__header) {
-    padding: 16px 20px;
-    background-color: #f8f9fa;
-    border-bottom: 1px solid #e4e7ed;
-  }
-}
-
-.card-header {
-  .header-content {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    
-    .header-left {
-      .editor-title {
-        margin: 0;
-        font-size: 18px;
-        font-weight: 600;
-        color: #303133;
-        line-height: 1.4;
-      }
-      
-      .book-info {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-top: 6px;
-        
-        .word-count {
-          font-size: 13px;
-          color: #909399;
-        }
-      }
-    }
-    
-    .header-right {
-      display: flex;
-      gap: 8px;
-    }
-  }
-}
-
-.editor-container {
-  height: calc(100% - 60px);
-  overflow: auto;
-  padding: 20px;
-}
-
-.editor-wrapper {
-  height: 100%;
-}
-
-.default-editor {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  
-  .empty-hint {
-    margin-top: 8px;
-    color: #909399;
-    font-size: 14px;
-  }
 }
 
 .ai-panel {
@@ -769,32 +497,6 @@ defineExpose({
 @media (max-width: 992px) {
   .ai-panel {
     display: none;
-  }
-  
-  .card-header {
-    .header-content {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 12px;
-      
-      .header-right {
-        justify-content: flex-start;
-      }
-    }
-  }
-}
-
-@media (max-width: 768px) {
-  .main-editor {
-    padding: 10px;
-  }
-  
-  .editor-container {
-    padding: 15px;
-  }
-  
-  .editor-title {
-    font-size: 16px;
   }
 }
 </style>

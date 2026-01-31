@@ -4,12 +4,6 @@
       <template #header>
         <div class="card-header">
           <span class="card-title">📚 我的书籍</span>
-          <el-button 
-            :icon="Plus" 
-            size="small" 
-            @click="handlecreateBook" 
-            title="新建书籍"
-          />
         </div>
       </template>
       
@@ -47,10 +41,10 @@
         </el-tree>
         
         <el-empty v-else description="暂无书籍" class="empty-state">
-          <el-button type="primary" @click="handlecreateBook" size="small">
-            创建第一本书
-          </el-button>
         </el-empty>
+        <el-button type="primary" @click="handlecreateBook" size="small">
+          创建书籍
+        </el-button>
       </div>
     </el-card>
   </el-aside>
@@ -71,10 +65,34 @@
       <el-form-item label="名称" prop="label">
         <el-input 
           v-model="dialogForm.label" 
-          placeholder="请输入节点名称"
+          placeholder="请输入书籍名称"
           maxlength="50"
           show-word-limit
         />
+      </el-form-item>
+      
+      <el-form-item label="目标字数" prop="target_word_count">
+        <el-input-number 
+          v-model="dialogForm.target_word_count" 
+          :min="1"
+          placeholder="请输入目标字数（万字）"
+          controls-position="right"
+        />
+      </el-form-item>
+      
+      <el-form-item label="书籍分类">
+        <el-select 
+          v-model="dialogForm.genre" 
+          placeholder="请选择书籍分类"
+          clearable
+        >
+          <el-option
+            v-for="item in genreOptions"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
       </el-form-item>
     </el-form>
     
@@ -121,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { 
   ElAside, 
   ElCard, 
@@ -135,14 +153,16 @@ import {
   ElMessageBox,
   ElEmpty,
   ElDivider,
-  ElIcon
+  ElIcon,
+  ElSelect,
+  ElOption,
+  ElTooltip
 } from 'element-plus'
 import { 
-  Plus, 
   Edit, 
   Delete, 
   Download, 
-  MagicStick 
+  MagicStick
 } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 
@@ -170,13 +190,25 @@ interface DialogForm {
   id: number | string
   label: string
   type: string
+  genre?: string
+  target_word_count?: number
 }
 
+// ==================== Props ====================
+interface Props {
+  collapsed?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  collapsed: false
+})
+
+// ==================== Emit ====================
 const emit = defineEmits<{
-  'node-click': [data: TreeNode]
+  (e: 'node-click', data: TreeNode): void
 }>()
 
-// 响应式状态
+// ==================== 响应式状态 ====================
 const booksTree = ref<TreeNode[]>([])
 const loading = ref<boolean>(true)
 const dialogVisible = ref<boolean>(false)
@@ -192,6 +224,15 @@ const contextMenuStyle = ref({
 })
 const selectedNode = ref<TreeNode | null>(null)
 
+// 折叠状态下的快捷项目
+const collapsedItems = computed(() => [
+  { type: 'book', label: '新建书籍', icon: 'Collection' },
+  { type: 'outline', label: '故事大纲', icon: 'Tickets' },
+  { type: 'characters', label: '角色库', icon: 'User' },
+  { type: 'chapters', label: '章节目录', icon: 'Notebook' },
+  { type: 'progress', label: '写作进度', icon: 'DataAnalysis' }
+])
+
 // 对话框表单
 const dialogForm = ref<DialogForm>({
   id: 0,
@@ -203,8 +244,97 @@ const dialogFormRules: FormRules = {
   label: [
     { required: true, message: '请输入节点名称', trigger: 'blur' },
     { min: 1, max: 50, message: '长度在 1 到 50 个字符', trigger: 'blur' }
+  ],
+  target_word_count: [
+    { 
+      validator: (rule, value, callback) => {
+        if (value !== undefined && value !== null && value < 0) {
+          callback(new Error('目标字数不能为负数'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur'
+    }
   ]
 }
+
+// 书籍分类选项
+const genreOptions = [
+  // 主流大类
+  { value: '玄幻', label: '玄幻' },
+  { value: '仙侠', label: '仙侠' },
+  { value: '奇幻', label: '奇幻' },
+  { value: '科幻', label: '科幻' },
+  { value: '都市', label: '都市' },
+  { value: '现实', label: '现实' },
+  { value: '历史', label: '历史' },
+  { value: '军事', label: '军事' },
+  { value: '游戏', label: '游戏' },
+  { value: '体育', label: '体育' },
+  { value: '悬疑', label: '悬疑' },
+  { value: '灵异', label: '灵异' },
+  
+  // 言情相关分类（尤其在女频平台常见）
+  { value: '现言', label: '现代言情' },
+  { value: '古言', label: '古代言情' },
+  { value: '幻言', label: '幻想言情' },
+  { value: '青春', label: '青春文学' },
+  { value: '纯爱', label: '纯爱/耽美' },
+  { value: '百合', label: '百合' },
+  
+  // 轻小说与二次元
+  { value: '轻小说', label: '轻小说' },
+  { value: '二次元', label: '二次元' },
+  { value: '同人', label: '同人衍生' },
+  
+  // 细分热门类型
+  { value: '系统', label: '系统流' },
+  { value: '无限', label: '无限流' },
+  { value: '重生', label: '重生' },
+  { value: '穿越', label: '穿越' },
+  { value: '穿书', label: '穿书' },
+  { value: '快穿', label: '快穿' },
+  { value: '年代', label: '年代文' },
+  { value: '种田', label: '种田文' },
+  { value: '星际', label: '星际未来' },
+  { value: '末世', label: '末世废土' },
+  { value: '西幻', label: '西方奇幻' },
+  { value: '克苏鲁', label: '克苏鲁' },
+  { value: '蒸汽朋克', label: '蒸汽朋克' },
+  { value: '赛博朋克', label: '赛博朋克' },
+  
+  // 题材混搭类型
+  { value: '都市异能', label: '都市异能' },
+  { value: '历史架空', label: '历史架空' },
+  { value: '玄幻言情', label: '玄幻言情' },
+  { value: '科幻修真', label: '科幻修真' },
+  { value: '游戏异界', label: '游戏异界' },
+  
+  // 传统文学分类
+  { value: '武侠', label: '武侠' },
+  { value: '职场', label: '职场商战' },
+  { value: '家庭', label: '家庭伦理' },
+  { value: '乡土', label: '乡土农村' },
+  { value: '官场', label: '官场沉浮' },
+  
+  // 短篇类型
+  { value: '短篇', label: '短篇小说' },
+  { value: '微小说', label: '微小说' },
+  { value: '故事', label: '故事汇' },
+  
+  // 其他
+  { value: '诸天', label: '诸天万界' },
+  { value: '无敌', label: '无敌流' },
+  { value: '迪化', label: '迪化流' },
+  { value: '聊天群', label: '聊天群' },
+  { value: '末世囤货', label: '末世囤货' },
+  { value: '马甲', label: '马甲文' },
+  { value: '群像', label: '群像文' },
+  { value: '治愈', label: '治愈系' },
+  { value: '反套路', label: '反套路' },
+  { value: '其他', label: '其他' }
+];
 
 // 树配置
 const treeProps = {
@@ -212,89 +342,19 @@ const treeProps = {
   label: 'label'
 }
 
-const loadBooks = async (): Promise<void> => {
-  loading.value = true
-  
-  try {
-    const books = await window.electronAPI.getBooks()
-    booksTree.value = await Promise.all(books.map(async (book: Book) => ({
-      id: book.id,
-      label: book.name,
-      type: 'book' as const,
-      data: book,
-      children: [
-        {
-          id: `outline-${book.id}`,
-          label: '📋 故事大纲',
-          type: 'outline' as const,
-        },
-        {
-          id: `chapter_outlines-${book.id}`,
-          label: '📑 章节大纲',
-          type: 'chapter_outlines' as const,
-        },
-        {
-          id: `chars-${book.id}`,
-          label: '👥 人物角色',
-          type: 'characters' as const,
-          children: []
-        },
-        {
-          id: `chapters-${book.id}`,
-          label: '📚 章节目录',
-          type: 'chapters' as const,
-          children: []
-        },
-        {
-          id: `stats-${book.id}`,
-          label: '📊 当前进度',
-          type: 'progress' as const,
-          count: book.current_progress
-        },
-      ]
-    })))
-  } catch (error) {
-    console.error('加载书籍失败:', error)
-    ElMessage.error('加载书籍列表失败，请重试')
-  } finally {
-    loading.value = false
-  }
+const filterNode = (value: string, data: any): boolean => {
+  if (!value) return true
+  return data.label?.toLowerCase().includes(value.toLowerCase()) || false
 }
 
-const handlecreateBook = async (): Promise<void> => {
-  try {
-    const { value: bookName } = await ElMessageBox.prompt(
-      '请输入书籍名称',
-      '新建书籍',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        inputPattern: /\S+/,
-        inputErrorMessage: '书籍名称不能为空'
-      }
-    )
-
-    const newBookId = await window.electronAPI.createBook({
-      name: bookName,
-      description: '新创建的书籍',
-      genre: '小说',
-      target_word_count: 0,
-      current_progress: 0
-    })
-
-    await loadBooks()
-    ElMessage.success('书籍创建成功！')
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('创建书籍失败:', error)
-      ElMessage.error('创建书籍失败')
-    }
-  }
-}
-
-const handleRightClick = (event: MouseEvent, data: TreeNode): void => {
+const handleRightClick = (event: Event, data: any, node: any): void => {
   event.preventDefault()
   event.stopPropagation()
+  
+  // 只对书籍类型节点显示右键菜单
+  if (data.type !== 'book') {
+    return
+  }
   
   selectedNode.value = data
   dialogForm.value = {
@@ -304,8 +364,8 @@ const handleRightClick = (event: MouseEvent, data: TreeNode): void => {
   }
   
   contextMenuStyle.value = {
-    top: `${event.clientY}px`,
-    left: `${event.clientX}px`
+    top: `${(event as MouseEvent).clientY}px`,
+    left: `${(event as MouseEvent).clientX}px`
   }
   
   contextMenuVisible.value = true
@@ -321,6 +381,9 @@ const handleRightClick = (event: MouseEvent, data: TreeNode): void => {
   }, 0)
 }
 
+/**
+ * 处理节点点击事件
+ */
 const handleNodeClick = (data: TreeNode): void => {
   emit('node-click', data)
 }
@@ -378,37 +441,50 @@ const handleMenuGeneratePrompt = (): void => {
   ElMessage.info('Prompt 生成功能开发中...')
 }
 
-const handleDialogSubmit = async (): Promise<void> => {
+const handlecreateBook = async (): Promise<void> => {
+  // 重置表单
+  dialogForm.value = {
+    id: 0,
+    label: '',
+    type: 'book',
+    genre: '小说',
+    target_word_count: 0
+  }
+  dialogTitle.value = '新建书籍'
+  dialogVisible.value = true
+}
+
+const handleDialogSubmit = async () => {
   if (!formRef.value) return
   
-  try {
-    await formRef.value.validate()
-    isSubmitting.value = true
-    
-    if (dialogForm.value.type === 'book') {
-      const success = await window.electronAPI.updateBook(
-        dialogForm.value.id as number, 
-        { name: dialogForm.value.label }
-      )
+  await formRef.value.validate(async (valid) => {
+    if (valid) {
+      isSubmitting.value = true
       
-      if (success) {
-        await loadBooks()
-        ElMessage.success('更新成功')
-        dialogVisible.value = false
-      } else {
-        ElMessage.error('更新失败')
+      try {
+        const newBookId = await window.electronAPI.createBook({
+          name: dialogForm.value.label,
+          description: '新创建的书籍',
+          genre: dialogForm.value.genre || '小说',
+          target_word_count: dialogForm.value.target_word_count || 0,
+          current_progress: 0
+        })
+
+        if (newBookId > 0) {
+          ElMessage.success('书籍创建成功')
+          dialogVisible.value = false
+          await loadBooks()
+        } else {
+          ElMessage.error('书籍创建失败')
+        }
+      } catch (error) {
+        console.error('创建书籍失败:', error)
+        ElMessage.error('创建书籍失败')
+      } finally {
+        isSubmitting.value = false
       }
-    } else {
-      // 更新其他类型节点
-      updateTreeNode(booksTree.value, dialogForm.value)
-      ElMessage.success('更新成功')
-      dialogVisible.value = false
     }
-  } catch (error) {
-    console.error('表单验证或提交失败:', error)
-  } finally {
-    isSubmitting.value = false
-  }
+  })
 }
 
 const handleDialogClose = (done: () => void): void => {
@@ -440,19 +516,61 @@ const updateTreeNode = (nodes: TreeNode[], formData: DialogForm): boolean => {
 
 const getNodeTypeName = (type?: string): string => {
   const typeMap: Record<string, string> = {
-    book: '书籍',
-    outline: '大纲',
+    book: '书籍信息',
+    outline: '故事大纲',
     chapter_outlines: '章节大纲',
-    characters: '角色库',
-    chapters: '章节',
-    progress: '进度'
+    characters: '人物角色',
+    chapters: '章节目录',
+    progress: '当前进度'
   }
   return typeMap[type || ''] || '节点'
 }
 
-const filterNode = (value: string, data: TreeNode): boolean => {
-  if (!value) return true
-  return data.label.toLowerCase().includes(value.toLowerCase())
+const loadBooks = async (): Promise<void> => {
+  loading.value = true
+  
+  try {
+    const books = await window.electronAPI.getBooks()
+    booksTree.value = await Promise.all(books.map(async (book: Book) => ({
+      id: book.id,
+      label: book.name,
+      type: 'book' as const,
+      data: book,
+      children: [
+        {
+          id: `outline-${book.id}`,
+          label: '📋 故事大纲',
+          type: 'outline' as const,
+        },
+        {
+          id: `chapter_outlines-${book.id}`,
+          label: '📑 章节大纲',
+          type: 'chapter_outlines' as const,
+        },
+        {
+          id: `chars-${book.id}`,
+          label: '👥 人物角色',
+          type: 'characters' as const
+        },
+        {
+          id: `chapters-${book.id}`,
+          label: '📚 章节目录',
+          type: 'chapters' as const
+        },
+        {
+          id: `stats-${book.id}`,
+          label: '📊 当前进度',
+          type: 'progress' as const,
+          count: book.current_progress
+        },
+      ]
+    })))
+  } catch (error) {
+    console.error('加载书籍失败:', error)
+    ElMessage.error('加载书籍列表失败，请重试')
+  } finally {
+    loading.value = false
+  }
 }
 
 onMounted(async () => {
@@ -465,153 +583,160 @@ watch(contextMenuVisible, (visible) => {
     selectedNode.value = null
   }
 })
+
+// 监听折叠状态变化
+watch(() => props.collapsed, (collapsed) => {
+  if (!collapsed) {
+    loadBooks()
+  }
+}, { immediate: true })
 </script>
 
 <style scoped lang="scss">
 .sidebar {
   height: 100%;
-  background-color: #f5f7fa;
-  border-right: 1px solid #e4e7ed;
+  overflow-y: auto;
 }
 
 .book-card {
   height: 100%;
-  border: none;
-  border-radius: 0;
-  overflow: hidden;
-  
-  :deep(.el-card__body) {
-    padding: 0;
-    height: calc(100% - 60px);
-  }
+  display: flex;
+  flex-direction: column;
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 20px;
-}
-
-.card-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
+  padding: 0 16px;
+  margin-bottom: 16px;
+  
+  .card-title {
+    font-size:18px;
+    font-weight: 600;
+    color: #303133;
+  }
 }
 
 .book-list {
-  height: 100%;
-  padding: 12px;
+  flex: 1;
   overflow-y: auto;
+  padding-right: 4px;
+  
+  .el-tree {
+    height: 100%;
+  }
+  
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 20px;
+    
+    .empty-hint {
+      margin-top: 12px;
+      color: #909399;
+      font-size: 14px;
+    }
+  }
+  
+  .el-button {
+    width: 100%;
+    margin-top: 16px;
+    // 让按钮在容器中水平居中
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+  }
 }
 
 .custom-tree-node {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   width: 100%;
-  font-size: 14px;
-  padding: 4px 0;
-}
-
-.node-label {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 200px;
-  
-  &.node-type-book {
-    font-weight: 600;
-    color: #409eff;
-  }
-  
-  &.node-type-outline {
-    color: #67c23a;
-  }
-  
-  &.node-type-chapter_outlines {
-    color: #9966cc;
-  }
-  
-  &.node-type-characters {
-    color: #e6a23c;
-  }
-  
-  &.node-type-chapters {
-    color: #909399;
-  }
-  
-  &.node-type-progress {
-    color: #f56c6c;
-  }
-}
-
-.node-count {
-  font-size: 12px;
-  color: #909399;
-  margin-left: 4px;
-  flex-shrink: 0;
-}
-
-.empty-state {
-  height: 300px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-.context-menu {
-  position: fixed;
-  background: white;
-  border: 1px solid #e4e7ed;
+  padding: 8px 12px;
   border-radius: 4px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-  padding: 6px 0;
-  z-index: 9999;
-  min-width: 160px;
-}
-
-.context-menu-item {
-  display: flex;
-  align-items: center;
-  padding: 8px 16px;
   cursor: pointer;
-  transition: background-color 0.2s;
   
   &:hover {
     background-color: #f5f7fa;
   }
   
-  .el-icon {
-    margin-right: 8px;
-    font-size: 16px;
+  .node-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+    
+    &.node-type-book {
+      font-weight: 600;
+      color: #409eff;
+    }
+    
+    &.node-type-outline {
+      color: #67c23a;
+    }
+    
+    &.node-type-chapter_outlines {
+      color: #9966cc;
+    }
+    
+    &.node-type-characters {
+      color: #e6a23c;
+    }
+    
+    &.node-type-chapters {
+      color: #909399;
+    }
+    
+    &.node-type-progress {
+      color: #f56c6c;
+    }
   }
   
-  span {
-    font-size: 14px;
-    color: #606266;
+  .node-count {
+    color: #909399;
+    font-size: 12px;
+    margin-left: 8px;
   }
 }
 
-.menu-divider {
-  margin: 6px 0;
-}
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-:deep(.delete-confirm-button) {
-  background-color: #f56c6c;
-  border-color: #f56c6c;
+.context-menu {
+  position: absolute;
+  z-index: 1000;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1);
+  min-width: 160px;
   
-  &:hover {
-    background-color: #e65c5c;
-    border-color: #e65c5c;
+  .context-menu-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    
+    &:hover {
+      background-color: #f5f7fa;
+    }
+    
+    .el-icon {
+      margin-right: 8px;
+      font-size: 16px;
+    }
   }
+  
+  .menu-divider {
+    margin: 4px 0;
+  }
+}
+
+.form-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
 }
 </style>
