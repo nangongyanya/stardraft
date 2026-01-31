@@ -74,6 +74,15 @@
               />
             </div>
             
+            <!-- 章节大纲编辑器 -->
+            <div v-else-if="currentNodeType === 'chapter_outlines'" class="editor-wrapper">
+              <ChapterOutlinesEditor 
+                :book-id="currentBookId"
+                @save="handleChapterOutlinesSaved"
+                ref="chapterOutlinesEditorRef"
+              />
+            </div>
+            
             <!-- 人物卡管理器 -->
             <div v-else-if="currentNodeType === 'characters'" class="editor-wrapper">
               <CharactersManager 
@@ -196,6 +205,7 @@ import {
 // 组件导入
 import BookExplorer from './components/BookExplorer.vue'
 import OutlineEditor from './components/OutlineEditor.vue'
+import ChapterOutlinesEditor from './components/ChapterOutlinesEditor.vue'
 import CharactersManager from './components/CharactersManager.vue'
 import VolumeManager from './components/VolumeManager.vue'
 import ProgressStatistics from './components/ProgressStatistics.vue'
@@ -216,19 +226,19 @@ interface Book {
 interface TreeNode {
   id: string | number
   label: string
-  type: 'book' | 'outline' | 'characters' | 'chapters' | 'progress'
+  type: 'book' | 'outline' | 'chapter_outlines' | 'characters' | 'chapters' | 'progress'
   children?: TreeNode[]
   data?: any
 }
 
 interface Chapter {
-  id: number
-  book_id: number
-  volume_id: number | null
+  id: number | null
+  bookId: number | null
+  volumeId: number | null
   title: string
-  content: string
   outline: string
-  word_count: number
+  content: string
+  wordCount: number
   created_at?: string
   updated_at?: string
 }
@@ -244,6 +254,7 @@ const currentBook = ref<Book | null>(null)
 // 组件引用
 const bookExplorerRef = ref<InstanceType<typeof BookExplorer>>()
 const outlineEditorRef = ref<InstanceType<typeof OutlineEditor>>()
+const chapterOutlinesEditorRef = ref<InstanceType<typeof ChapterOutlinesEditor>>()
 const charactersManagerRef = ref<InstanceType<typeof CharactersManager>>()
 const volumeManagerRef = ref<InstanceType<typeof VolumeManager>>()
 const progressStatisticsRef = ref<InstanceType<typeof ProgressStatistics>>()
@@ -273,7 +284,7 @@ const confirmDialog = reactive({
 
 // ==================== 计算属性 ====================
 const showActionButtons = computed(() => {
-  return ['outline', 'characters', 'chapters', 'progress'].includes(currentNodeType.value)
+  return ['outline', 'chapter_outlines', 'characters', 'chapters', 'progress'].includes(currentNodeType.value)
 })
 
 // ==================== 方法 ====================
@@ -287,8 +298,9 @@ const getEditorTitle = (): string => {
   
   const typeMap: Record<string, string> = {
     'character': '👤 人物卡编辑',
-    'characters': '👥 人物卡管理',
+    'characters': '👥 人物角色',
     'outline': '📋 故事大纲',
+    'chapter_outlines': '📑 章节大纲',
     'chapters': '📚 章节管理',
     'progress': '📊 项目进度',
     'book': '📖 书籍信息'
@@ -363,9 +375,19 @@ const handleNodeClick = async (data: TreeNode) => {
 const loadBookInfo = async (bookId: number): Promise<void> => {
   try {
     const books = await window.electronAPI.getBooks()
-    const book = books.find((b: Book) => b.id === bookId)
+    const book = books.find((b: any) => b.id === bookId)
     if (book) {
-      currentBook.value = book
+      // 类型转换，确保必填字段有默认值
+      currentBook.value = {
+        id: book.id,
+        name: book.name,
+        description: book.description,
+        genre: book.genre || '未分类',
+        target_word_count: book.target_word_count || 0,
+        current_progress: book.current_progress || 0,
+        created_at: book.created_at,
+        updated_at: book.updated_at
+      }
     }
   } catch (error) {
     console.error('加载书籍信息失败:', error)
@@ -399,6 +421,14 @@ const handleSaveOutline = async () => {
 const handleOutlineSaved = () => {
   ElMessage.success('大纲已保存')
   // 可以在这里添加大纲保存后的逻辑，比如更新进度等
+}
+
+/**
+ * 处理章节大纲保存成功事件
+ */
+const handleChapterOutlinesSaved = () => {
+  ElMessage.success('章节大纲已保存')
+  // 可以在这里添加章节大纲保存后的逻辑
 }
 
 /**

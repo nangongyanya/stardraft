@@ -160,7 +160,7 @@ interface Book {
 interface TreeNode {
   id: string | number
   label: string
-  type: 'book' | 'outline' | 'characters' | 'chapters' | 'progress'
+  type: 'book' | 'outline' | 'chapter_outlines' | 'characters' | 'chapters' | 'progress'
   children?: TreeNode[]
   count?: number
   data?: any
@@ -225,12 +225,17 @@ const loadBooks = async (): Promise<void> => {
       children: [
         {
           id: `outline-${book.id}`,
-          label: '📋 故事大纲（全局）',
+          label: '📋 故事大纲',
           type: 'outline' as const,
         },
         {
+          id: `chapter_outlines-${book.id}`,
+          label: '📑 章节大纲',
+          type: 'chapter_outlines' as const,
+        },
+        {
           id: `chars-${book.id}`,
-          label: '👥 人物卡（角色库）',
+          label: '👥 人物角色',
           type: 'characters' as const,
           children: []
         },
@@ -437,6 +442,7 @@ const getNodeTypeName = (type?: string): string => {
   const typeMap: Record<string, string> = {
     book: '书籍',
     outline: '大纲',
+    chapter_outlines: '章节大纲',
     characters: '角色库',
     chapters: '章节',
     progress: '进度'
@@ -522,6 +528,10 @@ watch(contextMenuVisible, (visible) => {
   
   &.node-type-outline {
     color: #67c23a;
+  }
+  
+  &.node-type-chapter_outlines {
+    color: #9966cc;
   }
   
   &.node-type-characters {
