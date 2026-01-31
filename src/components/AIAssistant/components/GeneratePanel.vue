@@ -3,13 +3,13 @@
     <!-- 模式选择 -->
     <div class="mode-selection">
       <el-radio-group v-model="mode" @change="handleModeChange">
-        <el-radio-button label="content">
-          <el-icon><Document /></el-icon>
-          当前模式（生成内容）
-        </el-radio-button>
-        <el-radio-button label="prompt">
+        <el-radio-button value="prompt">
           <el-icon><EditPen /></el-icon>
-          仅生成提示词
+          提示词生成
+        </el-radio-button>
+        <el-radio-button value="content">
+          <el-icon><Document /></el-icon>
+          内容生成
         </el-radio-button>
       </el-radio-group>
     </div>
@@ -75,7 +75,7 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const mode = ref<'content' | 'prompt'>('content')
+const mode = ref<'content' | 'prompt'>('prompt')
 const generating = ref(false)
 const contentPanelRef = ref<InstanceType<typeof ContentModePanel>>()
 const promptPanelRef = ref<InstanceType<typeof PromptModePanel>>()

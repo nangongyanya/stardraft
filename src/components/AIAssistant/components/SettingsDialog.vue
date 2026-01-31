@@ -215,8 +215,8 @@
               
               <el-form-item label="默认模式">
                 <el-radio-group v-model="localSettings.defaultMode">
-                  <el-radio label="content">生成内容</el-radio>
-                  <el-radio label="prompt">仅提示词</el-radio>
+                  <el-radio value="content">生成内容</el-radio>
+                  <el-radio value="prompt">仅提示词</el-radio>
                 </el-radio-group>
               </el-form-item>
             </el-form>

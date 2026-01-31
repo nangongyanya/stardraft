@@ -544,7 +544,7 @@ const showConfirmDialog = (options: {
   confirmDialog.message = options.message
   confirmDialog.confirmText = options.confirmText || '确定'
   confirmDialog.onConfirm = options.onConfirm
-  confirmDialog.onCancel = options.onCancel
+  confirmDialog.onCancel = options.onCancel ?? null
   confirmDialog.loading = false
 }
 
@@ -576,9 +576,6 @@ const handleConfirmCancel = () => {
 
 // ==================== 生命周期 ====================
 onMounted(() => {
-  // 应用初始化
-  console.log('应用初始化完成')
-  
   // 监听窗口关闭前的事件
   window.addEventListener('beforeunload', (e) => {
     // 可以在这里检查是否有未保存的内容

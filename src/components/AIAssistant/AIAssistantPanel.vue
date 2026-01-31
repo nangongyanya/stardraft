@@ -240,6 +240,15 @@ const applyTemplate = (template: PromptTemplate) => {
   ElMessage.success(`已应用模板：${template.title}`)
 }
 
+// 添加缺失的 saveToTemplate 方法
+const saveToTemplate = () => {
+  if (!currentResult.value) return
+  
+  // 这里可以实现保存到模板的逻辑
+  // 暂时显示提示信息
+  ElMessage.info('保存到模板功能待实现')
+}
+
 const saveSettings = (settings: AISettings) => {
   Object.assign(aiSettings, settings)
   localStorage.setItem('ai_assistant_settings', JSON.stringify(aiSettings))
