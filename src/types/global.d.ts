@@ -27,10 +27,7 @@ export interface ElectronAPI {
   deleteBook: (id: number) => Promise<boolean>
   
   // 项目管理API (向后兼容)
-  getBooks: () => Promise<any[]>
-  createBook: (book: any) => Promise<number>
-  updateBook: (id: number, book: any) => Promise<boolean>
-  deleteBook: (id: number) => Promise<boolean>
+  // 注意：这些方法已被上面更具体的类型定义覆盖，但仍保留以确保向后兼容性
   
   // 分卷管理API
   getVolumesByBookId: (bookId: number) => Promise<any[]>
@@ -85,15 +82,33 @@ export interface ElectronAPI {
   deleteCharacter: (id: number) => Promise<number>
   
   // 大纲管理API
-  getOutlineByBookId: (bookId: number) => Promise<{ content: string } | undefined>
+  getOutlineByBookId: (bookId: number) => Promise<{ 
+    id: number
+    book_id: number
+    content: string
+    created_at?: string
+    updated_at?: string
+  } | undefined>
   updateOutline: (bookId: number, content: string) => Promise<boolean>
   createOutline: (bookId: number, content: string) => Promise<number>
-  getOutlineByBookId: (bookId: number) => Promise<any>
   
-  // 章节大纲API
-  createChapterOutline: (bookId: number, chapterId: number, content: string) => Promise<number>
-  getChapterOutlineByChapterId: (chapterId: number) => Promise<any>
-  updateChapterOutline: (chapterId: number, content: string) => Promise<boolean>
+  // 章节大纲API（全局章节规划）
+  createChapterOutline: (bookId: number, content: string) => Promise<number>
+  getChapterOutlineByBookId: (bookId: number) => Promise<{
+    id: number
+    book_id: number
+    content: string
+    created_at?: string
+    updated_at?: string
+  } | undefined>
+  updateChapterOutline: (bookId: number, content: string) => Promise<boolean>
+  getAllChapterOutlinesByBookId: (bookId: number) => Promise<Array<{
+    id: number
+    book_id: number
+    content: string
+    created_at?: string
+    updated_at?: string
+  }>>
 }
 
 declare global {

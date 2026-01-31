@@ -84,17 +84,15 @@ class DatabaseManager {
       )
     `);
 
-    // 创建章节大纲表
+    // 创建章节大纲表（全局章节规划）
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS chapter_outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         book_id INTEGER NOT NULL,
-        chapter_id INTEGER NOT NULL UNIQUE,
         content TEXT NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
-        FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE CASCADE
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     `);
 
@@ -471,54 +469,42 @@ class DatabaseManager {
     return updateResult.changes > 0;
   }
 
-  // 章节大纲相关操作
-  createChapterOutline(bookId, chapterId, content) {
+  // 章节大纲相关操作（全局章节规划）
+  createChapterOutline(bookId, content) {
+    const stmt = this.db.prepare(`
+      INSERT INTO chapter_outlines (book_id, content)
+      VALUES (?, ?)
+    `);
+    const result = stmt.run(bookId, content);
+    return result.lastInsertRowid;
+  }
+
+  getChapterOutlineByBookId(bookId) {
+    return this.db.prepare('SELECT * FROM chapter_outlines WHERE book_id = ?').get(bookId);
+  }
+
+  updateChapterOutline(bookId, content) {
     // 先尝试更新，如果不存在则插入
     const updateStmt = this.db.prepare(`
-      UPDATE chapter_outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE chapter_id = ?
+      UPDATE chapter_outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE book_id = ?
     `);
-    const updateResult = updateStmt.run(content, chapterId);
+    const updateResult = updateStmt.run(content, bookId);
     
     if (updateResult.changes === 0) {
       // 如果更新没有影响任何行，则插入新记录
       const insertStmt = this.db.prepare(`
-        INSERT INTO chapter_outlines (book_id, chapter_id, content)
-        VALUES (?, ?, ?)
+        INSERT INTO chapter_outlines (book_id, content)
+        VALUES (?, ?)
       `);
-      const result = insertStmt.run(bookId, chapterId, content);
-      return result.lastInsertRowid;
-    }
-    return this.getChapterOutlineByChapterId(chapterId).id;
-  }
-
-  getChapterOutlineByChapterId(chapterId) {
-    return this.db.prepare('SELECT * FROM chapter_outlines WHERE chapter_id = ?').get(chapterId);
-  }
-
-  updateChapterOutline(chapterId, content) {
-    // 先查询章节对应的书籍ID
-    const chapterInfo = this.db.prepare('SELECT book_id FROM chapters WHERE id = ?').get(chapterId);
-    
-    if (!chapterInfo) {
-      throw new Error(`Chapter with id ${chapterId} does not exist`);
-    }
-    
-    // 尝试更新现有记录
-    const updateStmt = this.db.prepare(`
-      UPDATE chapter_outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE chapter_id = ?
-    `);
-    const updateResult = updateStmt.run(content, chapterId);
-    
-    if (updateResult.changes === 0) {
-      // 如果没有更新任何记录，说明该章节的大纲记录不存在，需要插入
-      const insertStmt = this.db.prepare(`
-        INSERT INTO chapter_outlines (book_id, chapter_id, content)
-        VALUES (?, ?, ?)
-      `);
-      const result = insertStmt.run(chapterInfo.book_id, chapterId, content);
+      const result = insertStmt.run(bookId, content);
       return result.changes > 0;
     }
     return updateResult.changes > 0;
+  }
+
+  // 获取所有章节大纲（用于Explorer展示）
+  getAllChapterOutlinesByBookId(bookId) {
+    return this.db.prepare('SELECT * FROM chapter_outlines WHERE book_id = ? ORDER BY id').all(bookId);
   }
 }
 

@@ -24,16 +24,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 人物卡管理API
   createCharacter: (characterData) => ipcRenderer.invoke('create-character', characterData),
   getCharactersByBookId: (bookId) => ipcRenderer.invoke('get-characters-by-book-id', bookId),
-  getCharactersByBookId: (bookId) => ipcRenderer.invoke('get-characters-by-book-id', bookId),
   updateCharacter: (id, characterData) => ipcRenderer.invoke('update-character', id, characterData),
   deleteCharacter: (id) => ipcRenderer.invoke('delete-character', id),
 
   // 大纲管理API
   createOutline: (bookId, content) => ipcRenderer.invoke('create-outline', bookId, content),
   getOutlineByBookId: (bookId) => ipcRenderer.invoke('get-outline-by-book-id', bookId),
-  getOutlineByBookId: (bookId) => ipcRenderer.invoke('get-outline-by-book-id', bookId),
   updateOutline: (bookId, content) => ipcRenderer.invoke('update-outline', bookId, content),
-  createChapterOutline: (bookId, chapterId, content) => ipcRenderer.invoke('create-chapter-outline', bookId, chapterId, content),
-  getChapterOutlineByChapterId: (chapterId) => ipcRenderer.invoke('get-chapter-outline-by-chapter-id', chapterId),
-  updateChapterOutline: (chapterId, content) => ipcRenderer.invoke('update-chapter-outline', chapterId, content)
+
+  // 章节大纲API（全局章节规划）
+  createChapterOutline: (bookId, content) => ipcRenderer.invoke('create-chapter-outline', bookId, content),
+  getChapterOutlineByBookId: (bookId) => ipcRenderer.invoke('get-chapter-outline-by-book-id', bookId),
+  updateChapterOutline: (bookId, content) => ipcRenderer.invoke('update-chapter-outline', bookId, content),
+  getAllChapterOutlinesByBookId: (bookId) => ipcRenderer.invoke('get-all-chapter-outlines-by-book-id', bookId)
 })

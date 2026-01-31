@@ -147,7 +147,7 @@ function createWindow() {
     return dbManager.deleteCharacter(id);
   });
 
-  // IPC处理程序 - 大纲管理
+  // IPC处理程序 - 故事大纲管理
   ipcMain.handle('create-outline', (event, bookId, content) => {
     return dbManager.createOutline(bookId, content);
   });
@@ -160,16 +160,21 @@ function createWindow() {
     return dbManager.updateOutline(bookId, content);
   });
 
-  ipcMain.handle('create-chapter-outline', (event, bookId, chapterId, content) => {
-    return dbManager.createChapterOutline(bookId, chapterId, content);
+  // IPC处理程序 - 章节大纲管理（全局章节规划）
+  ipcMain.handle('create-chapter-outline', (event, bookId, content) => {
+    return dbManager.createChapterOutline(bookId, content);
   });
 
-  ipcMain.handle('get-chapter-outline-by-chapter-id', (event, chapterId) => {
-    return dbManager.getChapterOutlineByChapterId(chapterId);
+  ipcMain.handle('get-chapter-outline-by-book-id', (event, bookId) => {
+    return dbManager.getChapterOutlineByBookId(bookId);
   });
 
-  ipcMain.handle('update-chapter-outline', (event, chapterId, content) => {
-    return dbManager.updateChapterOutline(chapterId, content);
+  ipcMain.handle('update-chapter-outline', (event, bookId, content) => {
+    return dbManager.updateChapterOutline(bookId, content);
+  });
+
+  ipcMain.handle('get-all-chapter-outlines-by-book-id', (event, bookId) => {
+    return dbManager.getAllChapterOutlinesByBookId(bookId);
   });
 
   // 加载一个本地 HTML 文件

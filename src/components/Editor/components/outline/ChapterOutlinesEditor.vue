@@ -55,8 +55,13 @@ let autoSaveTimer: number | null = null
 
 const loadOutline = async (): Promise<void> => {
   try {
-    // 使用现有的大纲表来存储章节大纲
-    const outline = await window.electronAPI.getOutlineByBookId(props.bookId)
+    if (!props.bookId) {
+      ElMessage.warning('缺少书籍ID')
+      return
+    }
+    
+    // 使用全局章节大纲表来加载数据
+    const outline = await window.electronAPI.getChapterOutlineByBookId(props.bookId)
     outlineContent.value = outline?.content || ''
     hasUnsavedChanges.value = false
   } catch (error) {
@@ -141,8 +146,8 @@ const handleAutoSave = async (): Promise<void> => {
   if (!props.bookId) return
   
   try {
-    // 使用现有的大纲更新方法
-    const success = await window.electronAPI.updateOutline(props.bookId, outlineContent.value)
+    // 使用全局章节大纲更新方法
+    const success = await window.electronAPI.updateChapterOutline(props.bookId, outlineContent.value)
     if (success) {
       hasUnsavedChanges.value = false
       console.log('章节大纲已自动保存')
@@ -166,8 +171,8 @@ const handleSave = async (): Promise<void> => {
   isSaving.value = true
   
   try {
-    // 使用现有的大纲保存方法
-    const success = await window.electronAPI.updateOutline(props.bookId, outlineContent.value)
+    // 使用全局章节大纲保存方法
+    const success = await window.electronAPI.updateChapterOutline(props.bookId, outlineContent.value)
     if (success) {
       ElMessage.success('章节大纲保存成功')
       hasUnsavedChanges.value = false
