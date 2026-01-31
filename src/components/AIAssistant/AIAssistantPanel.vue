@@ -173,8 +173,13 @@ const handleGenerate = async (data: {
     } else {
       // 提示词模式：只显示提示词，不调用AI
       currentResult.value = {
-        ...result,
-        content: generatePrompt(data.type, data.params, data.context)
+        id: Date.now().toString(),
+        type: data.type,
+        content: data.context,
+        title: data.params.novelName || '提示词',
+        wordCount: data.context.length,
+        createdAt: new Date().toISOString(),
+        mode: data.mode
       }
       resultDialogVisible.value = true
     }
@@ -268,11 +273,6 @@ const generateWithAI = async (data: any): Promise<GenerateResult> => {
     createdAt: new Date().toISOString(),
     mode: data.mode
   }
-}
-
-const generatePrompt = (type: string, params: any, context: string): string => {
-  // TODO: 根据类型和参数生成提示词
-  return `提示词：${type} - ${JSON.stringify(params)}`
 }
 
 const saveToHistoryList = (result: GenerateResult) => {

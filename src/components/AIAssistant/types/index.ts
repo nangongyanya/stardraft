@@ -51,6 +51,25 @@ export interface OutlineParams {
   storySummary: string
   totalChapters: number
   keyEvents: string[]
+  novelName: string
+  targetWordCount: number
+  targetAudience: string
+  worldviewType: string
+  timeBackground: string
+  mainLocation: string
+  oneLineSummary: string
+  summary: string
+  protagonist: string
+  supportingCharacters: string
+  antagonist: string
+  characterRelations: string
+  volumeCount: number
+  writingStyle: string
+  perspective: string
+  specialRequirements: string
+  includeCharacterChart: boolean
+  includeWorldSetting: boolean
+  includeChapterTitles: boolean
 }
 
 export interface GenerateRequest {

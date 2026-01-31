@@ -67,7 +67,7 @@ import { Document, InfoFilled } from '@element-plus/icons-vue'
 import type { GenerateRequest, GenerateParams } from '../types'
 
 // 异步加载参数组件
-const NovelOutlineParams = defineAsyncComponent(() => import('./params/NovelOutlineParams.vue'))
+const NovelOutlineParams = defineAsyncComponent(() => import('./params/OutlineParams.vue'))
 const ChapterOutlineParams = defineAsyncComponent(() => import('./params/ChapterOutlineParams.vue'))
 const ChapterContentParams = defineAsyncComponent(() => import('./params/ChapterContentParams.vue'))
 const DefaultParams = defineAsyncComponent(() => import('./params/DefaultParams.vue'))

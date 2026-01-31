@@ -337,7 +337,17 @@ const getTemplateParams = (templateId: string) => {
           { label: '科幻', value: '科幻' },
           { label: '悬疑', value: '悬疑' },
           { label: '言情', value: '言情' },
-          { label: '耽美', value: '耽美' }
+          { label: '耽美', value: '耽美' },
+          { label: '玄幻言情', value: '玄幻言情' },
+          { label: '古代言情', value: '古代言情' },
+          { label: '现代言情', value: '现代言情' },
+          { label: '穿越重生', value: '穿越重生' },
+          { label: '系统流', value: '系统流' },
+          { label: '无限流', value: '无限流' },
+          { label: '种田文', value: '种田文' },
+          { label: '美食文', value: '美食文' },
+          { label: '娱乐圈', value: '娱乐圈' },
+          { label: '校园', value: '校园' }
         ],
         required: true
       },
@@ -350,7 +360,7 @@ const getTemplateParams = (templateId: string) => {
       },
       {
         key: 'targetWordCount',
-        label: '目标字数',
+        label: '目标字数(万字)',
         type: 'number',
         placeholder: '单位：万字',
         min: 10,
@@ -377,7 +387,6 @@ const getTemplateParams = (templateId: string) => {
         label: '主要角色',
         type: 'textarea',
         placeholder: '描述主要角色的基本信息、性格特点、背景故事等',
-        defaultValue: '待补充'
       }
     ],
     
@@ -652,7 +661,7 @@ defineExpose({
 
 .params-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 16px;
   margin-bottom: 20px;
 }
@@ -684,11 +693,12 @@ defineExpose({
   .section-title {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;  /* 与其他section-title保持一致 */
     margin-bottom: 12px;
     
     .copy-btn {
       padding: 0;
+      margin-left: auto;  /* 让复制按钮靠右对齐，但不使用space-between */
     }
   }
   

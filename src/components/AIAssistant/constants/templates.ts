@@ -45,7 +45,7 @@ export const PROMPT_TEMPLATES = [
   // 2. 生成X章章节大纲的提示词
   {
     id: 'chapter_outline_multi',
-    title: '多章章节大纲生成',
+    title: '章节大纲生成',
     description: '为指定章节区间生成详细的大纲',
     category: 'outline',
     type: 'chapter_outline_multi',
@@ -84,7 +84,7 @@ export const PROMPT_TEMPLATES = [
   // 3. 生成或续写小说章节的提示词
   {
     id: 'chapter_content',
-    title: '章节内容生成/续写',
+    title: '章节内容续写',
     description: '基于章节大纲生成或续写具体内容',
     category: 'content',
     type: 'chapter_content',

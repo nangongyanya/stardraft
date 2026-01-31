@@ -51,7 +51,7 @@
           </div>
           
           <div class="param-item">
-            <label class="param-label">目标字数</label>
+            <label class="param-label">目标字数（万）</label>
             <el-input-number
               v-model="localParams.targetWordCount"
               :min="10"

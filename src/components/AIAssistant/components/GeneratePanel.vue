@@ -110,6 +110,7 @@ const handleGenerate = async () => {
     }
   } else {
     const data = promptPanelRef.value?.getGenerateData()
+    console.log(data)
     if (data) {
       emit('generate', {
         ...data,

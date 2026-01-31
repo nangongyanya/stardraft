@@ -116,7 +116,7 @@
         :page-sizes="[5, 10, 20, 50]"
         @size-change="handleSizeChange"
         @current-change="handlePageChange"
-        small
+        size="small"
       />
       
       <div class="footer-actions">

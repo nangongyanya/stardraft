@@ -165,7 +165,7 @@
         background
         @size-change="handleSizeChange"
         @current-change="handleCurrentChange"
-        small
+        size="small"
       />
     </div>
   </div>
