@@ -139,11 +139,13 @@ const handleKeydown = (event: KeyboardEvent) => {
   display: flex;
   flex-direction: column;
   padding: 16px;
+  overflow: hidden; // 防止外部滚动
 }
 
 .mode-selection {
   margin-bottom: 20px;
   text-align: center;
+  flex-shrink: 0; // 防止被压缩
   
   .el-radio-group {
     width: 100%;
@@ -163,14 +165,25 @@ const handleKeydown = (event: KeyboardEvent) => {
 }
 
 .mode-content {
-  flex: 1;
-  overflow: hidden;
+  flex: 1; // 占据剩余空间
+  display: flex;
+  flex-direction: column;
+  min-height: 0; // 关键：允许弹性容器缩小
+  
+  // 为两个模式面板设置滚动
+  :deep(.content-mode-panel),
+  :deep(.prompt-mode-panel) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 
 .generate-actions {
   padding: 20px 0;
   text-align: center;
   border-top: 1px solid #e4e7ed;
+  flex-shrink: 0; // 防止被压缩
   
   .generate-btn {
     width: 100%;

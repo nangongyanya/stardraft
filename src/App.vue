@@ -13,6 +13,7 @@
         :book-info="currentBook"
         :current-node="currentNodeData"
         :chapters-list="chaptersList"
+        :ai-panel-visible="aiPanelVisible" 
         @add-chapter="handleAddChapter"
         @create-character="handleCreateCharacter"
         @refresh-progress="handleRefreshProgress"
@@ -26,19 +27,19 @@
         @chapter-deleted="handleChapterDeleted"
         @volume-saved="handleVolumeSaved"
         @volume-deleted="handleVolumeDeleted"
+        @toggle-ai-panel="toggleAIPanel"
         ref="mainEditorRef"
       />
     
       <!-- 右侧：AI 创作助手面板 -->
-      <el-aside width="350px" class="ai-panel">
-        <AIAssistantPanel
-          :book-id="currentBookId"
-          :current-node-type="currentNodeType"
-          :current-node-data="currentNodeData"
-          @generate="handleAIGenerate"
-          ref="aiAssistantRef"
-        />
-      </el-aside>
+      <AIAssistantPanel
+        v-show="aiPanelVisible"
+        :book-id="currentBookId"
+        :current-node-type="currentNodeType"
+        :current-node-data="currentNodeData"
+        @generate="handleAIGenerate"
+        ref="aiAssistantRef"
+      />
     </el-container>
     
     <!-- 全局加载对话框 -->
@@ -89,7 +90,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Loading } from '@element-plus/icons-vue'
 
@@ -144,6 +145,8 @@ const aiAssistantRef = ref<InstanceType<typeof AIAssistantPanel>>()
 
 // 数据状态
 const chaptersList = ref<Chapter[]>([])
+// AI面板显示状态
+const aiPanelVisible = ref(false) // 默认隐藏
 
 // 全局对话框状态
 const globalLoading = reactive({
@@ -351,6 +354,13 @@ const handleAIGenerate = (result: any) => {
   }
 }
 
+/**
+ * 切换AI面板显示状态
+ */
+const toggleAIPanel = () => {
+  aiPanelVisible.value = !aiPanelVisible.value
+}
+
 // ==================== 全局对话框控制 ====================
 /**
  * 显示全局加载对话框
@@ -409,7 +419,18 @@ interface AIGenerateResult {
 }
 
 // ==================== 生命周期 ====================
+// 添加键盘快捷键支持
+const handleKeydown = (e: KeyboardEvent) => {
+  // Ctrl+Shift+A 切换AI面板
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault()
+    toggleAIPanel()
+  }
+}
+
 onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+
   // 监听窗口关闭前的事件
   window.addEventListener('beforeunload', (e) => {
     // 可以在这里检查是否有未保存的内容
@@ -417,6 +438,10 @@ onMounted(() => {
     // e.preventDefault()
     // e.returnValue = '您有未保存的更改，确定要离开吗？'
   })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
 })
 
 // ==================== 暴露方法供外部调用 ====================
@@ -438,17 +463,13 @@ defineExpose({
 .common-layout {
   height: 100vh;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .layout-container {
   height: 100%;
-}
-
-.ai-panel {
-  background-color: #f5f7fa;
-  border-left: 1px solid #e4e7ed;
-  height: 100%;
-  overflow: hidden;
+  box-sizing: border-box;
+  min-height: 0; /* 重要：修复弹性盒子高度计算 */
 }
 
 .global-loading-content {
@@ -484,19 +505,6 @@ defineExpose({
   }
   to {
     transform: rotate(360deg);
-  }
-}
-
-// 响应式调整
-@media (max-width: 1200px) {
-  .ai-panel {
-    width: 300px;
-  }
-}
-
-@media (max-width: 992px) {
-  .ai-panel {
-    display: none;
   }
 }
 </style>

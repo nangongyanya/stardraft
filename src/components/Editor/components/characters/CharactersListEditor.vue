@@ -215,7 +215,6 @@ const pagination = ref({
 // ==================== 计算属性 ====================
 const filteredCharacters = computed(() => {
   if (!searchQuery.value.trim()) {
-    console.log('无搜索关键词，返回全部数据')
     return characters.value
   }
   

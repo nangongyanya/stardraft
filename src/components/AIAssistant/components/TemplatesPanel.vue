@@ -333,10 +333,12 @@ const saveTemplates = () => {
   display: flex;
   flex-direction: column;
   padding: 16px;
+  overflow: hidden; // 防止外部溢出
 }
 
 .templates-header {
   margin-bottom: 20px;
+  flex-shrink: 0; // 防止被压缩
   
   .header-left {
     display: flex;
@@ -383,30 +385,58 @@ const saveTemplates = () => {
 }
 
 .templates-content {
-  flex: 1;
-  overflow: hidden;
+  flex: 1; // 关键：占据剩余空间
+  min-height: 0; // 关键：允许弹性容器缩小
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; // 隐藏溢出
   
   .template-tabs {
-    height: 100%;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    
+    // 确保 el-tabs 组件正确布局
+    :deep(.el-tabs) {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
     
     :deep(.el-tabs__content) {
-      height: calc(100% - 55px);
-      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+      padding: 0 !important; // 移除内边距，让内容完全填充
+      
+      .el-tab-pane {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        
+        // 确保模板网格能够滚动
+        .template-grid {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+          gap: 16px;
+          padding: 16px;
+        }
+        
+        // 空状态也需要正确布局
+        .empty-templates {
+          flex: 1;
+          min-height: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+      }
     }
-  }
-  
-  .template-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 16px;
-    padding: 8px;
-  }
-  
-  .empty-templates {
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
 }
 </style>

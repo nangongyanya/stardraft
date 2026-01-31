@@ -14,13 +14,13 @@
         </el-button-group>
         <el-button-group class="action-buttons">
           <el-button size="small" type="warning" @click="handleCopyAll">
-            复制
+            <el-icon><CopyDocument /></el-icon> 复制
           </el-button>
           <el-button size="small" type="danger" @click="handleClearAll">
-            清空
+            <el-icon><Delete /></el-icon> 清空
           </el-button>
           <el-button size="small" type="success" @click="handleSave" :loading="isSaving">
-            {{ isSaving ? '保存中...' : '保存' }}
+            <el-icon><Check /></el-icon> {{ isSaving ? '保存中...' : '保存' }}
           </el-button>
         </el-button-group>
       </div>
@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, nextTick } from 'vue'
 import { ElMessage, ElInput, ElMessageBox } from 'element-plus'
-import type { Ref } from 'vue'
+import { Check, CopyDocument, Delete } from '@element-plus/icons-vue'
 
 interface Props {
   bookId: number

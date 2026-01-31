@@ -427,8 +427,7 @@ const getTemplateParams = (templateId: string) => {
         key: 'prevContent',
         label: '前情提要',
         type: 'textarea',
-        placeholder: '上一章或之前章节的主要内容',
-        defaultValue: '无'
+        placeholder: '上一章或之前章节的主要内容'
       },
       {
         key: 'currentProgress',

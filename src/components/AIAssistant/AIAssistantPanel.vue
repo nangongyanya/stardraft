@@ -1,71 +1,75 @@
 <template>
-  <div class="ai-assistant-panel">
-    <!-- AI 助手头部 -->
-    <div class="panel-header">
-      <h3 class="panel-title">
-        <el-icon><MagicStick /></el-icon>
-        AI 创作助手
-      </h3>
-      <div class="panel-actions">
-        <el-button 
-          size="small" 
-          :icon="Setting" 
-          @click="showSettings = true"
-          title="设置"
+  <el-aside width="500px" class="ai-panel">
+    <el-card class="ai-assistant-card">
+      <div class="ai-assistant-panel">
+        <!-- AI 助手头部 -->
+        <div class="panel-header">
+          <h3 class="panel-title">
+            <el-icon><MagicStick /></el-icon>
+            AI 创作助手
+          </h3>
+          <div class="panel-actions">
+            <el-button 
+              size="small" 
+              :icon="Setting" 
+              @click="showSettings = true"
+              title="设置"
+            />
+            <el-button 
+              size="small" 
+              :icon="Refresh" 
+              @click="clearHistory"
+              title="清空历史"
+            />
+          </div>
+        </div>
+
+        <!-- AI 功能选择 -->
+        <div class="ai-functions">
+          <el-tabs v-model="activeFunction" class="function-tabs">
+            <el-tab-pane label="智能生成" name="generate">
+              <GeneratePanel
+                :book-id="bookId"
+                :current-node-type="currentNodeType"
+                :current-node-data="currentNodeData"
+                @generate="handleGenerate"
+              />
+            </el-tab-pane>
+
+            <el-tab-pane label="历史记录" name="history">
+              <HistoryPanel
+                :history-list="historyList"
+                @select-item="selectHistoryItem"
+                @clear="clearHistory"
+              />
+            </el-tab-pane>
+
+            <el-tab-pane label="提示模板" name="templates">
+              <TemplatesPanel @apply-template="applyTemplate" />
+            </el-tab-pane>
+          </el-tabs>
+        </div>
+
+        <!-- 生成结果对话框 -->
+        <ResultDialog
+          v-model="resultDialogVisible"
+          :result="currentResult"
+          @apply="applyResult"
+          @regenerate="regenerate"
+          @copy="copyToClipboard"
+          @save-template="saveToTemplate"
+          @discard="discardResult"
         />
-        <el-button 
-          size="small" 
-          :icon="Refresh" 
-          @click="clearHistory"
-          title="清空历史"
+
+        <!-- AI 设置对话框 -->
+        <SettingsDialog
+          v-model="showSettings"
+          :settings="aiSettings"
+          @save="saveSettings"
         />
       </div>
-    </div>
-
-    <!-- AI 功能选择 -->
-    <div class="ai-functions">
-      <el-tabs v-model="activeFunction" class="function-tabs">
-        <el-tab-pane label="智能生成" name="generate">
-          <GeneratePanel
-            :book-id="bookId"
-            :current-node-type="currentNodeType"
-            :current-node-data="currentNodeData"
-            @generate="handleGenerate"
-          />
-        </el-tab-pane>
-
-        <el-tab-pane label="历史记录" name="history">
-          <HistoryPanel
-            :history-list="historyList"
-            @select-item="selectHistoryItem"
-            @clear="clearHistory"
-          />
-        </el-tab-pane>
-
-        <el-tab-pane label="提示模板" name="templates">
-          <TemplatesPanel @apply-template="applyTemplate" />
-        </el-tab-pane>
-      </el-tabs>
-    </div>
-
-    <!-- 生成结果对话框 -->
-    <ResultDialog
-      v-model="resultDialogVisible"
-      :result="currentResult"
-      @apply="applyResult"
-      @regenerate="regenerate"
-      @copy="copyToClipboard"
-      @save-template="saveToTemplate"
-      @discard="discardResult"
-    />
-
-    <!-- AI 设置对话框 -->
-    <SettingsDialog
-      v-model="showSettings"
-      :settings="aiSettings"
-      @save="saveSettings"
-    />
-  </div>
+    </el-card>
+  </el-aside>
 </template>
 
 <script setup lang="ts">
@@ -305,11 +309,37 @@ const handleGlobalHotkey = (event: KeyboardEvent) => {
 </script>
 
 <style scoped lang="scss">
+.ai-panel {
+  height: 100%;
+  overflow: hidden;
+}
+
+.ai-assistant-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  
+  :deep(.el-card__header) {
+    padding: 18px 20px;
+    border-bottom: 1px solid #e4e7ed;
+    flex-shrink: 0;
+  }
+  
+  :deep(.el-card__body) {
+    flex: 1;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 .ai-assistant-panel {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background-color: #f8f9fa;
+  background-color: white;
+  overflow: hidden;
 }
 
 .panel-header {
@@ -317,8 +347,9 @@ const handleGlobalHotkey = (event: KeyboardEvent) => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  background-color: white;
   border-bottom: 1px solid #e4e7ed;
+  background-color: white;
+  flex-shrink: 0;
   
   .panel-title {
     margin: 0;
@@ -342,15 +373,51 @@ const handleGlobalHotkey = (event: KeyboardEvent) => {
 
 .ai-functions {
   flex: 1;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   
   .function-tabs {
-    height: 100%;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    
+    :deep(.el-tabs__header) {
+      margin: 0;
+      padding: 0 20px;
+      background-color: white;
+      flex-shrink: 0;
+    }
+    
+    :deep(.el-tabs__nav-wrap) {
+      &::after {
+        height: 1px;
+      }
+    }
     
     :deep(.el-tabs__content) {
-      height: calc(100% - 55px);
-      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      
+      .el-tab-pane {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
     }
   }
+}
+
+// 为三个面板设置统一的滚动样式
+:deep(.generate-panel),
+:deep(.history-panel),
+:deep(.templates-panel) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 </style>

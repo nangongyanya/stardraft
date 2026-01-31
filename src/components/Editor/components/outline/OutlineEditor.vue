@@ -156,10 +156,10 @@ const handleSave = async (): Promise<void> => {
     return
   }
 
-  // if (!hasUnsavedChanges.value) {
-  //   ElMessage.info('没有需要保存的更改')
-  //   return
-  // }
+  if (!hasUnsavedChanges.value) {
+    ElMessage.info('没有需要保存的更改')
+    return
+  }
 
   isSaving.value = true
   

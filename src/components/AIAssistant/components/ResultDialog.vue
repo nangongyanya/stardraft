@@ -156,9 +156,8 @@
           <el-button 
             size="small" 
             @click="toggleFullscreen"
-            :icon="isFullscreen ? 'FullScreen' : 'FullScreen'"
           >
-            {{ isFullscreen ? '退出全屏' : '全屏' }}
+            <el-icon><FullScreen /></el-icon> {{ isFullscreen ? '退出全屏' : '全屏' }}
           </el-button>
         </div>
       </div>

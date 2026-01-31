@@ -1,5 +1,5 @@
 <template>
-  <el-aside width="300px" class="sidebar">
+  <el-aside width="200px" class="sidebar">
     <el-card class="book-card">
       <template #header>
         <div class="card-header">
@@ -355,7 +355,7 @@ const handleRightClick = (event: Event, data: any, node: any): void => {
   if (data.type !== 'book') {
     return
   }
-  
+
   selectedNode.value = data
   dialogForm.value = {
     id: data.id,
@@ -561,7 +561,8 @@ const loadBooks = async (): Promise<void> => {
           id: `stats-${book.id}`,
           label: '📊 当前进度',
           type: 'progress' as const,
-          count: book.current_progress
+          count: book.current_progress || 0, // 这里正确设置 count 属性
+          data: { progress: book.current_progress || 0 }
         },
       ]
     })))
@@ -608,8 +609,6 @@ watch(() => props.collapsed, (collapsed) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 16px;
-  margin-bottom: 16px;
   
   .card-title {
     font-size:18px;
@@ -694,13 +693,25 @@ watch(() => props.collapsed, (collapsed) => {
     
     &.node-type-progress {
       color: #f56c6c;
+      font-weight: 500;
     }
   }
   
   .node-count {
-    color: #909399;
-    font-size: 12px;
+    background-color: #409eff;
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 10px;
     margin-left: 8px;
+    min-width: 20px;
+    text-align: center;
+    
+    // 根据进度值改变颜色
+    &:empty {
+      display: none;
+    }
   }
 }
 

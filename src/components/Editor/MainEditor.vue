@@ -11,7 +11,21 @@
                 <span class="word-count">目标字数: {{ bookInfo.target_word_count }} 万字</span>
               </div>
             </div>
-            <div class="header-right" v-if="showActionButtons">
+            <div class="header-right">
+              <!-- AI助手切换按钮 -->
+              <el-button 
+                size="small"
+                :type="aiPanelVisible ? 'primary' : 'default'"
+                @click="$emit('toggle-ai-panel')"
+                class="ai-toggle-btn"
+                :title="aiPanelVisible ? '隐藏AI助手' : '显示AI助手'"
+              >
+                <el-icon v-if="aiPanelVisible"><Close /></el-icon>
+                <el-icon v-else><MagicStick /></el-icon>
+                {{ aiPanelVisible ? '隐藏AI' : '显示AI' }}
+              </el-button>
+              
+              <!-- 现有按钮 -->
               <el-button 
                 v-if="currentNodeType === 'chapters'" 
                 type="primary" 
@@ -121,7 +135,9 @@ import {
   Check, 
   User, 
   Refresh, 
-  Edit 
+  Edit, 
+  Close,          
+  MagicStick      
 } from '@element-plus/icons-vue'
 
 // 子组件导入
@@ -169,6 +185,7 @@ interface Props {
   bookInfo?: Book | null
   currentNode: TreeNode | null
   chaptersList?: Chapter[] | null
+  aiPanelVisible?: boolean 
 }
 
 interface Emits {
@@ -185,6 +202,7 @@ interface Emits {
   (e: 'chapter-deleted', chapterId: number): void
   (e: 'volume-saved', volume: any): void
   (e: 'volume-deleted', volumeId: number): void
+  (e: 'toggle-ai-panel'): void
 }
 
 const props = defineProps<Props>()
@@ -316,6 +334,15 @@ watch(() => props.chaptersList, (chapters) => {
     localChaptersList.value = chapters
   }
 }, { immediate: true })
+
+// 添加键盘快捷键支持
+const handleKeydown = (e: KeyboardEvent) => {
+  // Ctrl+Shift+A 切换AI面板
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault()
+    toggleAIPanel()
+  }
+}
 </script>
 
 <style scoped lang="scss">
@@ -368,6 +395,23 @@ watch(() => props.chaptersList, (chapters) => {
     .header-right {
       display: flex;
       gap: 8px;
+      align-items: center;
+      
+      .ai-toggle-btn {
+        // 为AI切换按钮添加特定样式
+        margin-right: 8px;
+        border-radius: 4px;
+        transition: all 0.3s ease;
+        
+        &:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+        }
+        
+        .el-icon {
+          margin-right: 4px;
+        }
+      }
     }
   }
 }
@@ -395,7 +439,24 @@ watch(() => props.chaptersList, (chapters) => {
   }
 }
 
-// 响应式调整
+/* 当AI面板隐藏时，主编辑器区域可以自动扩展 */
+:deep(.layout-container) {
+  transition: all 0.3s ease;
+}
+
+/* 响应式调整 */
+@media (max-width: 1200px) {
+  .ai-toggle-btn {
+    span {
+      display: none; 
+    }
+    
+    .el-icon {
+      margin-right: 0;
+    }
+  }
+}
+
 @media (max-width: 992px) {
   .card-header {
     .header-content {
