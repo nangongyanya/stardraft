@@ -203,10 +203,10 @@ import {
 } from '@element-plus/icons-vue'
 
 // 组件导入
-import BookExplorer from './components/BookExplorer.vue'
-import OutlineEditor from './components/OutlineEditor.vue'
-import ChapterOutlinesEditor from './components/ChapterOutlinesEditor.vue'
-import CharactersManager from './components/CharactersManager.vue'
+import BookExplorer from './components/Explorer/BookExplorer.vue'
+import OutlineEditor from './components/Editor/components/outline/OutlineEditor.vue'
+import ChapterOutlinesEditor from './components/Editor/components/outline/ChapterOutlinesEditor.vue'
+import CharactersManager from './components/Editor/components/characters/CharactersManager.vue'
 import VolumeManager from './components/VolumeManager.vue'
 import ProgressStatistics from './components/ProgressStatistics.vue'
 import AIAssistantPanel from './components/AIAssistant/AIAssistantPanel.vue'
