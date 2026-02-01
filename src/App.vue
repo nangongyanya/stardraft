@@ -121,7 +121,7 @@ interface TreeNode {
 interface Chapter {
   id: number | null
   bookId: number | null
-  volumeId: number | null
+  volumeId: number | null | undefined
   title: string
   outline: string
   content: string
