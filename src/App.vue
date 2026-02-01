@@ -292,14 +292,14 @@ const handleChaptersUpdated = (chapters: Chapter[]) => {
  * 处理章节保存事件
  */
 const handleChapterSaved = (chapter: any) => {
-  ElMessage.success('章节保存成功')
+  // ElMessage.success('章节保存成功')
 }
 
 /**
  * 处理章节删除事件
  */
 const handleChapterDeleted = (chapterId: number) => {
-  ElMessage.success('章节删除成功')
+  // ElMessage.success('章节删除成功')
   // 从本地列表中移除已删除的章节
   const index = chaptersList.value.findIndex(ch => ch.id === chapterId)
   if (index !== -1) {

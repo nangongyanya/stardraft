@@ -9,6 +9,10 @@
         </span>
       </div>
       <div class="header-right">
+        <el-button type="primary" @click="handleAddChapter">
+          <el-icon><Plus /></el-icon>
+          新建章节
+        </el-button>
         <el-button type="primary" @click="handleAddVolume">
           <el-icon><Plus /></el-icon>
           添加分卷

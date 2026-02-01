@@ -292,19 +292,12 @@ const handleSave = async () => {
 
     isSaving.value = true
 
-    try {
-      const chapterToSave: Chapter = {
-        ...formModel,
-        wordCount: wordCount.value
-      }
-
-      emit('save', chapterToSave)
-      
-      ElMessage.success(isEditing.value ? '章节更新成功' : '章节创建成功')
-    } catch (error) {
-      console.error('保存章节失败:', error)
-      ElMessage.error('保存章节失败')
+    const chapterToSave: Chapter = {
+      ...formModel,
+      wordCount: wordCount.value
     }
+
+    emit('save', chapterToSave)
   } catch (error) {
     console.error('表单验证失败:', error)
     ElMessage.warning('请检查表单数据')

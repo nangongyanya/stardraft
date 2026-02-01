@@ -27,15 +27,6 @@
               
               <!-- 现有按钮 -->
               <el-button 
-                v-if="currentNodeType === 'chapters'" 
-                type="primary" 
-                size="small"
-                @click="$emit('add-chapter')"
-              >
-                <el-icon><Plus /></el-icon>
-                新建章节
-              </el-button>
-              <el-button 
                 v-if="currentNodeType === 'progress'"
                 type="info"
                 size="small"
@@ -120,11 +111,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
 import { 
   Plus, 
-  Check, 
-  User, 
   Refresh, 
   Edit, 
   Close,          
@@ -180,7 +168,6 @@ interface Props {
 }
 
 interface Emits {
-  (e: 'add-chapter'): void
   (e: 'create-character'): void
   (e: 'refresh-progress'): void
   (e: 'save-outline'): void
@@ -204,7 +191,6 @@ const currentNodeType = ref<string>('')
 const currentNodeId = ref<string | number>('')
 
 // 编辑状态
-const isSavingOutline = ref(false)
 const refreshingProgress = ref(false)
 
 // 组件引用
@@ -216,11 +202,6 @@ const progressStatisticsRef = ref<InstanceType<typeof ProgressStatistics>>()
 
 // 本地数据
 const localChaptersList = ref<Chapter[]>([])
-
-// ==================== 计算属性 ====================
-const showActionButtons = computed(() => {
-  return ['outline', 'chapter_outlines', 'characters', 'chapters', 'progress'].includes(currentNodeType.value)
-})
 
 // ==================== 方法 ====================
 /**
