@@ -54,11 +54,11 @@ export const PROMPT_TEMPLATES = [
 
 已提供信息：
 - 小说整体大纲：{overallOutline}
-- 前情提要（第{prevChapter}章内容）：{prevContent}
+- 前情提要：{prevContent}
 - 当前故事进展：{currentProgress}
 - 主要角色状态：{characterStatus}
 
-需要生成的章节范围：第{startChapter}章 - 第{endChapter}章（共{chapterCount}章）
+需要生成的章节范围：第{startChapter}章 - 第{endChapter}章
 
 请为每一章生成以下内容：
 1. 章节标题（简洁有力，有吸引力）

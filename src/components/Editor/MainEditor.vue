@@ -22,7 +22,7 @@
               >
                 <el-icon v-if="aiPanelVisible"><Close /></el-icon>
                 <el-icon v-else><MagicStick /></el-icon>
-                {{ aiPanelVisible ? '隐藏AI' : '显示AI' }}
+                {{ aiPanelVisible ? '隐藏AI' : '显示AI' }}（Ctrl+Shift+A）
               </el-button>
               
               <!-- 现有按钮 -->
@@ -334,15 +334,6 @@ watch(() => props.chaptersList, (chapters) => {
     localChaptersList.value = chapters
   }
 }, { immediate: true })
-
-// 添加键盘快捷键支持
-const handleKeydown = (e: KeyboardEvent) => {
-  // Ctrl+Shift+A 切换AI面板
-  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
-    e.preventDefault()
-    toggleAIPanel()
-  }
-}
 </script>
 
 <style scoped lang="scss">

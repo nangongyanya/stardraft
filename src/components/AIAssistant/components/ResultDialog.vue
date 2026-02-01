@@ -64,10 +64,6 @@
             <span>生成的提示词</span>
             <span class="prompt-tip">（可直接用于 AI 工具）</span>
           </h4>
-          
-          <div class="prompt-meta">
-            <el-tag size="small" type="info">{{ resultParamsLabel }}</el-tag>
-          </div>
         </div>
         
         <div class="content-editor">
@@ -80,7 +76,7 @@
             @input="handleContentChange"
           />
           
-          <div class="editor-tools">
+          <div v-if="resultMode === 'content'" class="editor-tools">
             <el-button-group size="small">
               <el-button @click="formatContent('markdown')">
                 <el-icon><Document /></el-icon>
@@ -102,29 +98,10 @@
             </div>
           </div>
         </div>
-        
-        <!-- 参数展示 -->
-        <div v-if="result?.params && Object.keys(result.params).length > 0" class="params-section">
-          <h4 class="section-title">
-            <el-icon><SetUp /></el-icon>
-            <span>生成参数</span>
-          </h4>
-          
-          <div class="params-grid">
-            <div 
-              v-for="(value, key) in result.params" 
-              :key="key"
-              class="param-display"
-            >
-              <div class="param-key">{{ formatParamKey(key) }}</div>
-              <div class="param-value">{{ formatParamValue(value) }}</div>
-            </div>
-          </div>
-        </div>
       </div>
 
-      <!-- 结果底部操作 -->
-      <div class="result-footer">
+      <!-- 结果底部操作 --> 
+      <div v-if="resultMode === 'content'" class="result-footer">
         <div class="footer-left">
           <el-button-group>
             <el-button 
@@ -255,18 +232,6 @@ const formattedTime = computed(() => {
     minute: '2-digit',
     second: '2-digit'
   })
-})
-
-const resultParamsLabel = computed(() => {
-  if (!props.result?.params) return '无参数'
-  
-  const params = props.result.params
-  if (typeof params === 'string') {
-    return params.length > 20 ? params.substring(0, 20) + '...' : params
-  }
-  
-  const keys = Object.keys(params)
-  return `${keys.length} 个参数`
 })
 
 const wordCount = computed(() => {

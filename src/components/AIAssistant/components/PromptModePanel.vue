@@ -229,6 +229,7 @@ const generatedPrompt = computed(() => {
   templateParams.value.forEach(param => {
     const value = paramValues.value[param.key] || ''
     const placeholder = `{${param.key}}`
+    // console.log(placeholder, value)
     prompt = prompt.replaceAll(placeholder, value.toString())
   })
   
