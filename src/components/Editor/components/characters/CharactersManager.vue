@@ -237,7 +237,7 @@ const handleResetEdit = () => {
 
 const handleCharacterDeleted = (characterId: number) => {
   emit('delete', characterId)
-  ElMessage.success('角色删除成功')
+  // ElMessage.success('角色删除成功')
 }
 
 const handleCharactersLoaded = (characters: Character[]) => {

@@ -332,7 +332,7 @@ const handleCharacterSaved = (result: any) => {
  * 处理角色删除事件
  */
 const handleCharacterDeleted = (characterId: number) => {
-  ElMessage.success('角色删除成功')
+  // ElMessage.success('角色删除成功')
 }
 
 /**

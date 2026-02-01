@@ -1,0 +1,110 @@
+// SCSS 主样式文件：global.scss
+
+@use "sass:color";
+@import 'variables';
+@import 'mixins';
+@import 'reset';
+
+// 全局样式
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  font-family: $font-family;
+  line-height: 1.5;
+}
+
+// 布局相关
+.layout-container {
+  height: 100vh;
+  overflow: hidden;
+}
+
+// 通用组件样式
+.common-card {
+  border-radius: $border-radius;
+  box-shadow: $box-shadow;
+  transition: all 0.3s ease;
+  background-color: white;
+}
+
+.common-button {
+  border-radius: $border-radius-sm;
+  transition: all 0.3s ease;
+  
+  &:hover {
+    transform: translateY(-1px);
+  }
+}
+
+// 修复错误：使用新的颜色函数
+.form-section {
+  margin-bottom: $spacing-lg;
+  
+  .section-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: $text-primary;
+    margin: 0 0 $spacing-md 0;
+    padding-bottom: $spacing-sm;
+    border-bottom: 1px solid $border-color-light;
+  }
+  
+  // 替换 lighten 函数
+  .el-input__inner {
+    border-color: $border-color;
+    
+    &:hover {
+      border-color: color.adjust($primary-color, $lightness: 20%);
+    }
+    
+    &:focus {
+      border-color: $primary-color;
+      box-shadow: 0 0 0 2px color.adjust($primary-color, $alpha: -0.9);
+    }
+  }
+}
+
+// 添加一些通用的工具类
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scrollbar-thin {
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: $bg-color;
+    border-radius: 3px;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background: $border-color;
+    border-radius: 3px;
+    
+    &:hover {
+      background: $text-secondary;
+    }
+  }
+}

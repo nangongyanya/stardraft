@@ -309,21 +309,31 @@ watch(() => props.chaptersList, (chapters) => {
 </script>
 
 <style scoped lang="scss">
+@use "sass:color";
+@import '../../assets/styles/variables';
+
 .main-editor {
   padding: 20px;
   height: 100%;
   overflow: hidden;
+  background-color: $bg-color;
 }
 
 .editor-card {
   height: 100%;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  border-radius: $border-radius;
+  box-shadow: $box-shadow;
+  background-color: white;
   
   :deep(.el-card__header) {
-    padding: 16px 20px;
-    background-color: #f8f9fa;
-    border-bottom: 1px solid #e4e7ed;
+    padding: $spacing-md $spacing-lg;
+    background-color: $bg-color-light;
+    border-bottom: 1px solid $border-color-light;
+  }
+  
+  :deep(.el-card__body) {
+    height: calc(100% - 60px);
+    padding: 0;
   }
 }
 
@@ -332,43 +342,50 @@ watch(() => props.chaptersList, (chapters) => {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    width: 100%;
     
     .header-left {
+      flex: 1;
+      
       .editor-title {
         margin: 0;
         font-size: 18px;
         font-weight: 600;
-        color: #303133;
+        color: $text-primary;
         line-height: 1.4;
       }
       
       .book-info {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-top: 6px;
+        gap: $spacing-md;
+        margin-top: $spacing-xs;
+        
+        .el-tag {
+          font-size: 12px;
+        }
         
         .word-count {
           font-size: 13px;
-          color: #909399;
+          color: $text-secondary;
         }
       }
     }
     
     .header-right {
       display: flex;
-      gap: 8px;
+      gap: $spacing-sm;
       align-items: center;
+      flex-shrink: 0;
       
       .ai-toggle-btn {
-        // 为AI切换按钮添加特定样式
-        margin-right: 8px;
-        border-radius: 4px;
+        margin-right: $spacing-sm;
+        border-radius: $border-radius-sm;
         transition: all 0.3s ease;
         
         &:hover {
           transform: translateY(-1px);
-          box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+          box-shadow: 0 2px 8px color.adjust($primary-color, $alpha: -0.8);
         }
         
         .el-icon {
@@ -380,13 +397,15 @@ watch(() => props.chaptersList, (chapters) => {
 }
 
 .editor-container {
-  height: calc(100% - 60px);
-  overflow: auto;
-  padding: 20px;
+  height: 100%;
+  padding: $spacing-lg;
+  overflow-y: auto;
 }
 
 .editor-wrapper {
   height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .default-editor {
@@ -396,22 +415,18 @@ watch(() => props.chaptersList, (chapters) => {
   justify-content: center;
   
   .empty-hint {
-    margin-top: 8px;
-    color: #909399;
+    margin-top: $spacing-sm;
+    color: $text-secondary;
     font-size: 14px;
+    text-align: center;
   }
 }
 
-/* 当AI面板隐藏时，主编辑器区域可以自动扩展 */
-:deep(.layout-container) {
-  transition: all 0.3s ease;
-}
-
-/* 响应式调整 */
+// 响应式调整
 @media (max-width: 1200px) {
   .ai-toggle-btn {
     span {
-      display: none; 
+      display: none;
     }
     
     .el-icon {
@@ -421,30 +436,37 @@ watch(() => props.chaptersList, (chapters) => {
 }
 
 @media (max-width: 992px) {
+  .main-editor {
+    padding: $spacing-sm;
+  }
+  
   .card-header {
     .header-content {
       flex-direction: column;
       align-items: stretch;
-      gap: 12px;
+      gap: $spacing-md;
       
       .header-right {
         justify-content: flex-start;
+        flex-wrap: wrap;
       }
     }
   }
 }
 
 @media (max-width: 768px) {
-  .main-editor {
-    padding: 10px;
-  }
-  
   .editor-container {
-    padding: 15px;
+    padding: $spacing-md;
   }
   
   .editor-title {
     font-size: 16px;
+  }
+  
+  .book-info {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: $spacing-xs !important;
   }
 }
 </style>

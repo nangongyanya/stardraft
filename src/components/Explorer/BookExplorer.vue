@@ -131,10 +131,10 @@
       <el-icon><Download /></el-icon>
       <span>导出</span>
     </div>
-    <div class="context-menu-item" @click="handleMenuGeneratePrompt">
+    <!-- <div class="context-menu-item" @click="handleMenuGeneratePrompt">
       <el-icon><MagicStick /></el-icon>
       <span>生成 Prompt</span>
-    </div>
+    </div> -->
   </div>
 </template>
 
@@ -594,15 +594,35 @@ watch(() => props.collapsed, (collapsed) => {
 </script>
 
 <style scoped lang="scss">
+@use "sass:color";
+@import '../../assets/styles/variables';
+
 .sidebar {
   height: 100%;
   overflow-y: auto;
+  background-color: $bg-color;
+  border-right: 1px solid $border-color;
 }
 
 .book-card {
   height: 100%;
   display: flex;
   flex-direction: column;
+  border: none;
+  border-radius: 0;
+  background-color: white;
+  
+  :deep(.el-card__header) {
+    padding: $spacing-md $spacing-lg;
+    background-color: $bg-color-light;
+    border-bottom: 1px solid $border-color-light;
+  }
+  
+  :deep(.el-card__body) {
+    flex: 1;
+    overflow-y: auto;
+    padding: $spacing-md;
+  }
 }
 
 .card-header {
@@ -611,9 +631,9 @@ watch(() => props.collapsed, (collapsed) => {
   align-items: center;
   
   .card-title {
-    font-size:18px;
+    font-size: 18px;
     font-weight: 600;
-    color: #303133;
+    color: $text-primary;
   }
 }
 
@@ -624,6 +644,10 @@ watch(() => props.collapsed, (collapsed) => {
   
   .el-tree {
     height: 100%;
+    
+    :deep(.el-tree-node__content) {
+      height: 36px;
+    }
   }
   
   .empty-state {
@@ -631,23 +655,17 @@ watch(() => props.collapsed, (collapsed) => {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100%;
-    padding: 20px;
+    height: 200px;
     
-    .empty-hint {
-      margin-top: 12px;
-      color: #909399;
-      font-size: 14px;
+    :deep(.el-empty__description) {
+      margin-top: 8px;
+      color: $text-secondary;
     }
   }
   
   .el-button {
     width: 100%;
-    margin-top: 16px;
-    // 让按钮在容器中水平居中
-    display: block;
-    margin-left: auto;
-    margin-right: auto;
+    margin-top: $spacing-md;
   }
 }
 
@@ -656,11 +674,12 @@ watch(() => props.collapsed, (collapsed) => {
   align-items: center;
   width: 100%;
   padding: 8px 12px;
-  border-radius: 4px;
+  border-radius: $border-radius-sm;
   cursor: pointer;
+  transition: background-color 0.3s;
   
   &:hover {
-    background-color: #f5f7fa;
+    background-color: color.adjust($primary-color, $lightness: 96%);
   }
   
   .node-label {
@@ -672,11 +691,11 @@ watch(() => props.collapsed, (collapsed) => {
     
     &.node-type-book {
       font-weight: 600;
-      color: #409eff;
+      color: $primary-color;
     }
     
     &.node-type-outline {
-      color: #67c23a;
+      color: $success-color;
     }
     
     &.node-type-chapter_outlines {
@@ -684,59 +703,61 @@ watch(() => props.collapsed, (collapsed) => {
     }
     
     &.node-type-characters {
-      color: #e6a23c;
+      color: $warning-color;
     }
     
     &.node-type-chapters {
-      color: #909399;
+      color: $text-secondary;
     }
     
     &.node-type-progress {
-      color: #f56c6c;
+      color: $danger-color;
       font-weight: 500;
     }
   }
   
   .node-count {
-    background-color: #409eff;
+    background-color: $primary-color;
     color: white;
     font-size: 11px;
     font-weight: bold;
     padding: 2px 6px;
     border-radius: 10px;
-    margin-left: 8px;
+    margin-left: $spacing-sm;
     min-width: 20px;
     text-align: center;
-    
-    // 根据进度值改变颜色
-    &:empty {
-      display: none;
-    }
   }
 }
 
 .context-menu {
-  position: absolute;
+  position: fixed;
   z-index: 1000;
-  background: #fff;
-  border-radius: 4px;
-  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1);
+  background: white;
+  border: 1px solid $border-color-light;
+  border-radius: $border-radius-sm;
+  box-shadow: $box-shadow-hover;
   min-width: 160px;
   
   .context-menu-item {
     display: flex;
     align-items: center;
-    padding: 8px 16px;
+    padding: $spacing-sm $spacing-md;
     cursor: pointer;
     transition: background-color 0.3s;
+    font-size: 14px;
     
     &:hover {
-      background-color: #f5f7fa;
+      background-color: $bg-color-light;
     }
     
     .el-icon {
-      margin-right: 8px;
+      margin-right: $spacing-sm;
       font-size: 16px;
+      color: $text-secondary;
+    }
+    
+    span {
+      color: $text-primary;
     }
   }
   
@@ -745,9 +766,24 @@ watch(() => props.collapsed, (collapsed) => {
   }
 }
 
-.form-hint {
-  font-size: 12px;
-  color: #909399;
-  margin-top: 4px;
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    width: 180px !important;
+  }
+  
+  .custom-tree-node {
+    padding: 6px 8px;
+    
+    .node-label {
+      max-width: 140px;
+    }
+  }
 }
 </style>

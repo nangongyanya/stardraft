@@ -1,0 +1,107 @@
+// SCSS 混合文件：_mixins.scss
+
+@use "sass:color";
+
+// 卡片阴影效果
+@mixin card-shadow($level: 'base') {
+  @if $level == 'base' {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  } @else if $level == 'hover' {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  } @else if $level == 'strong' {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  }
+}
+
+// 边框样式
+@mixin border($color: $border-color, $radius: $border-radius-sm) {
+  border: 1px solid $color;
+  border-radius: $radius;
+}
+
+// 文本截断
+@mixin text-truncate($lines: 1) {
+  @if $lines == 1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  } @else {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: $lines;
+    -webkit-box-orient: vertical;
+  }
+}
+
+// 过渡动画
+@mixin transition($property: all, $duration: 0.3s, $timing: ease) {
+  transition: $property $duration $timing;
+}
+
+// 按钮样式
+@mixin button-variant($background, $color, $hover-background: null, $hover-color: null) {
+  background-color: $background;
+  color: $color;
+  border: 1px solid $background;
+  
+  @if $hover-background == null {
+    $hover-background: color.adjust($background, $lightness: -10%);
+  }
+  
+  @if $hover-color == null {
+    $hover-color: $color;
+  }
+  
+  &:hover:not(:disabled) {
+    background-color: $hover-background;
+    color: $hover-color;
+    border-color: $hover-background;
+  }
+  
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+// 表单元素样式
+@mixin form-input($border-color: $border-color, $focus-border-color: $primary-color) {
+  border: 1px solid $border-color;
+  border-radius: $border-radius-sm;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  @include transition(border-color);
+  
+  &:focus {
+    border-color: $focus-border-color;
+    outline: none;
+    box-shadow: 0 0 0 2px color.adjust($focus-border-color, $alpha: -0.8);
+  }
+  
+  &:hover:not(:focus) {
+    border-color: color.adjust($border-color, $lightness: -10%);
+  }
+}
+
+// 弹性布局工具
+@mixin flex($direction: row, $justify: flex-start, $align: stretch) {
+  display: flex;
+  flex-direction: $direction;
+  justify-content: $justify;
+  align-items: $align;
+}
+
+// 响应式断点
+@mixin respond-to($breakpoint) {
+  @if $breakpoint == 'sm' {
+    @media (max-width: 576px) { @content; }
+  } @else if $breakpoint == 'md' {
+    @media (max-width: 768px) { @content; }
+  } @else if $breakpoint == 'lg' {
+    @media (max-width: 992px) { @content; }
+  } @else if $breakpoint == 'xl' {
+    @media (max-width: 1200px) { @content; }
+  }
+}
