@@ -128,19 +128,18 @@ npm run dist
 - `Ctrl + Shift + A`：切换 AI 助手面板显示/隐藏
 - `Ctrl + S`：保存当前编辑内容（部分编辑器支持）
 
-## 📸 界面预览
+### 📸 截图展示
 
-> **需要截图说明**：
-> 
-> 为了完善 README 文档，建议提供以下界面截图：
-> 
-> 1. **主界面截图** - 展示三栏式布局的整体效果
-> 2. **项目树界面** - 显示书籍、大纲、章节等层级结构
-> 3. **大纲编辑界面** - 展示全局大纲编辑器的使用效果
-> 4. **人物卡管理界面** - 显示人物信息录入和管理界面
-> 5. **AI 助手界面** - 展示 AI 生成功能和模板管理
-> 6. **章节编辑界面** - 显示章节内容创作界面
-> 7. **进度统计界面** - 展示字数统计和进度追踪功能
+<div align="center">
+  <img src="./doc/imgs/readme/01-空白页.png" alt="主界面" width="45%" />
+  <img src="./doc/imgs/readme/02-故事大纲.png" alt="AI创作助手" width="45%" />
+  <br/>
+  <img src="./doc/imgs/readme/04-人物角色.png" alt="角色编辑器" width="45%" />
+  <img src="./doc/imgs/readme/03-章节大纲.png" alt="大纲编辑器" width="45%" />
+  <br/>
+  <img src="./doc/imgs/readme/05-章节目录.png" alt="章节编辑器" width="45%" />
+  <img src="./doc/imgs/readme/06-章节生成提示词配置.png" alt="AI提示词配置" width="45%" />
+</div>
 
 ## 🗃️ 数据结构
 

@@ -11,40 +11,8 @@ function createWindow() {
     height: 800,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, // 改为 false 解决剪贴板问题
-      nodeIntegration: true,
-      webSecurity: true, // 开发时设为 false，生产环境再调整
-      enableRemoteModule: true,
-      // 添加这些选项以启用文本选择和复制
-      plugins: true,
-      webgl: true,
-      webaudio: true,
-      // 启用剪切板
-      clipboard: true,
-      // 启用拖放
-      enableWebSQL: true,
-      // 启用共享数组缓冲区
-      enableSharedArrayBuffer: true,
+      contextIsolation: true
     },
-  });
-
-  // 允许在新窗口中打开链接
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
-
-  // 设置用户代理以避免某些限制
-  win.webContents.setUserAgent(win.webContents.getUserAgent() + ' ElectronApp');
-
-  // 注册剪贴板相关事件
-  win.webContents.on('before-input-event', (event, input) => {
-    // 允许 Ctrl+C, Ctrl+V 等
-    if (input.control || input.meta) {
-      if (input.key === 'c' || input.key === 'v' || input.key === 'x' || input.key === 'a') {
-        // 允许默认行为
-      }
-    }
   });
 
   // 创建原生菜单栏
@@ -52,7 +20,9 @@ function createWindow() {
     {
       label: '文件',
       submenu: [
-        { label: '保存', accelerator: 'CmdOrCtrl+S', click: () => win.webContents.send('menu-save') },
+        { label: '剪切', role: 'cut' },
+        { label: '复制', role: 'copy' },
+        { label: '黏贴', role: 'paste' },
         { label: '退出', role: 'quit' }
       ]
     },
