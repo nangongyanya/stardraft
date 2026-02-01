@@ -60,7 +60,7 @@
       ref="formRef" 
       :model="dialogForm" 
       :rules="dialogFormRules"
-      label-width="80px"
+      label-width="120px"
     >
       <el-form-item label="名称" prop="label">
         <el-input 
@@ -71,12 +71,11 @@
         />
       </el-form-item>
       
-      <el-form-item label="目标字数" prop="target_word_count">
+      <el-form-item label="目标字数（万字）" prop="target_word_count">
         <el-input-number 
           v-model="dialogForm.target_word_count" 
           :min="1"
           placeholder="请输入目标字数（万字）"
-          controls-position="right"
         />
       </el-form-item>
       
