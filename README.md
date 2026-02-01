@@ -130,16 +130,12 @@ npm run dist
 
 ### 📸 截图展示
 
-<div align="center">
-  <img src="./doc/imgs/readme/01-空白页.png" alt="主界面" width="45%" />
-  <img src="./doc/imgs/readme/02-故事大纲.png" alt="AI创作助手" width="45%" />
-  <br/>
-  <img src="./doc/imgs/readme/04-人物角色.png" alt="角色编辑器" width="45%" />
-  <img src="./doc/imgs/readme/03-章节大纲.png" alt="大纲编辑器" width="45%" />
-  <br/>
-  <img src="./doc/imgs/readme/05-章节目录.png" alt="章节编辑器" width="45%" />
-  <img src="./doc/imgs/readme/06-章节生成提示词配置.png" alt="AI提示词配置" width="45%" />
-</div>
+![主界面](./doc/imgs/readme/01-空白页.png) 
+![AI创作助手](./doc/imgs/readme/02-故事大纲.png)
+![角色编辑器](./doc/imgs/readme/04-人物角色.png) 
+![大纲编辑器](./doc/imgs/readme/03-章节大纲.png)
+![章节编辑器](./doc/imgs/readme/05-章节目录.png) 
+![AI提示词配置](./doc/imgs/readme/06-章节生成提示词配置.png)
 
 ## 🗃️ 数据结构
 

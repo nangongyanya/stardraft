@@ -678,10 +678,6 @@ watch(() => props.collapsed, (collapsed) => {
   cursor: pointer;
   transition: background-color 0.3s;
   
-  &:hover {
-    background-color: color.adjust($primary-color, $lightness: 96%);
-  }
-  
   .node-label {
     flex: 1;
     overflow: hidden;
@@ -735,7 +731,6 @@ watch(() => props.collapsed, (collapsed) => {
   background: white;
   border: 1px solid $border-color-light;
   border-radius: $border-radius-sm;
-  box-shadow: $box-shadow-hover;
   min-width: 160px;
   
   .context-menu-item {
@@ -745,10 +740,6 @@ watch(() => props.collapsed, (collapsed) => {
     cursor: pointer;
     transition: background-color 0.3s;
     font-size: 14px;
-    
-    &:hover {
-      background-color: $bg-color-light;
-    }
     
     .el-icon {
       margin-right: $spacing-sm;
