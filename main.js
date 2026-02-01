@@ -18,42 +18,12 @@ function createWindow() {
   // 创建原生菜单栏
   const template = [
     {
-      label: '文件',
-      submenu: [
-        { label: '新建项目', click: () => win.webContents.send('menu-new-project') },
-        { label: '打开项目', click: () => win.webContents.send('menu-open-project') },
-        { type: 'separator' },
-        { label: '保存项目', click: () => win.webContents.send('menu-save-project') },
-        { type: 'separator' },
-        { label: '退出', role: 'quit' }
-      ]
-    },
-    {
-      label: '编辑',
-      submenu: [
-        { label: '撤销', role: 'undo' },
-        { label: '重做', role: 'redo' },
-        { type: 'separator' },
-        { label: '剪切', role: 'cut' },
-        { label: '复制', role: 'copy' },
-        { label: '粘贴', role: 'paste' }
-      ]
-    },
-    {
       label: '视图',
       submenu: [
         { label: '重新加载', role: 'reload' },
         { label: '切换全屏', role: 'togglefullscreen' },
         { type: 'separator' },
         { label: '切换开发者工具', role: 'toggleDevTools' }
-      ]
-    },
-    {
-      label: 'AI',
-      submenu: [
-        { label: 'AI 设置', click: () => win.webContents.send('menu-ai-settings') },
-        { type: 'separator' },
-        { label: '生成内容', click: () => win.webContents.send('menu-generate-content') }
       ]
     },
     {

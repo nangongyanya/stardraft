@@ -32,6 +32,10 @@ export interface AISettings {
   apiEndpoint: string
 }
 
+export type GenerateParams = {
+  [key: string]: any
+}
+
 export interface ChapterParams {
   chapterNumber: number
   prevChapterContent: string

@@ -84,7 +84,7 @@ export const PROMPT_TEMPLATES = [
   // 3. 生成或续写小说章节的提示词
   {
     id: 'chapter_content',
-    title: '章节内容续写',
+    title: '章节内容生成',
     description: '基于章节大纲生成或续写具体内容',
     category: 'content',
     type: 'chapter_content',
@@ -93,7 +93,6 @@ export const PROMPT_TEMPLATES = [
 
 章节基本信息：
 - 章节标题：{chapterTitle}
-- 本章在大纲中的定位：{chapterPosition}
 - 目标字数：{targetWordCount}字
 - 写作风格：{writingStyle}
 - 叙述视角：{perspective}
@@ -103,16 +102,8 @@ export const PROMPT_TEMPLATES = [
 - 本章大纲要求：{currentChapterOutline}
 - 下一章大纲预告：{nextChapterOutline}
 
-故事脉络与设定：
-- 整体故事脉络：{storyFlow}
-- 本章关键情节：{keyPlotPoints}
-- 需要体现的主题：{themes}
-
 角色信息：
 {characterCards}
-
-环境与场景：
-{scenes}
 
 具体写作要求：
 1. 开头要吸引人，承接上一章结尾
@@ -125,9 +116,6 @@ export const PROMPT_TEMPLATES = [
 8. 保持语言风格的一致性
 9. 注意细节描写的生动性
 10. 确保逻辑合理性和情感真实性
-
-如果需要续写，请从以下位置开始：
-{continueFrom}
 
 请生成完整的章节内容，注意段落的合理划分和节奏控制。`
   }

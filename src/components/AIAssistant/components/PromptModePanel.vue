@@ -490,7 +490,16 @@ const getTemplateParams = (templateId: string) => {
           { label: '悬疑紧张', value: '悬疑紧张' },
           { label: '幽默风趣', value: '幽默风趣' },
           { label: '史诗宏大', value: '史诗宏大' },
-          { label: '轻松愉快', value: '轻松愉快' }
+          { label: '轻松愉快', value: '轻松愉快' },
+          { label: '白描直叙', value: '白描直叙' },
+          { label: '热血中二', value: '热血中二' },
+          { label: '黑暗压抑', value: '黑暗压抑' },
+          { label: '冰冷数据流', value: '冰冷数据流' },
+          { label: '对话驱动', value: '对话驱动' },
+          { label: '意识流心理', value: '意识流心理' },
+          { label: '玩梗吐槽', value: '玩梗吐槽' },
+          { label: '快节奏剧情流', value: '快节奏剧情流' },
+          { label: '细水长流日常', value: '细水长流日常' },
         ],
         defaultValue: '通俗易懂'
       },
@@ -524,50 +533,13 @@ const getTemplateParams = (templateId: string) => {
         key: 'nextChapterOutline',
         label: '下一章大纲',
         type: 'textarea',
-        placeholder: '下一章的规划大纲',
-        defaultValue: '待定'
-      },
-      {
-        key: 'storyFlow',
-        label: '故事脉络',
-        type: 'textarea',
-        placeholder: '整体故事的发展脉络',
-        required: true
-      },
-      {
-        key: 'keyPlotPoints',
-        label: '关键情节',
-        type: 'textarea',
-        placeholder: '本章需要包含的关键情节点',
-        required: true
-      },
-      {
-        key: 'themes',
-        label: '体现主题',
-        type: 'textarea',
-        placeholder: '本章需要体现的主题思想',
-        defaultValue: '成长、奋斗'
+        placeholder: '下一章的规划大纲' 
       },
       {
         key: 'characterCards',
         label: '角色卡',
         type: 'textarea',
-        placeholder: '本章涉及的角色信息和关系',
-        defaultValue: '待补充'
-      },
-      {
-        key: 'scenes',
-        label: '场景设定',
-        type: 'textarea',
-        placeholder: '本章发生的场景和环境设定',
-        defaultValue: '待补充'
-      },
-      {
-        key: 'continueFrom',
-        label: '续写起始',
-        type: 'textarea',
-        placeholder: '如果要续写，从什么内容开始续写',
-        defaultValue: '从本章开头开始'
+        placeholder: '本章涉及的角色信息和关系'
       }
     ],
     

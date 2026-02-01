@@ -10,9 +10,9 @@
         @change="handleTypeChange"
       >
         <el-option-group label="小说结构">
-          <el-option label="生成小说大纲" value="novel_outline" />
-          <el-option label="生成章节大纲" value="chapter_outline" />
-          <el-option label="生成/续写章节内容" value="chapter_content" />
+          <el-option label="小说大纲" value="novel_outline" />
+          <el-option label="章节大纲" value="chapter_outline" />
+          <el-option label="生成章节" value="chapter_content" />
           <el-option label="继续写作" value="continue_writing" />
         </el-option-group>
         <el-option-group label="内容优化">
