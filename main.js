@@ -57,31 +57,12 @@ function createWindow() {
       ]
     },
     {
-      label: '编辑',
-      submenu: [
-        { label: '撤销', role: 'undo' },
-        { label: '重做', role: 'redo' },
-        { type: 'separator' },
-        { label: '剪切', role: 'cut' },
-        { label: '复制', role: 'copy' },
-        { label: '粘贴', role: 'paste' },
-        { label: '全选', role: 'selectAll' },
-        { type: 'separator' },
-        { label: '查找', role: 'find' }
-      ]
-    },
-    {
       label: '视图',
       submenu: [
         { label: '重新加载', role: 'reload' },
         { label: '强制重新加载', role: 'forceReload' },
-        { label: '切换全屏', role: 'togglefullscreen' },
         { type: 'separator' },
-        { label: '切换开发者工具', role: 'toggleDevTools' },
-        { type: 'separator' },
-        { label: '实际大小', role: 'resetZoom' },
-        { label: '放大', role: 'zoomIn' },
-        { label: '缩小', role: 'zoomOut' }
+        { label: '切换开发者工具', role: 'toggleDevTools' }
       ]
     },
     {

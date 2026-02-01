@@ -288,7 +288,7 @@ npm run dist
 
 - 提交 [Issue](https://github.com/yourusername/stardraft/issues)
 - 发送邮件至：346525951@qq.com
-- 加入讨论群：[微信群/QQ群链接]
+<!-- - 加入讨论群：[微信群/QQ群链接] -->
 
 ---
 

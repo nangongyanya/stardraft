@@ -999,7 +999,7 @@ defineExpose({
 }
 
 .chapters-container {
-  margin-top: 16px;
+  margin: 12px;
 }
 
 .chapters-list {
@@ -1021,7 +1021,7 @@ defineExpose({
     }
     
     .chapter-content {
-      padding: 0;
+      padding: 12px;
       
       .chapter-header {
         display: flex;
@@ -1052,15 +1052,14 @@ defineExpose({
       
       .chapter-meta {
         display: flex;
-        gap: 16px;
-        margin-bottom: 12px;
         
         .meta-item {
           display: flex;
           align-items: center;
-          gap: 4px;
+          gap: 8px;
           font-size: 12px;
           color: #909399;
+          padding-top: 12px;
           
           .el-icon {
             font-size: 14px;

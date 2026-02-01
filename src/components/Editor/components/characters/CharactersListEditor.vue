@@ -593,7 +593,7 @@ defineExpose({
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-bottom: 16px;
+    padding: 12px;
     
     .info-row {
       display: flex;
@@ -626,7 +626,7 @@ defineExpose({
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-top: 12px;
+    padding: 12px;
     border-top: 1px solid #f0f0f0;
     
     .create-time {
