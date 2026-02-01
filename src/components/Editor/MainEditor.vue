@@ -24,18 +24,6 @@
                 <el-icon v-else><MagicStick /></el-icon>
                 {{ aiPanelVisible ? '隐藏AI' : '显示AI' }}（Ctrl+Shift+A）
               </el-button>
-              
-              <!-- 现有按钮 -->
-              <el-button 
-                v-if="currentNodeType === 'progress'"
-                type="info"
-                size="small"
-                @click="$emit('refresh-progress')"
-                :loading="refreshingProgress"
-              >
-                <el-icon><Refresh /></el-icon>
-                刷新进度
-              </el-button>
             </div>
           </div>
         </div>
@@ -189,9 +177,6 @@ const emit = defineEmits<Emits>()
 // ==================== 响应式状态 ====================
 const currentNodeType = ref<string>('')
 const currentNodeId = ref<string | number>('')
-
-// 编辑状态
-const refreshingProgress = ref(false)
 
 // 组件引用
 const outlineEditorRef = ref<InstanceType<typeof OutlineEditor>>()

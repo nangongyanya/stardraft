@@ -94,11 +94,7 @@
               </div>
               <div class="efficiency-item">
                 <span class="efficiency-label">章节进度</span>
-                <el-progress 
-                  :percentage="statistics.completionRate" 
-                  :stroke-width="8"
-                  :width="120"
-                />
+                <span class="efficiency-value">{{ statistics.completionRate || 0 }}%</span>
               </div>
             </div>
           </el-card>
@@ -440,7 +436,7 @@ defineExpose({
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 12px 0;
+        padding: 12px;
         border-bottom: 1px solid #f0f0f0;
         
         &:last-child {
@@ -461,12 +457,6 @@ defineExpose({
           font-weight: 600;
           color: #303133;
         }
-      }
-      
-      .efficiency-item {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
       }
     }
   }
@@ -518,7 +508,7 @@ defineExpose({
         p {
           font-weight: 600;
           color: #606266;
-          margin-bottom: 12px;
+          margin: 12px;
         }
         
         ul {

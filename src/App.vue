@@ -16,7 +16,6 @@
         :ai-panel-visible="aiPanelVisible" 
         @add-chapter="handleAddChapter"
         @create-character="handleCreateCharacter"
-        @refresh-progress="handleRefreshProgress"
         @save-outline="handleSaveOutline"
         @outline-saved="handleOutlineSaved"
         @chapter-outlines-saved="handleChapterOutlinesSaved"
@@ -265,20 +264,6 @@ const handleAddChapter = () => {
 const handleCreateCharacter = () => {
   // 主编辑器组件内部会处理
   ElMessage.info('开始新建角色')
-}
-
-/**
- * 处理刷新进度
- */
-const handleRefreshProgress = async () => {
-  try {
-    // 主编辑器组件内部会处理刷新逻辑
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    ElMessage.success('进度已刷新')
-  } catch (error) {
-    console.error('刷新进度失败:', error)
-    ElMessage.error('刷新进度失败')
-  }
 }
 
 /**
