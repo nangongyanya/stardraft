@@ -12,17 +12,22 @@
           <el-button size="small" @click="handleInsertText('- 解决：')">解决</el-button>
           <el-button size="small" @click="handleInsertText('- 伏笔：')">伏笔</el-button>
         </el-button-group>
-        <el-button-group class="action-buttons">
-          <el-button size="small" type="warning" @click="handleCopyAll">
-            <el-icon><CopyDocument /></el-icon> 复制
-          </el-button>
-          <el-button size="small" type="danger" @click="handleClearAll">
-            <el-icon><Delete /></el-icon> 清空
-          </el-button>
-          <el-button size="small" type="success" @click="handleSave" :loading="isSaving">
-            <el-icon><Check /></el-icon> {{ isSaving ? '保存中...' : '保存' }}
-          </el-button>
-        </el-button-group>
+        <div class="right-toolbar">
+          <div class="text-info">
+            <span v-if="hasUnsavedChanges" class="unsaved-indicator">* 未保存</span>
+          </div>
+          <el-button-group class="action-buttons">
+            <el-button size="small" type="warning" @click="handleCopyAll">
+              <el-icon><CopyDocument /></el-icon> 复制
+            </el-button>
+            <el-button size="small" type="danger" @click="handleClearAll">
+              <el-icon><Delete /></el-icon> 清空
+            </el-button>
+            <el-button size="small" type="success" @click="handleSave" :loading="isSaving">
+              <el-icon><Check /></el-icon> {{ isSaving ? '保存中...' : '保存' }}
+            </el-button>
+          </el-button-group>
+        </div>
       </div>
       <el-input
         ref="textareaRef"
@@ -143,7 +148,7 @@ const handleAutoSave = async (): Promise<void> => {
     const success = await window.electronAPI.updateOutline(props.bookId, outlineContent.value)
     if (success) {
       hasUnsavedChanges.value = false
-      console.log('大纲已自动保存')
+      console.log('故事大纲已自动保存')
     }
   } catch (error) {
     console.error('自动保存失败:', error)
@@ -231,6 +236,25 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
+  
+  .right-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    
+    .text-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      font-size: 12px;
+      color: #6c757d;
+      
+      .unsaved-indicator {
+        color: #f56c6c;
+        font-weight: 500;
+      }
+    }
+  }
 }
 
 .action-buttons {

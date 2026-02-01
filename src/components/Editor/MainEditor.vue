@@ -15,7 +15,7 @@
               <!-- AI助手切换按钮 -->
               <el-button 
                 size="small"
-                :type="aiPanelVisible ? 'primary' : 'default'"
+                :type="aiPanelVisible ? 'default' : 'primary'"
                 @click="$emit('toggle-ai-panel')"
                 class="ai-toggle-btn"
                 :title="aiPanelVisible ? '隐藏AI助手' : '显示AI助手'"
@@ -34,15 +34,6 @@
               >
                 <el-icon><Plus /></el-icon>
                 新建章节
-              </el-button>
-              <el-button 
-                v-if="currentNodeType === 'characters'" 
-                type="primary" 
-                size="small"
-                @click="$emit('create-character')"
-              >
-                <el-icon><User /></el-icon>
-                新建角色
               </el-button>
               <el-button 
                 v-if="currentNodeType === 'progress'"
@@ -75,7 +66,7 @@
             :book-id="bookId"
             @save="$emit('chapter-outlines-saved')"
             ref="chapterOutlinesEditorRef"
-          />
+          />  
         </div>
         
         <!-- 人物卡管理器 -->

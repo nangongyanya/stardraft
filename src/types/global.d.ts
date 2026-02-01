@@ -65,6 +65,7 @@ export interface ElectronAPI {
     appearance: string
     personality: string
     background: string
+    current_situation: string
     relationships: string
     prompt_template: string
   }) => Promise<number>
@@ -76,6 +77,7 @@ export interface ElectronAPI {
     appearance: string
     personality: string
     background: string
+    current_situation: string
     relationships: string
     prompt_template: string
   }>) => Promise<boolean>

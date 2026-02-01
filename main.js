@@ -7,30 +7,90 @@ let dbManager;
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1200,
+    width: 1400,
     height: 800,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
+      contextIsolation: true, // 改为 false 解决剪贴板问题
+      nodeIntegration: true,
+      webSecurity: true, // 开发时设为 false，生产环境再调整
+      enableRemoteModule: true,
+      // 添加这些选项以启用文本选择和复制
+      plugins: true,
+      webgl: true,
+      webaudio: true,
+      // 启用剪切板
+      clipboard: true,
+      // 启用拖放
+      enableWebSQL: true,
+      // 启用共享数组缓冲区
+      enableSharedArrayBuffer: true,
     },
+  });
+
+  // 允许在新窗口中打开链接
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  // 设置用户代理以避免某些限制
+  win.webContents.setUserAgent(win.webContents.getUserAgent() + ' ElectronApp');
+
+  // 注册剪贴板相关事件
+  win.webContents.on('before-input-event', (event, input) => {
+    // 允许 Ctrl+C, Ctrl+V 等
+    if (input.control || input.meta) {
+      if (input.key === 'c' || input.key === 'v' || input.key === 'x' || input.key === 'a') {
+        // 允许默认行为
+      }
+    }
   });
 
   // 创建原生菜单栏
   const template = [
     {
+      label: '文件',
+      submenu: [
+        { label: '保存', accelerator: 'CmdOrCtrl+S', click: () => win.webContents.send('menu-save') },
+        { label: '退出', role: 'quit' }
+      ]
+    },
+    {
+      label: '编辑',
+      submenu: [
+        { label: '撤销', role: 'undo' },
+        { label: '重做', role: 'redo' },
+        { type: 'separator' },
+        { label: '剪切', role: 'cut' },
+        { label: '复制', role: 'copy' },
+        { label: '粘贴', role: 'paste' },
+        { label: '全选', role: 'selectAll' },
+        { type: 'separator' },
+        { label: '查找', role: 'find' }
+      ]
+    },
+    {
       label: '视图',
       submenu: [
         { label: '重新加载', role: 'reload' },
+        { label: '强制重新加载', role: 'forceReload' },
         { label: '切换全屏', role: 'togglefullscreen' },
         { type: 'separator' },
-        { label: '切换开发者工具', role: 'toggleDevTools' }
+        { label: '切换开发者工具', role: 'toggleDevTools' },
+        { type: 'separator' },
+        { label: '实际大小', role: 'resetZoom' },
+        { label: '放大', role: 'zoomIn' },
+        { label: '缩小', role: 'zoomOut' }
       ]
     },
     {
       label: '帮助',
       submenu: [
         { label: '文档', click: () => win.webContents.send('menu-docs') },
-        { label: '反馈', click: () => win.webContents.send('menu-feedback') }
+        { label: '反馈', click: () => win.webContents.send('menu-feedback') },
+        { type: 'separator' },
+        { label: '关于', click: () => win.webContents.send('menu-about') }
       ]
     }
   ];

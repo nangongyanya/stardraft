@@ -537,7 +537,7 @@ const getTemplateParams = (templateId: string) => {
       },
       {
         key: 'characterCards',
-        label: '角色卡',
+        label: '角色信息',
         type: 'textarea',
         placeholder: '本章涉及的角色信息和关系'
       }

@@ -180,7 +180,7 @@ const handleGenerate = async (data: {
         id: Date.now().toString(),
         type: data.type,
         content: data.context,
-        title: data.params.novelName || '提示词',
+        title: data.type === 'chapter_content' ? data.params.chapterTitle || '提示词' : data.params.novelName || '提示词',
         wordCount: data.context.length,
         createdAt: new Date().toISOString(),
         mode: data.mode

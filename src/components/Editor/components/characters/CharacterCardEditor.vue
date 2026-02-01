@@ -98,6 +98,21 @@
       </div>
 
       <div class="form-section">
+        <h3 class="section-title">当前状态</h3>
+        <el-form-item prop="currentSituation">
+          <el-input
+            v-model="formModel.currentSituation"
+            type="textarea"
+            :rows="4"
+            placeholder="详细描述角色当前状态，如：修为、物品、技能等"
+            maxlength="1000"
+            show-word-limit
+            resize="vertical"
+          />
+        </el-form-item>
+      </div>
+
+      <div class="form-section">
         <h3 class="section-title">
           角色关系
           <span class="section-subtitle">({{ formModel.relationships.length }})</span>
@@ -159,7 +174,7 @@
         </el-form-item>
       </div>
 
-      <div class="form-section">
+      <!-- <div class="form-section">
         <h3 class="section-title">提示词模板</h3>
         <el-form-item prop="promptTemplate">
           <el-input
@@ -176,16 +191,16 @@
             <span v-text="'提示：可使用 {{name}}、{{gender}}、{{personality}} 等变量'"></span>
           </div>
         </el-form-item>
-      </div>
+      </div> -->
 
       <div class="form-actions">
         <el-button 
           type="primary" 
-          @click="handleSave" 
+          @click="handleSubmit" 
           :loading="isSaving"
           :disabled="!isFormModified"
         >
-          {{ isSaving ? '保存中...' : '保存角色' }}
+          {{ isSaving ? '提交中...' : '提交' }}
         </el-button>
         <el-button @click="handleReset" :disabled="!isFormModified">
           重置
@@ -246,30 +261,7 @@
 import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Plus, InfoFilled } from '@element-plus/icons-vue'
-
-// ==================== 类型定义 ====================
-interface Relationship {
-  name: string
-  relation: string
-}
-
-interface Character {
-  id: number | null
-  name: string
-  gender: string
-  age: number | null
-  appearance: string
-  personality: string
-  background: string
-  relationships: Relationship[]
-  promptTemplate: string
-  bookId?: number
-}
-
-interface SaveResult {
-  character: Character
-  isNew: boolean
-}
+import type { Character, SaveResult, Relationship } from './types'
 
 interface Props {
   character: Character
@@ -292,6 +284,7 @@ const props = withDefaults(defineProps<Props>(), {
     appearance: '',
     personality: '',
     background: '',
+    currentSituation: '',
     relationships: [],
     promptTemplate: ''
   })
@@ -319,6 +312,7 @@ const formModel = reactive<Character>({
   appearance: '',
   personality: '',
   background: '',
+  currentSituation: '',
   relationships: [],
   promptTemplate: ''
 })
@@ -350,7 +344,7 @@ const formRules: FormRules = {
     { max: 1000, message: '不能超过 1000 个字符', trigger: 'blur' }
   ],
   promptTemplate: [
-    { max: 1000, message: '不能超过 1000 个字符', trigger: 'blur' }
+    { max: 2000, message: '不能超过 2000 个字符', trigger: 'blur' }
   ]
 }
 
@@ -366,37 +360,35 @@ const relationRules: FormRules = {
 }
 
 // ==================== 计算属性 ====================
-const isCreating = computed(() => !formModel.id)
-const characterToSave = computed(() => ({ ...formModel, bookId: props.bookId }))
+const isCreating = computed(() => {
+  return !props.character.id
+})
 
-// ==================== 生命周期和监听 ====================
-const initForm = () => {
-  console.log('initForm called with props.character:', props.character)
-  Object.assign(formModel, { ...props.character })
-  originalData.value = { ...props.character }
-  isFormModified.value = false
-}
+const characterToSave = computed(() => {
+  return {
+    id: formModel.id,
+    name: formModel.name,
+    gender: formModel.gender,
+    age: formModel.age,
+    appearance: formModel.appearance,
+    personality: formModel.personality,
+    background: formModel.background,
+    currentSituation: formModel.currentSituation,
+    relationships: formModel.relationships,
+    promptTemplate: formModel.promptTemplate,
+    bookId: props.bookId
+  }
+})
 
+// ==================== 生命周期 ====================
 onMounted(() => {
-  console.log('Component mounted with props.character:', props.character)
   initForm()
 })
 
-// 恢复并改进watcher逻辑
-watch(() => props.character, (newVal, oldVal) => {
-  // 只有当角色ID发生变化或者从空状态变为有数据状态时才重新初始化
-  const shouldReinit = 
-    (oldVal?.id !== newVal?.id) || 
-    (!oldVal?.id && newVal?.id) ||
-    (oldVal && !newVal);
-  
-  if (shouldReinit) {
-    console.log('props.character changed, reinitializing form:')
-    console.log('  old:', oldVal)
-    console.log('  new:', newVal)
-    console.log('  formModel before init:', { ...formModel })
+// ==================== Watchers ====================
+watch(() => props.character, (newCharacter) => {
+  if (newCharacter) {
     initForm()
-    console.log('  formModel after init:', { ...formModel })
   }
 }, { deep: true })
 
@@ -404,14 +396,43 @@ watch(formModel, () => {
   checkFormModified()
 }, { deep: true })
 
-// ==================== 表单方法 ====================
+// ==================== 初始化方法 ====================
+const initForm = () => {
+  formModel.id = props.character.id
+  formModel.name = props.character.name
+  formModel.gender = props.character.gender
+  formModel.age = props.character.age
+  formModel.appearance = props.character.appearance
+  formModel.personality = props.character.personality
+  formModel.background = props.character.background
+  formModel.currentSituation = props.character.currentSituation
+  formModel.relationships = [...props.character.relationships]
+  formModel.promptTemplate = props.character.promptTemplate
+  
+  originalData.value = { ...props.character }
+  isFormModified.value = false
+}
+
+// ==================== 表单修改检测 ====================
 const checkFormModified = () => {
-  const current = JSON.stringify(formModel)
+  const current = JSON.stringify({
+    name: formModel.name,
+    gender: formModel.gender,
+    age: formModel.age,
+    appearance: formModel.appearance,
+    personality: formModel.personality,
+    background: formModel.background,
+    currentSituation: formModel.currentSituation,
+    relationships: formModel.relationships,
+    promptTemplate: formModel.promptTemplate
+  })
+  
   const original = JSON.stringify(originalData.value)
   isFormModified.value = current !== original
 }
 
-const handleSave = async () => {
+// ==================== 表单操作方法 ====================
+const handleSubmit = async () => {
   if (!formRef.value) return
 
   try {
@@ -421,12 +442,12 @@ const handleSave = async () => {
     isSaving.value = true
 
     try {
-      let savedId: number | null = null
-      let success = false
-
+      let savedId: number
+      let success: boolean
+      
       if (isCreating.value) {
-        // 创建新角色
-        const newCharacter = {
+        // 新建角色
+        savedId = await window.electronAPI.createCharacter({
           book_id: props.bookId,
           name: formModel.name,
           gender: formModel.gender,
@@ -434,14 +455,13 @@ const handleSave = async () => {
           appearance: formModel.appearance,
           personality: formModel.personality,
           background: formModel.background,
+          current_situation: formModel.currentSituation,
           relationships: JSON.stringify(formModel.relationships),
           prompt_template: formModel.promptTemplate
-        }
-
-        savedId = await window.electronAPI.createCharacter(newCharacter)
-        success = typeof savedId === 'number' && savedId > 0
+        })
+        success = savedId > 0
       } else {
-        // 更新现有角色
+        // 更新角色
         success = await window.electronAPI.updateCharacter(formModel.id!, {
           book_id: props.bookId,
           name: formModel.name,
@@ -450,6 +470,7 @@ const handleSave = async () => {
           appearance: formModel.appearance,
           personality: formModel.personality,
           background: formModel.background,
+          current_situation: formModel.currentSituation,
           relationships: JSON.stringify(formModel.relationships),
           prompt_template: formModel.promptTemplate
         })
@@ -462,14 +483,14 @@ const handleSave = async () => {
           id: savedId
         }
 
+        ElMessage.success(isCreating.value ? '角色创建成功' : '角色更新成功')
+        originalData.value = { ...resultCharacter }
+        isFormModified.value = false
+
         emit('save', {
           character: resultCharacter,
           isNew: isCreating.value
         })
-
-        ElMessage.success(isCreating.value ? '角色创建成功' : '角色更新成功')
-        originalData.value = { ...resultCharacter }
-        isFormModified.value = false
       } else {
         ElMessage.error(isCreating.value ? '角色创建失败' : '角色更新失败')
       }
@@ -568,10 +589,10 @@ const handleRemoveRelationship = async (index: number) => {
 }
 
 const handleConfirmEditRelation = async () => {
-  console.log('handleConfirmEditRelation called')
-  console.log('  editingIndex:', editingIndex.value)
-  console.log('  editingRelation:', { ...editingRelation })
-  console.log('  formModel before update:', { ...formModel })
+  // console.log('handleConfirmEditRelation called')
+  // console.log('  editingIndex:', editingIndex.value)
+  // console.log('  editingRelation:', { ...editingRelation })
+  // console.log('  formModel before update:', { ...formModel })
   
   if (!relationFormRef.value) return
 
@@ -589,7 +610,7 @@ const handleConfirmEditRelation = async () => {
       ElMessage.success('关系添加成功')
     }
 
-    console.log('  formModel after update:', { ...formModel })
+    // console.log('  formModel after update:', { ...formModel })
     
     relationshipDialogVisible.value = false
     editingIndex.value = -1
@@ -597,7 +618,7 @@ const handleConfirmEditRelation = async () => {
     editingRelation.name = ''
     editingRelation.relation = ''
     
-    console.log('  editingRelation after reset:', { ...editingRelation })
+    // console.log('  editingRelation after reset:', { ...editingRelation })
   } catch (error) {
     console.error('保存关系失败:', error)
   } finally {
@@ -620,6 +641,11 @@ const handleDialogClose = (done: () => void) => {
     // 取消关闭
   })
 }
+
+// 暴露给父组件的方法和属性
+defineExpose({
+  isFormModified
+})
 </script>
 
 <style scoped lang="scss">

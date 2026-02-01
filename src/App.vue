@@ -325,7 +325,7 @@ const handleVolumeDeleted = (volumeId: number) => {
  * 处理角色保存事件
  */
 const handleCharacterSaved = (result: any) => {
-  ElMessage.success(result.isNew ? '角色创建成功' : '角色更新成功')
+  // ElMessage.success(result.isNew ? '角色创建成功' : '角色更新成功')
 }
 
 /**

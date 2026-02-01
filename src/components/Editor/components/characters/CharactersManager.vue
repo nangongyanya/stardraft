@@ -18,7 +18,7 @@
     <div v-else class="editor-view">
       <div class="editor-header">
         <el-button 
-          type="text" 
+          link 
           @click="switchToListView"
           class="back-button"
         >
@@ -68,7 +68,7 @@ import {
 } from '@element-plus/icons-vue'
 import CharactersListEditor from './CharactersListEditor.vue'
 import CharacterCardEditor from './CharacterCardEditor.vue'
-import type { Character, SaveResult } from './CharacterCardEditor.vue'
+import type { Character, SaveResult } from './types'
 
 // ==================== 类型定义 ====================
 interface Props {
@@ -103,6 +103,7 @@ const currentCharacter = ref<Character>({
   appearance: '',
   personality: '',
   background: '',
+  currentSituation: '',
   relationships: [],
   promptTemplate: ''
 })
@@ -115,6 +116,7 @@ const emptyCharacter: Character = {
   appearance: '',
   personality: '',
   background: '',
+  currentSituation: '',
   relationships: [],
   promptTemplate: ''
 }
@@ -122,10 +124,6 @@ const emptyCharacter: Character = {
 // ==================== 计算属性 ====================
 const isEditing = computed(() => {
   return currentCharacter.value.id !== null && currentCharacter.value.id !== undefined
-})
-
-const hasUnsavedChanges = computed(() => {
-  return editorRef.value?.isFormModified || false
 })
 
 // ==================== 视图切换方法 ====================
@@ -144,25 +142,6 @@ const switchToCreateView = () => {
 }
 
 const switchToListView = async () => {
-  if (hasUnsavedChanges.value) {
-    try {
-      await ElMessageBox.confirm(
-        '您有未保存的更改，确定要返回列表吗？',
-        '确认离开',
-        {
-          confirmButtonText: '确定离开',
-          cancelButtonText: '继续编辑',
-          type: 'warning'
-        }
-      )
-    } catch (error) {
-      if (error !== 'cancel') {
-        console.error('离开确认失败:', error)
-      }
-      return
-    }
-  }
-  
   viewMode.value = 'list'
   currentCharacter.value = { ...emptyCharacter }
   
@@ -213,6 +192,7 @@ const handleDuplicateCharacter = async (character: Character) => {
       appearance: duplicatedCharacter.appearance,
       personality: duplicatedCharacter.personality,
       background: duplicatedCharacter.background,
+      current_situation: duplicatedCharacter.currentSituation,
       relationships: JSON.stringify(duplicatedCharacter.relationships),
       prompt_template: duplicatedCharacter.promptTemplate
     })
@@ -239,11 +219,8 @@ const handleSaveSuccess = async (result: SaveResult) => {
     
     // 返回列表视图
     await switchToListView()
-    
-    ElMessage.success(result.isNew ? '角色创建成功' : '角色更新成功')
   } catch (error) {
     console.error('保存角色失败:', error)
-    ElMessage.error('保存角色失败')
   } finally {
     hideLoadingMessage()
   }

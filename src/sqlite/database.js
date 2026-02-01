@@ -64,7 +64,8 @@ class DatabaseManager {
         appearance TEXT,
         personality TEXT,
         background TEXT,
-        relationships TEXT,  -- JSON string
+        current_situation TEXT,
+        relationships TEXT,
         prompt_template TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -348,8 +349,8 @@ class DatabaseManager {
   createCharacter(character) {
     const stmt = this.db.prepare(`
       INSERT INTO characters (book_id, name, gender, age, appearance, personality, 
-                             background, relationships, prompt_template)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             background, current_situation, relationships, prompt_template)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
       character.book_id, 
@@ -359,6 +360,7 @@ class DatabaseManager {
       character.appearance, 
       character.personality,
       character.background, 
+      character.current_situation,
       character.relationships, 
       character.prompt_template
     );
@@ -400,6 +402,10 @@ class DatabaseManager {
     if (character.background !== undefined) {
       fields.push('background = ?');
       values.push(character.background);
+    }
+    if (character.current_situation !== undefined) {
+      fields.push('current_situation = ?');
+      values.push(character.current_situation);
     }
     if (character.relationships !== undefined) {
       fields.push('relationships = ?');

@@ -312,58 +312,6 @@ const formatContent = (format: 'markdown' | 'plain' | 'json') => {
   }
 }
 
-const formatParamKey = (key: string): string => {
-  const keyMap: Record<string, string> = {
-    'novelName': '作品名称',
-    'genre': '作品类型',
-    'theme': '核心主题',
-    'targetWordCount': '目标字数',
-    'targetAudience': '目标读者',
-    'summary': '故事梗概',
-    'characters': '主要角色',
-    'startChapter': '起始章节',
-    'endChapter': '结束章节',
-    'overallOutline': '整体大纲',
-    'prevContent': '前情提要',
-    'currentProgress': '当前进展',
-    'characterStatus': '角色状态',
-    'chapterNumber': '章节序号',
-    'chapterTitle': '章节标题',
-    'writingStyle': '写作风格',
-    'perspective': '叙述视角',
-    'prevChapterContent': '上一章内容',
-    'currentChapterOutline': '本章大纲',
-    'nextChapterOutline': '下一章大纲',
-    'storyFlow': '故事脉络',
-    'keyPlotPoints': '关键情节',
-    'themes': '体现主题',
-    'characterCards': '角色卡',
-    'scenes': '场景设定',
-    'continueFrom': '续写起始'
-  }
-  
-  return keyMap[key] || key
-}
-
-const formatParamValue = (value: any): string => {
-  if (value === null || value === undefined) return '未设置'
-  
-  if (typeof value === 'string') {
-    return value.length > 50 ? value.substring(0, 50) + '...' : value
-  }
-  
-  if (typeof value === 'object') {
-    try {
-      const str = JSON.stringify(value)
-      return str.length > 100 ? str.substring(0, 100) + '...' : str
-    } catch {
-      return '[复杂对象]'
-    }
-  }
-  
-  return String(value)
-}
-
 const toggleFullscreen = () => {
   isFullscreen.value = !isFullscreen.value
   
