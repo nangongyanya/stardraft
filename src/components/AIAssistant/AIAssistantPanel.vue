@@ -1,5 +1,5 @@
 <template>
-  <el-aside width="500px" class="ai-panel">
+  <el-aside width="450px" class="ai-panel">
     <el-card class="ai-assistant-card">
       <div class="ai-assistant-panel">
         <!-- AI 助手头部 -->

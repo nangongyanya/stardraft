@@ -4,6 +4,9 @@
     <div class="editor-header">
       <div class="header-left">
         <h2 class="editor-title">{{ isEditing ? '编辑章节' : '新增章节' }}</h2>
+        <div class="save-status" v-if="hasUnsavedChanges">
+          <span class="unsaved-indicator">* 未保存</span>
+        </div>
       </div>
       <div class="header-actions">
         <el-button @click="handleCancel">取消</el-button>
@@ -45,6 +48,7 @@
                   clearable
                   maxlength="100"
                   show-word-limit
+                  @input="handleFieldChange"
                 />
               </el-form-item>
             </el-col>
@@ -56,6 +60,7 @@
                   clearable
                   class="full-width"
                   :loading="loadingVolumes"
+                  @change="handleFieldChange"
                 >
                   <el-option 
                     v-for="volume in volumeOptions" 
@@ -84,6 +89,7 @@
               maxlength="1000"
               show-word-limit
               resize="vertical"
+              @input="handleFieldChange"
             />
           </el-form-item>
         </div>
@@ -114,9 +120,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-// import { Document, Edit, Operation, Collection, Menu } from '@element-plus/icons-vue'
 
 interface Chapter {
   id: number | null
@@ -146,6 +151,7 @@ interface Emits {
   (e: 'save', chapter: Chapter): void
   (e: 'cancel'): void
   (e: 'back'): void
+  (e: 'auto-save', chapter: Chapter): void
 }
 
 const props = defineProps<Props>()
@@ -157,6 +163,8 @@ const contentInputRef = ref<InstanceType<typeof import('element-plus').ElInput>>
 const isSaving = ref(false)
 const loadingVolumes = ref(false)
 const wordCount = ref(0)
+const hasUnsavedChanges = ref(false)
+let autoSaveTimer: number | null = null
 
 const formModel = reactive<Chapter>({
   id: null,
@@ -170,7 +178,6 @@ const formModel = reactive<Chapter>({
 
 // ==================== 方法 ====================
 const calculateWordCount = (content: string) => {
-  // 简单的中文字数计算
   const chineseChars = content.match(/[\u4e00-\u9fa5]/g) || []
   const englishWords = content.match(/\b\w+\b/g) || []
   wordCount.value = chineseChars.length + englishWords.length
@@ -178,6 +185,50 @@ const calculateWordCount = (content: string) => {
 
 const handleContentChange = (content: string) => {
   calculateWordCount(content)
+  handleFieldChange()
+}
+
+const handleFieldChange = () => {
+  hasUnsavedChanges.value = true
+  
+  // 自动保存功能
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer)
+  }
+  autoSaveTimer = window.setTimeout(() => {
+    if (hasUnsavedChanges.value && formModel.id) {
+      handleAutoSave()
+    }
+  }, 3000) // 3秒后自动保存
+}
+
+const handleAutoSave = async () => {
+  if (!formModel.id || !props.bookId) return
+  
+  try {
+    const chapterToSave: Chapter = {
+      ...formModel,
+      volumeId: formModel.volumeId === -1 ? undefined : formModel.volumeId,
+      wordCount: wordCount.value
+    }
+
+    // 调用Electron API保存章节
+    const success = await window.electronAPI.updateChapter(formModel.id, {
+      title: chapterToSave.title,
+      outline: chapterToSave.outline,
+      content: chapterToSave.content,
+      volume_id: chapterToSave.volumeId,
+      word_count: chapterToSave.wordCount
+    })
+    
+    if (success) {
+      hasUnsavedChanges.value = false
+      emit('auto-save', chapterToSave)
+      console.log('章节已自动保存')
+    }
+  } catch (error) {
+    console.error('自动保存失败:', error)
+  }
 }
 
 const handleSave = async () => {
@@ -196,6 +247,13 @@ const handleSave = async () => {
     }
 
     emit('save', chapterToSave)
+    hasUnsavedChanges.value = false
+    
+    // 清除自动保存定时器
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer)
+      autoSaveTimer = null
+    }
   } catch (error) {
     console.error('表单验证失败:', error)
     ElMessage.warning('请检查表单数据')
@@ -243,7 +301,16 @@ watch(() => props.chapter, (newChapter) => {
   })
   
   calculateWordCount(newChapter.content)
+  hasUnsavedChanges.value = false
 }, { deep: true, immediate: true })
+
+// 组件卸载时清除定时器
+onUnmounted(() => {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer)
+    autoSaveTimer = null
+  }
+})
 
 const handleInsertText = (text: string) => {
   const textarea = contentInputRef.value?.$el?.querySelector('textarea')
@@ -271,6 +338,7 @@ const handleInsertText = (text: string) => {
   }
 
   formModel.content = newContent
+  handleFieldChange()
 
   nextTick(() => {
     if (textarea) {
@@ -286,7 +354,8 @@ defineExpose({
     nextTick(() => {
       contentInputRef.value?.focus()
     })
-  }
+  },
+  triggerAutoSave: handleAutoSave
 })
 </script>
 
@@ -319,6 +388,14 @@ defineExpose({
       font-size: 18px;
       font-weight: 600;
       color: #303133;
+    }
+    
+    .save-status {
+      .unsaved-indicator {
+        color: #e6a23c;
+        font-size: 14px;
+        font-weight: 500;
+      }
     }
   }
   

@@ -31,7 +31,7 @@
           />
         </el-select>
         
-        <el-date-picker
+        <!-- <el-date-picker
           v-model="dateRange"
           type="daterange"
           range-separator="至"
@@ -40,7 +40,7 @@
           size="small"
           @change="handleDateFilter"
           class="date-filter"
-        />
+        /> -->
       </div>
     </div>
 
@@ -94,15 +94,6 @@
               <span class="time">{{ formatTime(item.createdAt) }}</span>
             </div>
           </div>
-          
-          <div class="history-details">
-            <div class="detail-item" v-if="item.params">
-              <span class="detail-label">参数：</span>
-              <span class="detail-value">
-                {{ formatParams(item.params) }}
-              </span>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -119,7 +110,7 @@
         size="small"
       />
       
-      <div class="footer-actions">
+      <!-- <div class="footer-actions">
         <el-button 
           size="small" 
           @click="$emit('clear')"
@@ -129,7 +120,7 @@
           <el-icon><Delete /></el-icon>
           清空历史
         </el-button>
-      </div>
+      </div> -->
     </div>
   </div>
 </template>
@@ -190,8 +181,7 @@ const filteredHistory = computed(() => {
       const searchLower = searchText.value.toLowerCase()
       const matches = 
         item.title.toLowerCase().includes(searchLower) ||
-        item.content.toLowerCase().includes(searchLower) ||
-        (item.params && JSON.stringify(item.params).toLowerCase().includes(searchLower))
+        item.content.toLowerCase().includes(searchLower)
       if (!matches) return false
     }
     

@@ -317,6 +317,7 @@
       :book-id="bookId" 
       :volumes="volumes" 
       @save="handleSaveChapter"
+      @auto-save="handleAutoSaveChapter"
       @cancel="handleChapterEditorCancel" 
       @back="handleEditorBack" 
     />
@@ -792,7 +793,7 @@ const handleSaveChapter = async (chapter: Chapter) => {
         content: chapter.content,
         word_count: chapter.wordCount
       }
-      
+
       savedChapterId = await window.electronAPI.createChapter(newChapter)
       success = savedChapterId > 0
     }
@@ -801,12 +802,40 @@ const handleSaveChapter = async (chapter: Chapter) => {
       await loadChapters()
       ElMessage.success(chapter.id ? '章节更新成功' : '章节创建成功')
       emit('chapter-saved', { ...chapter, id: savedChapterId })
+      // 保存成功后自动返回列表视图
+      // showChapterEditor.value = false
     } else {
       ElMessage.error(chapter.id ? '章节更新失败' : '章节创建失败')
     }
   } catch (error) {
     console.error('保存章节失败:', error)
     ElMessage.error('保存章节失败')
+  }
+}
+
+const handleAutoSaveChapter = async (chapter: Chapter) => {
+  try {
+    if (!chapter.id) return
+    
+    // 只更新现有章节的自动保存
+    const success = await window.electronAPI.updateChapter(chapter.id, {
+      title: chapter.title,
+      outline: chapter.outline,
+      content: chapter.content,
+      word_count: chapter.wordCount,
+      volume_id: chapter.volumeId
+    })
+
+    if (success) {
+      // 更新本地章节列表中的对应章节
+      const index = chapters.value.findIndex(c => c.id === chapter.id)
+      if (index !== -1) {
+        chapters.value[index] = { ...chapter }
+      }
+      console.log('章节自动保存成功')
+    }
+  } catch (error) {
+    console.error('章节自动保存失败:', error)
   }
 }
 
