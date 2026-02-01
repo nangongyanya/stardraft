@@ -1,129 +1,11 @@
 <template>
-  <el-dialog
-    v-model="dialogVisible"
-    :title="isEditing ? '编辑章节' : '添加章节'"
-    width="80%"
-    :before-close="handleDialogClose"
-    class="chapter-editor-dialog"
-  >
-    <el-form 
-      ref="formRef"
-      :model="formModel" 
-      :rules="formRules"
-      label-width="100px"
-      label-position="top"
-    >
-      <div class="form-section">
-        <h3 class="section-title">章节信息</h3>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="章节标题" prop="title">
-              <el-input 
-                v-model="formModel.title" 
-                placeholder="请输入章节标题"
-                clearable
-                maxlength="100"
-                show-word-limit
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="所属分卷" prop="volumeId">
-              <el-select
-                v-model="formModel.volumeId"
-                placeholder="请选择所属分卷"
-                clearable
-                class="full-width"
-                :loading="loadingVolumes"
-              >
-                <el-option 
-                  v-for="volume in volumeOptions" 
-                  :key="volume.id" 
-                  :label="volume.title" 
-                  :value="volume.id"
-                />
-                <el-option label="未分卷" :value="null" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
+  <div class="chapter-editor-container">
+    <!-- 编辑器头部 -->
+    <div class="editor-header">
+      <div class="header-left">
+        <h2 class="editor-title">{{ isEditing ? '编辑章节' : '新增章节' }}</h2>
       </div>
-
-      <div class="form-section">
-        <h3 class="section-title">
-          章节大纲
-          <span class="section-subtitle">(可选)</span>
-        </h3>
-        <el-form-item prop="outline">
-          <el-input
-            v-model="formModel.outline"
-            type="textarea"
-            :rows="4"
-            placeholder="请输入本章节的故事大纲或写作要点..."
-            maxlength="1000"
-            show-word-limit
-            resize="vertical"
-          />
-        </el-form-item>
-      </div>
-
-      <div class="form-section">
-        <h3 class="section-title">
-          章节内容
-          <span class="word-count">({{ wordCount }} 字)</span>
-        </h3>
-        <el-form-item prop="content">
-          <!-- <div class="editor-toolbar">
-            <el-button-group>
-              <el-button 
-                size="small" 
-                @click="handleInsertText('# ')">
-                <el-icon><Document /></el-icon>
-                标题
-              </el-button>
-              <el-button 
-                size="small" 
-                @click="handleInsertText('**')">
-                <el-icon><Edit /></el-icon>
-                粗体
-              </el-button>
-              <el-button 
-                size="small" 
-                @click="handleInsertText('*')">
-                <el-icon><Operation /></el-icon>
-                斜体
-              </el-button>
-              <el-button 
-                size="small" 
-                @click="handleInsertText('> ')">
-                <el-icon><Collection /></el-icon>
-                引用
-              </el-button>
-              <el-button 
-                size="small" 
-                @click="handleInsertText('- ')">
-                <el-icon><Menu /></el-icon>
-                列表
-              </el-button>
-            </el-button-group>
-          </div> -->
-          <el-input
-            ref="contentInputRef"
-            v-model="formModel.content"
-            type="textarea"
-            :rows="20"
-            placeholder="在此撰写章节内容..."
-            maxlength="50000"
-            show-word-limit
-            resize="vertical"
-            @input="handleContentChange"
-          />
-        </el-form-item>
-      </div>
-    </el-form>
-    
-    <template #footer>
-      <div class="dialog-footer">
+      <div class="header-actions">
         <el-button @click="handleCancel">取消</el-button>
         <el-button 
           type="primary" 
@@ -140,8 +22,95 @@
           保存并关闭
         </el-button>
       </div>
-    </template>
-  </el-dialog>
+    </div>
+
+    <!-- 编辑器主体 -->
+    <div class="editor-body">
+      <el-form 
+        ref="formRef"
+        :model="formModel" 
+        :rules="formRules"
+        label-width="100px"
+        label-position="top"
+        class="editor-form"
+      >
+        <div class="form-section">
+          <h3 class="section-title">章节信息</h3>
+          <el-row :gutter="20">
+            <el-col :span="12">
+              <el-form-item label="章节标题" prop="title">
+                <el-input 
+                  v-model="formModel.title" 
+                  placeholder="请输入章节标题"
+                  clearable
+                  maxlength="100"
+                  show-word-limit
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="所属分卷" prop="volumeId">
+                <el-select
+                  v-model="formModel.volumeId"
+                  placeholder="请选择所属分卷"
+                  clearable
+                  class="full-width"
+                  :loading="loadingVolumes"
+                >
+                  <el-option 
+                    v-for="volume in volumeOptions" 
+                    :key="volume.id" 
+                    :label="volume.title" 
+                    :value="volume.id"
+                  />
+                  <el-option label="未分卷" :value="-1" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </div>
+
+        <div class="form-section">
+          <h3 class="section-title">
+            章节大纲
+            <span class="section-subtitle">(可选)</span>
+          </h3>
+          <el-form-item prop="outline">
+            <el-input
+              v-model="formModel.outline"
+              type="textarea"
+              :rows="4"
+              placeholder="请输入本章节的故事大纲或写作要点..."
+              maxlength="1000"
+              show-word-limit
+              resize="vertical"
+            />
+          </el-form-item>
+        </div>
+
+        <div class="form-section">
+          <h3 class="section-title">
+            章节内容
+            <span class="word-count">({{ wordCount }} 字)</span>
+          </h3>
+          <el-form-item prop="content">
+            <el-input
+              ref="contentInputRef"
+              v-model="formModel.content"
+              type="textarea"
+              :rows="20"
+              placeholder="在此撰写章节内容..."
+              maxlength="50000"
+              show-word-limit
+              resize="vertical"
+              class="content-textarea"
+              @input="handleContentChange"
+            />
+          </el-form-item>
+        </div>
+      </el-form>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -152,7 +121,7 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 interface Chapter {
   id: number | null
   bookId: number | null
-  volumeId: number | null
+  volumeId: number | null | undefined
   title: string
   outline: string
   content: string
@@ -168,17 +137,15 @@ interface Volume {
 }
 
 interface Props {
-  visible: boolean
   chapter: Chapter
   bookId: number
   volumes: Volume[]
 }
 
 interface Emits {
-  (e: 'update:visible', visible: boolean): void
   (e: 'save', chapter: Chapter): void
   (e: 'cancel'): void
-  (e: 'close'): void
+  (e: 'back'): void
 }
 
 const props = defineProps<Props>()
@@ -194,19 +161,60 @@ const wordCount = ref(0)
 const formModel = reactive<Chapter>({
   id: null,
   bookId: null,
-  volumeId: null,
+  volumeId: undefined,
   title: '',
   outline: '',
   content: '',
   wordCount: 0
 })
 
-// ==================== 计算属性 ====================
-const dialogVisible = computed({
-  get: () => props.visible,
-  set: (value) => emit('update:visible', value)
-})
+// ==================== 方法 ====================
+const calculateWordCount = (content: string) => {
+  // 简单的中文字数计算
+  const chineseChars = content.match(/[\u4e00-\u9fa5]/g) || []
+  const englishWords = content.match(/\b\w+\b/g) || []
+  wordCount.value = chineseChars.length + englishWords.length
+}
 
+const handleContentChange = (content: string) => {
+  calculateWordCount(content)
+}
+
+const handleSave = async () => {
+  if (!formRef.value) return
+
+  try {
+    const valid = await formRef.value.validate()
+    if (!valid) return
+
+    isSaving.value = true
+
+    const chapterToSave: Chapter = {
+      ...formModel,
+      volumeId: formModel.volumeId === -1 ? undefined : formModel.volumeId,
+      wordCount: wordCount.value
+    }
+
+    emit('save', chapterToSave)
+  } catch (error) {
+    console.error('表单验证失败:', error)
+    ElMessage.warning('请检查表单数据')
+  } finally {
+    isSaving.value = false
+  }
+}
+
+const handleSaveAndClose = async () => {
+  await handleSave()
+  emit('back')
+}
+
+const handleCancel = () => {
+  emit('cancel')
+  emit('back')
+}
+
+// ==================== 计算属性 ====================
 const isEditing = computed(() => !!formModel.id)
 const volumeOptions = computed(() => props.volumes)
 
@@ -223,141 +231,120 @@ const formRules: FormRules = {
 
 // ==================== 监听与初始化 ====================
 watch(() => props.chapter, (newChapter) => {
-  Object.assign(formModel, { ...newChapter })
-  calculateWordCount(newChapter.content)
-}, { deep: true })
-
-watch(() => props.visible, (visible) => {
-  if (visible) {
-    nextTick(() => {
-      calculateWordCount(formModel.content)
-      formRef.value?.clearValidate()
-    })
+  // 安全处理volumeId，确保不是null，将-1转换为undefined
+  let safeVolumeId = newChapter.volumeId;
+  if (safeVolumeId === null || safeVolumeId === -1) {
+    safeVolumeId = undefined;
   }
-})
-
-// ==================== 方法 ====================
-const calculateWordCount = (content: string) => {
-  // 简单的中文字数计算
-  const chineseChars = content.match(/[\u4e00-\u9fa5]/g) || []
-  const englishWords = content.match(/\b\w+\b/g) || []
-  wordCount.value = chineseChars.length + englishWords.length
-}
-
-const handleContentChange = (content: string) => {
-  calculateWordCount(content)
-}
-
-// const handleInsertText = (text: string) => {
-//   const textarea = contentInputRef.value?.$el?.querySelector('textarea')
-//   if (!textarea) return
-
-//   const start = textarea.selectionStart
-//   const end = textarea.selectionEnd
-//   const currentContent = formModel.content
   
-//   let newContent = ''
-//   let newCursorPos = start + text.length
+  Object.assign(formModel, { 
+    ...newChapter,
+    volumeId: safeVolumeId
+  })
+  
+  calculateWordCount(newChapter.content)
+}, { deep: true, immediate: true })
 
-//   if (text === '**' || text === '*') {
-//     // 对于粗体和斜体，如果有选中文本，则包裹选中文本
-//     if (start !== end) {
-//       const selectedText = currentContent.substring(start, end)
-//       newContent = currentContent.substring(0, start) + text + selectedText + text + currentContent.substring(end)
-//       newCursorPos = end + text.length * 2
-//     } else {
-//       newContent = currentContent.substring(0, start) + text + text + currentContent.substring(start)
-//       newCursorPos = start + text.length
-//     }
-//   } else {
-//     newContent = currentContent.substring(0, start) + text + currentContent.substring(start)
-//   }
+const handleInsertText = (text: string) => {
+  const textarea = contentInputRef.value?.$el?.querySelector('textarea')
+  if (!textarea) return
 
-//   formModel.content = newContent
+  const start = textarea.selectionStart
+  const end = textarea.selectionEnd
+  const currentContent = formModel.content
+  
+  let newContent = ''
+  let newCursorPos = start + text.length
 
-//   nextTick(() => {
-//     if (textarea) {
-//       textarea.focus()
-//       textarea.setSelectionRange(newCursorPos, newCursorPos)
-//     }
-//   })
-// }
-
-const handleSave = async () => {
-  if (!formRef.value) return
-
-  try {
-    const valid = await formRef.value.validate()
-    if (!valid) return
-
-    isSaving.value = true
-
-    const chapterToSave: Chapter = {
-      ...formModel,
-      wordCount: wordCount.value
+  if (text === '**' || text === '*') {
+    // 对于粗体和斜体，如果有选中文本，则包裹选中文本
+    if (start !== end) {
+      const selectedText = currentContent.substring(start, end)
+      newContent = currentContent.substring(0, start) + text + selectedText + text + currentContent.substring(end)
+      newCursorPos = end + text.length * 2
+    } else {
+      newContent = currentContent.substring(0, start) + text + text + currentContent.substring(start)
+      newCursorPos = start + text.length
     }
-
-    emit('save', chapterToSave)
-  } catch (error) {
-    console.error('表单验证失败:', error)
-    ElMessage.warning('请检查表单数据')
-  } finally {
-    isSaving.value = false
-  }
-}
-
-const handleSaveAndClose = async () => {
-  await handleSave()
-  dialogVisible.value = false
-}
-
-const handleCancel = () => {
-  emit('cancel')
-  dialogVisible.value = false
-}
-
-const handleDialogClose = (done: () => void) => {
-  if (formModel.title.trim() || formModel.content.trim()) {
-    ElMessageBox.confirm('您有未保存的更改，确定要关闭吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }).then(() => {
-      done()
-      emit('close')
-    }).catch(() => {
-      // 取消关闭
-    })
   } else {
-    done()
-    emit('close')
+    newContent = currentContent.substring(0, start) + text + currentContent.substring(start)
   }
+
+  formModel.content = newContent
+
+  nextTick(() => {
+    if (textarea) {
+      textarea.focus()
+      textarea.setSelectionRange(newCursorPos, newCursorPos)
+    }
+  })
 }
 
 // 暴露方法供父组件调用
 defineExpose({
   focus: () => {
     nextTick(() => {
-      const textarea = contentInputRef.value?.$el?.querySelector('textarea')
-      if (textarea) {
-        textarea.focus()
-      }
+      contentInputRef.value?.focus()
     })
   }
 })
 </script>
 
 <style scoped lang="scss">
-.chapter-editor-dialog {
-  :deep(.el-dialog__body) {
-    padding: 20px;
+.chapter-editor-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e4e7ed;
+  
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    
+    .editor-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: #303133;
+    }
   }
+  
+  .header-actions {
+    display: flex;
+    gap: 12px;
+  }
+}
+
+.editor-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.editor-form {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .form-section {
   margin-bottom: 24px;
   
   &:last-child {
+    flex: 1;
     margin-bottom: 0;
   }
 }
@@ -387,21 +374,29 @@ defineExpose({
   width: 100%;
 }
 
-.editor-toolbar {
-  margin-bottom: 12px;
-  
-  .el-button-group {
-    .el-button {
-      .el-icon {
-        margin-right: 4px;
-      }
-    }
+.content-textarea {
+  :deep(textarea) {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 14px;
+    line-height: 1.6;
   }
 }
 
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
+// 响应式调整
+@media (max-width: 768px) {
+  .editor-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    
+    .header-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+  
+  .editor-body {
+    padding: 16px;
+  }
 }
 </style>

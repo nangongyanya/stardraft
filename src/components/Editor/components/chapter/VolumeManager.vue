@@ -1,131 +1,213 @@
 <template>
   <div class="volume-manager">
-    <!-- 头部操作区域 -->
-    <div class="manager-header">
-      <div class="header-left">
-        <h2 class="manager-title">分卷与章节管理</h2>
-        <span class="statistics">
-          共 {{ volumes.length }} 个分卷，{{ totalChapters }} 个章节
-        </span>
+    <!-- 分卷和章节列表视图 -->
+    <div v-if="!showChapterEditor" class="list-view">
+      <!-- 头部操作区域 -->
+      <div class="manager-header">
+        <div class="header-left">
+          <h2 class="manager-title">分卷与章节管理</h2>
+          <span class="statistics">
+            共 {{ volumes.length }} 个分卷，{{ totalChapters }} 个章节
+          </span>
+        </div>
+        <div class="header-right">
+          <el-button type="primary" @click="handleAddChapter">
+            <el-icon><Plus /></el-icon>
+            新建章节
+          </el-button>
+          <el-button type="primary" @click="handleAddVolume">
+            <el-icon><Plus /></el-icon>
+            添加分卷
+          </el-button>
+          <el-button @click="handleRefresh" :loading="loading">
+            <el-icon><Refresh /></el-icon>
+            刷新
+          </el-button>
+        </div>
       </div>
-      <div class="header-right">
-        <el-button type="primary" @click="handleAddChapter">
-          <el-icon><Plus /></el-icon>
-          新建章节
-        </el-button>
-        <el-button type="primary" @click="handleAddVolume">
-          <el-icon><Plus /></el-icon>
-          添加分卷
-        </el-button>
-        <el-button @click="handleRefresh" :loading="loading">
-          <el-icon><Refresh /></el-icon>
-          刷新
-        </el-button>
-      </div>
-    </div>
 
-    <!-- 分卷快速导航 -->
-    <div v-if="volumes.length > 1" class="volume-navigation">
-      <div class="nav-label">
-        <el-icon><Location /></el-icon>
-        <span>快速跳转：</span>
+      <!-- 分卷快速导航 -->
+      <div v-if="volumes.length > 1" class="volume-navigation">
+        <div class="nav-label">
+          <el-icon><Location /></el-icon>
+          <span>快速跳转：</span>
+        </div>
+        <div class="nav-buttons">
+          <el-button 
+            v-for="volume in volumes" 
+            :key="volume.id"
+            size="small"
+            type="primary"
+            link
+            @click="scrollToVolume(volume.id)"
+          >
+            {{ volume.title || '未命名分卷' }}
+          </el-button>
+        </div>
       </div>
-      <div class="nav-buttons">
-        <el-button 
+
+      <!-- 分卷列表 -->
+      <div class="volumes-container">
+        <!-- 已分卷内容 -->
+        <div 
           v-for="volume in volumes" 
-          :key="volume.id"
-          size="small"
-          type="primary"
-          link
-          @click="scrollToVolume(volume.id)"
+          :key="volume.id" 
+          :ref="(el) => { if (el) volumeRefs[volume.id] = el as HTMLElement }"
+          class="volume-section"
         >
-          {{ volume.title || '未命名分卷' }}
-        </el-button>
-      </div>
-    </div>
-
-    <!-- 分卷列表 -->
-    <div class="volumes-container">
-      <!-- 已分卷内容 -->
-      <div 
-        v-for="volume in volumes" 
-        :key="volume.id" 
-        :ref="(el) => { if (el) volumeRefs[volume.id] = el as HTMLElement }"
-        class="volume-section"
-      >
-        <el-card class="volume-card" :shadow="hoveredVolume === volume.id ? 'hover' : 'never'">
-          <template #header>
-            <div class="volume-card-header">
-              <div class="volume-info">
-                <div class="volume-title-section">
-                  <h3 class="volume-title">{{ volume.title || '未命名分卷' }}</h3>
-                  <el-tag v-if="volume.description" type="info" size="small">
-                    {{ volume.description }}
-                  </el-tag>
+          <el-card class="volume-card" :shadow="hoveredVolume === volume.id ? 'hover' : 'never'">
+            <template #header>
+              <div class="volume-card-header">
+                <div class="volume-info">
+                  <div class="volume-title-section">
+                    <h3 class="volume-title">{{ volume.title || '未命名分卷' }}</h3>
+                    <el-tag v-if="volume.description" type="info" size="small">
+                      {{ volume.description }}
+                    </el-tag>
+                  </div>
+                  <p class="chapter-summary">
+                    {{ getVolumeChapters(volume.id).length }} 个章节，共 {{ getVolumeTotalWords(volume.id) }} 字
+                  </p>
                 </div>
-                <p class="chapter-summary">
-                  {{ getVolumeChapters(volume.id).length }} 个章节，共 {{ getVolumeTotalWords(volume.id) }} 字
-                </p>
+                <div class="volume-actions">
+                  <el-button 
+                    size="small" 
+                    type="primary" 
+                    link
+                    @click="handleEditVolume(volume)"
+                  >
+                    <el-icon><Edit /></el-icon>
+                    编辑
+                  </el-button>
+                  <el-button 
+                    size="small" 
+                    type="danger" 
+                    link
+                    @click="handleDeleteVolume(volume)"
+                  >
+                    <el-icon><Delete /></el-icon>
+                    删除
+                  </el-button>
+                  <el-button 
+                    size="small" 
+                    type="success" 
+                    link
+                    @click="handleAddChapterToVolume(volume)"
+                  >
+                    <el-icon><Plus /></el-icon>
+                    添加章节
+                  </el-button>
+                </div>
               </div>
-              <div class="volume-actions">
-                <el-button 
-                  size="small" 
-                  type="primary" 
-                  link
-                  @click="handleEditVolume(volume)"
+            </template>
+
+            <!-- 章节列表 -->
+            <div class="chapters-container">
+              <div class="chapters-list">
+                <div 
+                  v-for="chapter in getVisibleChapters(volume.id)" 
+                  :key="chapter.id || `${volume.id}-${chapter.title}`" 
+                  class="chapter-item"
+                  @mouseenter="hoveredChapter = chapter.id"
+                  @mouseleave="hoveredChapter = null"
                 >
-                  <el-icon><Edit /></el-icon>
-                  编辑
-                </el-button>
-                <el-button 
-                  size="small" 
-                  type="danger" 
-                  link
-                  @click="handleDeleteVolume(volume)"
+                  <el-card 
+                    class="chapter-card"
+                    :class="{ 'chapter-card-hover': hoveredChapter === chapter.id }"
+                    @click="handleEditChapter(chapter)"
+                  >
+                    <div class="chapter-content">
+                      <div class="chapter-header">
+                        <div class="chapter-title-section">
+                          <h4 class="chapter-title">{{ chapter.title || '未命名章节' }}</h4>
+                          <div class="chapter-tags">
+                            <el-tag 
+                              v-if="chapter.wordCount" 
+                              size="small" 
+                              type="info"
+                            >
+                              {{ chapter.wordCount }} 字
+                            </el-tag>
+                          </div>
+                        </div>
+                        <div class="chapter-actions">
+                          <el-button 
+                            size="small" 
+                            type="primary" 
+                            link
+                            @click.stop="handleEditChapter(chapter)"
+                          >
+                            编辑
+                          </el-button>
+                          <el-button 
+                            size="small" 
+                            type="danger" 
+                            link
+                            @click.stop="handleDeleteChapter(chapter)"
+                          >
+                            删除
+                          </el-button>
+                        </div>
+                      </div>
+                      <div class="chapter-preview" v-if="chapter.content">
+                        {{ getContentPreview(chapter.content) }}
+                      </div>
+                      <div class="chapter-meta">
+                        <div class="meta-item">
+                          <el-icon><Clock /></el-icon>
+                          <span>{{ formatTime(chapter.updated_at) }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </el-card>
+                </div>
+                
+                <!-- 展开/收起按钮 -->
+                <div 
+                  v-if="shouldShowExpandButton(volume.id)" 
+                  class="expand-control"
                 >
-                  <el-icon><Delete /></el-icon>
-                  删除
-                </el-button>
-                <el-button 
-                  size="small" 
-                  type="success" 
-                  link
-                  @click="handleAddChapterToVolume(volume)"
-                >
-                  <el-icon><Plus /></el-icon>
-                  添加章节
-                </el-button>
+                  <el-button 
+                    link 
+                    type="primary" 
+                    @click="toggleVolumeExpansion(volume.id)"
+                  >
+                    <el-icon>
+                      <ArrowDown v-if="!isVolumeExpanded(volume.id)" />
+                      <ArrowUp v-else />
+                    </el-icon>
+                    {{ isVolumeExpanded(volume.id) ? '收起章节' : `展开全部 ${getVolumeChapters(volume.id).length} 个章节` }}
+                  </el-button>
+                </div>
               </div>
             </div>
-          </template>
+          </el-card>
+        </div>
 
-          <!-- 章节列表（带折叠功能） -->
-          <div class="chapters-container">
+        <!-- 未分卷章节 -->
+        <div v-if="ungroupedChapters.length > 0" class="ungrouped-section">
+          <el-card class="ungrouped-card">
+            <template #header>
+              <div class="ungrouped-header">
+                <h3 class="ungrouped-title">未分卷章节</h3>
+                <span class="ungrouped-count">({{ ungroupedChapters.length }} 个)</span>
+              </div>
+            </template>
+
             <div class="chapters-list">
               <div 
-                v-for="chapter in getVisibleChapters(volume.id)" 
+                v-for="chapter in ungroupedChapters" 
                 :key="chapter.id || 0" 
                 class="chapter-item"
-                @mouseenter="hoveredChapter = chapter.id"
-                @mouseleave="hoveredChapter = null"
               >
                 <el-card 
                   class="chapter-card"
-                  :class="{ 'chapter-card-hover': hoveredChapter === chapter.id }"
                   @click="handleEditChapter(chapter)"
                 >
                   <div class="chapter-content">
                     <div class="chapter-header">
-                      <div class="chapter-title-section">
-                        <h4 class="chapter-title">{{ chapter.title || '未命名章节' }}</h4>
-                        <el-tag 
-                          :type="chapter.content?.trim() ? 'success' : 'warning'" 
-                          size="small"
-                        >
-                          {{ chapter.content?.trim() ? '已写作' : '待写作' }}
-                        </el-tag>
-                      </div>
-                      <div class="chapter-actions" v-show="hoveredChapter === chapter.id">
+                      <h4 class="chapter-title">{{ chapter.title || '未命名章节' }}</h4>
+                      <div class="chapter-actions">
                         <el-button 
                           size="small" 
                           type="primary" 
@@ -154,182 +236,89 @@
                         <span>{{ formatTime(chapter.updated_at) }}</span>
                       </div>
                     </div>
-                    <p class="chapter-preview" v-if="chapter.content">
-                      {{ getContentPreview(chapter.content) }}
-                    </p>
                   </div>
                 </el-card>
               </div>
-
-              <!-- 折叠/展开按钮 -->
-              <div 
-                v-if="shouldShowExpandButton(volume.id)" 
-                class="expand-toggle"
-              >
-                <el-button 
-                  link 
-                  type="primary" 
-                  @click="toggleVolumeExpansion(volume.id)"
-                >
-                  <el-icon>
-                    <ArrowUp v-if="isVolumeExpanded(volume.id)" />
-                    <ArrowDown v-else />
-                  </el-icon>
-                  {{ isVolumeExpanded(volume.id) ? '收起章节' : `展开剩余 ${getVolumeChapters(volume.id).length - 3} 个章节` }}
-                </el-button>
-              </div>
-
-              <!-- 空状态 -->
-              <div 
-                v-if="getVolumeChapters(volume.id).length === 0" 
-                class="empty-chapters"
-              >
-                <el-empty description="暂无章节">
-                  <el-button type="primary" size="small" @click="handleAddChapterToVolume(volume)">
-                    添加第一个章节
-                  </el-button>
-                </el-empty>
-              </div>
             </div>
-          </div>
-        </el-card>
+          </el-card>
+        </div>
+
+        <!-- 完全空状态 -->
+        <div 
+          v-if="volumes.length === 0 && chapters.length === 0" 
+          class="empty-state"
+        >
+          <el-empty description="暂无分卷和章节">
+            <div class="empty-actions">
+              <el-button type="primary" @click="handleAddVolume">
+                创建第一个分卷
+              </el-button>
+              <el-button @click="handleAddChapter">
+                直接创建章节
+              </el-button>
+            </div>
+          </el-empty>
+        </div>
       </div>
 
-      <!-- 未分卷章节 -->
-      <div v-if="ungroupedChapters.length > 0" class="ungrouped-section">
-        <el-card class="ungrouped-card">
-          <template #header>
-            <div class="ungrouped-header">
-              <h3 class="ungrouped-title">未分卷章节</h3>
-              <span class="ungrouped-count">({{ ungroupedChapters.length }} 个)</span>
-            </div>
-          </template>
-
-          <div class="chapters-list">
-            <div 
-              v-for="chapter in ungroupedChapters" 
-              :key="chapter.id || 0" 
-              class="chapter-item"
-            >
-              <el-card 
-                class="chapter-card"
-                @click="handleEditChapter(chapter)"
-              >
-                <div class="chapter-content">
-                  <div class="chapter-header">
-                    <h4 class="chapter-title">{{ chapter.title || '未命名章节' }}</h4>
-                    <div class="chapter-actions">
-                      <el-button 
-                        size="small" 
-                        type="primary" 
-                        link
-                        @click.stop="handleEditChapter(chapter)"
-                      >
-                        编辑
-                      </el-button>
-                      <el-button 
-                        size="small" 
-                        type="danger" 
-                        link
-                        @click.stop="handleDeleteChapter(chapter)"
-                      >
-                        删除
-                      </el-button>
-                    </div>
-                  </div>
-                  <div class="chapter-meta">
-                    <div class="meta-item">
-                      <el-icon><Document /></el-icon>
-                      <span>{{ chapter.wordCount || 0 }} 字</span>
-                    </div>
-                    <div class="meta-item">
-                      <el-icon><Clock /></el-icon>
-                      <span>{{ formatTime(chapter.updated_at) }}</span>
-                    </div>
-                  </div>
-                </div>
-              </el-card>
-            </div>
-          </div>
-        </el-card>
-      </div>
-
-      <!-- 完全空状态 -->
-      <div 
-        v-if="volumes.length === 0 && chapters.length === 0" 
-        class="empty-state"
+      <!-- 分卷编辑对话框 -->
+      <el-dialog
+        v-model="volumeDialogVisible"
+        :title="isEditingVolume ? '编辑分卷' : '添加分卷'"
+        width="500px"
+        :before-close="handleVolumeDialogClose"
       >
-        <el-empty description="暂无分卷和章节">
-          <div class="empty-actions">
-            <el-button type="primary" @click="handleAddVolume">
-              创建第一个分卷
-            </el-button>
-            <el-button @click="handleAddChapter">
-              直接创建章节
+        <el-form 
+          ref="volumeFormRef"
+          :model="currentVolume" 
+          :rules="volumeFormRules"
+          label-width="80px"
+        >
+          <el-form-item label="分卷标题" prop="title">
+            <el-input 
+              v-model="currentVolume.title" 
+              placeholder="请输入分卷标题"
+              maxlength="100"
+              show-word-limit
+            />
+          </el-form-item>
+          <el-form-item label="分卷描述" prop="description">
+            <el-input 
+              v-model="currentVolume.description" 
+              type="textarea" 
+              :rows="3" 
+              placeholder="请输入分卷描述"
+              maxlength="500"
+              show-word-limit
+              resize="none"
+            />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <div class="dialog-footer">
+            <el-button @click="volumeDialogVisible = false">取消</el-button>
+            <el-button 
+              type="primary"
+              :loading="isSavingVolume"
+              @click="handleSaveVolume"
+            >
+              {{ isSavingVolume ? '保存中...' : '确定' }}
             </el-button>
           </div>
-        </el-empty>
-      </div>
+        </template>
+      </el-dialog>
     </div>
 
-    <!-- 分卷编辑对话框 -->
-    <el-dialog
-      v-model="volumeDialogVisible"
-      :title="isEditingVolume ? '编辑分卷' : '添加分卷'"
-      width="500px"
-      :before-close="handleVolumeDialogClose"
-    >
-      <el-form 
-        ref="volumeFormRef"
-        :model="currentVolume" 
-        :rules="volumeFormRules"
-        label-width="80px"
-      >
-        <el-form-item label="分卷标题" prop="title">
-          <el-input 
-            v-model="currentVolume.title" 
-            placeholder="请输入分卷标题"
-            maxlength="100"
-            show-word-limit
-          />
-        </el-form-item>
-        <el-form-item label="分卷描述" prop="description">
-          <el-input 
-            v-model="currentVolume.description" 
-            type="textarea" 
-            :rows="3" 
-            placeholder="请输入分卷描述"
-            maxlength="500"
-            show-word-limit
-            resize="none"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="volumeDialogVisible = false">取消</el-button>
-          <el-button 
-            type="primary"
-            :loading="isSavingVolume"
-            @click="handleSaveVolume"
-          >
-            {{ isSavingVolume ? '保存中...' : '确定' }}
-          </el-button>
-        </div>
-      </template>
-    </el-dialog>
-
-    <!-- 章节编辑器组件 -->
-    <ChapterEditor
-      ref="chapterEditorRef"
-      :visible="chapterDialogVisible"
+    <!-- 章节编辑器视图 -->
+    <ChapterEditor 
+      v-else
+      ref="chapterEditorRef" 
       :chapter="currentChapter"
-      :book-id="bookId"
-      :volumes="volumes"
-      @update:visible="chapterDialogVisible = $event"
+      :book-id="bookId" 
+      :volumes="volumes" 
       @save="handleSaveChapter"
-      @cancel="handleChapterEditorCancel"
-      @close="handleChapterEditorClose"
+      @cancel="handleChapterEditorCancel" 
+      @back="handleEditorBack" 
     />
   </div>
 </template>
@@ -362,7 +351,7 @@ interface Volume {
 interface Chapter {
   id: number | null
   bookId: number | null
-  volumeId: number | null
+  volumeId: number | null | undefined
   title: string
   outline: string
   content: string
@@ -394,6 +383,7 @@ const hoveredVolume = ref<number | null>(null)
 const hoveredChapter = ref<number | null>(null)
 const expandedVolumes = ref<Set<number>>(new Set()) // 记录展开的分卷
 const volumeRefs = ref<Record<number, HTMLElement>>({}) // 分卷DOM引用
+const showChapterEditor = ref(false) // 控制章节编辑器显示
 
 // 分卷对话框相关
 const volumeDialogVisible = ref(false)
@@ -414,11 +404,13 @@ const chapterEditorRef = ref<InstanceType<typeof ChapterEditor>>()
 const currentChapter = ref<Chapter>({
   id: null,
   bookId: null,
-  volumeId: null,
+  volumeId: -1,
   title: '',
   outline: '',
   content: '',
-  wordCount: 0
+  wordCount: 0,
+  created_at: undefined,
+  updated_at: undefined
 })
 
 // ==================== 表单验证规则 ====================
@@ -698,13 +690,19 @@ const handleAddChapter = () => {
   currentChapter.value = {
     id: null,
     bookId: props.bookId,
-    volumeId: null,
+    volumeId: -1, // 使用-1代替null
     title: '',
     outline: '',
     content: '',
     wordCount: 0
   }
-  chapterDialogVisible.value = true
+  showChapterEditor.value = true
+}
+
+const handleEditorBack = () => {
+  showChapterEditor.value = false
+  // 重新加载数据确保显示最新状态
+  loadData()
 }
 
 const handleAddChapterToVolume = (volume: Volume) => {
@@ -717,12 +715,23 @@ const handleAddChapterToVolume = (volume: Volume) => {
     content: '',
     wordCount: 0
   }
-  chapterDialogVisible.value = true
+  showChapterEditor.value = true
 }
 
 const handleEditChapter = (chapter: Chapter) => {
-  currentChapter.value = { ...chapter }
-  chapterDialogVisible.value = true
+  currentChapter.value = { 
+    id: chapter.id,
+    bookId: chapter.bookId,
+    volumeId: chapter.volumeId ?? -1,
+    title: chapter.title,
+    outline: chapter.outline,
+    content: chapter.content,
+    wordCount: chapter.wordCount,
+    created_at: chapter.created_at,
+    updated_at: chapter.updated_at
+  }
+  
+  showChapterEditor.value = true
 }
 
 const handleDeleteChapter = async (chapter: Chapter) => {
@@ -802,11 +811,7 @@ const handleSaveChapter = async (chapter: Chapter) => {
 }
 
 const handleChapterEditorCancel = () => {
-  chapterDialogVisible.value = false
-}
-
-const handleChapterEditorClose = () => {
-  chapterDialogVisible.value = false
+  showChapterEditor.value = false
 }
 
 const handleRefresh = () => {
