@@ -226,6 +226,9 @@
                         </el-button>
                       </div>
                     </div>
+                    <div class="chapter-preview" v-if="chapter.content">
+                      {{ getContentPreview(chapter.content) }}
+                    </div>
                     <div class="chapter-meta">
                       <div class="meta-item">
                         <el-icon><Document /></el-icon>
@@ -1006,6 +1009,7 @@ defineExpose({
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 16px;
+  padding: 12px;
 }
 
 .chapter-item {
@@ -1056,10 +1060,11 @@ defineExpose({
         .meta-item {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 4px;
           font-size: 12px;
           color: #909399;
           padding-top: 12px;
+          padding-right: 12px;
           
           .el-icon {
             font-size: 14px;
@@ -1124,6 +1129,10 @@ defineExpose({
       }
     }
   }
+
+  // .chapters-list { 
+  //   padding: 12px;
+  // }
 }
 
 .empty-state {
