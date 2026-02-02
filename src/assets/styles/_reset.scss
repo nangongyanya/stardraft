@@ -1,5 +1,8 @@
 // SCSS 重置样式文件：_reset.scss
 
+@use 'sass:color';
+@use 'variables' as *;
+
 /* 重置浏览器默认样式 */
 *,
 *::before,
@@ -51,8 +54,8 @@ a {
   background-color: transparent;
   
   &:hover {
-    // 修复：使用 Sass 内置的颜色函数
-    color: adjust-color($primary-color, $lightness: -10%);
+    // 使用现代Sass颜色函数
+    color: color.adjust($primary-color, $lightness: -10%);
   }
 }
 
@@ -122,7 +125,7 @@ pre {
 
 // 文本选择样式
 ::selection {
-  // 修复：使用 Sass 内置的颜色函数
-  background-color: rgba($primary-color, 0.2);
+  // 使用现代Sass颜色函数
+  background-color: color.change($primary-color, $alpha: 0.2);
   color: inherit;
 }

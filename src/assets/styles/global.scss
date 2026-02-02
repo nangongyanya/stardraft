@@ -1,11 +1,12 @@
 // SCSS 主样式文件：global.scss
 
 @use "sass:color";
-@import 'variables';
-@import 'mixins';
-@import 'reset';
+@use 'variables' as *;
+@use 'mixins' as *;
+@use 'reset' as *;
 
-// 全局样式
+// 全局样式入口文件
+// 使用@use替代@import，符合Sass最新规范
 * {
   margin: 0;
   padding: 0;

@@ -10,6 +10,16 @@ export interface ElectronAPI {
     created_at?: string
     updated_at?: string
   }>>
+  getBookById: (bookId: number) => Promise<{
+    id: number
+    name: string
+    description?: string
+    genre?: string
+    target_word_count?: number
+    current_progress?: number
+    created_at?: string
+    updated_at?: string
+  }>
   createBook: (book: {
     name: string
     description?: string
@@ -25,9 +35,6 @@ export interface ElectronAPI {
     current_progress?: number
   }>) => Promise<boolean>
   deleteBook: (id: number) => Promise<boolean>
-  
-  // 项目管理API (向后兼容)
-  // 注意：这些方法已被上面更具体的类型定义覆盖，但仍保留以确保向后兼容性
   
   // 分卷管理API
   getVolumesByBookId: (bookId: number) => Promise<any[]>

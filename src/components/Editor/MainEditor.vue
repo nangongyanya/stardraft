@@ -295,7 +295,7 @@ watch(() => props.chaptersList, (chapters) => {
 
 <style scoped lang="scss">
 @use "sass:color";
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables' as *;
 
 .main-editor {
   padding: 20px;

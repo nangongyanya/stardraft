@@ -16,6 +16,20 @@ export default defineConfig({
   ],
 
   // ======================
+  // CSS 配置
+  // ======================
+  css: {
+    preprocessorOptions: {
+      scss: {
+        // 减少 Sass 弃用警告
+        silenceDeprecations: ['legacy-js-api', 'import', 'global-builtin'],
+        // 添加现代化的 Sass 配置
+        api: 'modern-compiler'
+      }
+    }
+  },
+
+  // ======================
   // 构建配置（执行 `vite build` 时生效）
   // ======================
   build: {

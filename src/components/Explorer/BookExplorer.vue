@@ -350,7 +350,7 @@ const handleRightClick = (event: Event, data: any, node: any): void => {
   
   // 设置级联选择器的值（从genre字符串解析）
   if (data.data?.genre) {
-    const genreParts = data.data.genre.split('，')
+    const genreParts = data.data.genre.split(',')
     if (genreParts.length >= 2) {
       genreCascaderValue.value = [genreParts[0], genreParts[1]]
     } else if (genreParts.length === 1) {
@@ -387,18 +387,20 @@ const handleNodeClick = (data: TreeNode): void => {
 
 const handleMenuEdit = (): void => {
   contextMenuVisible.value = false
-  dialogTitle.value = `编辑${getNodeTypeName(selectedNode.value?.type)}`
+  dialogTitle.value = `编辑书籍`
   dialogVisible.value = true
 }
 
 const handleMenuDelete = async (): Promise<void> => {
+  // 在关闭菜单前保存当前选中节点的引用
+  const currentNode = selectedNode.value
   contextMenuVisible.value = false
   
-  if (!selectedNode.value) return
+  if (!currentNode) return
   
   try {
     await ElMessageBox.confirm(
-      `确定要删除 "${selectedNode.value.label}" 吗？此操作不可恢复。`,
+      `确定要删除 "${currentNode.label}" 吗？此操作不可恢复。`,
       '删除确认',
       {
         confirmButtonText: '确定',
@@ -408,8 +410,8 @@ const handleMenuDelete = async (): Promise<void> => {
       }
     )
 
-    if (selectedNode.value.type === 'book') {
-      const bookId = selectedNode.value.id as number
+    if (currentNode.type === 'book') {
+      const bookId = currentNode.id as number
       const success = await window.electronAPI.deleteBook(bookId)
       
       if (success) {
@@ -431,11 +433,6 @@ const handleMenuDelete = async (): Promise<void> => {
 const handleMenuExport = (): void => {
   contextMenuVisible.value = false
   ElMessage.info('导出功能开发中...')
-}
-
-const handleMenuGeneratePrompt = (): void => {
-  contextMenuVisible.value = false
-  ElMessage.info('Prompt 生成功能开发中...')
 }
 
 const handlecreateBook = async (): Promise<void> => {
@@ -463,29 +460,60 @@ const handleDialogSubmit = async () => {
         // 将级联选择器的数组值转换为字符串格式
         let genreString = ''
         if (genreCascaderValue.value && genreCascaderValue.value.length >= 2) {
-          genreString = `${genreCascaderValue.value[0]}，${genreCascaderValue.value[1]}`
+          genreString = `${genreCascaderValue.value[0]},${genreCascaderValue.value[1]}`
         } else if (genreCascaderValue.value && genreCascaderValue.value.length === 1) {
           genreString = genreCascaderValue.value[0]
         }
         
-        const newBookId = await window.electronAPI.createBook({
-          name: dialogForm.value.label,
-          description: '新创建的书籍',
-          genre: genreString || '小说',
-          target_word_count: dialogForm.value.target_word_count || 0,
-          current_progress: 0
-        })
+        // 判断是创建还是更新操作
+        if (dialogForm.value.id === 0) {
+          // 创建新书籍
+          const newBookId = await window.electronAPI.createBook({
+            name: dialogForm.value.label,
+            description: '新创建的书籍',
+            genre: genreString || '小说',
+            target_word_count: dialogForm.value.target_word_count || 0,
+            current_progress: 0
+          })
 
-        if (newBookId > 0) {
-          ElMessage.success('书籍创建成功')
-          dialogVisible.value = false
-          await loadBooks()
+          if (newBookId > 0) {
+            ElMessage.success('书籍创建成功')
+            dialogVisible.value = false
+            await loadBooks()
+          } else {
+            ElMessage.error('书籍创建失败')
+          }
         } else {
-          ElMessage.error('书籍创建失败')
+          // 更新现有书籍
+          const updates: any = {
+            name: dialogForm.value.label
+          }
+          
+          // 只有当值存在且不为空时才添加到更新对象中
+          if (genreString) {
+            updates.genre = genreString
+          }
+          
+          if (dialogForm.value.target_word_count !== undefined && dialogForm.value.target_word_count !== null) {
+            updates.target_word_count = dialogForm.value.target_word_count
+          }
+          
+          const success = await window.electronAPI.updateBook(
+            dialogForm.value.id as number,
+            updates
+          )
+          
+          if (success) {
+            ElMessage.success('书籍更新成功')
+            dialogVisible.value = false
+            await loadBooks()
+          } else {
+            ElMessage.error('书籍更新失败')
+          }
         }
       } catch (error) {
-        console.error('创建书籍失败:', error)
-        ElMessage.error('创建书籍失败')
+        console.error('书籍操作失败:', error)
+        ElMessage.error(dialogForm.value.id === 0 ? '创建书籍失败' : '更新书籍失败')
       } finally {
         isSubmitting.value = false
       }
@@ -518,18 +546,6 @@ const updateTreeNode = (nodes: TreeNode[], formData: DialogForm): boolean => {
     }
   }
   return false
-}
-
-const getNodeTypeName = (type?: string): string => {
-  const typeMap: Record<string, string> = {
-    book: '书籍信息',
-    outline: '故事大纲',
-    chapter_outlines: '章节大纲',
-    characters: '人物角色',
-    chapters: '章节目录',
-    progress: '当前进度'
-  }
-  return typeMap[type || ''] || '节点'
 }
 
 const loadBooks = async (): Promise<void> => {
@@ -600,8 +616,8 @@ watch(() => props.collapsed, (collapsed) => {
 </script>
 
 <style scoped lang="scss">
-@use "sass:color";
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables' as *;
+@use '../../assets/styles/mixins' as *;
 
 .sidebar {
   height: 100%;

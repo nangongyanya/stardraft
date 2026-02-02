@@ -281,12 +281,15 @@ const handleTemplateChange = () => {
 }
 
 const autoFillParams = () => {
-  const data = props.currentNodeData
+  console.log('bookId', props.bookId)
+  console.log('currentNodeType', props.currentNodeType)
+  console.log('currentNodeData', props.currentNodeData)
+  const data = props.currentNodeData.data
   
   // 根据不同模板自动填充
   switch (selectedTemplate.value) {
     case 'novel_outline':
-      paramValues.value.novelName = data.title || ''
+      paramValues.value.novelName = data.name || ''
       paramValues.value.genre = data.genre || '男频,东方仙侠'
       break
       
