@@ -76,22 +76,19 @@
           v-model="dialogForm.target_word_count" 
           :min="1"
           placeholder="请输入目标字数（万字）"
+          style="width: 100%"
         />
       </el-form-item>
       
       <el-form-item label="书籍分类">
-        <el-select 
-          v-model="dialogForm.genre" 
+        <el-cascader
+          v-model="genreCascaderValue"
+          :options="genreCascaderOptions"
+          :props="cascaderProps"
           placeholder="请选择书籍分类"
           clearable
-        >
-          <el-option
-            v-for="item in genreOptions"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
+          style="width: 100%"
+        />
       </el-form-item>
     </el-form>
     
@@ -239,6 +236,69 @@ const dialogForm = ref<DialogForm>({
   type: ''
 })
 
+// 级联选择器的值（数组形式）
+const genreCascaderValue = ref<string[]>([])
+
+// 级联选择器配置
+const cascaderProps = {
+  value: 'value',
+  label: 'label',
+  children: 'children',
+  expandTrigger: 'hover' as const
+}
+
+// 级联选项数据
+const genreCascaderOptions = [
+  {
+    value: '男频',
+    label: '男频',
+    children: [
+      { value: '西方奇幻', label: '西方奇幻' },
+      { value: '东方仙侠', label: '东方仙侠' },
+      { value: '科幻末世', label: '科幻末世' },
+      { value: '都市日常', label: '都市日常' },
+      { value: '都市修真', label: '都市修真' },
+      { value: '都市高武', label: '都市高武' },
+      { value: '历史古代', label: '历史古代' },
+      { value: '战神赘婿', label: '战神赘婿' },
+      { value: '都市种田', label: '都市种田' },
+      { value: '传统玄幻', label: '传统玄幻' },
+      { value: '历史脑洞', label: '历史脑洞' },
+      { value: '悬疑脑洞', label: '悬疑脑洞' },
+      { value: '都市脑洞', label: '都市脑洞' },
+      { value: '悬疑灵异', label: '悬疑灵异' },
+      { value: '抗战谍战', label: '抗战谍战' },
+      { value: '游戏体育', label: '游戏体育' },
+      { value: '动漫衍生', label: '动漫衍生' },
+      { value: '男频衍生', label: '男频衍生' }
+    ]
+  },
+  {
+    value: '女频',
+    label: '女频',
+    children: [
+      { value: '古风言情', label: '古风言情' },
+      { value: '科幻末世', label: '科幻末世' },
+      { value: '游戏体育', label: '游戏体育' },
+      { value: '女频衍生', label: '女频衍生' },
+      { value: '玄幻言情', label: '玄幻言情' },
+      { value: '种田', label: '种田' },
+      { value: '年代', label: '年代' },
+      { value: '现言脑洞', label: '现言脑洞' },
+      { value: '宫斗宅斗', label: '宫斗宅斗' },
+      { value: '悬疑脑洞', label: '悬疑脑洞' },
+      { value: '古言脑洞', label: '古言脑洞' },
+      { value: '快穿', label: '快穿' },
+      { value: '青春甜宠', label: '青春甜宠' },
+      { value: '星光璀璨', label: '星光璀璨' },
+      { value: '女频悬疑', label: '女频悬疑' },
+      { value: '职场婚恋', label: '职场婚恋' },
+      { value: '豪门总裁', label: '豪门总裁' },
+      { value: '民国言情', label: '民国言情' }
+    ]
+  }
+]
+
 const dialogFormRules: FormRules = {
   label: [
     { required: true, message: '请输入节点名称', trigger: 'blur' },
@@ -257,83 +317,6 @@ const dialogFormRules: FormRules = {
     }
   ]
 }
-
-// 书籍分类选项
-const genreOptions = [
-  // 主流大类
-  { value: '玄幻', label: '玄幻' },
-  { value: '仙侠', label: '仙侠' },
-  { value: '奇幻', label: '奇幻' },
-  { value: '科幻', label: '科幻' },
-  { value: '都市', label: '都市' },
-  { value: '现实', label: '现实' },
-  { value: '历史', label: '历史' },
-  { value: '军事', label: '军事' },
-  { value: '游戏', label: '游戏' },
-  { value: '体育', label: '体育' },
-  { value: '悬疑', label: '悬疑' },
-  { value: '灵异', label: '灵异' },
-  
-  // 言情相关分类（尤其在女频平台常见）
-  { value: '现言', label: '现代言情' },
-  { value: '古言', label: '古代言情' },
-  { value: '幻言', label: '幻想言情' },
-  { value: '青春', label: '青春文学' },
-  { value: '纯爱', label: '纯爱/耽美' },
-  { value: '百合', label: '百合' },
-  
-  // 轻小说与二次元
-  { value: '轻小说', label: '轻小说' },
-  { value: '二次元', label: '二次元' },
-  { value: '同人', label: '同人衍生' },
-  
-  // 细分热门类型
-  { value: '系统', label: '系统流' },
-  { value: '无限', label: '无限流' },
-  { value: '重生', label: '重生' },
-  { value: '穿越', label: '穿越' },
-  { value: '穿书', label: '穿书' },
-  { value: '快穿', label: '快穿' },
-  { value: '年代', label: '年代文' },
-  { value: '种田', label: '种田文' },
-  { value: '星际', label: '星际未来' },
-  { value: '末世', label: '末世废土' },
-  { value: '西幻', label: '西方奇幻' },
-  { value: '克苏鲁', label: '克苏鲁' },
-  { value: '蒸汽朋克', label: '蒸汽朋克' },
-  { value: '赛博朋克', label: '赛博朋克' },
-  
-  // 题材混搭类型
-  { value: '都市异能', label: '都市异能' },
-  { value: '历史架空', label: '历史架空' },
-  { value: '玄幻言情', label: '玄幻言情' },
-  { value: '科幻修真', label: '科幻修真' },
-  { value: '游戏异界', label: '游戏异界' },
-  
-  // 传统文学分类
-  { value: '武侠', label: '武侠' },
-  { value: '职场', label: '职场商战' },
-  { value: '家庭', label: '家庭伦理' },
-  { value: '乡土', label: '乡土农村' },
-  { value: '官场', label: '官场沉浮' },
-  
-  // 短篇类型
-  { value: '短篇', label: '短篇小说' },
-  { value: '微小说', label: '微小说' },
-  { value: '故事', label: '故事汇' },
-  
-  // 其他
-  { value: '诸天', label: '诸天万界' },
-  { value: '无敌', label: '无敌流' },
-  { value: '迪化', label: '迪化流' },
-  { value: '聊天群', label: '聊天群' },
-  { value: '末世囤货', label: '末世囤货' },
-  { value: '马甲', label: '马甲文' },
-  { value: '群像', label: '群像文' },
-  { value: '治愈', label: '治愈系' },
-  { value: '反套路', label: '反套路' },
-  { value: '其他', label: '其他' }
-];
 
 // 树配置
 const treeProps = {
@@ -356,10 +339,25 @@ const handleRightClick = (event: Event, data: any, node: any): void => {
   }
 
   selectedNode.value = data
+  // 完整设置表单数据，包括目标字数和分类
   dialogForm.value = {
     id: data.id,
     label: data.label,
-    type: data.type
+    type: data.type,
+    target_word_count: data.data?.target_word_count || 0,
+    genre: data.data?.genre || ''
+  }
+  
+  // 设置级联选择器的值（从genre字符串解析）
+  if (data.data?.genre) {
+    const genreParts = data.data.genre.split('，')
+    if (genreParts.length >= 2) {
+      genreCascaderValue.value = [genreParts[0], genreParts[1]]
+    } else if (genreParts.length === 1) {
+      genreCascaderValue.value = [genreParts[0]]
+    }
+  } else {
+    genreCascaderValue.value = []
   }
   
   contextMenuStyle.value = {
@@ -446,9 +444,10 @@ const handlecreateBook = async (): Promise<void> => {
     id: 0,
     label: '',
     type: 'book',
-    genre: '小说',
+    genre: '',
     target_word_count: 0
   }
+  genreCascaderValue.value = []
   dialogTitle.value = '新建书籍'
   dialogVisible.value = true
 }
@@ -461,10 +460,18 @@ const handleDialogSubmit = async () => {
       isSubmitting.value = true
       
       try {
+        // 将级联选择器的数组值转换为字符串格式
+        let genreString = ''
+        if (genreCascaderValue.value && genreCascaderValue.value.length >= 2) {
+          genreString = `${genreCascaderValue.value[0]}，${genreCascaderValue.value[1]}`
+        } else if (genreCascaderValue.value && genreCascaderValue.value.length === 1) {
+          genreString = genreCascaderValue.value[0]
+        }
+        
         const newBookId = await window.electronAPI.createBook({
           name: dialogForm.value.label,
           description: '新创建的书籍',
-          genre: dialogForm.value.genre || '小说',
+          genre: genreString || '小说',
           target_word_count: dialogForm.value.target_word_count || 0,
           current_progress: 0
         })

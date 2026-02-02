@@ -74,6 +74,8 @@ export interface OutlineParams {
   includeCharacterChart: boolean
   includeWorldSetting: boolean
   includeChapterTitles: boolean
+  genderOrientation?: 'male' | 'female' | 'neutral'  // 男频、女频、中性
+  detailedGenre?: string  // 详细分类
 }
 
 export interface GenerateRequest {

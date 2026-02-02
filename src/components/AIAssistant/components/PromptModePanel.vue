@@ -69,6 +69,17 @@
               :placeholder="param.placeholder"
               resize="none"
             />
+
+            <el-cascader
+              v-else-if="param.type === 'cascader'"
+              v-model="paramValues[param.key]"
+              :options="param.options"
+              :props="param.props"
+              :placeholder="param.placeholder"
+              size="small"
+              style="width: 100%"
+              clearable
+            />
             
             <el-select
               v-else-if="param.type === 'select'"
@@ -229,7 +240,7 @@ const generatedPrompt = computed(() => {
   templateParams.value.forEach(param => {
     const value = paramValues.value[param.key] || ''
     const placeholder = `{${param.key}}`
-    // console.log(placeholder, value)
+    // console.log(placeholder, value.toString())
     prompt = prompt.replaceAll(placeholder, value.toString())
   })
   
@@ -276,7 +287,7 @@ const autoFillParams = () => {
   switch (selectedTemplate.value) {
     case 'novel_outline':
       paramValues.value.novelName = data.title || ''
-      paramValues.value.genre = data.genre || '玄幻'
+      paramValues.value.genre = data.genre || '男频,东方仙侠'
       break
       
     case 'chapter_outline_multi':
@@ -327,29 +338,63 @@ const getTemplateParams = (templateId: string) => {
       {
         key: 'genre',
         label: '作品类型',
-        type: 'select',
+        type: 'cascader',
         options: [
-          { label: '玄幻', value: '玄幻' },
-          { label: '奇幻', value: '奇幻' },
-          { label: '武侠', value: '武侠' },
-          { label: '仙侠', value: '仙侠' },
-          { label: '都市', value: '都市' },
-          { label: '历史', value: '历史' },
-          { label: '科幻', value: '科幻' },
-          { label: '悬疑', value: '悬疑' },
-          { label: '言情', value: '言情' },
-          { label: '耽美', value: '耽美' },
-          { label: '玄幻言情', value: '玄幻言情' },
-          { label: '古代言情', value: '古代言情' },
-          { label: '现代言情', value: '现代言情' },
-          { label: '穿越重生', value: '穿越重生' },
-          { label: '系统流', value: '系统流' },
-          { label: '无限流', value: '无限流' },
-          { label: '种田文', value: '种田文' },
-          { label: '美食文', value: '美食文' },
-          { label: '娱乐圈', value: '娱乐圈' },
-          { label: '校园', value: '校园' }
+          {
+            value: '男频',
+            label: '男频',
+            children: [
+              { value: '西方奇幻', label: '西方奇幻' },
+              { value: '东方仙侠', label: '东方仙侠' },
+              { value: '科幻末世', label: '科幻末世' },
+              { value: '都市日常', label: '都市日常' },
+              { value: '都市修真', label: '都市修真' },
+              { value: '都市高武', label: '都市高武' },
+              { value: '历史古代', label: '历史古代' },
+              { value: '战神赘婿', label: '战神赘婿' },
+              { value: '都市种田', label: '都市种田' },
+              { value: '传统玄幻', label: '传统玄幻' },
+              { value: '历史脑洞', label: '历史脑洞' },
+              { value: '悬疑脑洞', label: '悬疑脑洞' },
+              { value: '都市脑洞', label: '都市脑洞' },
+              { value: '悬疑灵异', label: '悬疑灵异' },
+              { value: '抗战谍战', label: '抗战谍战' },
+              { value: '游戏体育', label: '游戏体育' },
+              { value: '动漫衍生', label: '动漫衍生' },
+              { value: '男频衍生', label: '男频衍生' }
+            ]
+          },
+          {
+            value: '女频',
+            label: '女频',
+            children: [
+              { value: '古风言情', label: '古风言情' },
+              { value: '科幻末世', label: '科幻末世' },
+              { value: '游戏体育', label: '游戏体育' },
+              { value: '女频衍生', label: '女频衍生' },
+              { value: '玄幻言情', label: '玄幻言情' },
+              { value: '种田', label: '种田' },
+              { value: '年代', label: '年代' },
+              { value: '现言脑洞', label: '现言脑洞' },
+              { value: '宫斗宅斗', label: '宫斗宅斗' },
+              { value: '悬疑脑洞', label: '悬疑脑洞' },
+              { value: '古言脑洞', label: '古言脑洞' },
+              { value: '快穿', label: '快穿' },
+              { value: '青春甜宠', label: '青春甜宠' },
+              { value: '星光璀璨', label: '星光璀璨' },
+              { value: '女频悬疑', label: '女频悬疑' },
+              { value: '职场婚恋', label: '职场婚恋' },
+              { value: '豪门总裁', label: '豪门总裁' },
+              { value: '民国言情', label: '民国言情' }
+            ]
+          },
         ],
+        props: {
+          value: 'value',
+          label: 'label',
+          children: 'children'
+        },
+        placeholder: '请选择作品类型',
         required: true
       },
       {
@@ -364,9 +409,9 @@ const getTemplateParams = (templateId: string) => {
         label: '目标字数(万字)',
         type: 'number',
         placeholder: '单位：万字',
-        min: 10,
+        min: 1,
         max: 1000,
-        step: 10,
+        step: 1,
         defaultValue: 100
       },
       {
