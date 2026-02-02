@@ -178,9 +178,7 @@ const formModel = reactive<Chapter>({
 
 // ==================== 方法 ====================
 const calculateWordCount = (content: string) => {
-  const chineseChars = content.match(/[\u4e00-\u9fa5]/g) || []
-  const englishWords = content.match(/\b\w+\b/g) || []
-  wordCount.value = chineseChars.length + englishWords.length
+  wordCount.value = content.length
 }
 
 const handleContentChange = (content: string) => {

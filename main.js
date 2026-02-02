@@ -23,6 +23,8 @@ function createWindow() {
         { label: '剪切', role: 'cut' },
         { label: '复制', role: 'copy' },
         { label: '黏贴', role: 'paste' },
+        { label: '撤销', role: 'undo' },
+        { label: '全选', role: 'selectAll' },
         { label: '退出', role: 'quit' }
       ]
     },
