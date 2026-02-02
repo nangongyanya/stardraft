@@ -2,6 +2,8 @@
 
 // 从 Vite 导入 defineConfig 工具函数，用于定义类型安全的配置
 import { defineConfig } from 'vite';
+// 导入 Node.js 的 path 模块，用于处理文件路径
+import { resolve } from 'path';
 
 // 导入官方 Vue 插件，使 Vite 能正确处理 .vue 单文件组件
 import vue from '@vitejs/plugin-vue';
@@ -14,6 +16,19 @@ export default defineConfig({
   plugins: [
     vue(), // 启用 Vue 3 单文件组件（.vue）支持
   ],
+
+  // ======================
+  // 路径别名配置
+  // ======================
+  resolve: {
+    alias: {
+      '@': resolve(__dirname, 'src'),
+      '@components': resolve(__dirname, 'src/components'),
+      '@assets': resolve(__dirname, 'src/assets'),
+      '@utils': resolve(__dirname, 'src/utils'),
+      '@types': resolve(__dirname, 'src/types')
+    }
+  },
 
   // ======================
   // CSS 配置

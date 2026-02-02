@@ -168,6 +168,13 @@
         size="small"
       />
     </div>
+
+    <!-- 角色详情弹窗 -->
+    <CharacterDetailDialog
+      v-model="showDetailDialog"
+      :character="selectedCharacter"
+      @edit="handleDetailEdit"
+    />
   </div>
 </template>
 
@@ -184,6 +191,7 @@ import {
   Search
 } from '@element-plus/icons-vue'
 import type { Character } from './types'
+import CharacterDetailDialog from './CharacterDetailDialog.vue'
 
 interface Props {
   bookId: number
@@ -211,6 +219,8 @@ const pagination = ref({
   pageSize: 12,
   total: 0
 })
+const showDetailDialog = ref(false)
+const selectedCharacter = ref<Character | null>(null)
 
 // ==================== 计算属性 ====================
 const filteredCharacters = computed(() => {
@@ -332,7 +342,8 @@ const loadCharacters = async () => {
 
 // ==================== 事件处理 ====================
 const handleSelectCharacter = (character: Character) => {
-  emit('select', character)
+  selectedCharacter.value = character
+  showDetailDialog.value = true
 }
 
 const handleEditCharacter = (character: Character) => {
@@ -413,6 +424,10 @@ const handleDuplicateCharacter = async (character: Character) => {
 
 const handleQuickEdit = (character: Character) => {
   // 快速编辑逻辑（可以扩展为抽屉或弹窗编辑）
+  handleEditCharacter(character)
+}
+
+const handleDetailEdit = (character: Character) => {
   handleEditCharacter(character)
 }
 

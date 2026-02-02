@@ -30,6 +30,21 @@ export interface AISettings {
   hotkey: string
   apiKey: string
   apiEndpoint: string
+  provider: string
+  apiVersion: string
+  topP: number
+  frequencyPenalty: number
+  presencePenalty: number
+  defaultWritingStyle: string
+  historyLimit: number
+  editorTheme: string
+  fontSize: string
+  defaultMode: string
+  timeout: number
+  retryCount: number
+  proxy: string
+  requestDelay: number
+  enableLogging: boolean
 }
 
 export type GenerateParams = {
