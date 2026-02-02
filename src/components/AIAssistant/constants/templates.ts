@@ -85,11 +85,10 @@ export const PROMPT_TEMPLATES = [
     category: 'content',
     type: 'chapter_content',
     tags: ['章节', '续写', '内容'],
-    content: `请你作为专业的小说创作助手，根据以下信息生成/续写小说《{novelName}》第{chapterNumber}章的内容。
+    content: `请你作为专业的小说创作助手，根据以下信息生成/续写小说《{novelName}》{chapterTitle}的内容。
 
 章节基本信息：
 - 章节标题：{chapterTitle}
-- 目标字数：{targetWordCount}字
 - 写作风格：{writingStyle}
 - 叙述视角：{perspective}
 
@@ -112,6 +111,7 @@ export const PROMPT_TEMPLATES = [
 8. 保持语言风格的一致性
 9. 注意细节描写的生动性
 10. 确保逻辑合理性和情感真实性
+11. 确保字数统计是包含中文和符号的统计，不要超过本章大纲要求的数字
 
 请生成完整的章节内容，注意段落的合理划分和节奏控制。`
   }
@@ -126,7 +126,12 @@ export const SPECIALIZED_TEMPLATES = [
     category: 'character',
     type: 'character_dialogue',
     tags: ['对话', '角色', '场景'],
-    content: `请你作为专业的小说创作助手，以{characterName}的视角和口吻，生成一段对话场景。角色设定：{characterDescription}。对话背景：{dialogueContext}。需要体现角色的{personalityTraits}。对话对象：{otherCharacters}。对话主题：{dialogueTopic}。情感基调：{emotionalTone}。`
+    content: `请你作为专业的小说创作助手，以{characterName}的视角和口吻，生成一段对话场景。
+角色设定：{characterDescription}。
+对话背景：{dialogueContext}。需要体现角色的{personalityTraits}。
+对话对象：{otherCharacters}。
+对话主题：{dialogueTopic}。
+情感基调：{emotionalTone}。`
   },
   {
     id: 'scene_description',
@@ -135,7 +140,11 @@ export const SPECIALIZED_TEMPLATES = [
     category: 'scene',
     type: 'scene_description',
     tags: ['场景', '描写', '环境'],
-    content: `请描写以下场景：{sceneDescription}。要求包含：视觉细节（色彩、光影、形状）、听觉细节（声音、音效、对话片段）、嗅觉细节（气味、空气）、触觉细节（温度、质地、风感）、氛围营造（情绪、张力、象征意义）。时间：{timeOfDay}。地点：{location}。视角：{perspective}。`
+    content: `请描写以下场景：{sceneDescription}。
+要求包含：视觉细节（色彩、光影、形状）、听觉细节（声音、音效、对话片段）、嗅觉细节（气味、空气）、触觉细节（温度、质地、风感）、氛围营造（情绪、张力、象征意义）。
+时间：{timeOfDay}。
+地点：{location}。
+视角：{perspective}。`
   },
   {
     id: 'plot_twist',
@@ -144,6 +153,11 @@ export const SPECIALIZED_TEMPLATES = [
     category: 'content',
     type: 'plot_twist',
     tags: ['情节', '转折', '悬念'],
-    content: `请为当前情节设计一个合理的转折点。当前情节：{currentPlot}。角色状态：{characterStatus}。已有伏笔：{existingForeshadowing}。转折类型：{twistType}（可选：真相揭露、身份反转、关系变化、目标改变、环境突变）。要求：既出人意料又在情理之中，能推动故事进入新阶段。`
+    content: `请为当前情节设计一个合理的转折点。
+当前情节：{currentPlot}。
+角色状态：{characterStatus}。
+已有伏笔：{existingForeshadowing}。
+转折类型：{twistType}（可选：真相揭露、身份反转、关系变化、目标改变、环境突变）。
+要求：既出人意料又在情理之中，能推动故事进入新阶段。`
   }
 ]

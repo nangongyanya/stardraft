@@ -82,11 +82,12 @@
             />
             
             <el-select
-              v-else-if="param.type === 'select'"
+              v-else-if="param.type === 'select' || param.type === 'select-multi'"
               v-model="paramValues[param.key]"
               :placeholder="param.placeholder"
               size="small"
               style="width: 100%"
+              :multiple="param.type === 'select-multi'"
             >
               <el-option
                 v-for="option in param.options"
@@ -303,10 +304,9 @@ const autoFillParams = async() => {
       break
       
     case 'chapter_content':
-      paramValues.value.novelName = data.bookTitle || ''
-      paramValues.value.chapterNumber = data.chapterNumber || 1
-      paramValues.value.chapterTitle = data.chapterTitle || ''
-      paramValues.value.prevChapterContent = data.prevContent || ''
+      paramValues.value.novelName = book.name || ''
+      // paramValues.value.chapterTitle = data.chapterTitle || ''
+      // paramValues.value.prevChapterContent = data.prevContent || ''
       break
   }
 }
@@ -506,15 +506,6 @@ const getTemplateParams = (templateId: string) => {
         required: true
       },
       {
-        key: 'chapterNumber',
-        label: '章节序号',
-        type: 'number',
-        placeholder: '第几章',
-        min: 1,
-        max: 1000,
-        required: true
-      },
-      {
         key: 'chapterTitle',
         label: '章节标题',
         type: 'text',
@@ -522,19 +513,9 @@ const getTemplateParams = (templateId: string) => {
         required: true
       },
       {
-        key: 'targetWordCount',
-        label: '目标字数',
-        type: 'number',
-        placeholder: '单位：字',
-        min: 1000,
-        max: 10000,
-        step: 500,
-        defaultValue: 3000
-      },
-      {
         key: 'writingStyle',
         label: '写作风格',
-        type: 'select',
+        type: 'select-multi',
         options: [
           { label: '文学优美', value: '文学优美' },
           { label: '通俗易懂', value: '通俗易懂' },
@@ -552,7 +533,7 @@ const getTemplateParams = (templateId: string) => {
           { label: '快节奏剧情流', value: '快节奏剧情流' },
           { label: '细水长流日常', value: '细水长流日常' },
         ],
-        defaultValue: '通俗易懂'
+        defaultValue: ['通俗易懂','幽默风趣']
       },
       {
         key: 'perspective',
@@ -650,6 +631,86 @@ const getTemplateParams = (templateId: string) => {
           { label: '激烈争吵', value: '激烈争吵' }
         ],
         defaultValue: '符合情境'
+      }
+    ],
+    
+    'scene_description': [
+      {
+        key: 'sceneDescription',
+        label: '场景描述',
+        type: 'textarea',
+        placeholder: '请描述需要描写的场景',
+        required: true
+      },
+      {
+        key: 'timeOfDay',
+        label: '时间段',
+        type: 'select',
+        options: [
+          { label: '清晨', value: '清晨' },
+          { label: '上午', value: '上午' },
+          { label: '中午', value: '中午' },
+          { label: '下午', value: '下午' },
+          { label: '黄昏', value: '黄昏' },
+          { label: '夜晚', value: '夜晚' },
+          { label: '深夜', value: '深夜' }
+        ],
+        defaultValue: '白天'
+      },
+      {
+        key: 'location',
+        label: '地点',
+        type: 'text',
+        placeholder: '场景发生的地点'
+      },
+      {
+        key: 'perspective',
+        label: '观察视角',
+        type: 'select',
+        options: [
+          { label: '第一人称视角', value: '第一人称视角' },
+          { label: '第三人称全知视角', value: '第三人称全知视角' },
+          { label: '第三人称有限视角', value: '第三人称有限视角' },
+          { label: '客观镜头视角', value: '客观镜头视角' }
+        ],
+        defaultValue: '第三人称全知视角'
+      }
+    ],
+    
+    'plot_twist': [
+      {
+        key: 'currentPlot',
+        label: '当前情节',
+        type: 'textarea',
+        placeholder: '当前的故事发展情况',
+        required: true
+      },
+      {
+        key: 'characterStatus',
+        label: '角色状态',
+        type: 'textarea',
+        placeholder: '主要角色当前的状态和处境'
+      },
+      {
+        key: 'existingForeshadowing',
+        label: '已有伏笔',
+        type: 'textarea',
+        placeholder: '之前埋下的伏笔和线索'
+      },
+      {
+        key: 'twistType',
+        label: '转折类型',
+        type: 'select',
+        options: [
+          { label: '真相揭露', value: '真相揭露' },
+          { label: '身份反转', value: '身份反转' },
+          { label: '关系变化', value: '关系变化' },
+          { label: '目标改变', value: '目标改变' },
+          { label: '环境突变', value: '环境突变' },
+          { label: '记忆恢复', value: '记忆恢复' },
+          { label: '能力觉醒', value: '能力觉醒' }
+        ],
+        defaultValue: '真相揭露'
       }
     ]
   }
