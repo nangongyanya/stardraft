@@ -50,7 +50,7 @@ export const PROMPT_TEMPLATES = [
     category: 'outline',
     type: 'chapter_outline_multi',
     tags: ['章节', '大纲', '规划'],
-    content: `请你为小说《{novelName}》的第{startChapter}章到第{endChapter}章生成详细的章节大纲。
+    content: `请你作为专业的小说创作助手，为小说《{novelName}》的第{startChapter}章到第{endChapter}章生成详细的章节大纲。
 
 已提供信息：
 - 小说整体大纲：{overallOutline}
@@ -64,13 +64,9 @@ export const PROMPT_TEMPLATES = [
 1. 章节标题（简洁有力，有吸引力）
 2. 本章核心目标（推动什么情节发展）
 3. 主要场景（按顺序列出）
-4. 出场角色
-5. 关键对话/冲突
-6. 情节转折点
-7. 伏笔设置
-8. 情感基调
-9. 字数分配建议
-10. 与前后章的衔接说明
+4. 情感基调
+5. 字符数（中文+符号）分配建议
+6. 与前后章的衔接说明
 
 具体要求：
 - 保持章节间的连贯性和节奏感
@@ -89,7 +85,7 @@ export const PROMPT_TEMPLATES = [
     category: 'content',
     type: 'chapter_content',
     tags: ['章节', '续写', '内容'],
-    content: `请你根据以下信息生成/续写小说《{novelName}》第{chapterNumber}章的内容。
+    content: `请你作为专业的小说创作助手，根据以下信息生成/续写小说《{novelName}》第{chapterNumber}章的内容。
 
 章节基本信息：
 - 章节标题：{chapterTitle}
@@ -130,7 +126,7 @@ export const SPECIALIZED_TEMPLATES = [
     category: 'character',
     type: 'character_dialogue',
     tags: ['对话', '角色', '场景'],
-    content: `请以{characterName}的视角和口吻，生成一段对话场景。角色设定：{characterDescription}。对话背景：{dialogueContext}。需要体现角色的{personalityTraits}。对话对象：{otherCharacters}。对话主题：{dialogueTopic}。情感基调：{emotionalTone}。`
+    content: `请你作为专业的小说创作助手，以{characterName}的视角和口吻，生成一段对话场景。角色设定：{characterDescription}。对话背景：{dialogueContext}。需要体现角色的{personalityTraits}。对话对象：{otherCharacters}。对话主题：{dialogueTopic}。情感基调：{emotionalTone}。`
   },
   {
     id: 'scene_description',

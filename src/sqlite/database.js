@@ -168,7 +168,7 @@ class DatabaseManager {
     return this.db.prepare('SELECT * FROM books ORDER BY updated_at DESC').all();
   }
 
-  getbookById(id) {
+  getBookById(id) {
     return this.db.prepare('SELECT * FROM books WHERE id = ?').get(id);
   }
 

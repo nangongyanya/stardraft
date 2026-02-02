@@ -280,23 +280,26 @@ const handleTemplateChange = () => {
   }
 }
 
-const autoFillParams = () => {
-  console.log('bookId', props.bookId)
-  console.log('currentNodeType', props.currentNodeType)
-  console.log('currentNodeData', props.currentNodeData)
+const autoFillParams = async() => {
   const data = props.currentNodeData.data
+  const book = await window.electronAPI.getBookById(props.bookId)
+  // console.log('book', book)
   
   // 根据不同模板自动填充
   switch (selectedTemplate.value) {
     case 'novel_outline':
-      paramValues.value.novelName = data.name || ''
-      paramValues.value.genre = data.genre || '男频,东方仙侠'
+      paramValues.value.novelName = book.name || ''
+      paramValues.value.genre = book.genre?.split(',') || ['男频','东方仙侠']
+      paramValues.value.targetWordCount = book.target_word_count || 100
       break
       
     case 'chapter_outline_multi':
-      paramValues.value.novelName = data.bookTitle || ''
-      paramValues.value.startChapter = data.currentChapter || 1
-      paramValues.value.endChapter = (data.currentChapter || 1) + 4
+      paramValues.value.novelName = book.name || ''
+      paramValues.value.startChapter = 1
+      paramValues.value.endChapter = paramValues.value.startChapter + 4
+
+      const outline = await window.electronAPI.getOutlineByBookId(props.bookId)
+      paramValues.value.overallOutline = outline?.content || ''
       break
       
     case 'chapter_content':
