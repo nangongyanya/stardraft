@@ -16,6 +16,7 @@
         :ai-panel-visible="aiPanelVisible" 
         @add-chapter="handleAddChapter"
         @create-character="handleCreateCharacter"
+        @refresh-progress="handleRefreshProgress"
         @save-outline="handleSaveOutline"
         @outline-saved="handleOutlineSaved"
         @chapter-outlines-saved="handleChapterOutlinesSaved"
@@ -27,6 +28,8 @@
         @volume-saved="handleVolumeSaved"
         @volume-deleted="handleVolumeDeleted"
         @toggle-ai-panel="toggleAIPanel"
+        @book-change="handleBookChange"
+        @node-type-change="handleNodeTypeChange"
         ref="mainEditorRef"
       />
     
@@ -344,6 +347,103 @@ const handleAIGenerate = (result: any) => {
  */
 const toggleAIPanel = () => {
   aiPanelVisible.value = !aiPanelVisible.value
+}
+
+/**
+ * 处理书籍选择变化
+ */
+const handleBookChange = async (bookId: number) => {
+  try {
+    showGlobalLoading('正在切换书籍...')
+    
+    // 更新当前书籍ID
+    currentBookId.value = bookId
+    
+    // 加载新的书籍信息
+    await loadBookInfo(bookId)
+    
+    // 查找对应的书籍节点并更新当前节点数据
+    const books = await window.electronAPI.getBooks()
+    const selectedBook = books.find((b: any) => b.id === bookId)
+    
+    if (selectedBook) {
+      // 保持当前的节点类型，只更新书籍相关信息
+      const currentType = currentNodeType.value || 'outline' // 如果没有当前类型，默认为outline
+      
+      currentNodeData.value = {
+        id: `${currentType}-${bookId}`,
+        label: selectedBook.name,
+        type: currentType as any
+      }
+      // 不再强制设置currentNodeType为'book'，保持原来的类型
+    }
+    
+    hideGlobalLoading()
+    // ElMessage.success(`已切换到书籍: ${selectedBook?.name || '未知书籍'}`)
+  } catch (error) {
+    console.error('切换书籍失败:', error)
+    hideGlobalLoading()
+    ElMessage.error('切换书籍失败')
+  }
+}
+
+/**
+ * 处理节点类型选择变化
+ */
+const handleNodeTypeChange = async (nodeType: string) => {
+  try {
+    showGlobalLoading('正在切换编辑内容...')
+    
+    // 更新当前节点类型
+    currentNodeType.value = nodeType
+    
+    // 构造新的节点数据
+    const typeLabels: Record<string, string> = {
+      'outline': '故事大纲',
+      'chapter_outlines': '章节大纲',
+      'characters': '人物角色',
+      'chapters': '章节管理',
+      'progress': '项目进度'
+    }
+    
+    const nodeLabel = typeLabels[nodeType] || '未知内容'
+    
+    // 创建节点数据（使用当前书籍ID）
+    currentNodeData.value = {
+      id: `${nodeType}-${currentBookId.value}`,
+      label: nodeLabel,
+      type: nodeType as any
+    }
+    
+    // 如果是大纲类型，加载对应的大纲数据
+    if (nodeType === 'outline') {
+      // 可以在这里添加加载大纲数据的逻辑
+    }
+    
+    hideGlobalLoading()
+    // ElMessage.success(`已切换到: ${nodeLabel}`)
+  } catch (error) {
+    console.error('切换节点类型失败:', error)
+    hideGlobalLoading()
+    ElMessage.error('切换编辑内容失败')
+  }
+}
+
+/**
+ * 处理刷新进度
+ */
+const handleRefreshProgress = async () => {
+  // try {
+  //   showGlobalLoading('正在刷新进度...')
+  //   // 这里可以添加具体的刷新逻辑
+  //   await new Promise(resolve => setTimeout(resolve, 1000)) // 模拟刷新过程
+  //   hideGlobalLoading()
+  //   ElMessage.success('进度刷新完成')
+  // } catch (error) {
+  //   console.error('刷新进度失败:', error)
+  //   hideGlobalLoading()
+  //   ElMessage.error('刷新进度失败')
+  // }
 }
 
 // ==================== 全局对话框控制 ====================

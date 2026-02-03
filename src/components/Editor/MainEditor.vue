@@ -5,7 +5,40 @@
         <div class="card-header">
           <div class="header-content">
             <div class="header-left">
-              <h2 class="editor-title">{{ getEditorTitle() }}</h2>
+              <!-- 书籍选择下拉框 -->
+              <div class="title-selector">
+                <el-select
+                  v-model="selectedBookId"
+                  placeholder="请选择书籍"
+                  size="small"
+                  class="book-selector"
+                  @change="handleBookChange"
+                >
+                  <el-option
+                    v-for="book in booksList"
+                    :key="book.id"
+                    :label="book.name"
+                    :value="book.id"
+                  />
+                </el-select>
+                
+                <!-- 节点类型选择下拉框 -->
+                <el-select
+                  v-model="selectedNodeType"
+                  placeholder="请选择编辑内容"
+                  size="small"
+                  class="node-selector"
+                  @change="handleNodeTypeChange"
+                >
+                  <el-option
+                    v-for="nodeType in nodeTypes"
+                    :key="nodeType.value"
+                    :label="nodeType.label"
+                    :value="nodeType.value"
+                  />
+                </el-select>
+              </div>
+              
               <div v-if="bookInfo" class="book-info">
                 <el-tag type="info" size="small">{{ bookInfo.genre }}</el-tag>
                 <span class="word-count">目标字数: {{ bookInfo.target_word_count }} 万字</span>
@@ -105,6 +138,7 @@ import {
   Close,          
   MagicStick      
 } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 
 // 子组件导入
 import OutlineEditor from './components/outline/OutlineEditor.vue'
@@ -118,9 +152,9 @@ interface Book {
   id: number
   name: string
   description?: string
-  genre: string
-  target_word_count: number
-  current_progress: number
+  genre?: string
+  target_word_count?: number
+  current_progress?: number
   created_at?: string
   updated_at?: string
 }
@@ -168,6 +202,8 @@ interface Emits {
   (e: 'volume-saved', volume: any): void
   (e: 'volume-deleted', volumeId: number): void
   (e: 'toggle-ai-panel'): void
+  (e: 'book-change', bookId: number): void
+  (e: 'node-type-change', nodeType: string): void
 }
 
 const props = defineProps<Props>()
@@ -176,6 +212,18 @@ const emit = defineEmits<Emits>()
 // ==================== 响应式状态 ====================
 const currentNodeType = ref<string>('')
 const currentNodeId = ref<string | number>('')
+
+// 书籍和节点选择相关
+const selectedBookId = ref<number>(props.bookId || 0)
+const selectedNodeType = ref<string>('outline') // 默认选中故事大纲
+const booksList = ref<Book[]>([])
+const nodeTypes = ref([
+  { value: 'outline', label: '📋 故事大纲' },
+  { value: 'chapter_outlines', label: '📑 章节大纲' },
+  { value: 'characters', label: '👥 人物角色' },
+  { value: 'chapters', label: '📚 章节管理' },
+  { value: 'progress', label: '📊 项目进度' }
+])
 
 // 组件引用
 const outlineEditorRef = ref<InstanceType<typeof OutlineEditor>>()
@@ -189,25 +237,24 @@ const localChaptersList = ref<Chapter[]>([])
 
 // ==================== 方法 ====================
 /**
- * 获取编辑器标题
+ * 获取编辑器标题（保持兼容性）
  */
 const getEditorTitle = (): string => {
-  if (!props.currentNode) {
+  if (!selectedBookId.value || !selectedNodeType.value) {
     return '📝 编辑区域 - 请选择要编辑的内容'
   }
   
   const typeMap: Record<string, string> = {
-    'character': '👤 人物卡编辑',
-    'characters': '👥 人物角色',
     'outline': '📋 故事大纲',
     'chapter_outlines': '📑 章节大纲',
+    'characters': '👥 人物角色',
     'chapters': '📚 章节管理',
-    'progress': '📊 项目进度',
-    'book': '📖 书籍信息'
+    'progress': '📊 项目进度'
   }
   
-  const typeText = typeMap[currentNodeType.value] || props.currentNode.label
-  return `${typeText} - ${props.bookInfo?.name || '未命名书籍'}`
+  const selectedBook = booksList.value.find(book => book.id === selectedBookId.value)
+  const typeText = typeMap[selectedNodeType.value] || '未知类型'
+  return `${typeText} - ${selectedBook?.name || '未命名书籍'}`
 }
 
 /**
@@ -269,30 +316,91 @@ defineExpose({
   progressStatisticsRef
 })
 
+// ==================== 方法 ====================
+/**
+ * 处理书籍选择变化
+ */
+const handleBookChange = (bookId: number) => {
+  selectedBookId.value = bookId
+  emit('book-change', bookId)
+  ElMessage.success(`已切换到书籍: ${booksList.value.find(b => b.id === bookId)?.name}`)
+  
+  // 保持当前的编辑类型，只更新书籍
+  if (selectedNodeType.value) {
+    currentNodeType.value = selectedNodeType.value
+    currentNodeId.value = `${selectedNodeType.value}-${bookId}`
+  }
+}
+
+/**
+ * 处理节点类型选择变化
+ */
+const handleNodeTypeChange = (nodeType: string) => {
+  selectedNodeType.value = nodeType
+  emit('node-type-change', nodeType)
+  ElMessage.success(`已切换到: ${nodeTypes.value.find(n => n.value === nodeType)?.label}`)
+}
+
+/**
+ * 加载书籍列表
+ */
+const loadBooks = async () => {
+  try {
+    booksList.value = await window.electronAPI.getBooks()
+    // 如果书籍列表不为空，设置默认选中项
+    if (booksList.value.length > 0) {
+      // 如果还没有选中书籍，或者当前选中的书籍不在列表中，则选中第一个
+      if (!selectedBookId.value || !booksList.value.some(book => book.id === selectedBookId.value)) {
+        selectedBookId.value = booksList.value[0].id
+        emit('book-change', selectedBookId.value)
+      }
+      
+      // 确保节点类型有默认值
+      if (!selectedNodeType.value) {
+        selectedNodeType.value = 'outline'
+        emit('node-type-change', selectedNodeType.value)
+      }
+    } else {
+      // 如果没有书籍，清空选择
+      selectedBookId.value = 0
+      selectedNodeType.value = ''
+    }
+  } catch (error) {
+    console.error('加载书籍列表失败:', error)
+    ElMessage.error('加载书籍列表失败')
+  }
+}
+
 // ==================== 生命周期和观察器 ====================
-onMounted(() => {
-  // 初始化
-  if (props.chaptersList) {
-    localChaptersList.value = props.chaptersList
+onMounted(async () => {
+  await loadBooks()
+  
+  // 初始化当前节点类型（如果有的话）
+  if (props.currentNode) {
+    currentNodeType.value = props.currentNode.type
+    currentNodeId.value = props.currentNode.id
+    selectedNodeType.value = props.currentNode.type
+  } else {
+    // 如果没有传入currentNode，使用默认值
+    currentNodeType.value = selectedNodeType.value
+    currentNodeId.value = `${selectedNodeType.value}-${selectedBookId.value}`
   }
 })
 
 // 监听当前节点变化
-watch(() => props.currentNode, (node) => {
-  if (node) {
-    currentNodeType.value = node.type
-    currentNodeId.value = node.id
-    
-    // 节点变化时刷新编辑器内容
-    nextTick(() => {
-      refreshEditor()
-    })
+watch(() => props.currentNode, (newNode) => {
+  if (newNode) {
+    currentNodeType.value = newNode.type
+    currentNodeId.value = newNode.id
+    selectedNodeType.value = newNode.type
   }
 }, { immediate: true })
 
 // 监听书籍ID变化
-watch(() => props.bookId, () => {
-  refreshEditor()
+watch(() => props.bookId, (newBookId) => {
+  if (newBookId) {
+    selectedBookId.value = newBookId
+  }
 })
 
 // 监听外部章节列表变化
@@ -342,12 +450,33 @@ watch(() => props.chaptersList, (chapters) => {
     .header-left {
       flex: 1;
       
+      .title-selector {
+        display: flex;
+        gap: $spacing-sm;
+        align-items: center;
+        margin-bottom: $spacing-xs;
+        
+        .book-selector,
+        .node-selector {
+          width: 200px;
+          
+          :deep(.el-input__wrapper) {
+            border-radius: $border-radius-sm;
+          }
+        }
+        
+        .node-selector {
+          width: 160px;
+        }
+      }
+      
       .editor-title {
         margin: 0;
         font-size: 18px;
         font-weight: 600;
         color: $text-primary;
         line-height: 1.4;
+        display: none; // 隐藏原来的标题，因为我们现在使用选择器
       }
       
       .book-info {
@@ -428,6 +557,16 @@ watch(() => props.chaptersList, (chapters) => {
       margin-right: 0;
     }
   }
+  
+  .title-selector {
+    .book-selector {
+      width: 160px !important;
+    }
+    
+    .node-selector {
+      width: 140px !important;
+    }
+  }
 }
 
 @media (max-width: 992px) {
@@ -444,6 +583,17 @@ watch(() => props.chaptersList, (chapters) => {
       .header-right {
         justify-content: flex-start;
         flex-wrap: wrap;
+      }
+      
+      .title-selector {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: $spacing-xs;
+        
+        .book-selector,
+        .node-selector {
+          width: 100% !important;
+        }
       }
     }
   }
