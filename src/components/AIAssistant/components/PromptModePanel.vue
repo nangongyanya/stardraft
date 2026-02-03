@@ -447,10 +447,12 @@ const handleChapterSelect = async (value: string | number | (string | number)[],
       // 获取并填充上一章信息
       const preChapter = await getPreviousChapter(selectedChapter.id)
       paramValues.value.prevChapterContent = preChapter?.content || ''
+      paramValues.value.prevChapterSelection = 'chapter_' + preChapter?.id
 
       // 获取并填充下一章信息
       const nextChapter = await getNextChapter(selectedChapter.id)
       paramValues.value.nextChapterOutline = nextChapter?.outline || ''
+      paramValues.value.nextChapterSelection = 'chapter_' + nextChapter?.id
       break
       
     case 'prevChapterSelection':
@@ -495,7 +497,7 @@ const handleCharacterSelect = async (selectedCharacterIds: number[]) => {
 const getPreviousChapter = async (currentChapterId: number) => {
   const currentIndex = chapters.value.findIndex(chapter => chapter.id === currentChapterId)
   if (currentIndex > 0) {
-    return chapters.value[currentIndex - 1]
+    return chapters.value[currentIndex + 1]
   }
   return null
 }
@@ -504,7 +506,7 @@ const getPreviousChapter = async (currentChapterId: number) => {
 const getNextChapter = async (currentChapterId: number) => {
   const currentIndex = chapters.value.findIndex(chapter => chapter.id === currentChapterId)
   if (currentIndex < chapters.value.length - 1) {
-    return chapters.value[currentIndex + 1]
+    return chapters.value[currentIndex - 1]
   }
   return null
 }
