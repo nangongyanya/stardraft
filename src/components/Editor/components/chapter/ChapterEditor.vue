@@ -9,19 +9,23 @@
         </div>
       </div>
       <div class="header-actions">
-        <el-button @click="handleCancel">取消</el-button>
-        <!-- <el-button 
-          type="primary" 
-          @click="handleSave"
-          :loading="isSaving"
+        <el-button @click="handleCancel">
+          <el-icon><Close /></el-icon>
+          取消
+        </el-button>
+        <el-button 
+          type="warning" 
+          @click="handleCopyContent"
         >
-          {{ isSaving ? '保存中...' : '保存' }}
-        </el-button> -->
+          <el-icon><CopyDocument /></el-icon>
+          复制内容
+        </el-button>
         <el-button 
           type="success" 
           @click="handleSaveAndClose"
           :loading="isSaving"
         >
+          <el-icon><Check /></el-icon>
           保存并关闭
         </el-button>
       </div>
@@ -122,6 +126,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { CopyDocument, Close, Check } from '@element-plus/icons-vue'
 
 interface Chapter {
   id: number | null
@@ -270,6 +275,19 @@ const handleCancel = () => {
   emit('back')
 }
 
+const handleCopyContent = async () => {
+  try {
+    let copyContent = formModel.content
+    
+    // 使用Clipboard API复制内容
+    await navigator.clipboard.writeText(copyContent)
+    
+    ElMessage.success('章节内容已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+  }
+}
+
 // ==================== 计算属性 ====================
 const isEditing = computed(() => !!formModel.id)
 const volumeOptions = computed(() => props.volumes)
@@ -399,7 +417,7 @@ defineExpose({
   
   .header-actions {
     display: flex;
-    gap: 12px;
+    gap: 8px;
   }
 }
 

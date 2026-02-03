@@ -10,9 +10,9 @@
         
         <!-- 折叠/展开控制条 -->
         <div class="collapse-control" @click="toggleExplorer">
-          <el-icon class="collapse-icon" :class="{ 'collapsed': !explorerVisible }">
-            <ArrowRight v-if="explorerVisible" />
-            <ArrowLeft v-else />
+          <el-icon class="collapse-icon">
+            <ArrowLeft v-if="explorerVisible" />
+            <ArrowRight v-else />
           </el-icon>
         </div>
       </div>
