@@ -56,7 +56,7 @@ export const PROMPT_TEMPLATES = [
 - 小说整体大纲：{overallOutline}
 - 前情提要：{prevContent}
 - 当前故事进展：{currentProgress}
-- 主要角色状态：{characterStatus}
+- 主要角色状态：{characterCards}
 
 需要生成的章节范围：第{startChapter}章 - 第{endChapter}章
 

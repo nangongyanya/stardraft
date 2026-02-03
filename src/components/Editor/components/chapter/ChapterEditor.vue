@@ -86,7 +86,7 @@
               type="textarea"
               :rows="4"
               placeholder="请输入本章节的故事大纲或写作要点..."
-              maxlength="1000"
+              maxlength="2000"
               show-word-limit
               resize="vertical"
               @input="handleFieldChange"

@@ -125,20 +125,6 @@
         :rules="chapterOutlineFormRules"
         label-width="80px"
       >
-        <el-form-item label="选择章节" prop="title">
-          <el-select 
-            v-model="newChapterForm.id" 
-            placeholder="请选择章节"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="volume in chapters"
-              :key="volume.id"
-              :label="volume.title"
-              :value="volume.id"
-            />
-          </el-select>
-        </el-form-item>
         <el-form-item label="选择分卷" prop="volumeId">
           <el-select 
             v-model="newChapterForm.volumeId" 
@@ -153,6 +139,29 @@
               :value="volume.id"
             />
           </el-select>
+        </el-form-item>
+        <el-form-item label="选择章节" prop="id">
+          <el-select 
+            v-model="newChapterForm.id" 
+            placeholder="请选择章节"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="volume in chapters"
+              :key="volume.id"
+              :label="volume.title"
+              :value="volume.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="大纲内容" prop="outline">
+          <el-input
+            v-model="newChapterForm.outline"
+            type="textarea"
+            :rows="5"
+            placeholder="请输入大纲内容"
+            resize="none"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -245,7 +254,7 @@ const chapterOutlineFormRules = {
   ],
   outline: [
     { required: true, message: '请输入章节大纲', trigger: 'blur' },
-    { min: 1, max: 1000, message: '长度在 1 到 1000 个字符', trigger: 'blur' }
+    { min: 1, max: 2000, message: '长度在 1 到 2000 个字符', trigger: 'blur' }
   ]
 }
 

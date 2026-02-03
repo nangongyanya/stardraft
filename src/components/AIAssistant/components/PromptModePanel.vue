@@ -74,6 +74,25 @@
               @change="(val: string | number | (string | number)[]) => handleChapterSelect(val, param.key)"
             />
 
+            <!-- 角色选择器 -->
+            <el-select
+              v-else-if="param.type === 'character-selector'"
+              v-model="paramValues[param.key]"
+              multiple
+              :placeholder="param.placeholder"
+              size="small"
+              style="width: 100%"
+              clearable
+              @change="(val: number[]) => handleCharacterSelect(val)"
+            >
+              <el-option
+                v-for="character in charactersList"
+                :key="character.id"
+                :label="character.name"
+                :value="character.id"
+              />
+            </el-select>
+
             <el-input
               v-else-if="param.type === 'text' || param.type === 'textarea'"
               v-model="paramValues[param.key]"
@@ -208,6 +227,9 @@ import {
   SPECIALIZED_TEMPLATES 
 } from '../constants/templates'
 import type { PromptTemplate } from '../types'
+import { formatCharacterInfo } from '@utils/character'
+import type { Character } from '../../Editor/components/characters/types'
+import { id } from 'element-plus/es/locale'
 
 interface Props {
   bookId: number
@@ -232,6 +254,9 @@ const customTemplates = ref<PromptTemplate[]>([])
 const volumes = ref<any[]>([])
 const chapters = ref<any[]>([])
 const chapterOptions = ref<any[]>([])
+
+// 角色相关数据
+const charactersList = ref<any[]>([])
 
 // 章节选择器配置
 const chapterSelectorProps = {
@@ -302,9 +327,11 @@ const handleTemplateChange = async () => {
     }
   })
   
+  // console.log('加载章节数据...', selectedTemplate.value)
   // 加载章节数据（如果是章节相关内容生成）
-  if (selectedTemplate.value === 'chapter_content') {
+  if (selectedTemplate.value === 'chapter_content' || selectedTemplate.value === 'chapter_outline_multi') {
     await loadChapterData()
+    await loadCharactersData()
   }
   
   // 根据当前节点数据自动填充
@@ -327,6 +354,28 @@ const loadChapterData = async () => {
   } catch (error) {
     console.error('加载章节数据失败:', error)
     ElMessage.error('加载章节数据失败')
+  }
+}
+
+// 加载角色数据
+const loadCharactersData = async () => {
+  try {
+    const rawCharacters = await window.electronAPI.getCharactersByBookId(props.bookId)
+    // 转换数据结构以匹配前端使用的格式
+    charactersList.value = rawCharacters.map((char: any) => ({
+      id: char.id,
+      name: char.name,
+      gender: char.gender,
+      age: char.age,
+      appearance: char.appearance,
+      personality: char.personality,
+      background: char.background,
+      currentSituation: char.current_situation || '', 
+      relationships: char.relationships ? JSON.parse(char.relationships) : []
+    }))
+  } catch (error) {
+    console.error('加载角色数据失败:', error)
+    ElMessage.error('加载角色数据失败')
   }
 }
 
@@ -394,6 +443,14 @@ const handleChapterSelect = async (value: string | number | (string | number)[],
       
       // 获取并填充本章大纲
       paramValues.value.currentChapterOutline = selectedChapter.outline || ''
+
+      // 获取并填充上一章信息
+      const preChapter = await getPreviousChapter(selectedChapter.id)
+      paramValues.value.prevChapterContent = preChapter?.content || ''
+
+      // 获取并填充下一章信息
+      const nextChapter = await getNextChapter(selectedChapter.id)
+      paramValues.value.nextChapterOutline = nextChapter?.outline || ''
       break
       
     case 'prevChapterSelection':
@@ -405,6 +462,32 @@ const handleChapterSelect = async (value: string | number | (string | number)[],
       // 填充下一章大纲
       paramValues.value.nextChapterOutline = selectedChapter.outline || ''
       break
+  }
+}
+
+// 处理角色选择
+const handleCharacterSelect = async (selectedCharacterIds: number[]) => {
+  if (!selectedCharacterIds || selectedCharacterIds.length === 0) {
+    paramValues.value.characterCards = ''
+    return
+  }
+  
+  try {
+    // 获取选中的角色信息
+    const selectedCharacters = charactersList.value.filter((char: any) => 
+      selectedCharacterIds.includes(char.id)
+    )
+    
+    // 格式化每个角色的信息
+    const characterInfos = selectedCharacters.map((character: any) => 
+      formatCharacterInfo(character)
+    )
+    
+    // 用 \n---\n 连接多个角色信息
+    paramValues.value.characterCards = characterInfos.join('\n---\n')
+  } catch (error) {
+    console.error('处理角色选择失败:', error)
+    ElMessage.error('处理角色选择失败')
   }
 }
 
@@ -633,8 +716,15 @@ const getTemplateParams = (templateId: string) => {
         required: true
       },
       {
-        key: 'characterStatus',
-        label: '角色状态',
+        key: 'characterSelection',
+        label: '选择角色',
+        type: 'character-selector',
+        placeholder: '请选择相关角色（可多选）',
+        required: false
+      },
+      {
+        key: 'characterCards',
+        label: '角色信息',
         type: 'textarea',
         placeholder: '主要角色当前的状态和关系',
         required: true
@@ -698,6 +788,19 @@ const getTemplateParams = (templateId: string) => {
         placeholder: '下一章的规划大纲' 
       },
       {
+        key: 'characterSelection',
+        label: '选择角色',
+        type: 'character-selector',
+        placeholder: '请选择相关角色（可多选）',
+        required: false
+      },
+      {
+        key: 'characterCards',
+        label: '角色信息',
+        type: 'textarea',
+        placeholder: '本章涉及的角色信息和关系'
+      },
+      {
         key: 'writingStyle',
         label: '写作风格',
         type: 'select-multi',
@@ -731,12 +834,6 @@ const getTemplateParams = (templateId: string) => {
           { label: '多视角切换', value: '多视角切换' }
         ],
         defaultValue: '第三人称'
-      },
-      {
-        key: 'characterCards',
-        label: '角色信息',
-        type: 'textarea',
-        placeholder: '本章涉及的角色信息和关系'
       },
       {
         key: 'wordCount',
@@ -901,6 +998,7 @@ watch(paramValues, () => {
 onMounted(async () => {
   if (props.bookId && selectedTemplate.value === 'chapter_content') {
     await loadChapterData()
+    await loadCharactersData()
   }
 })
 

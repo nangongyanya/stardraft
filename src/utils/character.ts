@@ -27,27 +27,27 @@ export async function copyCharacterInfo(character: Character): Promise<boolean> 
     
     // 外貌描述
     if (character.appearance) {
-      copyText += `\n外貌：${character.appearance}\n`
+      copyText += `外貌：${character.appearance}\n`
     }
     
     // 性格特征
     if (character.personality) {
-      copyText += `\n性格：${character.personality}\n`
+      copyText += `性格：${character.personality}\n`
     }
     
     // 背景故事
     if (character.background) {
-      copyText += `\n背景故事：${character.background}\n`
+      copyText += `背景故事：${character.background}\n`
     }
     
     // 当前状态
     if (character.currentSituation) {
-      copyText += `\n当前状态：${character.currentSituation}\n`
+      copyText += `当前状态：${character.currentSituation}\n`
     }
     
     // 角色关系
     if (character.relationships && character.relationships.length > 0) {
-      copyText += '\n角色关系：\n'
+      copyText += '角色关系：\n'
       character.relationships.forEach((relation, index) => {
         copyText += `${index + 1}. ${relation.name || '未知角色'}`
         if (relation.relation) {
@@ -89,27 +89,27 @@ export function formatCharacterInfo(character: Character): string {
   
   // 外貌描述
   if (character.appearance) {
-    lines.push(`\n外貌：${character.appearance}`)
+    lines.push(`外貌：${character.appearance}`)
   }
   
   // 性格特征
   if (character.personality) {
-    lines.push(`\n性格：${character.personality}`)
+    lines.push(`性格：${character.personality}`)
   }
   
   // 背景故事
   if (character.background) {
-    lines.push(`\n背景故事：${character.background}`)
+    lines.push(`背景故事：${character.background}`)
   }
   
   // 当前状态
   if (character.currentSituation) {
-    lines.push(`\n当前状态：${character.currentSituation}`)
+    lines.push(`当前状态：${character.currentSituation}`)
   }
   
   // 角色关系
   if (character.relationships && character.relationships.length > 0) {
-    lines.push('\n角色关系：')
+    lines.push('角色关系：')
     character.relationships.forEach((relation, index) => {
       let relationText = `${index + 1}. ${relation.name || '未知角色'}`
       if (relation.relation) {
