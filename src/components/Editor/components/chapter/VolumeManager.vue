@@ -124,9 +124,16 @@
                             <el-tag 
                               v-if="chapter.wordCount" 
                               size="small" 
-                              type="info"
+                              type="success"
                             >
                               {{ chapter.wordCount }} 字
+                            </el-tag>
+                            <el-tag 
+                              v-else 
+                              size="small" 
+                              type="warning"
+                            >
+                              待创作
                             </el-tag>
                           </div>
                         </div>

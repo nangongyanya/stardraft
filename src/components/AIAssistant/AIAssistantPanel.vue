@@ -80,7 +80,7 @@ import { MagicStick, Setting, Refresh } from '@element-plus/icons-vue'
 // 组件引入
 import GeneratePanel from './components/GeneratePanel.vue'
 import HistoryPanel from './components/HistoryPanel.vue'
-import TemplatesPanel from './components/TemplatesPanel.vue'
+import TemplatesPanel from './components/template/TemplatesPanel.vue'
 import ResultDialog from './components/ResultDialog.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 

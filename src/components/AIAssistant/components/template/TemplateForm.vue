@@ -255,7 +255,7 @@ import {
   Plus,
   Delete
 } from '@element-plus/icons-vue'
-import type { PromptTemplate } from '../types'
+import type { PromptTemplate } from '../../types'
 
 interface Props {
   template?: PromptTemplate | null

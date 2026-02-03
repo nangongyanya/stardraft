@@ -90,7 +90,7 @@ export interface ElectronAPI {
   }>) => Promise<boolean>
   deleteCharacter: (id: number) => Promise<number>
   
-  // 大纲管理API
+  // 故事大纲管理API
   getOutlineByBookId: (bookId: number) => Promise<{ 
     id: number
     book_id: number
@@ -101,7 +101,7 @@ export interface ElectronAPI {
   updateOutline: (bookId: number, content: string) => Promise<boolean>
   createOutline: (bookId: number, content: string) => Promise<number>
   
-  // 章节大纲API（全局章节规划）
+  // 章节大纲API
   createChapterOutline: (bookId: number, content: string) => Promise<number>
   getChapterOutlineByBookId: (bookId: number) => Promise<{
     id: number

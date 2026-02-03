@@ -73,7 +73,7 @@ class DatabaseManager {
       )
     `);
 
-    // 创建全局大纲表
+    // 创建故事大纲表
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,7 +85,7 @@ class DatabaseManager {
       )
     `);
 
-    // 创建章节大纲表（全局章节规划）
+    // 创建章节大纲表
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS chapter_outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -432,7 +432,7 @@ class DatabaseManager {
     return result.changes > 0;
   }
 
-  // 全局大纲相关操作
+  // 故事大纲相关操作
   createOutline(bookId, content) {
     // 先尝试更新，如果不存在则插入
     const updateStmt = this.db.prepare(`
@@ -475,7 +475,7 @@ class DatabaseManager {
     return updateResult.changes > 0;
   }
 
-  // 章节大纲相关操作（全局章节规划）
+  // 章节大纲相关操作
   createChapterOutline(bookId, content) {
     const stmt = this.db.prepare(`
       INSERT INTO chapter_outlines (book_id, content)
@@ -506,11 +506,6 @@ class DatabaseManager {
       return result.changes > 0;
     }
     return updateResult.changes > 0;
-  }
-
-  // 获取所有章节大纲（用于Explorer展示）
-  getAllChapterOutlinesByBookId(bookId) {
-    return this.db.prepare('SELECT * FROM chapter_outlines WHERE book_id = ? ORDER BY id').all(bookId);
   }
 }
 

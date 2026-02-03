@@ -61,8 +61,21 @@
           </div>
           
           <div class="param-input">
+            <!-- 章节选择器 -->
+            <el-cascader
+              v-if="param.type === 'chapter-selector'"
+              v-model="paramValues[param.key]"
+              :options="chapterOptions"
+              :props="chapterSelectorProps"
+              :placeholder="param.placeholder"
+              size="small"
+              style="width: 100%"
+              clearable
+              @change="(val: string | number | (string | number)[]) => handleChapterSelect(val, param.key)"
+            />
+
             <el-input
-              v-if="param.type === 'text' || param.type === 'textarea'"
+              v-else-if="param.type === 'text' || param.type === 'textarea'"
               v-model="paramValues[param.key]"
               :type="param.type === 'textarea' ? 'textarea' : 'text'"
               :rows="param.type === 'textarea' ? 4 : 2"
@@ -181,7 +194,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { 
   Collection, 
@@ -214,6 +227,20 @@ const CORE_TEMPLATES = PROMPT_TEMPLATES
 const selectedTemplate = ref('')
 const paramValues = ref<Record<string, any>>({})
 const customTemplates = ref<PromptTemplate[]>([])
+
+// 章节选择相关数据
+const volumes = ref<any[]>([])
+const chapters = ref<any[]>([])
+const chapterOptions = ref<any[]>([])
+
+// 章节选择器配置
+const chapterSelectorProps = {
+  value: 'value',
+  label: 'label',
+  children: 'children',
+  emitPath: false,
+  checkStrictly: true
+}
 
 // 获取当前选中的模板
 const currentTemplate = computed(() => {
@@ -265,7 +292,7 @@ const canGenerate = computed(() => {
 })
 
 // 方法
-const handleTemplateChange = () => {
+const handleTemplateChange = async () => {
   paramValues.value = {}
   
   // 为参数设置默认值
@@ -275,10 +302,128 @@ const handleTemplateChange = () => {
     }
   })
   
+  // 加载章节数据（如果是章节相关内容生成）
+  if (selectedTemplate.value === 'chapter_content') {
+    await loadChapterData()
+  }
+  
   // 根据当前节点数据自动填充
   if (props.currentNodeData) {
     autoFillParams()
   }
+}
+
+// 加载章节数据
+const loadChapterData = async () => {
+  try {
+    // 获取分卷数据
+    volumes.value = await window.electronAPI.getVolumesByBookId(props.bookId)
+    
+    // 获取所有章节数据
+    chapters.value = await window.electronAPI.getChaptersByBookId(props.bookId)
+    
+    // 构建章节选择器选项
+    buildChapterOptions()
+  } catch (error) {
+    console.error('加载章节数据失败:', error)
+    ElMessage.error('加载章节数据失败')
+  }
+}
+
+// 构建章节选择器选项
+const buildChapterOptions = () => {
+  const options: any[] = []
+  
+  // 添加分卷选项
+  volumes.value.forEach(volume => {
+    const volumeOption = {
+      value: `volume_${volume.id}`,
+      label: volume.title,
+      children: [] as any[]
+    }
+    
+    // 添加该分卷下的章节
+    const volumeChapters = chapters.value.filter(chapter => chapter.volume_id === volume.id)
+    volumeChapters.forEach(chapter => {
+      volumeOption.children.push({
+        value: `chapter_${chapter.id}`,
+        label: chapter.title
+      })
+    })
+    
+    options.push(volumeOption)
+  })
+  
+  // 添加无分卷的章节
+  const noVolumeChapters = chapters.value.filter(chapter => !chapter.volume_id)
+  if (noVolumeChapters.length > 0) {
+    const noVolumeOption = {
+      value: 'no_volume',
+      label: '无分卷',
+      children: [] as any[]
+    }
+    
+    noVolumeChapters.forEach(chapter => {
+      noVolumeOption.children.push({
+        value: `chapter_${chapter.id}`,
+        label: chapter.title
+      })
+    })
+    
+    options.push(noVolumeOption)
+  }
+  
+  chapterOptions.value = options
+}
+
+// 处理章节选择
+const handleChapterSelect = async (value: string | number | (string | number)[], paramKey: string) => {
+  // 类型安全检查
+  if (!value || typeof value !== 'string' || !value.startsWith('chapter_')) return
+  
+  const chapterId = parseInt(value.split('_')[1])
+  const selectedChapter = chapters.value.find(chapter => chapter.id === chapterId)
+  
+  if (!selectedChapter) return
+  
+  // 根据不同的参数键执行不同的操作
+  switch (paramKey) {
+    case 'chapterSelection':
+      // 填充当前章节信息
+      paramValues.value.chapterTitle = selectedChapter.title
+      
+      // 获取并填充本章大纲
+      paramValues.value.currentChapterOutline = selectedChapter.outline || ''
+      break
+      
+    case 'prevChapterSelection':
+      // 填充上一章内容
+      paramValues.value.prevChapterContent = selectedChapter.content || ''
+      break
+      
+    case 'nextChapterSelection':
+      // 填充下一章大纲
+      paramValues.value.nextChapterOutline = selectedChapter.outline || ''
+      break
+  }
+}
+
+// 获取上一章
+const getPreviousChapter = async (currentChapterId: number) => {
+  const currentIndex = chapters.value.findIndex(chapter => chapter.id === currentChapterId)
+  if (currentIndex > 0) {
+    return chapters.value[currentIndex - 1]
+  }
+  return null
+}
+
+// 获取下一章
+const getNextChapter = async (currentChapterId: number) => {
+  const currentIndex = chapters.value.findIndex(chapter => chapter.id === currentChapterId)
+  if (currentIndex < chapters.value.length - 1) {
+    return chapters.value[currentIndex + 1]
+  }
+  return null
 }
 
 const autoFillParams = async() => {
@@ -305,8 +450,7 @@ const autoFillParams = async() => {
       
     case 'chapter_content':
       paramValues.value.novelName = book.name || ''
-      // paramValues.value.chapterTitle = data.chapterTitle || ''
-      // paramValues.value.prevChapterContent = data.prevContent || ''
+      // 章节相关信息由章节选择器处理
       break
   }
 }
@@ -506,11 +650,52 @@ const getTemplateParams = (templateId: string) => {
         required: true
       },
       {
+        key: 'chapterSelection',
+        label: '选择章节',
+        type: 'chapter-selector',
+        placeholder: '请选择要生成内容的章节',
+        required: true
+      },
+      {
         key: 'chapterTitle',
         label: '章节标题',
         type: 'text',
         placeholder: '本章的标题',
         required: true
+      },
+      {
+        key: 'currentChapterOutline',
+        label: '本章大纲',
+        type: 'textarea',
+        placeholder: '本章的详细大纲和要求',
+        required: true
+      },
+      {
+        key: 'prevChapterSelection',
+        label: '上一章',
+        type: 'chapter-selector',
+        placeholder: '选择上一章（可选）',
+        required: false
+      },
+      {
+        key: 'prevChapterContent',
+        label: '上一章内容',
+        type: 'textarea',
+        placeholder: '上一章的详细内容',
+        required: false
+      },
+      {
+        key: 'nextChapterSelection',
+        label: '下一章',
+        type: 'chapter-selector',
+        placeholder: '选择下一章（可选）',
+        required: false
+      },
+      {
+        key: 'nextChapterOutline',
+        label: '下一章大纲',
+        type: 'textarea',
+        placeholder: '下一章的规划大纲' 
       },
       {
         key: 'writingStyle',
@@ -548,30 +733,19 @@ const getTemplateParams = (templateId: string) => {
         defaultValue: '第三人称'
       },
       {
-        key: 'prevChapterContent',
-        label: '上一章内容',
-        type: 'textarea',
-        placeholder: '上一章的详细内容',
-        required: true
-      },
-      {
-        key: 'currentChapterOutline',
-        label: '本章大纲',
-        type: 'textarea',
-        placeholder: '本章的详细大纲和要求',
-        required: true
-      },
-      {
-        key: 'nextChapterOutline',
-        label: '下一章大纲',
-        type: 'textarea',
-        placeholder: '下一章的规划大纲' 
-      },
-      {
         key: 'characterCards',
         label: '角色信息',
         type: 'textarea',
         placeholder: '本章涉及的角色信息和关系'
+      },
+      {
+        key: 'wordCount',
+        label: '章节字数',
+        type: 'number',
+        min: 200,
+        max: 10000,
+        step: 100,
+        defaultValue: 2000
       }
     ],
     
@@ -722,6 +896,13 @@ const getTemplateParams = (templateId: string) => {
 watch(paramValues, () => {
   // 参数变化时触发生成
 }, { deep: true })
+
+// 组件挂载时初始化
+onMounted(async () => {
+  if (props.bookId && selectedTemplate.value === 'chapter_content') {
+    await loadChapterData()
+  }
+})
 
 defineExpose({
   canGenerate,

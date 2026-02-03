@@ -140,8 +140,8 @@ import {
 } from '@element-plus/icons-vue'
 import TemplateCard from './TemplateCard.vue'
 import TemplateForm from './TemplateForm.vue'
-import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../constants/templates'
-import type { PromptTemplate } from '../types'
+import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../../constants/templates'
+import type { PromptTemplate } from '../../types'
 
 interface Emits {
   (e: 'apply-template', template: PromptTemplate): void

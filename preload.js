@@ -27,12 +27,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   updateCharacter: (id, characterData) => ipcRenderer.invoke('update-character', id, characterData),
   deleteCharacter: (id) => ipcRenderer.invoke('delete-character', id),
 
-  // 大纲管理API
+  // 故事大纲管理API
   createOutline: (bookId, content) => ipcRenderer.invoke('create-outline', bookId, content),
   getOutlineByBookId: (bookId) => ipcRenderer.invoke('get-outline-by-book-id', bookId),
   updateOutline: (bookId, content) => ipcRenderer.invoke('update-outline', bookId, content),
 
-  // 章节大纲API（全局章节规划）
+  // 章节大纲API
   createChapterOutline: (bookId, content) => ipcRenderer.invoke('create-chapter-outline', bookId, content),
   getChapterOutlineByBookId: (bookId) => ipcRenderer.invoke('get-chapter-outline-by-book-id', bookId),
   updateChapterOutline: (bookId, content) => ipcRenderer.invoke('update-chapter-outline', bookId, content),
