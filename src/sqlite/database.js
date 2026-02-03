@@ -288,7 +288,7 @@ class DatabaseManager {
     return this.db.prepare(`
       SELECT * FROM chapters 
       WHERE book_id = ? 
-      ORDER BY id
+      ORDER BY id DESC
     `).all(bookId);
   }
 
@@ -296,7 +296,7 @@ class DatabaseManager {
     return this.db.prepare(`
       SELECT * FROM chapters 
       WHERE volume_id = ? 
-      ORDER BY id
+      ORDER BY id DESC
     `).all(volumeId);
   }
 

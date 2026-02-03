@@ -37,26 +37,243 @@
         placeholder="请输入章节大纲内容..."
         class="outline-textarea"
         @input="handleContentChange"
+        @contextmenu.prevent="handleRightClick"
       />
     </div>
+    
+    <!-- 右键菜单 -->
+    <div 
+      v-show="contextMenuVisible" 
+      ref="contextMenuRef"
+      class="context-menu"
+      :style="{ left: contextMenuPosition.x + 'px', top: contextMenuPosition.y + 'px' }"
+    >
+      <div 
+        class="context-menu-item" 
+        @click="handleAddChapterFromSelection"
+      >
+        <el-icon><Plus /></el-icon>
+        <span>添加章节</span>
+      </div>
+      <div 
+        class="context-menu-item" 
+        @click="handleAddChapterOutlineFromSelection"
+      >
+        <el-icon><Document /></el-icon>
+        <span>添加大纲</span>
+      </div>
+    </div>
+
+    <!-- 添加章节弹窗 -->
+    <el-dialog
+      v-model="addChapterDialogVisible"
+      title="添加章节"
+      width="500px"
+    >
+      <el-form 
+        ref="chapterFormRef"
+        :model="newChapterForm" 
+        :rules="chapterFormRules"
+        label-width="80px"
+      >
+        <el-form-item label="章节标题" prop="title">
+          <el-input 
+            v-model="newChapterForm.title" 
+            placeholder="请输入章节标题"
+            maxlength="100"
+            show-word-limit
+          />
+        </el-form-item>
+        <el-form-item label="选择分卷" prop="volumeId">
+          <el-select 
+            v-model="newChapterForm.volumeId" 
+            placeholder="请选择分卷"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="volume in volumes"
+              :key="volume.id"
+              :label="volume.title"
+              :value="volume.id"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="addChapterDialogVisible = false">取消</el-button>
+          <el-button 
+            type="primary" 
+            @click="handleCreateChapter"
+            :loading="isCreatingChapter"
+          >
+            创建章节
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 添加大纲弹窗 -->
+    <el-dialog
+      v-model="addChapterOutlineDialogVisible"
+      title="添加大纲"
+      width="500px"
+    >
+      <el-form 
+        ref="chapterOutlineFormRef"
+        :model="newChapterForm" 
+        :rules="chapterOutlineFormRules"
+        label-width="80px"
+      >
+        <el-form-item label="选择章节" prop="title">
+          <el-select 
+            v-model="newChapterForm.id" 
+            placeholder="请选择章节"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="volume in chapters"
+              :key="volume.id"
+              :label="volume.title"
+              :value="volume.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="选择分卷" prop="volumeId">
+          <el-select 
+            v-model="newChapterForm.volumeId" 
+            placeholder="请选择分卷"
+            style="width: 100%"
+            @change="handleVolumeChange"
+          >
+            <el-option
+              v-for="volume in volumes"
+              :key="volume.id"
+              :label="volume.title"
+              :value="volume.id"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="addChapterDialogVisible = false">取消</el-button>
+          <el-button 
+            type="primary" 
+            @click="handleCreateChapterOutline"
+            :loading="isCreatingChapterOutline"
+          >
+            创建大纲
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, watch, nextTick } from 'vue'
-import { ElMessage, ElInput, ElMessageBox } from 'element-plus'
-import { Check, CopyDocument, Delete } from '@element-plus/icons-vue'
+import { ElMessage, ElInput, ElMessageBox, ElForm } from 'element-plus'
+import { Check, CopyDocument, Delete, Plus, Document } from '@element-plus/icons-vue'
 
 interface Props {
   bookId: number
 }
 
+interface Volume {
+  id: number
+  bookId: number
+  title: string
+  description: string
+  created_at?: string
+  updated_at?: string
+}
+
+interface Emits {
+  (e: 'chapter-created', chapterId: number): void
+}
+
 const props = defineProps<Props>()
+const emit = defineEmits<Emits>()
 const textareaRef = ref<InstanceType<typeof ElInput> | null>(null)
 const outlineContent = ref<string>('')
 const isSaving = ref<boolean>(false)
 const hasUnsavedChanges = ref<boolean>(false)
 let autoSaveTimer: number | null = null
+
+// 右键菜单相关
+const contextMenuVisible = ref<boolean>(false)
+const contextMenuPosition = ref({ x: 0, y: 0 })
+const contextMenuRef = ref<HTMLElement | null>(null)
+const selectedText = ref<string>('')
+
+// 添加章节弹窗相关
+const addChapterDialogVisible = ref<boolean>(false)
+const addChapterOutlineDialogVisible = ref<boolean>(false)
+const isCreatingChapter = ref<boolean>(false)
+const isCreatingChapterOutline = ref<boolean>(false)
+const chapterFormRef = ref<InstanceType<typeof ElForm> | null>(null)
+const chapterOutlineFormRef = ref<InstanceType<typeof ElForm> | null>(null)
+const volumes = ref<Volume[]>([])
+const chapters = ref<Volume[]>([])
+
+// 表单数据
+const newChapterForm = ref({
+  id: null as number | null,
+  title: '',
+  volumeId: null as number | null,
+  bookId: props.bookId,
+  outline: ''
+})
+
+// 表单验证规则
+const chapterFormRules = {
+  title: [
+    { required: true, message: '请输入章节标题', trigger: 'blur' },
+    { min: 1, max: 100, message: '长度在 1 到 100 个字符', trigger: 'blur' }
+  ],
+  volumeId: [
+    { required: true, message: '请选择分卷', trigger: 'change' }
+  ]
+}
+const chapterOutlineFormRules = {
+  id: [
+    { required: true, message: '请选择章节标题', trigger: 'change' }
+  ],
+  volumeId: [
+    { required: true, message: '请选择分卷', trigger: 'change' }
+  ],
+  outline: [
+    { required: true, message: '请输入章节大纲', trigger: 'blur' },
+    { min: 1, max: 1000, message: '长度在 1 到 1000 个字符', trigger: 'blur' }
+  ]
+}
+
+// 加载指定分卷下的章节
+const loadChaptersByVolume = async (volumeId: number | null): Promise<void> => {
+  try {
+    if (!volumeId || !props.bookId) {
+      chapters.value = []
+      return
+    }
+    
+    const chapterList = await window.electronAPI.getChaptersByVolumeId(volumeId)
+    chapters.value = chapterList || []
+  } catch (error) {
+    console.error('加载章节列表失败:', error)
+    ElMessage.error('加载章节列表失败')
+    chapters.value = []
+  }
+}
+
+const handleVolumeChange = async (volumeId: number | null): Promise<void> => {
+  // 重置章节选择
+  newChapterForm.value.id = null
+  newChapterForm.value.title = ''
+  
+  // 加载该分卷下的章节
+  await loadChaptersByVolume(volumeId)
+}
 
 const loadOutline = async (): Promise<void> => {
   try {
@@ -65,10 +282,13 @@ const loadOutline = async (): Promise<void> => {
       return
     }
     
-    // 使用全局章节大纲表来加载数据
+    // 使用章节大纲表来加载数据
     const outline = await window.electronAPI.getChapterOutlineByBookId(props.bookId)
     outlineContent.value = outline?.content || ''
     hasUnsavedChanges.value = false
+
+    // 获取书籍分卷
+    volumes.value = await window.electronAPI.getVolumesByBookId(props.bookId)
   } catch (error) {
     console.error('加载章节大纲失败:', error)
     ElMessage.error('加载章节大纲失败，请重试')
@@ -98,6 +318,184 @@ const handleInsertText = async (text: string): Promise<void> => {
   textarea.setSelectionRange(newPosition, newPosition)
   
   handleContentChange()
+}
+
+const handleRightClick = (event: MouseEvent): void => {
+  const textarea = textareaRef.value?.$el?.querySelector('textarea')
+  if (!textarea) return
+
+  // 获取选中的文本
+  const selection = window.getSelection()
+  if (selection && selection.toString().trim()) {
+    selectedText.value = selection.toString().trim()
+    
+    // 显示右键菜单
+    contextMenuPosition.value = { 
+      x: event.clientX, 
+      y: event.clientY 
+    }
+    contextMenuVisible.value = true
+    
+    // 点击其他地方隐藏菜单
+    setTimeout(() => {
+      document.addEventListener('click', hideContextMenu)
+    }, 0)
+  }
+}
+
+const hideContextMenu = (): void => {
+  contextMenuVisible.value = false
+  document.removeEventListener('click', hideContextMenu)
+}
+
+const handleAddChapterFromSelection = (): void => {
+  if (!selectedText.value) return
+  
+  // 使用选中的文本作为章节标题
+  newChapterForm.value.title = selectedText.value
+  newChapterForm.value.outline = ''
+  addChapterDialogVisible.value = true
+
+  // 隐藏右键菜单
+  hideContextMenu()
+}
+
+const handleAddChapterOutlineFromSelection = (): void => {
+  if (!selectedText.value) return
+  
+  // 使用选中的文本作为章节大纲
+  newChapterForm.value.outline = selectedText.value
+  
+  // 重置表单状态
+  newChapterForm.value.id = null
+  newChapterForm.value.title = ''
+  newChapterForm.value.volumeId = null
+  chapters.value = []
+  
+  addChapterOutlineDialogVisible.value = true
+
+  // 隐藏右键菜单
+  hideContextMenu()
+}
+
+const handleCreateChapter = async (): Promise<void> => {
+  if (!chapterFormRef.value) return
+
+  try {
+    const valid = await chapterFormRef.value.validate()
+    if (!valid) return
+
+    isCreatingChapter.value = true
+
+    try {
+      const newChapter = {
+        book_id: props.bookId,
+        volume_id: newChapterForm.value.volumeId,
+        title: newChapterForm.value.title,
+        content: '',
+        word_count: 0
+      }
+      
+      const chapterId = await window.electronAPI.createChapter(newChapter)
+      
+      if (chapterId > 0) {
+        ElMessage.success('章节创建成功')
+        addChapterDialogVisible.value = false
+        
+        // 清空表单
+        newChapterForm.value.title = ''
+        newChapterForm.value.volumeId = null
+        newChapterForm.value.outline = ''
+        
+        // 发射事件通知父组件
+        emit('chapter-created', chapterId)
+      } else {
+        ElMessage.error('章节创建失败')
+      }
+    } catch (error) {
+      console.error('创建章节失败:', error)
+      ElMessage.error('章节创建失败')
+    }
+  } catch (error) {
+    console.error('表单验证失败:', error)
+    ElMessage.warning('请检查表单数据')
+  } finally {
+    isCreatingChapter.value = false
+  }
+}
+
+const handleCreateChapterOutline = async (): Promise<void> => {
+  if (!chapterOutlineFormRef.value) return
+
+  try {
+    const valid = await chapterOutlineFormRef.value.validate()
+    if (!valid) return
+
+    isCreatingChapterOutline.value = true
+
+    try {
+      // 检查是否是更新现有章节还是创建新章节
+      if (newChapterForm.value.id !== null) {
+        // 更新现有章节
+        const updatedChapter = {
+          outline: newChapterForm.value.outline,
+        }
+        
+        // 使用类型断言确保id不为null
+        const chapterId = newChapterForm.value.id as number
+        const success = await window.electronAPI.updateChapter(chapterId, updatedChapter)
+        
+        if (success) {
+          ElMessage.success('章节大纲更新成功')
+          addChapterOutlineDialogVisible.value = false
+          
+          // 清空表单
+          newChapterForm.value.id = null
+          newChapterForm.value.title = ''
+          newChapterForm.value.volumeId = null
+          newChapterForm.value.outline = ''
+        } else {
+          ElMessage.error('章节大纲更新失败')
+        }
+      } else {
+        // 创建新章节
+        const newChapter = {
+          book_id: props.bookId,
+          volume_id: newChapterForm.value.volumeId,
+          title: newChapterForm.value.title,
+          outline: newChapterForm.value.outline,
+          content: '',
+          word_count: 0
+        }
+        
+        const chapterId = await window.electronAPI.createChapter(newChapter)
+        
+        if (chapterId > 0) {
+          ElMessage.success('章节创建成功')
+          addChapterOutlineDialogVisible.value = false
+          
+          // 清空表单
+          newChapterForm.value.id = null
+          newChapterForm.value.title = ''
+          newChapterForm.value.volumeId = null
+          newChapterForm.value.outline = ''
+          
+          // 发射事件通知父组件
+          emit('chapter-created', chapterId)
+        } else {
+          ElMessage.error('章节创建失败')
+        }
+      }
+    } catch (error) {
+      console.error('创建/更新章节失败:', error)
+      ElMessage.error('操作失败')
+    }
+  } catch (error) {
+    console.error('表单验证失败:', error)
+    ElMessage.warning('请检查表单数据')
+  } finally {
+    isCreatingChapterOutline.value = false
+  }
 }
 
 const handleContentChange = (): void => {
@@ -218,6 +616,7 @@ onMounted(() => {
 .chapter-outlines-editor-wrapper {
   width: 100%;
   height: 100%;
+  position: relative;
 }
 
 .markdown-editor {
@@ -266,6 +665,48 @@ onMounted(() => {
     font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
     line-height: 1.6;
     resize: none;
+    user-select: text;
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
   }
+}
+
+// 右键菜单样式
+.context-menu {
+  position: fixed;
+  z-index: 9999;
+  background: white;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  min-width: 150px;
+  padding: 4px 0;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: #606266;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  
+  &:hover {
+    background-color: #f5f5f5;
+  }
+  
+  .el-icon {
+    margin-right: 8px;
+    font-size: 16px;
+  }
+}
+
+// 弹窗底部按钮样式
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

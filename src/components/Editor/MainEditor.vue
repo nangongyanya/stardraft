@@ -44,6 +44,7 @@
           <ChapterOutlinesEditor 
             :book-id="bookId"
             @save="$emit('chapter-outlines-saved')"
+            @chapter-created="handleChapterCreated"
             ref="chapterOutlinesEditorRef"
           />  
         </div>
@@ -98,10 +99,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { ref, onMounted, watch, nextTick } from 'vue'
 import { 
-  Plus, 
-  Refresh, 
   Edit, 
   Close,          
   MagicStick      
@@ -212,14 +211,6 @@ const getEditorTitle = (): string => {
 }
 
 /**
- * 处理章节列表更新
- */
-const handleChaptersUpdated = (chapters: Chapter[]) => {
-  localChaptersList.value = chapters
-  emit('chapters-updated', chapters)
-}
-
-/**
  * 刷新编辑器内容
  */
 const refreshEditor = async () => {
@@ -246,6 +237,25 @@ const refreshEditor = async () => {
   } catch (error) {
     console.error('刷新编辑器失败:', error)
   }
+}
+
+// ==================== 事件处理方法 ====================
+/**
+ * 处理章节创建事件
+ * 当从章节大纲创建新章节后，刷新分卷管理器
+ */
+const handleChapterCreated = () => {
+  if (volumeManagerRef.value) {
+    volumeManagerRef.value.refresh()
+  }
+}
+
+/**
+ * 处理章节列表更新
+ */
+const handleChaptersUpdated = (chapters: Chapter[]) => {
+  localChaptersList.value = chapters
+  emit('chapters-updated', chapters)
 }
 
 // ==================== 暴露方法 ====================
