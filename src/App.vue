@@ -2,10 +2,20 @@
   <div class="common-layout">
     <el-container class="layout-container">
       <!-- 左侧：项目资源管理器 -->
-      <BookExplorer 
-        @node-click="handleNodeClick"
-        ref="bookExplorerRef"
-      />
+      <div class="explorer-container" :class="{ 'collapsed': !explorerVisible }">
+        <BookExplorer 
+          @node-click="handleNodeClick"
+          ref="bookExplorerRef"
+        />
+        
+        <!-- 折叠/展开控制条 -->
+        <div class="collapse-control" @click="toggleExplorer">
+          <el-icon class="collapse-icon" :class="{ 'collapsed': !explorerVisible }">
+            <ArrowRight v-if="explorerVisible" />
+            <ArrowLeft v-else />
+          </el-icon>
+        </div>
+      </div>
       
       <!-- 中央：主编辑区域（已提取为组件） -->
       <MainEditor
@@ -94,7 +104,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Loading } from '@element-plus/icons-vue'
+import { Loading, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 
 // 组件导入
 import BookExplorer from './components/Explorer/BookExplorer.vue'
@@ -139,6 +149,7 @@ const currentNodeData = ref<TreeNode | null>(null)
 const currentNodeType = ref<string>('')
 const currentBookId = ref<number>(0)
 const currentBook = ref<Book | null>(null)
+const explorerVisible = ref<boolean>(true) // 项目资源管理器可见状态
 
 // 组件引用
 const bookExplorerRef = ref<InstanceType<typeof BookExplorer>>()
@@ -156,6 +167,7 @@ const globalLoading = reactive({
   message: '',
   progress: null as number | null
 })
+
 
 const confirmDialog = reactive({
   visible: false,
@@ -178,6 +190,8 @@ const handleNodeClick = async (data: TreeNode) => {
     // 更新当前节点信息
     currentNodeData.value = data
     currentNodeType.value = data.type
+
+    console.log('点击节点:', data)
     
     // 提取书籍ID
     if (data.type !== 'book') {
@@ -340,6 +354,13 @@ const handleAIGenerate = (result: any) => {
     // 可以在这里添加逻辑，将 AI 生成的内容应用到当前编辑器
     // 例如：mainEditorRef.value.applyAIContent(aiResult)
   }
+}
+
+/**
+ * 切换项目资源管理器显示状态
+ */
+const toggleExplorer = () => {
+  explorerVisible.value = !explorerVisible.value
 }
 
 /**
@@ -555,6 +576,66 @@ defineExpose({
   height: 100%;
   box-sizing: border-box;
   min-height: 0; /* 重要：修复弹性盒子高度计算 */
+  display: flex;
+}
+
+/* 项目资源管理器容器 */
+.explorer-container {
+  position: relative;
+  width: 200px;
+  min-width: 200px;
+  transition: all 0.3s ease;
+  display: flex;
+  
+  &.collapsed {
+    width: 0px;
+    min-width: 0px;
+    
+    :deep(.sidebar) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}
+
+/* 折叠控制条 */
+.collapse-control {
+  position: absolute;
+  top: 50%;
+  right: -10px;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 80px;
+  background: #ffffff;
+  border: 1px solid #dcdfe6;
+  border-radius: 0 20px 20px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+  z-index: 100;
+  transition: all 0.3s ease;
+  
+  &:hover {
+    background: #f5f7fa;
+    border-color: #409eff;
+    
+    .collapse-icon {
+      color: #409eff;
+      transform: scale(1.1);
+    }
+  }
+  
+  .collapse-icon {
+    font-size: 16px;
+    color: #909399;
+    transition: all 0.3s ease;
+    
+    &.collapsed {
+      transform: rotate(180deg);
+    }
+  }
 }
 
 .global-loading-content {
@@ -590,6 +671,29 @@ defineExpose({
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .explorer-container {
+    width: 240px;
+    min-width: 240px;
+    
+    &.collapsed {
+      width: 30px;
+      min-width: 30px;
+    }
+  }
+  
+  .collapse-control {
+    right: -15px;
+    width: 30px;
+    height: 60px;
+    
+    .collapse-icon {
+      font-size: 14px;
+    }
   }
 }
 </style>

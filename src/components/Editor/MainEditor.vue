@@ -218,6 +218,7 @@ const selectedBookId = ref<number>(props.bookId || 0)
 const selectedNodeType = ref<string>('outline') // 默认选中故事大纲
 const booksList = ref<Book[]>([])
 const nodeTypes = ref([
+  { value: 'book', label: '📝 请选择要编辑的内容' },
   { value: 'outline', label: '📋 故事大纲' },
   { value: 'chapter_outlines', label: '📑 章节大纲' },
   { value: 'characters', label: '👥 人物角色' },
@@ -240,7 +241,8 @@ const localChaptersList = ref<Chapter[]>([])
  * 获取编辑器标题（保持兼容性）
  */
 const getEditorTitle = (): string => {
-  if (!selectedBookId.value || !selectedNodeType.value) {
+  console.log('getEditorTitle', selectedBookId.value, selectedNodeType.value)
+  if (!selectedBookId.value || !selectedNodeType.value || selectedNodeType.value === 'book') {
     return '📝 编辑区域 - 请选择要编辑的内容'
   }
   
