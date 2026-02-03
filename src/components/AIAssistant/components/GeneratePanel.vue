@@ -123,6 +123,20 @@ const handleSubmit = (data: GenerateRequest) => {
   emit('generate', data)
 }
 
+// 添加刷新角色列表的方法
+const refreshCharactersList = async () => {
+  if (promptPanelRef.value) {
+    await promptPanelRef.value.refreshCharactersList()
+  }
+}
+
+// 添加刷新章节列表的方法
+const refreshChapterList = async () => {
+  if (promptPanelRef.value && typeof promptPanelRef.value.refreshChapterList === 'function') {
+    await promptPanelRef.value.refreshChapterList()
+  }
+}
+
 // 快捷键支持
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.ctrlKey && event.key === 'Enter') {
@@ -130,6 +144,11 @@ const handleKeydown = (event: KeyboardEvent) => {
     handleGenerate()
   }
 }
+
+defineExpose({
+  refreshCharactersList,
+  refreshChapterList
+})
 </script>
 
 <style scoped lang="scss">

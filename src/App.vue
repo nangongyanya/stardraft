@@ -295,6 +295,10 @@ const handleChaptersUpdated = (chapters: Chapter[]) => {
  */
 const handleChapterSaved = (chapter: any) => {
   // ElMessage.success('章节保存成功')
+  // 刷新AI助手面板中的章节列表
+  if (aiAssistantRef.value && typeof aiAssistantRef.value.refreshChapterList === 'function') {
+    aiAssistantRef.value.refreshChapterList()
+  }
 }
 
 /**
@@ -306,6 +310,10 @@ const handleChapterDeleted = (chapterId: number) => {
   const index = chaptersList.value.findIndex(ch => ch.id === chapterId)
   if (index !== -1) {
     chaptersList.value.splice(index, 1)
+  }
+  // 刷新AI助手面板中的章节列表
+  if (aiAssistantRef.value && typeof aiAssistantRef.value.refreshChapterList === 'function') {
+    aiAssistantRef.value.refreshChapterList()
   }
 }
 
@@ -328,6 +336,10 @@ const handleVolumeDeleted = (volumeId: number) => {
  */
 const handleCharacterSaved = (result: any) => {
   // ElMessage.success(result.isNew ? '角色创建成功' : '角色更新成功')
+  // 刷新AI助手面板中的角色列表
+  if (aiAssistantRef.value && typeof aiAssistantRef.value.refreshChapterList === 'function') {
+    aiAssistantRef.value.refreshChapterList()
+  }
 }
 
 /**
@@ -335,6 +347,10 @@ const handleCharacterSaved = (result: any) => {
  */
 const handleCharacterDeleted = (characterId: number) => {
   // ElMessage.success('角色删除成功')
+  // 刷新AI助手面板中的角色列表
+  if (aiAssistantRef.value && typeof aiAssistantRef.value.refreshChapterList === 'function') {
+    aiAssistantRef.value.refreshChapterList()
+  }
 }
 
 /**

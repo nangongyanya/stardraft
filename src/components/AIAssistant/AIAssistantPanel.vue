@@ -29,6 +29,7 @@
           <el-tabs v-model="activeFunction" class="function-tabs">
             <el-tab-pane label="智能生成" name="generate">
               <GeneratePanel
+                ref="generatePanelRef"
                 :book-id="bookId"
                 :current-node-type="currentNodeType"
                 :current-node-data="currentNodeData"
@@ -110,6 +111,7 @@ const activeFunction = ref('generate')
 const resultDialogVisible = ref(false)
 const showSettings = ref(false)
 const currentResult = ref<GenerateResult | null>(null)
+const generatePanelRef = ref<InstanceType<typeof GeneratePanel>>()  // 添加引用
 
 // 历史记录
 const historyList = ref<HistoryItem[]>([])
@@ -321,6 +323,37 @@ const handleGlobalHotkey = (event: KeyboardEvent) => {
     // TODO: 触发生成
   }
 }
+
+// 添加刷新角色列表的方法
+const refreshCharactersList = async () => {
+  // 获取当前激活的标签页组件
+  const activeTabComponent = activeFunction.value === 'generate' 
+    ? generatePanelRef.value 
+    : null
+    
+  if (activeTabComponent && typeof activeTabComponent.refreshCharactersList === 'function') {
+    await activeTabComponent.refreshCharactersList()
+  }
+}
+
+// 添加刷新章节列表的方法
+const refreshChapterList = async () => {
+  // 获取当前激活的标签页组件
+  const activeTabComponent = activeFunction.value === 'generate' 
+    ? generatePanelRef.value 
+    : null
+    
+  if (activeTabComponent && typeof activeTabComponent.refreshChapterList === 'function') {
+    await activeTabComponent.refreshChapterList()
+  }
+}
+
+// 暴露方法给父组件
+defineExpose({
+  refreshCharactersList,
+  refreshChapterList
+})
+
 </script>
 
 <style scoped lang="scss">

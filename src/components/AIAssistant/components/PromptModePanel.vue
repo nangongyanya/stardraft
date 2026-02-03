@@ -991,6 +991,20 @@ const getTemplateParams = (templateId: string) => {
   return paramsConfig[templateId] || []
 }
 
+// 添加刷新角色列表的方法
+const refreshCharactersList = async () => {
+  if (props.bookId) {
+    await loadCharactersData()
+  }
+}
+
+// 添加刷新章节列表的方法
+const refreshChapterList = async () => {
+  if (props.bookId && (selectedTemplate.value === 'chapter_content' || selectedTemplate.value === 'chapter_outline_multi')) {
+    await loadChapterData()
+  }
+}
+
 // 监听参数变化，自动生成提示词预览
 watch(paramValues, () => {
   // 参数变化时触发生成
@@ -1006,7 +1020,9 @@ onMounted(async () => {
 
 defineExpose({
   canGenerate,
-  getGenerateData
+  getGenerateData,
+  refreshCharactersList,
+  refreshChapterList  
 })
 </script>
 
