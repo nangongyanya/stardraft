@@ -844,7 +844,7 @@ const getTemplateParams = (templateId: string) => {
         min: 200,
         max: 10000,
         step: 100,
-        defaultValue: 2000
+        defaultValue: 2500
       }
     ],
     
@@ -998,7 +998,7 @@ watch(paramValues, () => {
 
 // 组件挂载时初始化
 onMounted(async () => {
-  if (props.bookId && selectedTemplate.value === 'chapter_content') {
+  if (props.bookId && (selectedTemplate.value === 'chapter_content' || selectedTemplate.value === 'chapter_outline_multi')) {
     await loadChapterData()
     await loadCharactersData()
   }

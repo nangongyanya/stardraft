@@ -78,26 +78,27 @@
             :book-id="bookId"
             @save="$emit('chapter-outlines-saved')"
             @chapter-created="handleChapterCreated"
+            @chapter-saved="$emit('chapter-saved', $event); $emit('chapter-updated')"
             ref="chapterOutlinesEditorRef"
           />  
         </div>
-        
+
         <!-- 人物卡管理器 -->
         <div v-else-if="currentNodeType === 'characters'" class="editor-wrapper">
           <CharactersManager 
             :book-id="bookId"
-            @save="$emit('character-saved', $event)"
+            @save="$emit('character-saved', $event);"
             @delete="$emit('character-deleted', $event)"
             ref="charactersManagerRef"
           />
         </div>
-        
+
         <!-- 章节目录管理器 -->
         <div v-else-if="currentNodeType === 'chapters'" class="editor-wrapper">
           <VolumeManager
             :book-id="bookId"
             @update:chaptersList="handleChaptersUpdated"
-            @chapter-saved="$emit('chapter-saved', $event)"
+            @chapter-saved="$emit('chapter-saved', $event);"
             @chapter-deleted="$emit('chapter-deleted', $event)"
             @volume-saved="$emit('volume-saved', $event)"
             @volume-deleted="$emit('volume-deleted', $event)"
@@ -109,7 +110,6 @@
         <div v-else-if="currentNodeType === 'progress'" class="editor-wrapper">
           <ProgressStatistics
             :book-id="bookId"
-            :chapters="chaptersList || []"
             @refresh="$emit('refresh-progress')"
             ref="progressStatisticsRef"
           />
@@ -132,7 +132,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { 
   Edit, 
   Close,          
@@ -199,6 +199,7 @@ interface Emits {
   (e: 'chapters-updated', chapters: Chapter[]): void
   (e: 'chapter-saved', chapter: any): void
   (e: 'chapter-deleted', chapterId: number): void
+  (e: 'chapter-updated'): void
   (e: 'volume-saved', volume: any): void
   (e: 'volume-deleted', volumeId: number): void
   (e: 'toggle-ai-panel'): void
@@ -332,6 +333,9 @@ const handleBookChange = (bookId: number) => {
     currentNodeType.value = selectedNodeType.value
     currentNodeId.value = `${selectedNodeType.value}-${bookId}`
   }
+  
+  // 刷新当前编辑器内容
+  refreshEditor()
 }
 
 /**

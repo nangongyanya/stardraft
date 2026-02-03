@@ -122,7 +122,22 @@ const aiSettings = reactive<AISettings>({
   autoSaveHistory: true,
   hotkey: 'Ctrl+Alt+G',
   apiKey: '',
-  apiEndpoint: 'https://api.openai.com/v1/chat/completions'
+  apiEndpoint: 'https://api.openai.com/v1/chat/completions',
+  provider: 'openai',
+  apiVersion: '',
+  topP: 0.9,
+  frequencyPenalty: 0,
+  presencePenalty: 0,
+  defaultWritingStyle: 'simple',
+  historyLimit: 100,
+  editorTheme: 'light',
+  fontSize: 'medium',
+  defaultMode: 'content',
+  timeout: 60,
+  retryCount: 3,
+  proxy: '',
+  requestDelay: 0,
+  enableLogging: false
 })
 
 // ==================== 生命周期 ====================

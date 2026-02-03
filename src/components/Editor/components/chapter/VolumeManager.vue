@@ -335,7 +335,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { 
   Plus, 
@@ -438,6 +438,14 @@ const volumeFormRules: FormRules = {
 // ==================== 生命周期 ====================
 onMounted(() => {
   if (props.bookId) {
+    loadData()
+  }
+})
+
+// ==================== 监听器 ====================
+// 监听书籍ID变化，自动重新加载数据
+watch(() => props.bookId, (newBookId, oldBookId) => {
+  if (newBookId && newBookId !== oldBookId) {
     loadData()
   }
 })

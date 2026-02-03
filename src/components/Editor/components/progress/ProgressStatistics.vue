@@ -200,7 +200,6 @@ import {
 
 interface Props {
   bookId: number
-  chapters: any[]
 }
 
 interface VolumeStat {
@@ -234,32 +233,21 @@ onMounted(() => {
   }
 })
 
-watch(() => props.bookId, () => {
-  if (props.bookId) {
+watch(() => props.bookId, (newBookId, oldBookId) => {
+  if (newBookId && newBookId !== oldBookId) {
     refresh()
   }
 })
-
-watch(() => props.chapters, () => {
-  calculateStatistics()
-}, { deep: true })
 
 // ==================== 方法 ====================
 const refresh = async () => {
   try {
     loading.value = true
     
-    // 如果提供了章节数据，直接使用
-    if (props.chapters && props.chapters.length > 0) {
-      calculateStatistics()
-      await loadVolumeStats()
-    } else {
-      // 否则从数据库加载
-      await Promise.all([
-        loadChapters(),
-        loadVolumeStats()
-      ])
-    }
+    await Promise.all([
+      loadChapters(),
+      loadVolumeStats()
+    ])
   } catch (error) {
     console.error('刷新进度统计失败:', error)
   } finally {
@@ -279,7 +267,7 @@ const loadChapters = async () => {
 const loadVolumeStats = async () => {
   try {
     const volumes = await window.electronAPI.getVolumesByBookId(props.bookId)
-    const chapters = props.chapters || await window.electronAPI.getChaptersByBookId(props.bookId)
+    const chapters = await window.electronAPI.getChaptersByBookId(props.bookId)
     
     volumeStats.value = volumes.map((volume: any) => {
       const volumeChapters = chapters.filter((ch: any) => ch.volume_id === volume.id)
@@ -303,12 +291,6 @@ const loadVolumeStats = async () => {
   } catch (error) {
     console.error('加载分卷统计失败:', error)
     volumeStats.value = []
-  }
-}
-
-const calculateStatistics = () => {
-  if (props.chapters && props.chapters.length > 0) {
-    calculateStatisticsFromChapters(props.chapters)
   }
 }
 
