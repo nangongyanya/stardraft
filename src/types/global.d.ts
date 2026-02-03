@@ -103,7 +103,7 @@ export interface ElectronAPI {
   
   // 章节大纲API
   createChapterOutline: (bookId: number, content: string) => Promise<number>
-  getChapterOutlineByBookId: (bookId: number) => Promise<{
+  getChapterOutlineByBookId: (bookId: number) => Promise<{ 
     id: number
     book_id: number
     content: string
@@ -111,15 +111,24 @@ export interface ElectronAPI {
     updated_at?: string
   } | undefined>
   updateChapterOutline: (bookId: number, content: string) => Promise<boolean>
-  getAllChapterOutlinesByBookId: (bookId: number) => Promise<Array<{
-    id: number
-    book_id: number
-    content: string
-    created_at?: string
-    updated_at?: string
-  }>>
+  getAllChapterOutlinesByBookId: (bookId: number) => Promise<any[]>
+  
+  // 导出API
+  exportBook: (bookId: number, exportPath: string) => Promise<{
+    success: boolean
+    path?: string
+    error?: string
+  }>
+  
+  // 路径获取API
+  getPath: (name: string) => Promise<string>
+  
+  // 对话框API
+  showSaveDialog: (options: any) => Promise<any>
+  
+  // 获取用户文档目录
+  getUserDocumentsPath: () => Promise<string>
 }
-
 declare global {
   interface Window {
     electronAPI: ElectronAPI

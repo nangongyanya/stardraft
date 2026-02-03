@@ -160,6 +160,166 @@ function createWindow() {
     return dbManager.getAllChapterOutlinesByBookId(bookId);
   });
 
+  // 获取章节内容
+  ipcMain.handle('get-chapter-content', async (event, chapterId) => {
+    try {
+      const chapter = dbManager.getChapter(chapterId)
+      return chapter ? chapter.content : ''
+    } catch (error) {
+      console.error('获取章节内容失败:', error)
+      return ''
+    }
+  })
+
+  // 文件名安全处理函数
+  function sanitizeFileName(fileName) {
+    return fileName.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim()
+  }
+
+  // 导出书籍功能
+  ipcMain.handle('export-book', async (event, bookId, exportPath) => {
+    try {
+      const fs = require('fs')
+      const path = require('path')
+      
+      // 使用已存在的dbManager实例
+      const db = dbManager
+      
+      // 获取书籍信息
+      const book = db.getBookById(bookId)
+      if (!book) {
+        throw new Error('书籍不存在')
+      }
+      
+      // 创建书籍根目录
+      const bookDir = path.join(exportPath, sanitizeFileName(book.name))
+      if (!fs.existsSync(bookDir)) {
+        fs.mkdirSync(bookDir, { recursive: true })
+      }
+      
+      // 1. 导出故事大纲 (01_故事大纲.txt)
+      const outline = db.getOutlineByBookId(bookId)
+      if (outline && outline.content) {
+        const outlinePath = path.join(bookDir, '01_故事大纲.txt')
+        fs.writeFileSync(outlinePath, outline.content, 'utf8')
+      }
+      
+      // 2. 导出章节大纲 (02_章节大纲.txt)
+      const chapterOutline = db.getChapterOutlineByBookId(bookId)
+      if (chapterOutline && chapterOutline.content) {
+        const chapterOutlinePath = path.join(bookDir, '02_章节大纲.txt')
+        fs.writeFileSync(chapterOutlinePath, chapterOutline.content, 'utf8')
+      }
+      
+      // 3. 导出人物角色 (03_人物角色/)
+      const characters = db.getCharactersByBookId(bookId)
+      if (characters && characters.length > 0) {
+        const charactersDir = path.join(bookDir, '03_人物角色')
+        if (!fs.existsSync(charactersDir)) {
+          fs.mkdirSync(charactersDir, { recursive: true })
+        }
+        
+        characters.forEach((character, index) => {
+          const fileName = `${index + 1}_${sanitizeFileName(character.name)}.txt`
+          const filePath = path.join(charactersDir, fileName)
+          
+          const characterContent = `
+角色名称：${character.name}
+性别：${character.gender}
+年龄：${character.age || '未知'}
+外貌特征：${character.appearance}
+性格特点：${character.personality}
+背景故事：${character.background}
+人物关系：${character.relationships}
+当前处境：${character.current_situation}
+AI提示词模板：${character.prompt_template}
+          `.trim()
+          
+          fs.writeFileSync(filePath, characterContent, 'utf8')
+        })
+      }
+      
+      // 4. 导出章节目录 (04_章节目录/)
+      const volumes = db.getVolumesByBookId(bookId)
+      const chapters = db.getChaptersByBookIdAsc(bookId)
+      
+      if (chapters && chapters.length > 0) {
+        const chaptersDir = path.join(bookDir, '04_章节目录')
+        if (!fs.existsSync(chaptersDir)) {
+          fs.mkdirSync(chaptersDir, { recursive: true })
+        }
+        
+        // 收集全本内容
+        let fullContent = ''
+        
+        // 按分卷组织章节
+        if (volumes && volumes.length > 0) {
+          // 有分卷的情况
+          volumes.forEach(volume => {
+            const volumeDir = path.join(chaptersDir, sanitizeFileName(volume.title))
+            if (!fs.existsSync(volumeDir)) {
+              fs.mkdirSync(volumeDir, { recursive: true })
+            }
+            
+            // 获取该分卷下的章节
+            const volumeChapters = chapters.filter(ch => ch.volume_id === volume.id)
+            volumeChapters.forEach((chapter, index) => {
+              const chapterFileName = `${index + 1}_${sanitizeFileName(chapter.title)}.txt`
+              const chapterFilePath = path.join(volumeDir, chapterFileName)
+              
+              const chapterContent = `${chapter.content || ''}`.trim()
+              
+              fs.writeFileSync(chapterFilePath, chapterContent, 'utf8')
+              
+              // 添加到全本内容
+              fullContent += `\n\n${chapter.title}\n\n${chapter.content || ''}\n\n`
+            })
+          })
+        } else {
+          // 没有分卷的情况，直接在章节目录下创建章节文件
+          chapters.forEach((chapter, index) => {
+            const chapterFileName = `${index + 1}_${sanitizeFileName(chapter.title)}.txt`
+            const chapterFilePath = path.join(chaptersDir, chapterFileName)
+            
+            const chapterContent = `${chapter.content || ''}`.trim()
+            
+            fs.writeFileSync(chapterFilePath, chapterContent, 'utf8')
+            
+            // 添加到全本内容
+            fullContent += `\n\n${chapter.title}\n\n${chapter.content || ''}\n\n`
+          })
+        }
+        
+        // 创建全本内容文件
+        const fullBookPath = path.join(chaptersDir, `${sanitizeFileName(book.name)}.txt`)
+        fs.writeFileSync(fullBookPath, fullContent.trim(), 'utf8')
+      }
+      
+      return { success: true, path: bookDir }
+    } catch (error) {
+      console.error('导出书籍失败:', error)
+      return { success: false, error: error.message }
+    }
+  })
+
+  // 获取系统路径
+  ipcMain.handle('get-path', (event, name) => {
+    const { app } = require('electron')
+    return app.getPath(name)
+  })
+
+  // 显示保存对话框
+  ipcMain.handle('show-save-dialog', async (event, options) => {
+    const { dialog } = require('electron')
+    return await dialog.showOpenDialog(options)
+  })
+
+  // 获取用户文档目录
+  ipcMain.handle('get-user-documents-path', async () => {
+    const { app } = require('electron')
+    return app.getPath('documents')
+  })
+
   // 加载一个本地 HTML 文件
   // win.loadFile('index.html');
 

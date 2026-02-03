@@ -36,5 +36,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createChapterOutline: (bookId, content) => ipcRenderer.invoke('create-chapter-outline', bookId, content),
   getChapterOutlineByBookId: (bookId) => ipcRenderer.invoke('get-chapter-outline-by-book-id', bookId),
   updateChapterOutline: (bookId, content) => ipcRenderer.invoke('update-chapter-outline', bookId, content),
-  getAllChapterOutlinesByBookId: (bookId) => ipcRenderer.invoke('get-all-chapter-outlines-by-book-id', bookId)
+  getAllChapterOutlinesByBookId: (bookId) => ipcRenderer.invoke('get-all-chapter-outlines-by-book-id', bookId),
+  
+  // 导出API
+  exportBook: (bookId, exportPath) => ipcRenderer.invoke('export-book', bookId, exportPath),
+  
+  // 路径获取API
+  getPath: (name) => ipcRenderer.invoke('get-path', name),
+  
+  // 对话框API
+  showSaveDialog: (options) => ipcRenderer.invoke('show-save-dialog', options),
+  
+  // 获取用户文档目录
+  getUserDocumentsPath: () => ipcRenderer.invoke('get-user-documents-path')
 })

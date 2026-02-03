@@ -292,6 +292,14 @@ class DatabaseManager {
     `).all(bookId);
   }
 
+  getChaptersByBookIdAsc(bookId) {
+    return this.db.prepare(`
+      SELECT * FROM chapters 
+      WHERE book_id = ? 
+      ORDER BY id
+    `).all(bookId);
+  }
+
   getChaptersByVolumeId(volumeId) {
     return this.db.prepare(`
       SELECT * FROM chapters 

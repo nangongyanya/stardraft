@@ -430,9 +430,36 @@ const handleMenuDelete = async (): Promise<void> => {
   }
 }
 
-const handleMenuExport = (): void => {
+const handleMenuExport = async (): Promise<void> => {
+  // 在关闭菜单前保存当前选中节点的引用
+  const currentNode = selectedNode.value
   contextMenuVisible.value = false
-  ElMessage.info('导出功能开发中...')
+  
+  // 添加null检查
+  if (!currentNode) {
+    ElMessage.warning('请选择要导出的书籍')
+    return
+  }
+
+  try {
+    // 使用Electron API获取用户文档目录
+    const exportPath = await window.electronAPI.getUserDocumentsPath()
+    
+    const bookId = currentNode.id as number
+    
+    // ElMessage.warning('正在导出书籍...')
+    
+    const exportResult = await window.electronAPI.exportBook(bookId, exportPath)
+    
+    if (exportResult.success) {
+      ElMessage.success(`书籍导出成功！导出路径：${exportResult.path}`)
+    } else {
+      ElMessage.error(`导出失败：${exportResult.error}`)
+    }
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('导出功能暂时不可用')
+  }
 }
 
 const handlecreateBook = async (): Promise<void> => {
