@@ -820,8 +820,15 @@ const handleSaveChapter = async (chapter: Chapter) => {
       await loadChapters()
       ElMessage.success(chapter.id ? '章节更新成功' : '章节创建成功')
       emit('chapter-saved', { ...chapter, id: savedChapterId })
+      
+      // 重要：更新currentChapter的id，避免重复创建
+      if (!chapter.id && savedChapterId) {
+        currentChapter.value.id = savedChapterId
+        currentChapter.value.bookId = props.bookId
+      }
+      
       // 保存成功后自动返回列表视图
-      // showChapterEditor.value = false
+      showChapterEditor.value = false
     } else {
       ElMessage.error(chapter.id ? '章节更新失败' : '章节创建失败')
     }

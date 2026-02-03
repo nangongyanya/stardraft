@@ -10,13 +10,13 @@
       </div>
       <div class="header-actions">
         <el-button @click="handleCancel">取消</el-button>
-        <el-button 
+        <!-- <el-button 
           type="primary" 
           @click="handleSave"
           :loading="isSaving"
         >
           {{ isSaving ? '保存中...' : '保存' }}
-        </el-button>
+        </el-button> -->
         <el-button 
           type="success" 
           @click="handleSaveAndClose"
