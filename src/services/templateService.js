@@ -60,11 +60,11 @@ class TemplateService {
     `);
     const result = stmt.run(
       templateData.name,
-      templateData.description || null,
-      templateData.content,
-      templateData.type,
-      templateData.category || null,
-      templateData.is_official || false
+      templateData.description || '',
+      templateData.content || '',
+      templateData.type || '',
+      templateData.category || '',
+      templateData.is_official ? 1 : 0
     );
     return result.lastInsertRowid;
   }
@@ -111,18 +111,28 @@ class TemplateService {
    * @returns {boolean} 更新是否成功
    */
   updateTemplate(id, templateData) {
+    // 数据验证和清理
+    const cleanData = {
+      name: typeof templateData.name === 'string' ? templateData.name : '',
+      description: typeof templateData.description === 'string' ? templateData.description : null,
+      content: typeof templateData.content === 'string' ? templateData.content : '',
+      type: typeof templateData.type === 'string' ? templateData.type : '',
+      category: typeof templateData.category === 'string' ? templateData.category : null,
+      is_official: typeof templateData.is_official === 'boolean' ? templateData.is_official : false
+    };
+    
     const stmt = this.db.prepare(`
       UPDATE templates 
       SET name = ?, description = ?, content = ?, type = ?, category = ?, is_official = ?
       WHERE id = ?
     `);
     const result = stmt.run(
-      templateData.name,
-      templateData.description || null,
-      templateData.content,
-      templateData.type,
-      templateData.category || null,
-      templateData.is_official || false,
+      cleanData.name,
+      cleanData.description,
+      cleanData.content,
+      cleanData.type,
+      cleanData.category,
+      cleanData.is_official ? 1 : 0,
       id
     );
     return result.changes > 0;

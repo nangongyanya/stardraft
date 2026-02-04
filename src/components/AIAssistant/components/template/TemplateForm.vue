@@ -301,7 +301,7 @@
             <span class="switch-tips">开启后将模板上传到云端供其他用户使用</span>
             
             <!-- 共享状态显示 -->
-            <div v-if="formData.isShared" class="share-status-info">
+            <!-- <div v-if="formData.isShared" class="share-status-info">
               <el-alert 
                 v-if="shareStatusInfo"
                 :title="shareStatusInfo.title"
@@ -311,7 +311,7 @@
                 show-icon
                 class="share-status-alert"
               />
-            </div>
+            </div> -->
           </el-form-item>
         </div>
       </div>
@@ -765,6 +765,7 @@ const handleSubmit = async () => {
     
     submitting.value = true
     
+    console.log('提交表单数据:', formData)
     // 提交表单数据
     emit('submit', { ...formData })
     

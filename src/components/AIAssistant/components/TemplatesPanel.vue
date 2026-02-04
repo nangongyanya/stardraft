@@ -139,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   Collection, 
@@ -290,42 +290,37 @@ const handleApplyTemplate = (template: PromptTemplate) => {
  * 处理编辑模板事件
  */
 const handleEditTemplate = (template: PromptTemplate) => {
-  // 为了编辑，我们需要找到模板的原始来源
-  let sourceArray: PromptTemplate[] | null = null
-  
-  // 检查是否在自定义模板中
-  const customIndex = customTemplates.value.findIndex(t => t.id === template.id)
-  if (customIndex > -1) {
-    sourceArray = customTemplates.value
-  } else {
-    // 检查是否在收藏模板中
-    const favoriteIndex = favoriteTemplates.value.findIndex(t => t.id === template.id)
-    if (favoriteIndex > -1) {
-      sourceArray = favoriteTemplates.value
-    } else {
-      // 如果是官方模板，创建一个副本到自定义模板中进行编辑
-      const templateCopy: PromptTemplate = {
-        ...template,
-        id: 'custom_' + Date.now(),
-        title: template.title + ' (副本)'
-      }
-      customTemplates.value.push(templateCopy)
-      sourceArray = customTemplates.value
-      // 切换到自定义标签页以便用户看到编辑的模板
-      activeTab.value = 'custom'
-    }
-  }
-  
   editingTemplate.value = { ...template }
   showCreateDialog.value = true
 }
 
+/**
+ * 处理模板提交事件
+ */
 const handleTemplateSubmit = async (templateData: any) => {
   if (editingTemplate.value) {
     // 更新现有模板
     try {
+      // 转换数据结构以匹配数据库期望的格式
+      const dbTemplateData = {
+        name: templateData.title || '',
+        description: templateData.description || '',
+        content: templateData.content || '',
+        type: templateData.type || '',
+        category: templateData.category || null,
+        is_official: false // 自定义模板不是官方模板
+      }
+      
+      // 确保所有值都是SQLite支持的基本类型
+      Object.keys(dbTemplateData).forEach(key => {
+        const value = dbTemplateData[key as keyof typeof dbTemplateData]
+        if (value === undefined) {
+          dbTemplateData[key as keyof typeof dbTemplateData] = null
+        }
+      })
+      
       const templateId = parseInt(editingTemplate.value.id, 10)
-      const success = await window.electronAPI.updateTemplate(templateId, templateData)
+      const success = await window.electronAPI.updateTemplate(templateId, dbTemplateData)
       if (success) {
         // 更新本地数据
         const index = customTemplates.value.findIndex((t: PromptTemplate) => t.id === editingTemplate.value!.id)
@@ -343,7 +338,25 @@ const handleTemplateSubmit = async (templateData: any) => {
   } else {
     // 创建新模板
     try {
-      const templateId = await window.electronAPI.createTemplate(templateData)
+      // 转换数据结构以匹配数据库期望的格式
+      const dbTemplateData = {
+        name: templateData.title || '',
+        description: templateData.description || '',
+        content: templateData.content || '',
+        type: templateData.type || '',
+        category: templateData.category || null,
+        is_official: false // 自定义模板不是官方模板
+      }
+      
+      // 确保所有值都是SQLite支持的基本类型
+      Object.keys(dbTemplateData).forEach(key => {
+        const value = dbTemplateData[key as keyof typeof dbTemplateData]
+        if (value === undefined) {
+          dbTemplateData[key as keyof typeof dbTemplateData] = null
+        }
+      })
+      
+      const templateId = await window.electronAPI.createTemplate(dbTemplateData)
       if (templateId) {
         customTemplates.value.push({ ...templateData, id: templateId.toString() })
         ElMessage.success('模板创建成功')
@@ -352,14 +365,18 @@ const handleTemplateSubmit = async (templateData: any) => {
       }
     } catch (error) {
       console.error('创建模板失败:', error)
-      ElMessage.error('模板创建失败')
+      ElMessage.error('创建模板失败: ' + (error as Error).message)
     }
   }
   
+  // 关闭对话框并重置表单
   showCreateDialog.value = false
-  editingTemplate.value = null
+  resetForm()
 }
 
+/**
+ * 处理删除模板事件
+ */
 const handleDeleteTemplate = async (templateId: string) => {
   if (activeTab.value === 'custom') {
     const index = customTemplates.value.findIndex((t: PromptTemplate) => t.id === templateId)
@@ -399,6 +416,25 @@ const getCategoryLabel = (category: string): string => {
     'scene': '场景描写'
   }
   return categoryMap[category] || category
+}
+
+/**
+ * 重置表单状态
+ */
+const resetForm = () => {
+  // 通过临时设置一个假的template值然后再设为null来强制触发表单重置
+  editingTemplate.value = { 
+    id: 'temp',
+    title: '',
+    description: '',
+    content: '',
+    tags: [],
+    type: '',
+    category: ''
+  } as unknown as PromptTemplate
+  nextTick(() => {
+    editingTemplate.value = null
+  })
 }
 
 // ============================================================================
