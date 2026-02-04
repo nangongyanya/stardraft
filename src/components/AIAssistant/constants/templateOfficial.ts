@@ -2,7 +2,7 @@ export const PROMPT_TEMPLATES = [
   // 1. 生成小说大纲的提示词模板
   {
     id: 'novel_outline',
-    title: '小说大纲生成',
+    name: '小说大纲生成',  // 改为name字段
     description: '根据基本信息生成完整的小说大纲',
     category: 'outline' as const,
     type: 'novel_outline',
@@ -45,7 +45,7 @@ export const PROMPT_TEMPLATES = [
   // 2. 生成X章章节大纲的提示词
   {
     id: 'chapter_outline_multi',
-    title: '章节大纲生成',
+    name: '章节大纲生成',  // 改为name字段
     description: '为指定章节区间生成详细的大纲',
     category: 'outline' as const,
     type: 'chapter_outline_multi',
@@ -80,7 +80,7 @@ export const PROMPT_TEMPLATES = [
   // 3. 生成或续写小说章节的提示词
   {
     id: 'chapter_content',
-    title: '章节内容生成',
+    name: '章节内容生成',  // 改为name字段
     description: '基于章节大纲生成或续写具体内容',
     category: 'content' as const,
     type: 'chapter_content',
@@ -121,7 +121,7 @@ export const PROMPT_TEMPLATES = [
 export const SPECIALIZED_TEMPLATES = [
   {
     id: 'character_dialogue',
-    title: '角色对话生成',
+    name: '角色对话生成',  // 改为name字段
     description: '生成符合角色性格的对话场景',
     category: 'character' as const,
     type: 'character_dialogue',
@@ -135,7 +135,7 @@ export const SPECIALIZED_TEMPLATES = [
   },
   {
     id: 'scene_description',
-    title: '场景描写模板',
+    name: '场景描写模板',  // 改为name字段
     description: '生成详细的场景环境描写',
     category: 'scene' as const,
     type: 'scene_description',
@@ -148,7 +148,7 @@ export const SPECIALIZED_TEMPLATES = [
   },
   {
     id: 'plot_twist',
-    title: '情节转折设计',
+    name: '情节转折设计',  // 改为name字段
     description: '设计出人意料的情节转折',
     category: 'content' as const,
     type: 'plot_twist',

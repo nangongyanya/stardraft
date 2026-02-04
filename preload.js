@@ -255,6 +255,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
   deleteTemplate: (id) => ipcRenderer.invoke('delete-template', id),
   
   /**
+   * 应用模板
+   * @param {number} id - 模板ID
+   * @returns {Promise<boolean>} 应用是否成功
+   */
+  applyTemplate: (id) => ipcRenderer.invoke('apply-template', id),
+  
+  /**
+   * 取消应用模板
+   * @param {number} id - 模板ID
+   * @returns {Promise<boolean>} 取消应用是否成功
+   */
+  unapplyTemplate: (id) => ipcRenderer.invoke('unapply-template', id),
+  
+  /**
    * 搜索模板
    * @param {string} keyword - 搜索关键词
    * @returns {Promise<Array>} 匹配的模板数组

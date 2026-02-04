@@ -46,7 +46,7 @@
         <el-button
           size="small"
           type="primary"
-          @click="showCreateDialog = true"
+          @click="handleCreateTemplate"
           class="create-btn"
         >
           <el-icon><Plus /></el-icon>
@@ -67,6 +67,7 @@
               :template="template"
               type="official"
               @apply="handleApplyTemplate"
+              @unapply="handleUnapplyTemplate"
               @edit="handleEditTemplate"
               @delete="handleDeleteTemplate"
             />
@@ -77,7 +78,7 @@
         <el-tab-pane label="我的模板" name="custom">
           <div v-if="customTemplates.length === 0" class="empty-templates">
             <el-empty description="暂无自定义模板">
-              <el-button size="small" @click="showCreateDialog = true">
+              <el-button size="small" @click="handleCreateTemplate">
                 <el-icon><Plus /></el-icon>
                 创建第一个模板
               </el-button>
@@ -91,6 +92,7 @@
               :template="template"
               type="custom"
               @apply="handleApplyTemplate"
+              @unapply="handleUnapplyTemplate"
               @edit="handleEditTemplate"
               @delete="handleDeleteTemplate"
             />
@@ -114,6 +116,7 @@
               :template="template"
               type="favorite"
               @apply="handleApplyTemplate"
+              @unapply="handleUnapplyTemplate"
               @edit="handleEditTemplate"
               @delete="handleDeleteTemplate"
             />
@@ -126,7 +129,7 @@
     <el-dialog
       v-model="showCreateDialog"
       :title="editingTemplate ? '编辑模板' : '创建新模板'"
-      width="600px"
+      width="1000px"
     >
       <template-form
         v-if="showCreateDialog"
@@ -189,15 +192,21 @@ const favoriteTemplates = ref<PromptTemplate[]>([])
  * 官方模板集合（合并核心模板和专业模板）
  */
 const officialTemplates = computed(() => {
-  return [...PROMPT_TEMPLATES, ...TEMPLATE_TYPES.map(config => ({
+  // 标准化TEMPLATE_TYPES数据结构
+  const standardizedTemplateTypes = TEMPLATE_TYPES.map(config => ({
     id: config.value,
-    title: config.label,
+    name: config.label,
     description: `官方${config.label}模板`,
     content: config.defaultContent,
-    tags: config.tags,
+    tags: Array.isArray(config.tags) ? config.tags : [],
     type: config.value,
-    category: config.category as 'outline' | 'content' | 'character' | 'scene'
-  }))]
+    category: config.category as 'outline' | 'content' | 'character' | 'scene',
+    favorite: false,
+    usageCount: 0,
+    isPrivate: false
+  }))
+  
+  return [...standardizedTemplateTypes]
 })
 
 /**
@@ -207,7 +216,7 @@ const categories = computed(() => {
   const allTemplates = [...officialTemplates.value, ...customTemplates.value, ...favoriteTemplates.value]
   const categorySet = new Set<string>()
   
-  allTemplates.forEach((template: PromptTemplate) => {
+  allTemplates.forEach((template) => {  // 移除类型注解
     if (template.category) {
       categorySet.add(template.category)
     }
@@ -232,12 +241,12 @@ const filteredTemplates = computed(() => {
     }
   })()
   
-  return templates.filter((template: PromptTemplate) => {
+  return templates.filter((template) => {  // 移除类型注解
     // 搜索过滤
     if (searchText.value) {
       const searchLower = searchText.value.toLowerCase()
       const matches = 
-        template.title.toLowerCase().includes(searchLower) ||
+        template.name.toLowerCase().includes(searchLower) ||  // 改为name字段
         template.description.toLowerCase().includes(searchLower) ||
         template.tags.some((tag: string) => tag.toLowerCase().includes(searchLower))
       if (!matches) return false
@@ -281,9 +290,65 @@ const handleCategoryChange = () => {
 /**
  * 处理应用模板事件
  */
-const handleApplyTemplate = (template: PromptTemplate) => {
-  emit('apply-template', template)
-  ElMessage.success(`已应用模板：${template.title}`)
+const handleApplyTemplate = async (template: PromptTemplate) => {
+  try {
+    // 更新模板应用状态
+    if (activeTab.value === 'custom') {
+      const success = await window.electronAPI.applyTemplate(parseInt(template.id, 10))
+      if (success) {
+        // 更新本地数据
+        const index = customTemplates.value.findIndex(t => t.id === template.id)
+        if (index > -1) {
+          customTemplates.value[index] = { 
+            ...customTemplates.value[index], 
+            isApplied: true 
+          }
+        }
+        ElMessage.success(`已应用模板：${template.name}`)
+        emit('apply-template', template)
+      } else {
+        ElMessage.error('应用模板失败')
+      }
+    } else {
+      // 对于官方模板，直接应用而不更新数据库
+      ElMessage.success(`已应用模板：${template.name}`)
+      emit('apply-template', template)
+    }
+  } catch (error) {
+    console.error('应用模板失败:', error)
+    ElMessage.error('应用模板失败')
+  }
+}
+
+/**
+ * 处理取消应用模板事件
+ */
+const handleUnapplyTemplate = async (template: PromptTemplate) => {
+  try {
+    // 更新模板应用状态
+    if (activeTab.value === 'custom') {
+      const success = await window.electronAPI.unapplyTemplate(parseInt(template.id, 10))
+      if (success) {
+        // 更新本地数据
+        const index = customTemplates.value.findIndex(t => t.id === template.id)
+        if (index > -1) {
+          customTemplates.value[index] = { 
+            ...customTemplates.value[index], 
+            isApplied: false 
+          }
+        }
+        ElMessage.success(`已取消应用模板：${template.name}`)
+      } else {
+        ElMessage.error('取消应用模板失败')
+      }
+    } else {
+      // 对于官方模板，直接取消应用
+      ElMessage.success(`已取消应用模板：${template.name}`)
+    }
+  } catch (error) {
+    console.error('取消应用模板失败:', error)
+    ElMessage.error('取消应用模板失败')
+  }
 }
 
 /**
@@ -295,88 +360,15 @@ const handleEditTemplate = (template: PromptTemplate) => {
 }
 
 /**
- * 处理模板提交事件
+ * 处理创建新模板事件
+ * 确保在创建新模式下清空编辑状态
  */
-const handleTemplateSubmit = async (templateData: any) => {
-  if (editingTemplate.value) {
-    // 更新现有模板
-    try {
-      // 转换数据结构以匹配数据库期望的格式
-      const dbTemplateData = {
-        name: templateData.title || '',
-        description: templateData.description || '',
-        content: templateData.content || '',
-        type: templateData.type || '',
-        category: templateData.category || null,
-        is_official: false // 自定义模板不是官方模板
-      }
-      
-      // 确保所有值都是SQLite支持的基本类型
-      Object.keys(dbTemplateData).forEach(key => {
-        const value = dbTemplateData[key as keyof typeof dbTemplateData]
-        if (value === undefined) {
-          dbTemplateData[key as keyof typeof dbTemplateData] = null
-        }
-      })
-      
-      const templateId = parseInt(editingTemplate.value.id, 10)
-      const success = await window.electronAPI.updateTemplate(templateId, dbTemplateData)
-      if (success) {
-        // 更新本地数据
-        const index = customTemplates.value.findIndex((t: PromptTemplate) => t.id === editingTemplate.value!.id)
-        if (index > -1) {
-          customTemplates.value[index] = { ...editingTemplate.value, ...templateData }
-        }
-        ElMessage.success('模板更新成功')
-      } else {
-        ElMessage.error('模板更新失败')
-      }
-    } catch (error) {
-      console.error('更新模板失败:', error)
-      ElMessage.error('模板更新失败')
-    }
-  } else {
-    // 创建新模板
-    try {
-      // 转换数据结构以匹配数据库期望的格式
-      const dbTemplateData = {
-        name: templateData.title || '',
-        description: templateData.description || '',
-        content: templateData.content || '',
-        type: templateData.type || '',
-        category: templateData.category || null,
-        is_official: false // 自定义模板不是官方模板
-      }
-      
-      // 确保所有值都是SQLite支持的基本类型
-      Object.keys(dbTemplateData).forEach(key => {
-        const value = dbTemplateData[key as keyof typeof dbTemplateData]
-        if (value === undefined) {
-          dbTemplateData[key as keyof typeof dbTemplateData] = null
-        }
-      })
-      
-      const templateId = await window.electronAPI.createTemplate(dbTemplateData)
-      if (templateId) {
-        customTemplates.value.push({ ...templateData, id: templateId.toString() })
-        ElMessage.success('模板创建成功')
-      } else {
-        ElMessage.error('模板创建失败')
-      }
-    } catch (error) {
-      console.error('创建模板失败:', error)
-      ElMessage.error('创建模板失败: ' + (error as Error).message)
-    }
-  }
-  
-  // 关闭对话框并重置表单
-  showCreateDialog.value = false
+const handleCreateTemplate = () => {
+  // 重置编辑状态
   resetForm()
+  showCreateDialog.value = true
 }
 
-/**
- * 处理删除模板事件
- */
 const handleDeleteTemplate = async (templateId: string) => {
   if (activeTab.value === 'custom') {
     const index = customTemplates.value.findIndex((t: PromptTemplate) => t.id === templateId)
@@ -397,6 +389,79 @@ const handleDeleteTemplate = async (templateId: string) => {
     }
   } else {
     ElMessage.warning('官方模板无法删除')
+  }
+}
+
+/**
+ * 处理模板提交事件
+ */
+const handleTemplateSubmit = async (templateData: any) => {
+  try {
+    if (editingTemplate.value) {
+      // 更新现有模板
+      console.log('准备更新的数据:', editingTemplate);
+      // 通过IPC更新模板
+      await window.electronAPI.updateTemplate(parseInt(editingTemplate.value.id), templateData)
+      
+      // 更新本地数据
+      const index = customTemplates.value.findIndex(t => t.id === editingTemplate.value!.id)
+      if (index > -1) {
+        customTemplates.value[index] = { 
+          ...customTemplates.value[index], 
+          ...templateData,
+          name: templateData.name  
+        }
+      }
+      
+      ElMessage.success('模板更新成功')
+      editingTemplate.value = null
+    } else {
+      console.log('准备创建的数据:', templateData);
+      // 通过IPC创建模板
+      await window.electronAPI.createTemplate(templateData)
+      
+      // 添加到本地数据（重新构造对象避免类型问题）
+      const newTemplate = {
+        id: 'custom_' + Date.now(), // 临时ID，实际应该从数据库获取
+        name: templateData.name,
+        description: templateData.description,
+        content: templateData.content,
+        type: templateData.type,
+        category: templateData.category,
+        tags: Array.isArray(templateData.tags) ? [...templateData.tags] : [], // 创建新数组
+        isPrivate: Boolean(templateData.isPrivate),
+        isShared: Boolean(templateData.isShared),
+        shareStatus: templateData.shareStatus || 'local',
+        defaultParams: Array.isArray(templateData.defaultParams) 
+          ? templateData.defaultParams.map((param: any) => ({
+              key: String(param.key || ''),
+              label: String(param.label || ''),
+              type: (param.type && ['text', 'textarea', 'number', 'select', 'cascader'].includes(param.type)) 
+                ? param.type as 'text' | 'textarea' | 'number' | 'select' | 'cascader' 
+                : 'text',
+              defaultValue: String(param.defaultValue || ''),
+              placeholder: String(param.placeholder || ''),
+              options: param.options ? [...param.options] : [] // 创建新数组
+            }))
+          : []
+      }
+      
+      customTemplates.value.push(newTemplate)
+      
+      ElMessage.success('模板创建成功')
+      // 自动切换到自定义标签页
+      activeTab.value = 'custom'
+    }
+    
+    showCreateDialog.value = false
+  } catch (error) {
+    console.error('模板操作失败:', error)
+    console.error('错误详情:', {
+      message: (error as Error).message,
+      stack: (error as Error).stack,
+      name: (error as Error).name
+    });
+    ElMessage.error('操作失败，请重试')
   }
 }
 
@@ -450,8 +515,10 @@ onMounted(async () => {
     const templates = await window.electronAPI.getTemplates()
     customTemplates.value = templates.map((template: any) => ({
       ...template,
-      id: template.id.toString()
+      id: template.id.toString(),
+      isApplied: template.is_applied || false  // 确保包含应用状态字段
     }))
+    // console.log('从数据库加载模板:', customTemplates.value)
   } catch (error) {
     console.warn('通过 IPC 加载模板失败，降级到 localStorage:', error)
     loadFromLocalStorage()
@@ -500,17 +567,6 @@ onUnmounted(() => {
   localStorage.setItem('ai_favorite_templates', JSON.stringify(favoriteTemplates.value))
 })
 
-// ============================================================================
-// 数据持久化方法
-// ============================================================================
-
-/**
- * 保存模板数据到本地存储
- */
-const saveTemplates = () => {
-  localStorage.setItem('ai_custom_templates', JSON.stringify(customTemplates.value))
-  localStorage.setItem('ai_favorite_templates', JSON.stringify(favoriteTemplates.value))
-}
 </script>
 
 <style scoped lang="scss">

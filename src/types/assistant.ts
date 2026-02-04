@@ -31,7 +31,7 @@ export interface HistoryItem extends GenerateResult {
  */
 export interface PromptTemplate {
   id: string
-  title: string
+  name: string
   description: string
   content: string
   tags: string[]
@@ -40,11 +40,18 @@ export interface PromptTemplate {
   favorite?: boolean
   usageCount?: number
   isPrivate?: boolean
-  // 添加共享相关字段
-  isShared?: boolean  // 是否为共享模板
-  shareStatus?: 'local' | 'pending' | 'shared' | 'failed'  // 共享状态
-  shareTime?: string  // 共享时间
-  shareUserId?: string  // 共享用户ID（预留）
+  defaultParams?: Array<{
+    key: string
+    label: string
+    type: 'text' | 'textarea' | 'number' | 'select' | 'cascader'
+    defaultValue: string
+    placeholder: string
+  }>
+  isShared?: boolean
+  shareStatus?: 'local' | 'pending' | 'shared' | 'failed'
+  shareTime?: string
+  shareUserId?: string
+  isApplied?: boolean
 }
 
 /**

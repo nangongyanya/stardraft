@@ -17,7 +17,7 @@
           <el-option 
             v-for="template in CORE_TEMPLATES" 
             :key="template.id"
-            :label="template.title" 
+            :label="template.name" 
             :value="template.id"
           />
         </el-option-group>
@@ -25,7 +25,7 @@
           <el-option 
             v-for="template in SPECIALIZED_TEMPLATES" 
             :key="template.id"
-            :label="template.title" 
+            :label="template.name" 
             :value="template.id"
           />
         </el-option-group>
@@ -33,7 +33,7 @@
           <el-option 
             v-for="template in customTemplates" 
             :key="template.id"
-            :label="template.title" 
+            :label="template.name" 
             :value="template.id"
           />
         </el-option-group>
@@ -208,7 +208,7 @@
     <!-- 模板说明区域 -->
     <div class="template-description" v-if="currentTemplate">
       <el-alert
-        :title="currentTemplate.title"
+        :title="currentTemplate.name"
         :description="currentTemplate.description"
         type="info"
         :closable="false"

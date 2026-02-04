@@ -18,7 +18,7 @@
           <!-- 模板标题 -->
           <el-form-item label="模板标题" prop="title">
             <el-input
-              v-model="formData.title"
+              v-model="formData.name"
               placeholder="请输入模板标题"
               maxlength="50"
               show-word-limit
@@ -218,46 +218,90 @@
             class="params-info-alert"
           />
           
+          <!-- 参数配置说明 -->
+          <div class="params-tips">
+            <p>• "参数名" 对应模板中的变量名，不可修改</p>
+            <p>• "输入框类型" 控制用户输入界面的展现形式</p>
+          </div>
+          
           <!-- 参数列表 -->
           <div v-if="formData.defaultParams.length > 0" class="default-params-section">
             <div class="param-item" v-for="(param, index) in formData.defaultParams" :key="index">
-              <el-row :gutter="12">
-                <el-col :span="6">
+              <div class="param-config-grid">
+                <!-- 参数名 -->
+                <el-form-item 
+                  label="参数名" 
+                  :prop="`defaultParams.${index}.key`"
+                  :rules="[{ required: true, message: '请输入参数名', trigger: 'blur' }]"
+                >
                   <el-input
                     v-model="param.key"
-                    placeholder="参数名"
+                    placeholder="变量名"
                     size="small"
+                    :disabled="true"
                     class="param-key"
                   />
-                </el-col>
-                <el-col :span="6">
+                </el-form-item>
+
+                <!-- 显示标签 -->
+                <el-form-item 
+                  label="显示标签" 
+                  :prop="`defaultParams.${index}.label`"
+                  :rules="[{ required: true, message: '请输入显示标签', trigger: 'blur' }]"
+                >
                   <el-input
                     v-model="param.label"
                     placeholder="参数显示名称"
                     size="small"
                     class="param-label"
                   />
-                </el-col>
-                <el-col :span="8">
-                  <el-input
-                    v-model="param.defaultValue"
-                    placeholder="默认值"
+                </el-form-item>
+
+                <!-- 参数类型 -->
+                <el-form-item 
+                  label="参数类型" 
+                  :prop="`defaultParams.${index}.type`"
+                  :rules="[{ required: true, message: '请选择参数类型', trigger: 'change' }]"
+                >
+                  <el-select 
+                    v-model="param.type"
+                    placeholder="选择参数类型"
                     size="small"
-                    class="param-default"
+                    class="param-type"
+                  >
+                    <el-option label="单行文本" value="text" />
+                    <el-option label="多行文本" value="textarea" />
+                    <el-option label="数字输入" value="number" />
+                    <el-option label="下拉选择" value="select" />
+                    <el-option label="级联选择" value="cascader" />
+                  </el-select>
+                </el-form-item>
+
+                <!-- 占位符 -->
+                <el-form-item 
+                  label="占位提示" 
+                  :prop="`defaultParams.${index}.placeholder`"
+                >
+                  <el-input
+                    v-model="param.placeholder"
+                    placeholder="输入框占位提示"
+                    size="small"
                   />
-                </el-col>
-                <el-col :span="4">
+                </el-form-item>
+
+                <!-- 操作按钮 -->
+                <div class="param-actions">
                   <el-button
                     size="small"
                     @click="removeParam(index)"
-                    class="remove-param-btn"
                     type="danger"
                     plain
+                    circle
                   >
                     <el-icon><Delete /></el-icon>
                   </el-button>
-                </el-col>
-              </el-row>
+                </div>
+              </div>
             </div>
           </div>
           
@@ -390,8 +434,22 @@ const inputValue = ref('')
 // 表单数据结构
 // ============================================================================
 
+interface OptionItem {
+  label: string
+  value: string
+}
+
+interface TemplateParam {
+  key: string
+  label: string
+  type: 'text' | 'textarea' | 'number' | 'select' | 'cascader'
+  defaultValue: string
+  placeholder: string
+  options?: OptionItem[]
+}
+
 interface TemplateFormData {
-  title: string
+  name: string
   description: string
   content: string
   tags: string[]
@@ -400,15 +458,11 @@ interface TemplateFormData {
   isPrivate: boolean
   isShared: boolean  // 添加共享字段
   shareStatus: 'local' | 'pending' | 'shared' | 'failed'  // 添加共享状态字段
-  defaultParams: Array<{
-    key: string
-    label: string
-    defaultValue: string
-  }>
+  defaultParams: TemplateParam[]
 }
 
 const formData = reactive<TemplateFormData>({
-  title: '',
+  name: '',
   description: '',
   content: '',
   tags: [],
@@ -531,9 +585,9 @@ const shareStatusInfo = computed(() => {
 // ============================================================================
 
 const formRules: FormRules = {
-  title: [
-    { required: true, message: '请输入模板标题', trigger: 'blur' },
-    { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
+  name: [
+    { required: true, message: '请输入模板名称', trigger: 'blur' },
+    { min: 1, max: 50, message: '模板名称长度应在1-50字符之间', trigger: 'blur' }
   ],
   description: [
     { required: true, message: '请输入模板描述', trigger: 'blur' },
@@ -607,7 +661,10 @@ const loadDefaultParams = () => {
     formData.defaultParams = config.defaultParams.map(param => ({
       key: param.key,
       label: param.label,
-      defaultValue: param.defaultValue || ''
+      type: param.type || 'text',
+      defaultValue: param.defaultValue || '',
+      placeholder: param.placeholder || `请输入${param.label}`,
+      options: param.options || []
     }))
     ElMessage.success(`已加载${config.defaultParams.length}个推荐参数`)
   }
@@ -702,7 +759,10 @@ const addParam = () => {
   formData.defaultParams.push({
     key: '',
     label: '',
-    defaultValue: ''
+    type: 'text',
+    defaultValue: '',
+    placeholder: '',
+    options: []
   })
 }
 
@@ -765,9 +825,44 @@ const handleSubmit = async () => {
     
     submitting.value = true
     
-    console.log('提交表单数据:', formData)
-    // 提交表单数据
-    emit('submit', { ...formData })
+    // 数据净化：确保传递给IPC的是可克隆的基本类型对象
+    const cleanFormData = {
+      name: formData.name,
+      description: formData.description,
+      content: formData.content,
+      tags: [...formData.tags], // 创建新数组避免响应式代理
+      type: formData.type,
+      category: formData.category,
+      isPrivate: formData.isPrivate,
+      isShared: formData.isShared,
+      shareStatus: formData.shareStatus,
+      defaultParams: Array.isArray(formData.defaultParams) 
+        ? formData.defaultParams.map((param: any) => ({
+            key: String(param.key || ''),
+            label: String(param.label || ''),
+            type: (param.type && ['text', 'textarea', 'number', 'select', 'cascader'].includes(param.type)) 
+              ? param.type as 'text' | 'textarea' | 'number' | 'select' | 'cascader' 
+              : 'text',
+            defaultValue: String(param.defaultValue || ''),
+            placeholder: String(param.placeholder || ''),
+            options: param.options ? [...param.options] : [] // 创建新数组
+          }))
+        : []
+    }
+
+    console.log('提交表单数据:', cleanFormData)
+    
+    // 添加序列化预检日志
+    try {
+      const serializedData = JSON.stringify(cleanFormData);
+      console.log('数据可序列化检查通过，大小:', serializedData.length, '字符');
+    } catch (serializeError) {
+      console.error('数据序列化失败:', serializeError);
+      throw new Error('提交的数据包含不可序列化的属性');
+    }
+    
+    // 提交净化后的表单数据
+    emit('submit', cleanFormData)
     
   } catch (error) {
     console.error('表单验证失败:', error)
@@ -781,42 +876,72 @@ const handleSubmit = async () => {
 // ============================================================================
 
 /**
+ * 重置表单数据到初始状态
+ */
+const resetFormData = () => {
+  Object.assign(formData, {
+    title: '',
+    description: '',
+    content: '',
+    tags: [],
+    type: '',
+    category: '',
+    isPrivate: false,
+    isShared: false,
+    shareStatus: 'local',
+    defaultParams: []
+  })
+  
+  // 清除表单验证状态
+  if (formRef.value) {
+    formRef.value.clearValidate()
+  }
+  
+  // 重置标签输入状态
+  inputVisible.value = false
+  inputValue.value = ''
+  
+  // 重置提交状态
+  submitting.value = false
+}
+
+/**
  * 监听模板数据变化，初始化表单
  */
 watch(() => props.template, (template) => {
   if (template) {
+    // 编辑模式：回显模板数据
     Object.assign(formData, {
-      title: template.title,
+      name: template.name || '',
       description: template.description,
       content: template.content,
       tags: template.tags || [],
       type: template.type,
       category: template.category || '',
       isPrivate: template.isPrivate || false,
-      isShared: template.isShared || false,  // 初始化共享状态
-      shareStatus: template.shareStatus || 'local',  // 初始化共享状态
-      defaultParams: []
-    })
-  } else {
-    // 重置表单
-    Object.assign(formData, {
-      title: '',
-      description: '',
-      content: '',
-      tags: [],
-      type: '',
-      category: '',
-      isPrivate: false,
-      isShared: false,  // 默认不共享
-      shareStatus: 'local',  // 默认本地状态
-      defaultParams: []
+      isShared: template.isShared || false,
+      shareStatus: template.shareStatus || 'local'
     })
     
-    if (formRef.value) {
-      formRef.value.clearValidate()
+    // 回显默认参数设置 - 修复：只使用TemplateParam接口中存在的字段
+    if (template.defaultParams && template.defaultParams.length > 0) {
+      formData.defaultParams = template.defaultParams.map(param => ({
+        key: param.key || '',
+        label: param.label || '',
+        type: param.type || 'text',
+        defaultValue: param.defaultValue || '',
+        placeholder: param.placeholder || ''
+      }))
+    } else {
+      // 如果没有参数设置，则初始化为空数组
+      formData.defaultParams = []
     }
+  } else {
+    // 创建模式：完全清空表单数据
+    resetFormData()
   }
 }, { immediate: true })
+
 </script>
 
 <style scoped lang="scss">
@@ -887,20 +1012,82 @@ watch(() => props.template, (template) => {
   
   .param-item {
     margin-bottom: 12px;
-    padding: 12px;
+    padding: 16px;
     background-color: #f8f9fa;
     border-radius: 4px;
+    position: relative;
     
-    .param-key,
-    .param-label,
-    .param-default {
-      :deep(.el-input__inner) {
-        font-size: 13px;
+    :deep(.el-form-item) {
+      margin-bottom: 12px !important;
+      
+      .el-form-item__label {
+        font-size: 12px;
+        padding: 0;
+        line-height: 1.2;
+      }
+      
+      .el-form-item__content {
+        margin-left: 0 !important;
       }
     }
     
-    .remove-param-btn {
-      width: 100%;
+    .param-config-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      align-items: flex-start;
+      
+      /* 为不同屏幕尺寸调整布局 */
+      @media (max-width: 768px) {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      
+      @media (max-width: 480px) {
+        grid-template-columns: 1fr;
+      }
+      
+      > .el-form-item {
+        margin-bottom: 12px;
+      }
+      
+      .param-key {
+        :deep(.el-input__inner) {
+          font-family: monospace;
+          font-size: 12px;
+          background-color: #eee;
+        }
+      }
+      
+      .param-label {
+        :deep(.el-input__inner) {
+          font-size: 13px;
+        }
+      }
+      
+      .param-type,
+      .param-input-type {
+        :deep(.el-input__inner) {
+          font-size: 13px;
+        }
+        
+        :deep(.el-select__tags) {
+          max-height: 32px;
+          overflow: hidden;
+        }
+      }
+      
+      .param-actions {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 56px;
+        
+        .el-button {
+          height: 32px;
+          width: 32px;
+          padding: 0;
+        }
+      }
     }
   }
 }
@@ -909,6 +1096,17 @@ watch(() => props.template, (template) => {
 .add-param-btn {
   margin-right: 12px;
   margin-bottom: 8px;
+}
+
+.params-tips {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #909399;
+  
+  p {
+    margin: 4px 0;
+    line-height: 1.4;
+  }
 }
 
 // ============================================================================

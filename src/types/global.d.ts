@@ -293,6 +293,20 @@ export interface ElectronAPI {
   deleteTemplate: (id: number) => Promise<boolean>
   
   /**
+   * 应用模板
+   * @param id 模板ID
+   * @returns Promise<boolean> 应用是否成功
+   */
+  applyTemplate: (id: number) => Promise<boolean>
+  
+  /**
+   * 取消应用模板
+   * @param id 模板ID
+   * @returns Promise<boolean> 取消应用是否成功
+   */
+  unapplyTemplate: (id: number) => Promise<boolean>
+  
+  /**
    * 搜索模板
    * @param keyword 搜索关键词
    * @returns Promise<any[]> 匹配的模板数组

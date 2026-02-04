@@ -428,6 +428,10 @@ function registerBookIPC() {
  * 注册模板管理相关的 IPC 处理程序
  */
 function registerTemplateIPC() {
+  // ====================================================================
+  // IPC 处理程序 - 模板管理
+  // ====================================================================
+  
   ipcMain.handle('create-template', (event, templateData) => {
     return templateManager.createTemplate(templateData);
   });
@@ -454,6 +458,14 @@ function registerTemplateIPC() {
 
   ipcMain.handle('delete-template', (event, id) => {
     return templateManager.deleteTemplate(id);
+  });
+
+  ipcMain.handle('apply-template', (event, id) => {
+    return templateManager.applyTemplate(id);
+  });
+
+  ipcMain.handle('unapply-template', (event, id) => {
+    return templateManager.unapplyTemplate(id);
   });
 
   ipcMain.handle('search-templates', (event, keyword) => {

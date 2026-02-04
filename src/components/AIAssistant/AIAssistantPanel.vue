@@ -372,7 +372,6 @@ const saveToHistoryList = (result: GenerateResult) => {
  */
 const applyTemplate = (template: PromptTemplate) => {
   activeFunction.value = 'generate'
-  ElMessage.success(`已应用模板：${template.title}`)
 }
 
 /**

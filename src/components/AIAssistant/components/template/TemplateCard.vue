@@ -2,7 +2,7 @@
   <div 
     class="template-card" 
     @click="handleClick"
-    :class="{ 'applying': isApplying }"
+    :class="{ 'applied': template.isApplied }"
   >
     <!-- 模板卡片头部区域 -->
     <div class="card-header" :class="{ 'favorite': template.favorite }">
@@ -16,7 +16,7 @@
         
         <!-- 模板标题和分类 -->
         <div class="template-title">
-          <h4>{{ template.title }}</h4>
+          <h4>{{ template.name }}</h4>
           <span class="template-category">{{ getCategoryLabel(template.category) }}</span>
         </div>
       </div>
@@ -29,9 +29,20 @@
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="apply">
+              <el-dropdown-item 
+                v-if="!template.isApplied" 
+                command="apply"
+              >
                 <el-icon><Check /></el-icon>
                 应用
+              </el-dropdown-item>
+              
+              <el-dropdown-item 
+                v-if="template.isApplied" 
+                command="unapply"
+              >
+                <el-icon><Close /></el-icon>
+                取消应用
               </el-dropdown-item>
               
               <el-dropdown-item 
@@ -69,11 +80,6 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        
-        <!-- 应用状态指示器 -->
-        <div v-if="isApplying" class="applying-indicator">
-          <el-icon class="loading-icon"><Loading /></el-icon>
-        </div>
       </div>
     </div>
     
@@ -82,7 +88,7 @@
       <p class="template-description">{{ template.description }}</p>
       
       <!-- 模板标签 -->
-      <div class="template-tags">
+      <div class="template-tags" v-if="Array.isArray(template.tags) && template.tags.length > 0">
         <el-tag 
           v-for="tag in template.tags" 
           :key="tag" 
@@ -95,12 +101,12 @@
       </div>
       
       <!-- 使用统计 -->
-      <div class="template-stats" v-if="template.usageCount !== undefined">
+      <!-- <div class="template-stats" v-if="template.usageCount !== undefined">
         <span class="stat-item">
           <el-icon><DataLine /></el-icon>
           使用 {{ template.usageCount }} 次
         </span>
-      </div>
+      </div> -->
     </div>
     
     <!-- 模板底部操作区域 -->
@@ -113,6 +119,7 @@
       
       <div class="footer-right">
         <el-button 
+          v-if="!template.isApplied"
           size="small" 
           type="primary" 
           text 
@@ -120,6 +127,17 @@
           class="apply-btn"
         >
           立即使用
+        </el-button>
+        
+        <el-button 
+          v-else
+          size="small" 
+          type="danger" 
+          text 
+          @click.stop="handleUnapply"
+          class="unapply-btn"
+        >
+          取消应用
         </el-button>
       </div>
     </div>
@@ -140,6 +158,7 @@ import {
   Star,
   More,
   Check,
+  Close,
   Edit,
   Delete,
   DataLine,
@@ -158,6 +177,7 @@ interface Props {
 
 interface Emits {
   (e: 'apply', template: PromptTemplate): void
+  (e: 'unapply', template: PromptTemplate): void
   (e: 'edit', template: PromptTemplate): void
   (e: 'delete', id: string): void
   (e: 'favorite', template: PromptTemplate): void
@@ -170,13 +190,6 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
-
-// ============================================================================
-// 响应式状态管理
-// ============================================================================
-
-// 应用状态标志
-const isApplying = ref(false)
 
 // ============================================================================
 // 计算属性
@@ -197,28 +210,37 @@ const isCustomTemplate = computed(() => {
  * 处理卡片点击事件（触发应用）
  */
 const handleClick = () => {
-  handleApply()
+  if (!props.template.isApplied) {
+    handleApply()
+  }
 }
 
 /**
  * 处理应用模板操作
  */
 const handleApply = () => {
-  // 设置应用状态
-  isApplying.value = true
-  
   // 添加视觉反馈
-  ElMessage.info({
-    message: `正在应用模板：${props.template.title}`,
-    duration: 1500
-  })
+  // ElMessage.info({
+  //   message: `正在应用模板：${props.template.name}`,
+  //   duration: 1500
+  // })
   
   // 延迟发送应用事件，让用户看到反馈
   setTimeout(() => {
     emit('apply', props.template)
-    // 重置应用状态
-    isApplying.value = false
   }, 300)
+}
+
+/**
+ * 处理取消应用模板操作
+ */
+const handleUnapply = () => {
+  // ElMessage.info({
+  //   message: `正在取消应用模板：${props.template.name}`,
+  //   duration: 1500
+  // })
+  
+  emit('unapply', props.template)
 }
 
 /**
@@ -231,6 +253,10 @@ const handleCommand = (command: string) => {
   switch (command) {
     case 'apply':
       handleApply()
+      break
+      
+    case 'unapply':
+      handleUnapply()
       break
       
     case 'edit':
@@ -279,14 +305,18 @@ const getCategoryLabel = (category: string): string => {
 const getTypeLabel = (type: string): string => {
   const typeMap: Record<string, string> = {
     'novel_outline': '小说大纲',
-    'chapter_outline_multi': '章节大纲',
+    'chapter_outline_single': '单章节大纲',
+    'chapter_outline_multi': '多章节大纲',
+    'multi_chapter_outline': '多章节规划',
     'chapter_content': '章节内容',
+    'continue_writing': '继续写作',
+    'polish': '润色修改',
+    'expand': '扩写段落',
     'character_dialogue': '角色对话',
+    'character_profile': '角色档案',
     'scene_description': '场景描写',
-    'plot_twist': '情节转折',
-    'conflict_design': '冲突设计',
-    'foreshadowing': '伏笔设置',
-    'custom_scene': '自定义场景'
+    'setting_world': '世界观设定',
+    'plot_twist': '情节转折'
   }
   return typeMap[type] || type
 }
@@ -297,10 +327,18 @@ const getTypeLabel = (type: string): string => {
 const getTypeColor = (type: string): string => {
   const colorMap: Record<string, string> = {
     'novel_outline': 'primary',
+    'chapter_outline_single': 'success',
     'chapter_outline_multi': 'success',
+    'multi_chapter_outline': 'success',
     'chapter_content': 'warning',
+    'continue_writing': 'info',
+    'polish': 'info',
+    'expand': 'info',
     'character_dialogue': 'info',
-    'scene_description': ''
+    'character_profile': 'info',
+    'scene_description': 'info',
+    'setting_world': 'info',
+    'plot_twist': 'info'
   }
   return colorMap[type] || 'info'
 }
@@ -328,11 +366,13 @@ const getTypeColor = (type: string): string => {
     border-color: #409eff;
   }
   
-  // 应用时的动画效果
-  &.applying {
-    animation: applyPulse 0.6s ease-in-out;
+  &.applied {
     border-color: #67c23a;
-    box-shadow: 0 0 0 2px rgba(103, 194, 58, 0.2);
+    background-color: #f0f9ff;
+    
+    &:hover {
+      border-color: #67c23a;
+    }
   }
   
   &.favorite {
@@ -400,6 +440,19 @@ const getTypeColor = (type: string): string => {
   .header-right {
     position: relative;
     z-index: 10;
+    
+    .applied-indicator {
+      position: absolute;
+      top: 50%;
+      right: -20px;
+      transform: translateY(-50%);
+      color: #67c23a;
+      
+      .applied-icon {
+        font-size: 16px;
+        font-weight: bold;
+      }
+    }
     
     .applying-indicator {
       position: absolute;
@@ -479,6 +532,11 @@ const getTypeColor = (type: string): string => {
   border-top: 1px solid #f0f0f0;
   
   .apply-btn {
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+  
+  .unapply-btn {
     padding: 4px 12px;
     font-size: 12px;
   }

@@ -575,13 +575,6 @@ class BookService {
     }
     return updateResult.changes > 0;
   }
-
-  /**
-   * 关闭数据库连接
-   */
-  close() {
-    this.db.close();
-  }
 }
 
 // 导出单例实例
