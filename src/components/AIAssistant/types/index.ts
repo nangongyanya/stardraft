@@ -19,7 +19,10 @@ export interface PromptTemplate {
   content: string
   tags: string[]
   type: string
-  category: 'outline' | 'chapter' | 'content' | 'character' | 'scene'
+  category: 'outline' | 'content' | 'character' | 'scene'
+  favorite?: boolean
+  usageCount?: number
+  isPrivate?: boolean
 }
 
 export interface AISettings {

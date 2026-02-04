@@ -16,17 +16,17 @@
 
     <!-- 根据模式显示不同面板 -->
     <div class="mode-content">
-      <ContentModePanel
-        v-if="mode === 'content'"
-        ref="contentPanelRef"
+      <PromptModePanel
+        v-if="mode === 'prompt'"
+        ref="promptPanelRef"
         :book-id="bookId"
         :current-node-type="currentNodeType"
         :current-node-data="currentNodeData"
         @submit="handleSubmit"
       />
-      <PromptModePanel
-        v-else
-        ref="promptPanelRef"
+      <ContentModePanel
+        v-if="mode === 'content'"
+        ref="contentPanelRef"
         :book-id="bookId"
         :current-node-type="currentNodeType"
         :current-node-data="currentNodeData"

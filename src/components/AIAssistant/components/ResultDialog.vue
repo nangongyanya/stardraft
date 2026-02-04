@@ -47,11 +47,11 @@
               </el-button>
             </el-tooltip>
             
-            <el-tooltip content="保存到模板" placement="top">
+            <!-- <el-tooltip content="保存到模板" placement="top">
               <el-button @click="$emit('save-template')">
                 <el-icon><Star /></el-icon>
               </el-button>
-            </el-tooltip>
+            </el-tooltip> -->
           </el-button-group>
         </div>
       </div>

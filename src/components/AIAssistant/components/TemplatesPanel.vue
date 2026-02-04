@@ -138,10 +138,10 @@ import {
   Search, 
   Plus 
 } from '@element-plus/icons-vue'
-import TemplateCard from './TemplateCard.vue'
-import TemplateForm from './TemplateForm.vue'
-import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../../constants/templates'
-import type { PromptTemplate } from '../../types'
+import TemplateCard from './template/TemplateCard.vue'
+import TemplateForm from './template/TemplateForm.vue'
+import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../constants/templateOffice'
+import type { PromptTemplate } from '../types'
 
 interface Emits {
   (e: 'apply-template', template: PromptTemplate): void
@@ -241,11 +241,67 @@ const handleCategoryChange = () => {
 }
 
 const handleApplyTemplate = (template: PromptTemplate) => {
+  // 发送模板应用事件给父组件
   emit('apply-template', template)
-  ElMessage.success(`已应用模板：${template.title}`)
+  
+  // 显示成功消息
+  ElMessage.success({
+    message: `✅ 已应用模板：${template.title}`,
+    duration: 3000,
+    showClose: true
+  })
+  
+  // 可以在这里添加更多应用逻辑，比如：
+  // 1. 增加使用计数
+  // 2. 记录使用历史
+  // 3. 自动填充到编辑器中
+  
+  // 示例：增加使用计数
+  if (template.usageCount !== undefined) {
+    template.usageCount += 1
+  } else {
+    template.usageCount = 1
+  }
+  
+  // 保存到本地存储
+  saveTemplates()
+  
+  console.log('模板应用详情:', {
+    templateId: template.id,
+    title: template.title,
+    type: template.type,
+    category: template.category,
+    content: template.content
+  })
 }
 
 const handleEditTemplate = (template: PromptTemplate) => {
+  // 为了编辑，我们需要找到模板的原始来源
+  let sourceArray: PromptTemplate[] | null = null
+  
+  // 检查是否在自定义模板中
+  const customIndex = customTemplates.value.findIndex(t => t.id === template.id)
+  if (customIndex > -1) {
+    sourceArray = customTemplates.value
+  } else {
+    // 检查是否在收藏模板中
+    const favoriteIndex = favoriteTemplates.value.findIndex(t => t.id === template.id)
+    if (favoriteIndex > -1) {
+      sourceArray = favoriteTemplates.value
+    } else {
+      // 如果是官方模板，创建一个副本到自定义模板中进行编辑
+      const templateCopy: PromptTemplate = {
+        ...template,
+        id: 'custom_' + Date.now(),
+        title: template.title + ' (副本)'
+      }
+      customTemplates.value.push(templateCopy)
+      sourceArray = customTemplates.value
+      // 切换到自定义标签页以便用户看到编辑的模板
+      activeTab.value = 'custom'
+    }
+  }
+  
   editingTemplate.value = { ...template }
   showCreateDialog.value = true
 }
@@ -268,13 +324,32 @@ const handleDeleteTemplate = (templateId: string) => {
 
 const handleTemplateSubmit = (templateData: any) => {
   if (editingTemplate.value) {
-    // 更新现有模板
-    const index = customTemplates.value.findIndex(t => t.id === editingTemplate.value!.id)
-    if (index > -1) {
-      customTemplates.value[index] = { ...editingTemplate.value, ...templateData }
+    // 更新现有模板 - 需要在所有可能的数组中查找
+    let updated = false
+    
+    // 检查自定义模板
+    const customIndex = customTemplates.value.findIndex(t => t.id === editingTemplate.value!.id)
+    if (customIndex > -1) {
+      customTemplates.value[customIndex] = { ...editingTemplate.value, ...templateData }
+      updated = true
     }
+    
+    // 检查收藏模板
+    if (!updated) {
+      const favoriteIndex = favoriteTemplates.value.findIndex(t => t.id === editingTemplate.value!.id)
+      if (favoriteIndex > -1) {
+        favoriteTemplates.value[favoriteIndex] = { ...editingTemplate.value, ...templateData }
+        updated = true
+      }
+    }
+    
+    if (updated) {
+      ElMessage.success('模板更新成功')
+    } else {
+      ElMessage.error('未找到要更新的模板')
+    }
+    
     editingTemplate.value = null
-    ElMessage.success('模板更新成功')
   } else {
     // 创建新模板
     const newTemplate: PromptTemplate = {
@@ -283,6 +358,8 @@ const handleTemplateSubmit = (templateData: any) => {
     }
     customTemplates.value.push(newTemplate)
     ElMessage.success('模板创建成功')
+    // 自动切换到自定义标签页
+    activeTab.value = 'custom'
   }
   
   showCreateDialog.value = false
@@ -325,6 +402,18 @@ const saveTemplates = () => {
   localStorage.setItem('ai_custom_templates', JSON.stringify(customTemplates.value))
   localStorage.setItem('ai_favorite_templates', JSON.stringify(favoriteTemplates.value))
 }
+
+// 测试编辑功能的方法
+const testEditFirstTemplate = () => {
+  if (customTemplates.value.length > 0) {
+    const firstTemplate = customTemplates.value[0]
+    console.log('测试编辑模板:', firstTemplate)
+    handleEditTemplate(firstTemplate)
+  } else {
+    ElMessage.warning('没有可编辑的自定义模板')
+  }
+}
+
 </script>
 
 <style scoped lang="scss">

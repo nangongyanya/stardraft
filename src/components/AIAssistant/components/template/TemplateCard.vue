@@ -1,5 +1,9 @@
 <template>
-  <div class="template-card" @click="handleClick">
+  <div 
+    class="template-card" 
+    @click="handleClick"
+    :class="{ 'applying': isApplying }"
+  >
     <div class="card-header" :class="{ 'favorite': template.favorite }">
       <div class="header-left">
         <div class="template-icon">
@@ -14,24 +18,16 @@
       </div>
       
       <div class="header-right">
-        <el-dropdown 
-          trigger="click" 
-          @command="handleCommand"
-          @click.stop
-        >
-          <el-button 
-            size="small" 
-            text 
-            class="more-btn"
-          >
-            <el-icon><MoreFilled /></el-icon>
+        <!-- 简化版的下拉菜单 -->
+        <el-dropdown @command="handleCommand">
+          <el-button size="small" link>
+            <el-icon><More /></el-icon>
           </el-button>
-          
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="apply">
                 <el-icon><Check /></el-icon>
-                应用模板
+                应用
               </el-dropdown-item>
               
               <el-dropdown-item 
@@ -62,7 +58,6 @@
                 v-if="type === 'custom' || type === 'favorite'" 
                 command="delete"
                 divided
-                class="delete-item"
               >
                 <el-icon><Delete /></el-icon>
                 删除
@@ -70,6 +65,11 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+        
+        <!-- 应用状态指示器 -->
+        <div v-if="isApplying" class="applying-indicator">
+          <el-icon class="loading-icon"><Loading /></el-icon>
+        </div>
       </div>
     </div>
     
@@ -119,18 +119,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, ref } from 'vue'
+import { ElMessage, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import {
   Collection,
   Folder,
   StarFilled,
   Star,
-  MoreFilled,
+  More,
   Check,
   Edit,
   Delete,
-  DataLine
+  DataLine,
+  Loading
 } from '@element-plus/icons-vue'
 import type { PromptTemplate } from '../../types'
 
@@ -150,6 +151,10 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
+// 引用和状态
+const dropdownRef = ref()
+const isApplying = ref(false)
+
 // 计算属性
 const isCustomTemplate = computed(() => {
   return props.type === 'custom'
@@ -162,10 +167,29 @@ const handleClick = () => {
 }
 
 const handleApply = () => {
-  emit('apply', props.template)
+  // 设置应用状态
+  isApplying.value = true
+  
+  // 添加视觉反馈
+  ElMessage.info({
+    message: `正在应用模板：${props.template.title}`,
+    duration: 1500
+  })
+  
+  // 延迟发送应用事件，让用户看到反馈
+  setTimeout(() => {
+    emit('apply', props.template)
+    // 重置应用状态
+    isApplying.value = false
+  }, 300)
 }
 
 const handleCommand = (command: string) => {
+  // 阻止事件冒泡，避免触发卡片点击事件
+  event?.stopPropagation()
+  
+  console.log('接收到命令:', command, '模板类型:', props.type)
+  
   switch (command) {
     case 'apply':
       handleApply()
@@ -190,6 +214,28 @@ const handleCommand = (command: string) => {
         emit('delete', props.template.id)
       }
       break
+  }
+}
+
+// 调试方法
+const handleVisibleChange = (visible: boolean) => {
+  console.log('Dropdown可见性变化:', visible)
+}
+
+const logClickEvent = (event: Event) => {
+  console.log('更多按钮被点击:', event)
+  console.log('Dropdown引用:', dropdownRef.value)
+}
+
+// 测试方法
+const testDropdown = () => {
+  console.log('测试下拉菜单被点击')
+  ElMessage.info('测试按钮被点击')
+  
+  // 尝试手动控制dropdown
+  if (dropdownRef.value) {
+    console.log('尝试手动展开下拉菜单')
+    // 这里可以尝试调用dropdown的方法
   }
 }
 
@@ -228,7 +274,9 @@ const getTypeColor = (type: string): string => {
     'scene_description': ''
   }
   return colorMap[type] || 'info'
+
 }
+
 </script>
 
 <style scoped lang="scss">
@@ -255,9 +303,23 @@ const getTypeColor = (type: string): string => {
     }
   }
   
+  // 应用时的动画效果
+  &.applying {
+    animation: applyPulse 0.6s ease-in-out;
+    border-color: #67c23a;
+    box-shadow: 0 0 0 2px rgba(103, 194, 58, 0.2);
+  }
+  
   &.favorite {
     border-color: #e6a23c;
   }
+}
+
+// 应用动画
+@keyframes applyPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+  100% { transform: scale(1); }
 }
 
 .card-header {
@@ -307,11 +369,38 @@ const getTypeColor = (type: string): string => {
   }
   
   .header-right {
+    position: relative;
+    z-index: 10;
+    
     .more-btn {
       opacity: 0;
       transition: opacity 0.3s;
+      position: relative;
+      z-index: 11;
+      
+      &:hover {
+        opacity: 1;
+      }
+    }
+    
+    .applying-indicator {
+      position: absolute;
+      top: 50%;
+      right: -20px;
+      transform: translateY(-50%);
+      color: #67c23a;
+      
+      .loading-icon {
+        animation: spin 1s linear infinite;
+      }
     }
   }
+}
+
+// 旋转动画
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .card-content {

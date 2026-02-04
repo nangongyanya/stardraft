@@ -225,7 +225,7 @@ import {
 import { 
   PROMPT_TEMPLATES, 
   SPECIALIZED_TEMPLATES 
-} from '../constants/templates'
+} from '../constants/templateOffice'
 import type { PromptTemplate } from '../types'
 import { formatCharacterInfo } from '@utils/character'
 import type { Character } from '../../Editor/components/characters/types'

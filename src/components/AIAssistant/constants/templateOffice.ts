@@ -4,7 +4,7 @@ export const PROMPT_TEMPLATES = [
     id: 'novel_outline',
     title: '小说大纲生成',
     description: '根据基本信息生成完整的小说大纲',
-    category: 'outline',
+    category: 'outline' as const,
     type: 'novel_outline',
     tags: ['大纲', '结构', '规划'],
     content: `请你作为专业的小说创作助手，根据以下信息生成一部小说的完整大纲：
@@ -47,7 +47,7 @@ export const PROMPT_TEMPLATES = [
     id: 'chapter_outline_multi',
     title: '章节大纲生成',
     description: '为指定章节区间生成详细的大纲',
-    category: 'outline',
+    category: 'outline' as const,
     type: 'chapter_outline_multi',
     tags: ['章节', '大纲', '规划'],
     content: `请你作为专业的小说创作助手，为小说《{novelName}》的第{startChapter}章到第{endChapter}章生成详细的章节大纲。
@@ -82,7 +82,7 @@ export const PROMPT_TEMPLATES = [
     id: 'chapter_content',
     title: '章节内容生成',
     description: '基于章节大纲生成或续写具体内容',
-    category: 'content',
+    category: 'content' as const,
     type: 'chapter_content',
     tags: ['章节', '续写', '内容'],
     content: `请你作为专业的小说创作助手，根据以下信息生成/续写小说《{novelName}》{chapterTitle}的内容。
@@ -115,7 +115,7 @@ export const PROMPT_TEMPLATES = [
 
 请生成完整的章节内容，注意段落的合理划分和节奏控制，并更新角色当前状态和关系。`
   }
-] as const
+]
 
 // 其他专业模板
 export const SPECIALIZED_TEMPLATES = [
@@ -123,7 +123,7 @@ export const SPECIALIZED_TEMPLATES = [
     id: 'character_dialogue',
     title: '角色对话生成',
     description: '生成符合角色性格的对话场景',
-    category: 'character',
+    category: 'character' as const,
     type: 'character_dialogue',
     tags: ['对话', '角色', '场景'],
     content: `请你作为专业的小说创作助手，以{characterName}的视角和口吻，生成一段对话场景。
@@ -137,7 +137,7 @@ export const SPECIALIZED_TEMPLATES = [
     id: 'scene_description',
     title: '场景描写模板',
     description: '生成详细的场景环境描写',
-    category: 'scene',
+    category: 'scene' as const,
     type: 'scene_description',
     tags: ['场景', '描写', '环境'],
     content: `请描写以下场景：{sceneDescription}。
@@ -150,7 +150,7 @@ export const SPECIALIZED_TEMPLATES = [
     id: 'plot_twist',
     title: '情节转折设计',
     description: '设计出人意料的情节转折',
-    category: 'content',
+    category: 'content' as const,
     type: 'plot_twist',
     tags: ['情节', '转折', '悬念'],
     content: `请为当前情节设计一个合理的转折点。

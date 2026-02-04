@@ -35,46 +35,55 @@
             />
           </el-form-item>
           
+          <!-- 级联选择：先选分类，再选类型 -->
           <el-form-item label="模板分类" prop="category">
             <el-select
               v-model="formData.category"
               placeholder="选择模板分类"
               style="width: 100%"
+              @change="handleCategoryChange"
             >
-              <el-option label="大纲规划" value="outline" />
-              <el-option label="章节生成" value="chapter" />
-              <el-option label="内容创作" value="content" />
-              <el-option label="角色设定" value="character" />
-              <el-option label="场景描写" value="scene" />
+              <el-option 
+                v-for="category in categoryOptions" 
+                :key="category.value" 
+                :label="category.label" 
+                :value="category.value" 
+              />
             </el-select>
           </el-form-item>
           
           <el-form-item label="模板类型" prop="type">
             <el-select
               v-model="formData.type"
-              placeholder="选择模板类型"
+              placeholder="请先选择模板分类"
               style="width: 100%"
+              :disabled="!formData.category"
+              @change="handleTypeChange"
             >
-              <el-option-group label="大纲类">
-                <el-option label="小说大纲" value="novel_outline" />
-                <el-option label="章节大纲" value="chapter_outline_multi" />
-              </el-option-group>
-              
-              <el-option-group label="内容类">
-                <el-option label="章节内容" value="chapter_content" />
-                <el-option label="继续写作" value="continue_writing" />
-                <el-option label="润色修改" value="polish" />
-                <el-option label="扩写段落" value="expand" />
-              </el-option-group>
-              
-              <el-option-group label="创意类">
-                <el-option label="角色对话" value="character_dialogue" />
-                <el-option label="场景描写" value="scene_description" />
-                <el-option label="情节转折" value="plot_twist" />
-                <el-option label="冲突设计" value="conflict_design" />
-                <el-option label="伏笔设置" value="foreshadowing" />
+              <el-option-group 
+                v-for="group in typeGroups" 
+                :key="group.category" 
+                :label="group.label"
+              >
+                <el-option 
+                  v-for="type in group.types" 
+                  :key="type.value" 
+                  :label="type.label" 
+                  :value="type.value" 
+                />
               </el-option-group>
             </el-select>
+            
+            <div v-if="selectedTypeConfig" class="type-description">
+              <el-alert 
+                :title="`已选择：${selectedTypeConfig.label}`"
+                :description="`该类型属于${getCategoryLabel(selectedTypeConfig.category)}分类，自动为您填充默认内容和参数`"
+                type="success"
+                :closable="false"
+                show-icon
+                class="type-info-alert"
+              />
+            </div>
           </el-form-item>
         </div>
       </div>
@@ -172,10 +181,93 @@
           
           <el-form-item label="变量说明">
             <div class="variable-help">
-              <p class="help-text">在模板中使用 <code>{{ '{' }}{{变量名}}{{ '}' }}</code> 定义变量，例如：</p>
-              <pre class="help-example">请为小说《{{novelName}}》生成章节内容...</pre>
+              <p class="help-text">在模板中使用 <code>{{ '{' }}变量名{{ '}' }}</code> 定义变量，例如：</p>
+              <pre class="help-example">请为小说《{novelName}》生成章节内容...</pre>
             </div>
           </el-form-item>
+        </div>
+      </div>
+      
+      <!-- 默认参数设置 -->
+      <div class="form-section">
+        <h4 class="section-title">
+          <el-icon><SetUp /></el-icon>
+          默认参数设置
+        </h4>
+        
+        <div class="section-content">
+          <el-alert 
+            v-if="defaultParamsInfo"
+            :title="defaultParamsInfo.title"
+            :description="defaultParamsInfo.description"
+            type="info"
+            :closable="false"
+            show-icon
+            class="params-info-alert"
+          />
+          
+          <div v-if="formData.defaultParams.length > 0" class="default-params-section">
+            <div class="param-item" v-for="(param, index) in formData.defaultParams" :key="index">
+              <el-row :gutter="12">
+                <el-col :span="6">
+                  <el-input
+                    v-model="param.key"
+                    placeholder="参数名"
+                    size="small"
+                    class="param-key"
+                  />
+                </el-col>
+                <el-col :span="6">
+                  <el-input
+                    v-model="param.label"
+                    placeholder="参数显示名称"
+                    size="small"
+                    class="param-label"
+                  />
+                </el-col>
+                <el-col :span="8">
+                  <el-input
+                    v-model="param.defaultValue"
+                    placeholder="默认值"
+                    size="small"
+                    class="param-default"
+                  />
+                </el-col>
+                <el-col :span="4">
+                  <el-button
+                    size="small"
+                    @click="removeParam(index)"
+                    class="remove-param-btn"
+                    type="danger"
+                    plain
+                  >
+                    <el-icon><Delete /></el-icon>
+                  </el-button>
+                </el-col>
+              </el-row>
+            </div>
+          </div>
+          
+          <el-button
+            v-if="selectedTypeConfig"
+            size="small"
+            @click="loadDefaultParams"
+            type="primary"
+            plain
+            class="load-default-btn"
+          >
+            <el-icon><Refresh /></el-icon>
+            加载推荐参数 ({{ selectedTypeConfig.defaultParams.length }}个)
+          </el-button>
+          
+          <el-button
+            size="small"
+            @click="addParam"
+            class="add-param-btn"
+          >
+            <el-icon><Plus /></el-icon>
+            添加自定义参数
+          </el-button>
         </div>
       </div>
       
@@ -190,41 +282,6 @@
           <el-form-item label="设为私有模板">
             <el-switch v-model="formData.isPrivate" />
             <span class="switch-tips">私有模板仅在当前设备可见</span>
-          </el-form-item>
-          
-          <el-form-item label="默认参数">
-            <div class="default-params">
-              <div class="param-item" v-for="(param, index) in formData.defaultParams" :key="index">
-                <el-input
-                  v-model="param.key"
-                  placeholder="参数名"
-                  size="small"
-                  class="param-key"
-                />
-                <el-input
-                  v-model="param.value"
-                  placeholder="默认值"
-                  size="small"
-                  class="param-value"
-                />
-                <el-button
-                  size="small"
-                  @click="removeParam(index)"
-                  class="remove-param-btn"
-                >
-                  <el-icon><Delete /></el-icon>
-                </el-button>
-              </div>
-              
-              <el-button
-                size="small"
-                @click="addParam"
-                class="add-param-btn"
-              >
-                <el-icon><Plus /></el-icon>
-                添加默认参数
-              </el-button>
-            </div>
           </el-form-item>
         </div>
       </div>
@@ -246,16 +303,19 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElInput, type FormInstance, type FormRules } from 'element-plus'
 import {
   InfoFilled,
   PriceTag,
   Document,
   SetUp,
   Plus,
-  Delete
+  Delete,
+  Refresh
 } from '@element-plus/icons-vue'
 import type { PromptTemplate } from '../../types'
+import { TEMPLATE_CATEGORIES, TEMPLATE_TYPES, getTypesByCategory, getTemplateConfig } from '../../constants/templateConfig'
+import type { TemplateTypeConfig } from '../../constants/templateConfig'
 
 interface Props {
   template?: PromptTemplate | null
@@ -282,7 +342,11 @@ interface TemplateFormData {
   type: string
   category: string
   isPrivate: boolean
-  defaultParams: Array<{ key: string; value: string }>
+  defaultParams: Array<{
+    key: string
+    label: string
+    defaultValue: string
+  }>
 }
 
 const formData = reactive<TemplateFormData>({
@@ -290,8 +354,8 @@ const formData = reactive<TemplateFormData>({
   description: '',
   content: '',
   tags: [],
-  type: 'chapter_content',
-  category: 'content',
+  type: '',
+  category: '',
   isPrivate: false,
   defaultParams: []
 })
@@ -300,6 +364,43 @@ const formData = reactive<TemplateFormData>({
 const inputVisible = ref(false)
 const inputValue = ref('')
 const submitting = ref(false)
+
+// 分类选项
+const categoryOptions = computed(() => TEMPLATE_CATEGORIES)
+
+// 类型分组（用于下拉框显示）
+const typeGroups = computed(() => {
+  if (!formData.category) {
+    return []
+  }
+  
+  const types = getTypesByCategory(formData.category)
+  const categoryLabel = getCategoryLabel(formData.category)
+  
+  return [{
+    category: formData.category,
+    label: `${categoryLabel}模板`,
+    types: types.map(type => ({
+      value: type.value,
+      label: type.label
+    }))
+  }]
+})
+
+// 选中的类型配置
+const selectedTypeConfig = computed(() => {
+  return getTemplateConfig(formData.type)
+})
+
+// 默认参数信息
+const defaultParamsInfo = computed(() => {
+  if (!selectedTypeConfig.value) return null
+  
+  return {
+    title: `推荐参数配置`,
+    description: `检测到${selectedTypeConfig.value.defaultParams.length}个推荐参数，点击"加载推荐参数"按钮可快速添加`
+  }
+})
 
 // 表单验证规则
 const formRules: FormRules = {
@@ -330,12 +431,54 @@ const contentWordCount = computed(() => {
 
 const extractedVariables = computed(() => {
   // 从模板内容中提取所有 {{变量名}} 格式的变量
-  const regex = /\{\{([^}]+)\}\}/g
+  const regex = /\{([^}]+)\}/g
   const matches = formData.content.match(regex) || []
-  return matches.map(match => match.replace(/\{\{|\}\}/g, ''))
+  return matches.map(match => match.replace(/[\{\}]/g, ''))
 })
 
 // 方法
+const getCategoryLabel = (category: string): string => {
+  const categoryMap: Record<string, string> = {
+    'outline': '大纲规划',
+    'chapter': '章节生成',
+    'content': '内容创作',
+    'character': '角色设定',
+    'scene': '场景描写'
+  }
+  return categoryMap[category] || category
+}
+
+const handleCategoryChange = () => {
+  // 清空类型选择
+  formData.type = ''
+  // 清空内容和参数
+  formData.content = ''
+  formData.defaultParams = []
+  formData.tags = []
+}
+
+const handleTypeChange = () => {
+  const config = selectedTypeConfig.value
+  if (config) {
+    // 自动填充默认内容
+    formData.content = config.defaultContent
+    // 自动填充推荐标签
+    formData.tags = [...config.tags]
+  }
+}
+
+const loadDefaultParams = () => {
+  const config = selectedTypeConfig.value
+  if (config) {
+    formData.defaultParams = config.defaultParams.map(param => ({
+      key: param.key,
+      label: param.label,
+      defaultValue: param.defaultValue || ''
+    }))
+    ElMessage.success(`已加载${config.defaultParams.length}个推荐参数`)
+  }
+}
+
 const showTagInput = () => {
   inputVisible.value = true
   nextTick(() => {
@@ -364,7 +507,11 @@ const removeTag = (index: number) => {
 }
 
 const addParam = () => {
-  formData.defaultParams.push({ key: '', value: '' })
+  formData.defaultParams.push({
+    key: '',
+    label: '',
+    defaultValue: ''
+  })
 }
 
 const removeParam = (index: number) => {
@@ -377,7 +524,7 @@ const insertVariable = (variable: string) => {
   
   const start = textarea.selectionStart
   const end = textarea.selectionEnd
-  const variableText = `{{${variable}}}`
+  const variableText = `{${variable}}`
   
   formData.content = formData.content.substring(0, start) + variableText + formData.content.substring(end)
   
@@ -428,7 +575,7 @@ watch(() => props.template, (template) => {
       content: template.content,
       tags: template.tags || [],
       type: template.type,
-      category: template.category || 'content',
+      category: template.category || '',
       isPrivate: false,
       defaultParams: []
     })
@@ -439,8 +586,8 @@ watch(() => props.template, (template) => {
       description: '',
       content: '',
       tags: [],
-      type: 'chapter_content',
-      category: 'content',
+      type: '',
+      category: '',
       isPrivate: false,
       defaultParams: []
     })
@@ -473,6 +620,63 @@ watch(() => props.template, (template) => {
       padding: 0 16px;
     }
   }
+}
+
+.type-description {
+  margin-top: 12px;
+  
+  .type-info-alert {
+    :deep(.el-alert__title) {
+      font-weight: 500;
+    }
+    
+    :deep(.el-alert__description) {
+      margin-top: 4px;
+      font-size: 12px;
+    }
+  }
+}
+
+.params-info-alert {
+  margin-bottom: 16px;
+  
+  :deep(.el-alert__title) {
+    font-weight: 500;
+  }
+  
+  :deep(.el-alert__description) {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+}
+
+.default-params-section {
+  margin-bottom: 16px;
+  
+  .param-item {
+    margin-bottom: 12px;
+    padding: 12px;
+    background-color: #f8f9fa;
+    border-radius: 4px;
+    
+    .param-key,
+    .param-label,
+    .param-default {
+      :deep(.el-input__inner) {
+        font-size: 13px;
+      }
+    }
+    
+    .remove-param-btn {
+      width: 100%;
+    }
+  }
+}
+
+.load-default-btn,
+.add-param-btn {
+  margin-right: 12px;
+  margin-bottom: 8px;
 }
 
 .tags-input-container {
@@ -604,32 +808,6 @@ watch(() => props.template, (template) => {
   margin-left: 12px;
   font-size: 13px;
   color: #909399;
-}
-
-.default-params {
-  .param-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    
-    .param-key {
-      flex: 1;
-    }
-    
-    .param-value {
-      flex: 2;
-    }
-    
-    .remove-param-btn {
-      flex-shrink: 0;
-    }
-  }
-  
-  .add-param-btn {
-    margin-top: 8px;
-    border-style: dashed;
-  }
 }
 
 .form-actions {
