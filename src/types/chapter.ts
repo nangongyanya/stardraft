@@ -12,8 +12,8 @@ export interface Volume {
   bookId: number
   title: string
   description: string
-  created_at?: string
-  updated_at?: string
+  createdAt?: string
+  updatedAt?: string
 }
 
 /**
@@ -28,6 +28,6 @@ export interface Chapter {
   outline: string
   content: string
   wordCount: number
-  created_at?: string
-  updated_at?: string
+  createdAt?: string
+  updatedAt?: string
 }

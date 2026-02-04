@@ -6,12 +6,12 @@
 
 const Database = require('better-sqlite3');
 
-class DatabaseManager {
+class BookService {
   constructor() {
-    // 初始化数据库连接
+    // 使用现有的数据库文件
     this.db = new Database('stardraft.db');
     
-    // 初始化数据库表结构
+    // 初始化模板相关表结构
     this.initDatabase();
   }
 
@@ -73,62 +73,75 @@ class DatabaseManager {
       )
     `);
 
-    // 创建人物卡表 - 存储角色信息
+    // 创建人物表 - 存储人物卡片信息
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS characters (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         book_id INTEGER NOT NULL,
         name TEXT NOT NULL,
         gender TEXT,
-        age INTEGER,
+        age TEXT,
         appearance TEXT,
         personality TEXT,
         background TEXT,
-        current_situation TEXT,
         relationships TEXT,
-        prompt_template TEXT,
+        current_situation TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     `);
 
-    // 创建故事大纲表 - 存储书籍整体大纲
+    // 创建故事大纲表 - 存储整体故事大纲
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         book_id INTEGER NOT NULL UNIQUE,
-        content TEXT NOT NULL,
+        content TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     `);
 
-    // 创建章节大纲表 - 存储章节规划大纲
+    // 创建章节大纲表 - 存储全局章节规划
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS chapter_outlines (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        book_id INTEGER NOT NULL,
-        content TEXT NOT NULL,
+        book_id INTEGER NOT NULL UNIQUE,
+        content TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     `);
 
+    // 创建模板表 - 存储AI模板
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        description TEXT,
+        content TEXT NOT NULL,
+        type TEXT NOT NULL,
+        category TEXT,
+        is_official BOOLEAN DEFAULT FALSE,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     // ------------------------------------------------------------------
-    // 自动时间戳更新触发器
+    // 触发器创建 - 自动更新时间戳
     // ------------------------------------------------------------------
     
-    // 为所有表创建自动更新updated_at字段的触发器
-    const tables = ['books', 'volumes', 'chapters', 'characters', 'outlines', 'chapter_outlines'];
-    
+    // 为所有表创建更新时间戳触发器
+    const tables = ['books', 'volumes', 'chapters', 'characters', 'outlines', 'chapter_outlines', 'templates'];
     tables.forEach(table => {
       this.db.exec(`
-        CREATE TRIGGER IF NOT EXISTS update_${table}_updated_at
+        CREATE TRIGGER IF NOT EXISTS ${table}_updated_at
         AFTER UPDATE ON ${table}
-        FOR EACH ROW BEGIN
+        BEGIN
           UPDATE ${table} SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
         END
       `);
@@ -141,31 +154,30 @@ class DatabaseManager {
   
   /**
    * 创建新书籍
-   * @param {Object} book - 书籍数据对象
+   * @param {Object} bookData - 书籍数据对象
    * @returns {number} 新创建书籍的ID
    */
-  createBook(book) {
+  createBook(bookData) {
     const stmt = this.db.prepare(`
-      INSERT INTO books (name, cover_image, description, genre, target_word_count, current_progress)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO books (name, cover_image, description, genre, target_word_count)
+      VALUES (?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
-      book.name, 
-      book.cover_image, 
-      book.description, 
-      book.genre, 
-      book.target_word_count, 
-      book.current_progress
+      bookData.name,
+      bookData.cover_image || null,
+      bookData.description || null,
+      bookData.genre || null,
+      bookData.target_word_count || 0
     );
     return result.lastInsertRowid;
   }
 
   /**
    * 获取所有书籍列表
-   * @returns {Array} 书籍数组，按更新时间倒序排列
+   * @returns {Array} 书籍数组
    */
   getBooks() {
-    return this.db.prepare('SELECT * FROM books ORDER BY updated_at DESC').all();
+    return this.db.prepare('SELECT * FROM books ORDER BY created_at DESC').all();
   }
 
   /**
@@ -180,46 +192,23 @@ class DatabaseManager {
   /**
    * 更新书籍信息
    * @param {number} id - 书籍ID
-   * @param {Object} book - 更新的书籍数据
+   * @param {Object} bookData - 更新的书籍数据
    * @returns {boolean} 更新是否成功
    */
-  updateBook(id, book) {
-    const fields = [];
-    const values = [];
-    
-    // 动态构建更新字段
-    if (book.name !== undefined) {
-      fields.push('name = ?');
-      values.push(book.name);
-    }
-    if (book.cover_image !== undefined) {
-      fields.push('cover_image = ?');
-      values.push(book.cover_image);
-    }
-    if (book.description !== undefined) {
-      fields.push('description = ?');
-      values.push(book.description);
-    }
-    if (book.genre !== undefined) {
-      fields.push('genre = ?');
-      values.push(book.genre);
-    }
-    if (book.target_word_count !== undefined) {
-      fields.push('target_word_count = ?');
-      values.push(book.target_word_count);
-    }
-    if (book.current_progress !== undefined) {
-      fields.push('current_progress = ?');
-      values.push(book.current_progress);
-    }
-
-    if (fields.length === 0) return false;
-
-    values.push(id); // WHERE条件参数
-    
-    const sql = `UPDATE books SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
-    const stmt = this.db.prepare(sql);
-    const result = stmt.run(...values);
+  updateBook(id, bookData) {
+    const stmt = this.db.prepare(`
+      UPDATE books 
+      SET name = ?, cover_image = ?, description = ?, genre = ?, target_word_count = ?
+      WHERE id = ?
+    `);
+    const result = stmt.run(
+      bookData.name,
+      bookData.cover_image || null,
+      bookData.description || null,
+      bookData.genre || null,
+      bookData.target_word_count || 0,
+      id
+    );
     return result.changes > 0;
   }
 
@@ -240,15 +229,19 @@ class DatabaseManager {
   
   /**
    * 创建新分卷
-   * @param {Object} volume - 分卷数据对象
+   * @param {Object} volumeData - 分卷数据对象
    * @returns {number} 新创建分卷的ID
    */
-  createVolume(volume) {
+  createVolume(volumeData) {
     const stmt = this.db.prepare(`
       INSERT INTO volumes (book_id, title, description)
       VALUES (?, ?, ?)
     `);
-    const result = stmt.run(volume.book_id, volume.title, volume.description);
+    const result = stmt.run(
+      volumeData.book_id,
+      volumeData.title,
+      volumeData.description || null
+    );
     return result.lastInsertRowid;
   }
 
@@ -264,33 +257,20 @@ class DatabaseManager {
   /**
    * 更新分卷信息
    * @param {number} id - 分卷ID
-   * @param {Object} volume - 更新的分卷数据
+   * @param {Object} volumeData - 更新的分卷数据
    * @returns {boolean} 更新是否成功
    */
-  updateVolume(id, volume) {
-    const fields = [];
-    const values = [];
-    
-    if (volume.book_id !== undefined) {
-      fields.push('book_id = ?');
-      values.push(volume.book_id);
-    }
-    if (volume.title !== undefined) {
-      fields.push('title = ?');
-      values.push(volume.title);
-    }
-    if (volume.description !== undefined) {
-      fields.push('description = ?');
-      values.push(volume.description);
-    }
-
-    if (fields.length === 0) return false;
-
-    values.push(id);
-    
-    const sql = `UPDATE volumes SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
-    const stmt = this.db.prepare(sql);
-    const result = stmt.run(...values);
+  updateVolume(id, volumeData) {
+    const stmt = this.db.prepare(`
+      UPDATE volumes 
+      SET title = ?, description = ?
+      WHERE id = ?
+    `);
+    const result = stmt.run(
+      volumeData.title,
+      volumeData.description || null,
+      id
+    );
     return result.changes > 0;
   }
 
@@ -311,30 +291,27 @@ class DatabaseManager {
   
   /**
    * 创建新章节
-   * @param {Object} chapter - 章节数据对象
+   * @param {Object} chapterData - 章节数据对象
    * @returns {number} 新创建章节的ID
    */
-  createChapter(chapter) {
-    // 计算字数（简单计算，包含中英文）
-    const wordCount = chapter.content ? chapter.content.length : 0;
-    
+  createChapter(chapterData) {
     const stmt = this.db.prepare(`
       INSERT INTO chapters (book_id, volume_id, title, content, outline, word_count)
       VALUES (?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
-      chapter.book_id, 
-      chapter.volume_id, 
-      chapter.title, 
-      chapter.content, 
-      chapter.outline,
-      wordCount
+      chapterData.book_id,
+      chapterData.volume_id || null,
+      chapterData.title,
+      chapterData.content || null,
+      chapterData.outline || null,
+      chapterData.word_count || 0
     );
     return result.lastInsertRowid;
   }
 
   /**
-   * 根据书籍ID获取章节列表（倒序）
+   * 根据书籍ID获取章节列表（按创建时间排序）
    * @param {number} bookId - 书籍ID
    * @returns {Array} 章节数组
    */
@@ -342,12 +319,12 @@ class DatabaseManager {
     return this.db.prepare(`
       SELECT * FROM chapters 
       WHERE book_id = ? 
-      ORDER BY id DESC
+      ORDER BY created_at ASC
     `).all(bookId);
   }
 
   /**
-   * 根据书籍ID获取章节列表（正序）
+   * 根据书籍ID获取章节列表（按ID升序排序）
    * @param {number} bookId - 书籍ID
    * @returns {Array} 章节数组
    */
@@ -355,7 +332,7 @@ class DatabaseManager {
     return this.db.prepare(`
       SELECT * FROM chapters 
       WHERE book_id = ? 
-      ORDER BY id
+      ORDER BY id ASC
     `).all(bookId);
   }
 
@@ -365,55 +342,37 @@ class DatabaseManager {
    * @returns {Array} 章节数组
    */
   getChaptersByVolumeId(volumeId) {
-    return this.db.prepare(`
-      SELECT * FROM chapters 
-      WHERE volume_id = ? 
-      ORDER BY id DESC
-    `).all(volumeId);
+    return this.db.prepare('SELECT * FROM chapters WHERE volume_id = ? ORDER BY id').all(volumeId);
+  }
+
+  /**
+   * 根据ID获取章节详情
+   * @param {number} id - 章节ID
+   * @returns {Object|null} 章节对象或null
+   */
+  getChapter(id) {
+    return this.db.prepare('SELECT * FROM chapters WHERE id = ?').get(id);
   }
 
   /**
    * 更新章节信息
    * @param {number} id - 章节ID
-   * @param {Object} chapter - 更新的章节数据
+   * @param {Object} chapterData - 更新的章节数据
    * @returns {boolean} 更新是否成功
    */
-  updateChapter(id, chapter) {
-    const fields = [];
-    const values = [];
-    
-    if (chapter.book_id !== undefined) {
-      fields.push('book_id = ?');
-      values.push(chapter.book_id);
-    }
-    if (chapter.volume_id !== undefined) {
-      fields.push('volume_id = ?');
-      values.push(chapter.volume_id);
-    }
-    if (chapter.title !== undefined) {
-      fields.push('title = ?');
-      values.push(chapter.title);
-    }
-    if (chapter.content !== undefined) {
-      fields.push('content = ?');
-      values.push(chapter.content);
-      // 同时更新字数统计
-      fields.push('word_count = ?');
-      const wordCount = chapter.content ? chapter.content.length : 0;
-      values.push(wordCount);
-    }
-    if (chapter.outline !== undefined) {
-      fields.push('outline = ?');
-      values.push(chapter.outline);
-    }
-
-    if (fields.length === 0) return false;
-
-    values.push(id);
-    
-    const sql = `UPDATE chapters SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
-    const stmt = this.db.prepare(sql);
-    const result = stmt.run(...values);
+  updateChapter(id, chapterData) {
+    const stmt = this.db.prepare(`
+      UPDATE chapters 
+      SET title = ?, content = ?, outline = ?, word_count = ?
+      WHERE id = ?
+    `);
+    const result = stmt.run(
+      chapterData.title,
+      chapterData.content || null,
+      chapterData.outline || null,
+      chapterData.word_count || 0,
+      id
+    );
     return result.changes > 0;
   }
 
@@ -434,26 +393,24 @@ class DatabaseManager {
   
   /**
    * 创建新人物卡
-   * @param {Object} character - 人物数据对象
+   * @param {Object} characterData - 人物数据对象
    * @returns {number} 新创建人物的ID
    */
-  createCharacter(character) {
+  createCharacter(characterData) {
     const stmt = this.db.prepare(`
-      INSERT INTO characters (book_id, name, gender, age, appearance, personality, 
-                             background, current_situation, relationships, prompt_template)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO characters (book_id, name, gender, age, appearance, personality, background, relationships, current_situation)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
-      character.book_id, 
-      character.name, 
-      character.gender, 
-      character.age, 
-      character.appearance, 
-      character.personality,
-      character.background, 
-      character.current_situation,
-      character.relationships, 
-      character.prompt_template
+      characterData.book_id,
+      characterData.name,
+      characterData.gender || null,
+      characterData.age || null,
+      characterData.appearance || null,
+      characterData.personality || null,
+      characterData.background || null,
+      characterData.relationships || null,
+      characterData.current_situation || null
     );
     return result.lastInsertRowid;
   }
@@ -464,67 +421,41 @@ class DatabaseManager {
    * @returns {Array} 人物数组
    */
   getCharactersByBookId(bookId) {
-    return this.db.prepare('SELECT * FROM characters WHERE book_id = ? ORDER BY id').all(bookId);
+    return this.db.prepare('SELECT * FROM characters WHERE book_id = ? ORDER BY created_at DESC').all(bookId);
+  }
+
+  /**
+   * 根据ID获取人物详情
+   * @param {number} id - 人物ID
+   * @returns {Object|null} 人物对象或null
+   */
+  getCharacterById(id) {
+    return this.db.prepare('SELECT * FROM characters WHERE id = ?').get(id);
   }
 
   /**
    * 更新人物信息
    * @param {number} id - 人物ID
-   * @param {Object} character - 更新的人物数据
+   * @param {Object} characterData - 更新的人物数据
    * @returns {boolean} 更新是否成功
    */
-  updateCharacter(id, character) {
-    const fields = [];
-    const values = [];
-    
-    if (character.book_id !== undefined) {
-      fields.push('book_id = ?');
-      values.push(character.book_id);
-    }
-    if (character.name !== undefined) {
-      fields.push('name = ?');
-      values.push(character.name);
-    }
-    if (character.gender !== undefined) {
-      fields.push('gender = ?');
-      values.push(character.gender);
-    }
-    if (character.age !== undefined) {
-      fields.push('age = ?');
-      values.push(character.age);
-    }
-    if (character.appearance !== undefined) {
-      fields.push('appearance = ?');
-      values.push(character.appearance);
-    }
-    if (character.personality !== undefined) {
-      fields.push('personality = ?');
-      values.push(character.personality);
-    }
-    if (character.background !== undefined) {
-      fields.push('background = ?');
-      values.push(character.background);
-    }
-    if (character.current_situation !== undefined) {
-      fields.push('current_situation = ?');
-      values.push(character.current_situation);
-    }
-    if (character.relationships !== undefined) {
-      fields.push('relationships = ?');
-      values.push(character.relationships);
-    }
-    if (character.prompt_template !== undefined) {
-      fields.push('prompt_template = ?');
-      values.push(character.prompt_template);
-    }
-
-    if (fields.length === 0) return false;
-
-    values.push(id);
-    
-    const sql = `UPDATE characters SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
-    const stmt = this.db.prepare(sql);
-    const result = stmt.run(...values);
+  updateCharacter(id, characterData) {
+    const stmt = this.db.prepare(`
+      UPDATE characters 
+      SET name = ?, gender = ?, age = ?, appearance = ?, personality = ?, background = ?, relationships = ?, current_situation = ?
+      WHERE id = ?
+    `);
+    const result = stmt.run(
+      characterData.name,
+      characterData.gender || null,
+      characterData.age || null,
+      characterData.appearance || null,
+      characterData.personality || null,
+      characterData.background || null,
+      characterData.relationships || null,
+      characterData.current_situation || null,
+      id
+    );
     return result.changes > 0;
   }
 
@@ -544,28 +475,18 @@ class DatabaseManager {
   // ====================================================================
   
   /**
-   * 创建或更新故事大纲
+   * 创建故事大纲
    * @param {number} bookId - 书籍ID
    * @param {string} content - 大纲内容
    * @returns {number} 大纲ID
    */
   createOutline(bookId, content) {
-    // 先尝试更新，如果不存在则插入
-    const updateStmt = this.db.prepare(`
-      UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE book_id = ?
+    const stmt = this.db.prepare(`
+      INSERT INTO outlines (book_id, content)
+      VALUES (?, ?)
     `);
-    const updateResult = updateStmt.run(content, bookId);
-    
-    if (updateResult.changes === 0) {
-      // 如果更新没有影响任何行，则插入新记录
-      const insertStmt = this.db.prepare(`
-        INSERT INTO outlines (book_id, content)
-        VALUES (?, ?)
-      `);
-      const result = insertStmt.run(bookId, content);
-      return result.lastInsertRowid;
-    }
-    return this.getOutlineByBookId(bookId).id;
+    const result = stmt.run(bookId, content);
+    return result.lastInsertRowid;
   }
 
   /**
@@ -654,7 +575,19 @@ class DatabaseManager {
     }
     return updateResult.changes > 0;
   }
+
+  /**
+   * 关闭数据库连接
+   */
+  close() {
+    this.db.close();
+  }
 }
 
-// 导出数据库管理类
-module.exports = DatabaseManager;
+// 导出单例实例
+const bookService = new BookService();
+
+module.exports = {
+  bookService: bookService,
+  default: BookService
+};

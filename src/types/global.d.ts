@@ -7,48 +7,10 @@
 // 核心数据类型定义
 // ---------------------------------------------------------------------
 
-/**
- * 书籍信息接口
- */
-interface BookInfo {
-  id: number
-  name: string
-  description?: string
-  genre?: string
-  target_word_count?: number
-  current_progress?: number
-  created_at?: string
-  updated_at?: string
-}
-
-/**
- * 人物卡信息接口
- */
-interface CharacterInfo {
-  id: number
-  book_id: number
-  name: string
-  gender: string
-  age: number | null
-  appearance: string
-  personality: string
-  background: string
-  relationships: string
-  prompt_template: string
-  created_at?: string
-  updated_at?: string
-}
-
-/**
- * 大纲信息接口
- */
-interface OutlineInfo {
-  id: number
-  book_id: number
-  content: string
-  created_at?: string
-  updated_at?: string
-}
+import { Book } from './types/book'
+import { Outline, ChapterOutlines } from './types/outline'
+import { Character } from './types/character'
+import { Volume, Chapter } from './types/chapter'
 
 /**
  * 导出结果接口
@@ -71,29 +33,23 @@ export interface ElectronAPI {
   
   /**
    * 获取所有书籍列表
-   * @returns Promise<BookInfo[]> 书籍数组
+   * @returns Promise<Book[]> 书籍数组
    */
-  getBooks: () => Promise<BookInfo[]>
+  getBooks: () => Promise<Book[]>
   
   /**
    * 根据ID获取书籍详情
    * @param bookId 书籍ID
-   * @returns Promise<BookInfo> 书籍对象
+   * @returns Promise<Book> 书籍对象
    */
-  getBookById: (bookId: number) => Promise<BookInfo>
+  getBookById: (bookId: number) => Promise<Book>
   
   /**
    * 创建新书籍
    * @param book 书籍数据对象
    * @returns Promise<number> 新创建的书籍ID
    */
-  createBook: (book: {
-    name: string
-    description?: string
-    genre?: string
-    target_word_count?: number
-    current_progress?: number
-  }) => Promise<number>
+  createBook: (book: Partial<Book>) => Promise<number>
   
   /**
    * 更新书籍信息
@@ -103,13 +59,7 @@ export interface ElectronAPI {
    */
   updateBook: (
     id: number, 
-    updates: Partial<{
-      name: string
-      description?: string
-      genre?: string
-      target_word_count?: number
-      current_progress?: number
-    }>
+    updates: Partial<Book>
   ) => Promise<boolean>
   
   /**
@@ -199,27 +149,16 @@ export interface ElectronAPI {
   /**
    * 根据书籍ID获取人物列表
    * @param bookId 书籍ID
-   * @returns Promise<CharacterInfo[]> 人物数组
+   * @returns Promise<Character[]> 人物数组
    */
-  getCharactersByBookId: (bookId: number) => Promise<CharacterInfo[]>
+  getCharactersByBookId: (bookId: number) => Promise<Character[]>
   
   /**
    * 创建新人物卡
    * @param character 人物数据对象
    * @returns Promise<number> 新创建的人物ID
    */
-  createCharacter: (character: {
-    book_id: number
-    name: string
-    gender: string
-    age: number | null
-    appearance: string
-    personality: string
-    background: string
-    current_situation: string
-    relationships: string
-    prompt_template: string
-  }) => Promise<number>
+  createCharacter: (character: Partial<Character>) => Promise<number>
   
   /**
    * 更新人物信息
@@ -229,18 +168,7 @@ export interface ElectronAPI {
    */
   updateCharacter: (
     id: number, 
-    character: Partial<{
-      book_id: number
-      name: string
-      gender: string
-      age: number | null
-      appearance: string
-      personality: string
-      background: string
-      current_situation: string
-      relationships: string
-      prompt_template: string
-    }>
+    character: Partial<Character>
   ) => Promise<boolean>
   
   /**
@@ -257,9 +185,9 @@ export interface ElectronAPI {
   /**
    * 根据书籍ID获取故事大纲
    * @param bookId 书籍ID
-   * @returns Promise<OutlineInfo | undefined> 大纲对象或undefined
+   * @returns Promise<Outline | undefined> 大纲对象或undefined
    */
-  getOutlineByBookId: (bookId: number) => Promise<OutlineInfo | undefined>
+  getOutlineByBookId: (bookId: number) => Promise<Outline | undefined>
   
   /**
    * 更新故事大纲
@@ -292,9 +220,9 @@ export interface ElectronAPI {
   /**
    * 根据书籍ID获取章节大纲
    * @param bookId 书籍ID
-   * @returns Promise<OutlineInfo | undefined> 章节大纲对象或undefined
+   * @returns Promise<Outline | undefined> 章节大纲对象或undefined
    */
-  getChapterOutlineByBookId: (bookId: number) => Promise<OutlineInfo | undefined>
+  getChapterOutlineByBookId: (bookId: number) => Promise<Outline | undefined>
   
   /**
    * 更新章节大纲
@@ -310,6 +238,79 @@ export interface ElectronAPI {
    * @returns Promise<any[]> 章节大纲数组
    */
   getAllChapterOutlinesByBookId: (bookId: number) => Promise<any[]>
+
+  // ====================================================================
+  // 模板管理相关 API
+  // ====================================================================
+  
+  /**
+   * 创建新模板
+   * @param templateData 模板数据对象
+   * @returns Promise<number> 新创建的模板ID
+   */
+  createTemplate: (templateData: any) => Promise<number>
+  
+  /**
+   * 获取所有模板列表
+   * @returns Promise<any[]> 模板数组
+   */
+  getTemplates: () => Promise<any[]>
+  
+  /**
+   * 根据类型获取模板列表
+   * @param type 模板类型
+   * @returns Promise<any[]> 模板数组
+   */
+  getTemplatesByType: (type: string) => Promise<any[]>
+  
+  /**
+   * 根据分类获取模板列表
+   * @param category 模板分类
+   * @returns Promise<any[]> 模板数组
+   */
+  getTemplatesByCategory: (category: string) => Promise<any[]>
+  
+  /**
+   * 根据ID获取模板详情
+   * @param id 模板ID
+   * @returns Promise<any> 模板对象
+   */
+  getTemplateById: (id: number) => Promise<any>
+  
+  /**
+   * 更新模板信息
+   * @param id 模板ID
+   * @param templateData 更新的模板数据
+   * @returns Promise<boolean> 更新是否成功
+   */
+  updateTemplate: (id: number, templateData: any) => Promise<boolean>
+  
+  /**
+   * 删除模板
+   * @param id 模板ID
+   * @returns Promise<boolean> 删除是否成功
+   */
+  deleteTemplate: (id: number) => Promise<boolean>
+  
+  /**
+   * 搜索模板
+   * @param keyword 搜索关键词
+   * @returns Promise<any[]> 匹配的模板数组
+   */
+  searchTemplates: (keyword: string) => Promise<any[]>
+  
+  /**
+   * 获取官方模板
+   * @returns Promise<any[]> 官方模板数组
+   */
+  getOfficialTemplates: () => Promise<any[]>
+  
+  /**
+   * 批量创建模板
+   * @param templates 模板数组
+   * @returns Promise<number[]> 插入成功的ID数组
+   */
+  batchCreateTemplates: (templates: any[]) => Promise<number[]>
 
   // ====================================================================
   // 文件导出相关 API
@@ -355,6 +356,7 @@ export interface ElectronAPI {
 declare global {
   /**
    * 扩展Window接口，添加Electron API访问
+   * 直接引用已定义的ElectronAPI接口避免重复定义
    */
   interface Window {
     electronAPI: ElectronAPI

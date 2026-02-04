@@ -5,10 +5,16 @@
 
 const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
-const DatabaseManager = require('./src/sqlite/database');
+const { bookService } = require('./src/services/bookService.js');
+const { templateService } = require('./src/services/templateService.js');
 
-// 全局数据库管理器实例
-let dbManager;
+// ======================================================================
+// 全局变量声明
+// ======================================================================
+
+// 数据库管理器实例
+let bookManager;
+let templateManager;
 
 // ======================================================================
 // 工具函数
@@ -16,18 +22,54 @@ let dbManager;
 
 /**
  * 文件名安全处理函数
- * 移除文件名中的非法字符
+ * 移除文件名中的非法字符，确保文件系统兼容性
+ * @param {string} fileName - 原始文件名
+ * @returns {string} 处理后的安全文件名
  */
 function sanitizeFileName(fileName) {
   return fileName.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim();
 }
 
 // ======================================================================
-// 窗口创建函数
+// 应用生命周期管理
 // ======================================================================
 
+/**
+ * 当 Electron 完成初始化时创建主窗口
+ */
+app.whenReady().then(() => {
+  createWindow();
+
+  // macOS 特性：即使所有窗口关闭，应用也不退出
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+/**
+ * 所有窗口关闭时的处理逻辑
+ * Windows/Linux系统退出应用，macOS保持应用运行
+ */
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+// ======================================================================
+// 窗口创建与配置函数
+// ======================================================================
+
+/**
+ * 创建主应用窗口并配置相关功能
+ */
 function createWindow() {
-  // 创建浏览器窗口
+  // ====================================================================
+  // 浏览器窗口创建
+  // ====================================================================
+  
   const win = new BrowserWindow({
     width: 1400,
     height: 800,
@@ -38,7 +80,7 @@ function createWindow() {
   });
 
   // ====================================================================
-  // 菜单栏配置
+  // 应用菜单栏配置
   // ====================================================================
   
   const template = [
@@ -77,142 +119,176 @@ function createWindow() {
   Menu.setApplicationMenu(menu);
 
   // ====================================================================
-  // 数据库初始化
+  // 数据库服务初始化
   // ====================================================================
   
-  dbManager = new DatabaseManager();
+  bookManager = bookService;
+  templateManager = templateService;
 
   // ====================================================================
-  // IPC 处理程序 - 书籍管理
+  // IPC 处理程序注册
   // ====================================================================
   
+  registerBookIPC();
+  registerTemplateIPC();
+  registerSystemIPC();
+
+  // ====================================================================
+  // 窗口内容加载配置
+  // ====================================================================
+  
+  // 开发模式：加载 Vite 服务；生产模式：加载 dist/index.html
+  if (app.isPackaged) {
+    win.loadFile(path.join(__dirname, 'dist/index.html'));
+  } else {
+    win.loadURL('http://localhost:5173');  
+  }
+
+  // 开发时自动打开 DevTools
+  if (!app.isPackaged) {
+    win.webContents.openDevTools();
+  }
+}
+
+// ======================================================================
+// IPC 处理程序注册函数
+// ======================================================================
+
+/**
+ * 注册书籍管理相关的 IPC 处理程序
+ */
+function registerBookIPC() {
+  // --------------------------------------------------------------------
+  // 书籍基础操作
+  // --------------------------------------------------------------------
+  
   ipcMain.handle('create-book', (event, bookData) => {
-    return dbManager.createBook(bookData);
+    return bookManager.createBook(bookData);
   });
 
   ipcMain.handle('get-books', () => {
-    return dbManager.getBooks();
+    return bookManager.getBooks();
   });
 
   ipcMain.handle('get-book-by-id', (event, id) => {
-    return dbManager.getBookById(id);
+    return bookManager.getBookById(id);
   });
 
   ipcMain.handle('update-book', (event, id, bookData) => {
-    return dbManager.updateBook(id, bookData);
+    return bookManager.updateBook(id, bookData);
   });
 
   ipcMain.handle('delete-book', (event, id) => {
-    return dbManager.deleteBook(id);
+    return bookManager.deleteBook(id);
   });
 
-  // ====================================================================
-  // IPC 处理程序 - 分卷管理
-  // ====================================================================
+  // --------------------------------------------------------------------
+  // 分卷管理操作
+  // --------------------------------------------------------------------
   
   ipcMain.handle('create-volume', (event, volumeData) => {
-    return dbManager.createVolume(volumeData);
+    return bookManager.createVolume(volumeData);
   });
 
   ipcMain.handle('get-volumes-by-book-id', (event, bookId) => {
-    return dbManager.getVolumesByBookId(bookId);
+    return bookManager.getVolumesByBookId(bookId);
   });
 
   ipcMain.handle('update-volume', (event, id, volumeData) => {
-    return dbManager.updateVolume(id, volumeData);
+    return bookManager.updateVolume(id, volumeData);
   });
 
   ipcMain.handle('delete-volume', (event, id) => {
-    return dbManager.deleteVolume(id);
+    return bookManager.deleteVolume(id);
   });
 
-  // ====================================================================
-  // IPC 处理程序 - 章节管理
-  // ====================================================================
+  // --------------------------------------------------------------------
+  // 章节管理操作
+  // --------------------------------------------------------------------
   
   ipcMain.handle('create-chapter', (event, chapterData) => {
-    return dbManager.createChapter(chapterData);
+    return bookManager.createChapter(chapterData);
   });
 
   ipcMain.handle('get-chapters-by-book-id', (event, bookId) => {
-    return dbManager.getChaptersByBookId(bookId);
+    return bookManager.getChaptersByBookId(bookId);
   });
 
   ipcMain.handle('get-chapters-by-volume-id', (event, volumeId) => {
-    return dbManager.getChaptersByVolumeId(volumeId);
+    return bookManager.getChaptersByVolumeId(volumeId);
   });
 
   ipcMain.handle('update-chapter', (event, id, chapterData) => {
-    return dbManager.updateChapter(id, chapterData);
+    return bookManager.updateChapter(id, chapterData);
   });
 
   ipcMain.handle('delete-chapter', (event, id) => {
-    return dbManager.deleteChapter(id);
+    return bookManager.deleteChapter(id);
   });
 
-  // ====================================================================
-  // IPC 处理程序 - 人物卡管理
-  // ====================================================================
+  // --------------------------------------------------------------------
+  // 人物卡管理操作
+  // --------------------------------------------------------------------
   
   ipcMain.handle('create-character', (event, characterData) => {
-    return dbManager.createCharacter(characterData);
+    return bookManager.createCharacter(characterData);
   });
 
   ipcMain.handle('get-characters-by-book-id', (event, bookId) => {
-    return dbManager.getCharactersByBookId(bookId);
+    return bookManager.getCharactersByBookId(bookId);
   });
 
   ipcMain.handle('update-character', (event, id, characterData) => {
-    return dbManager.updateCharacter(id, characterData);
+    return bookManager.updateCharacter(id, characterData);
   });
 
   ipcMain.handle('delete-character', (event, id) => {
-    return dbManager.deleteCharacter(id);
+    return bookManager.deleteCharacter(id);
   });
 
-  // ====================================================================
-  // IPC 处理程序 - 故事大纲管理
-  // ====================================================================
+  // --------------------------------------------------------------------
+  // 故事大纲管理操作
+  // --------------------------------------------------------------------
   
   ipcMain.handle('create-outline', (event, bookId, content) => {
-    return dbManager.createOutline(bookId, content);
+    return bookManager.createOutline(bookId, content);
   });
 
   ipcMain.handle('get-outline-by-book-id', (event, bookId) => {
-    return dbManager.getOutlineByBookId(bookId);
+    return bookManager.getOutlineByBookId(bookId);
   });
 
   ipcMain.handle('update-outline', (event, bookId, content) => {
-    return dbManager.updateOutline(bookId, content);
+    return bookManager.updateOutline(bookId, content);
   });
 
-  // ====================================================================
-  // IPC 处理程序 - 章节大纲管理
-  // ====================================================================
+  // --------------------------------------------------------------------
+  // 章节大纲管理操作
+  // --------------------------------------------------------------------
   
   ipcMain.handle('create-chapter-outline', (event, bookId, content) => {
-    return dbManager.createChapterOutline(bookId, content);
+    return bookManager.createChapterOutline(bookId, content);
   });
 
   ipcMain.handle('get-chapter-outline-by-book-id', (event, bookId) => {
-    return dbManager.getChapterOutlineByBookId(bookId);
+    return bookManager.getChapterOutlineByBookId(bookId);
   });
 
   ipcMain.handle('update-chapter-outline', (event, bookId, content) => {
-    return dbManager.updateChapterOutline(bookId, content);
+    return bookManager.updateChapterOutline(bookId, content);
   });
 
   ipcMain.handle('get-all-chapter-outlines-by-book-id', (event, bookId) => {
-    return dbManager.getAllChapterOutlinesByBookId(bookId);
+    return bookManager.getAllChapterOutlinesByBookId(bookId);
   });
 
-  // ====================================================================
-  // IPC 处理程序 - 章节内容获取
-  // ====================================================================
+  // --------------------------------------------------------------------
+  // 章节内容获取
+  // --------------------------------------------------------------------
   
   ipcMain.handle('get-chapter-content', async (event, chapterId) => {
     try {
-      const chapter = dbManager.getChapter(chapterId);
+      const chapter = bookManager.getChapter(chapterId);
       return chapter ? chapter.content : '';
     } catch (error) {
       console.error('获取章节内容失败:', error);
@@ -220,17 +296,17 @@ function createWindow() {
     }
   });
 
-  // ====================================================================
-  // IPC 处理程序 - 书籍导出功能
-  // ====================================================================
+  // --------------------------------------------------------------------
+  // 书籍导出功能
+  // --------------------------------------------------------------------
   
   ipcMain.handle('export-book', async (event, bookId, exportPath) => {
     try {
       const fs = require('fs');
       const path = require('path');
       
-      // 使用已存在的dbManager实例
-      const db = dbManager;
+      // 使用已存在的bookManager实例
+      const db = bookManager;
       
       // 获取书籍信息
       const book = db.getBookById(bookId);
@@ -346,11 +422,57 @@ function createWindow() {
       return { success: false, error: error.message };
     }
   });
+}
 
-  // ====================================================================
-  // IPC 处理程序 - 系统路径相关
-  // ====================================================================
-  
+/**
+ * 注册模板管理相关的 IPC 处理程序
+ */
+function registerTemplateIPC() {
+  ipcMain.handle('create-template', (event, templateData) => {
+    return templateManager.createTemplate(templateData);
+  });
+
+  ipcMain.handle('get-templates', () => {
+    return templateManager.getTemplates();
+  });
+
+  ipcMain.handle('get-templates-by-type', (event, type) => {
+    return templateManager.getTemplatesByType(type);
+  });
+
+  ipcMain.handle('get-templates-by-category', (event, category) => {
+    return templateManager.getTemplatesByCategory(category);
+  });
+
+  ipcMain.handle('get-template-by-id', (event, id) => {
+    return templateManager.getTemplateById(id);
+  });
+
+  ipcMain.handle('update-template', (event, id, templateData) => {
+    return templateManager.updateTemplate(id, templateData);
+  });
+
+  ipcMain.handle('delete-template', (event, id) => {
+    return templateManager.deleteTemplate(id);
+  });
+
+  ipcMain.handle('search-templates', (event, keyword) => {
+    return templateManager.searchTemplates(keyword);
+  });
+
+  ipcMain.handle('get-official-templates', () => {
+    return templateManager.getOfficialTemplates();
+  });
+
+  ipcMain.handle('batch-create-templates', (event, templates) => {
+    return templateManager.batchCreateTemplates(templates);
+  });
+}
+
+/**
+ * 注册系统相关 IPC 处理程序
+ */
+function registerSystemIPC() {
   ipcMain.handle('get-path', (event, name) => {
     const { app } = require('electron');
     return app.getPath(name);
@@ -365,43 +487,4 @@ function createWindow() {
     const { app } = require('electron');
     return app.getPath('documents');
   });
-
-  // ====================================================================
-  // 窗口加载配置
-  // ====================================================================
-  
-  // 开发模式：加载 Vite 服务；生产模式：加载 dist/index.html
-  if (app.isPackaged) {
-    win.loadFile(path.join(__dirname, 'dist/index.html'));
-  } else {
-    win.loadURL('http://localhost:5173');  
-  }
-
-  // 开发时自动打开 DevTools
-  if (!app.isPackaged) {
-    win.webContents.openDevTools();
-  }
 }
-
-// ======================================================================
-// 应用生命周期管理
-// ======================================================================
-
-// 当 Electron 完成初始化时创建窗口
-app.whenReady().then(() => {
-  createWindow();
-
-  // macOS 特性：即使所有窗口关闭，应用也不退出
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
-  });
-});
-
-// 所有窗口关闭时退出（Windows/Linux）
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});

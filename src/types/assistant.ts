@@ -40,6 +40,11 @@ export interface PromptTemplate {
   favorite?: boolean
   usageCount?: number
   isPrivate?: boolean
+  // 添加共享相关字段
+  isShared?: boolean  // 是否为共享模板
+  shareStatus?: 'local' | 'pending' | 'shared' | 'failed'  // 共享状态
+  shareTime?: string  // 共享时间
+  shareUserId?: string  // 共享用户ID（预留）
 }
 
 /**

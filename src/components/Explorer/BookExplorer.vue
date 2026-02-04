@@ -163,21 +163,11 @@ import {
   Download
 } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
+import { Book } from '@/types/book'
 
 // ======================================================================
 // 类型定义
 // ======================================================================
-
-interface Book {
-  id: number
-  name: string
-  description?: string
-  genre?: string
-  target_word_count?: number
-  current_progress?: number
-  created_at?: string
-  updated_at?: string
-}
 
 interface TreeNode {
   id: string | number

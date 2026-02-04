@@ -202,6 +202,79 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAllChapterOutlinesByBookId: (bookId) => ipcRenderer.invoke('get-all-chapter-outlines-by-book-id', bookId),
 
   // ====================================================================
+  // 模板管理相关 API
+  // ====================================================================
+  
+  /**
+   * 创建新模板
+   * @param {Object} templateData - 模板数据对象
+   * @returns {Promise<number>} 新创建模板的ID
+   */
+  createTemplate: (templateData) => ipcRenderer.invoke('create-template', templateData),
+  
+  /**
+   * 获取所有模板列表
+   * @returns {Promise<Array>} 模板数组
+   */
+  getTemplates: () => ipcRenderer.invoke('get-templates'),
+  
+  /**
+   * 根据类型获取模板列表
+   * @param {string} type - 模板类型
+   * @returns {Promise<Array>} 模板数组
+   */
+  getTemplatesByType: (type) => ipcRenderer.invoke('get-templates-by-type', type),
+  
+  /**
+   * 根据分类获取模板列表
+   * @param {string} category - 模板分类
+   * @returns {Promise<Array>} 模板数组
+   */
+  getTemplatesByCategory: (category) => ipcRenderer.invoke('get-templates-by-category', category),
+  
+  /**
+   * 根据ID获取模板详情
+   * @param {number} id - 模板ID
+   * @returns {Promise<Object>} 模板对象
+   */
+  getTemplateById: (id) => ipcRenderer.invoke('get-template-by-id', id),
+  
+  /**
+   * 更新模板信息
+   * @param {number} id - 模板ID
+   * @param {Object} templateData - 更新的模板数据
+   * @returns {Promise<boolean>} 更新是否成功
+   */
+  updateTemplate: (id, templateData) => ipcRenderer.invoke('update-template', id, templateData),
+  
+  /**
+   * 删除模板
+   * @param {number} id - 模板ID
+   * @returns {Promise<boolean>} 删除是否成功
+   */
+  deleteTemplate: (id) => ipcRenderer.invoke('delete-template', id),
+  
+  /**
+   * 搜索模板
+   * @param {string} keyword - 搜索关键词
+   * @returns {Promise<Array>} 匹配的模板数组
+   */
+  searchTemplates: (keyword) => ipcRenderer.invoke('search-templates', keyword),
+  
+  /**
+   * 获取官方模板
+   * @returns {Promise<Array>} 官方模板数组
+   */
+  getOfficialTemplates: () => ipcRenderer.invoke('get-official-templates'),
+  
+  /**
+   * 批量创建模板
+   * @param {Array} templates - 模板数组
+   * @returns {Promise<Array>} 插入成功的ID数组
+   */
+  batchCreateTemplates: (templates) => ipcRenderer.invoke('batch-create-templates', templates),
+
+  // ====================================================================
   // 文件导出相关 API
   // ====================================================================
   

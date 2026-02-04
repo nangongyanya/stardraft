@@ -488,7 +488,6 @@ const deleteItem = (id: string) => {
           line-height: 1.6;
           margin-bottom: 8px;
           display: -webkit-box;
-          -webkit-line-clamp: 3;
           -webkit-box-orient: vertical;
           overflow: hidden;
           text-overflow: ellipsis;

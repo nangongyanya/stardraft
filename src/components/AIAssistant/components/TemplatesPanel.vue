@@ -139,12 +139,8 @@
 </template>
 
 <script setup lang="ts">
-// ============================================================================
-// 导入依赖模块
-// ============================================================================
-
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
   Collection, 
   Search, 
@@ -152,8 +148,9 @@ import {
 } from '@element-plus/icons-vue'
 import TemplateCard from './template/TemplateCard.vue'
 import TemplateForm from './template/TemplateForm.vue'
-import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../constants/templateOfficial'
 import type { PromptTemplate } from '../../../types/assistant'
+import { PROMPT_TEMPLATES } from '../constants/templateOfficial'
+import { TEMPLATE_TYPES } from '../constants/templateConfig'
 
 // ============================================================================
 // 接口定义
@@ -180,19 +177,8 @@ const selectedCategory = ref('')
 const showCreateDialog = ref(false)
 const editingTemplate = ref<PromptTemplate | null>(null)
 
-// 模板数据
-const customTemplates = ref<PromptTemplate[]>([
-  {
-    id: 'custom_1',
-    title: '玄幻开场模板',
-    description: '适合玄幻小说的开场描写模板',
-    content: '在遥远的{世界名}大陆，{主角名}从{起始地点}醒来...',
-    tags: ['玄幻', '开场', '自定义'],
-    type: 'custom_scene',
-    category: 'scene'
-  }
-])
-
+// 模板数据 - 从数据库加载
+const customTemplates = ref<PromptTemplate[]>([])
 const favoriteTemplates = ref<PromptTemplate[]>([])
 
 // ============================================================================
@@ -203,7 +189,15 @@ const favoriteTemplates = ref<PromptTemplate[]>([])
  * 官方模板集合（合并核心模板和专业模板）
  */
 const officialTemplates = computed(() => {
-  return [...PROMPT_TEMPLATES, ...SPECIALIZED_TEMPLATES]
+  return [...PROMPT_TEMPLATES, ...TEMPLATE_TYPES.map(config => ({
+    id: config.value,
+    title: config.label,
+    description: `官方${config.label}模板`,
+    content: config.defaultContent,
+    tags: config.tags,
+    type: config.value,
+    category: config.category as 'outline' | 'content' | 'character' | 'scene'
+  }))]
 })
 
 /**
@@ -213,7 +207,7 @@ const categories = computed(() => {
   const allTemplates = [...officialTemplates.value, ...customTemplates.value, ...favoriteTemplates.value]
   const categorySet = new Set<string>()
   
-  allTemplates.forEach(template => {
+  allTemplates.forEach((template: PromptTemplate) => {
     if (template.category) {
       categorySet.add(template.category)
     }
@@ -238,14 +232,14 @@ const filteredTemplates = computed(() => {
     }
   })()
   
-  return templates.filter(template => {
+  return templates.filter((template: PromptTemplate) => {
     // 搜索过滤
     if (searchText.value) {
       const searchLower = searchText.value.toLowerCase()
       const matches = 
         template.title.toLowerCase().includes(searchLower) ||
         template.description.toLowerCase().includes(searchLower) ||
-        template.tags.some(tag => tag.toLowerCase().includes(searchLower))
+        template.tags.some((tag: string) => tag.toLowerCase().includes(searchLower))
       if (!matches) return false
     }
     
@@ -326,69 +320,67 @@ const handleEditTemplate = (template: PromptTemplate) => {
   showCreateDialog.value = true
 }
 
-/**
- * 处理删除模板事件
- */
-const handleDeleteTemplate = (templateId: string) => {
-  if (activeTab.value === 'custom') {
-    const index = customTemplates.value.findIndex(t => t.id === templateId)
-    if (index > -1) {
-      customTemplates.value.splice(index, 1)
-      ElMessage.success('模板已删除')
-    }
-  } else if (activeTab.value === 'favorite') {
-    const index = favoriteTemplates.value.findIndex(t => t.id === templateId)
-    if (index > -1) {
-      favoriteTemplates.value.splice(index, 1)
-      ElMessage.success('已取消收藏')
-    }
-  }
-}
-
-/**
- * 处理模板表单提交
- */
-const handleTemplateSubmit = (templateData: any) => {
+const handleTemplateSubmit = async (templateData: any) => {
   if (editingTemplate.value) {
-    // 更新现有模板 - 需要在所有可能的数组中查找
-    let updated = false
-    
-    // 检查自定义模板
-    const customIndex = customTemplates.value.findIndex(t => t.id === editingTemplate.value!.id)
-    if (customIndex > -1) {
-      customTemplates.value[customIndex] = { ...editingTemplate.value, ...templateData }
-      updated = true
-    }
-    
-    // 检查收藏模板
-    if (!updated) {
-      const favoriteIndex = favoriteTemplates.value.findIndex(t => t.id === editingTemplate.value!.id)
-      if (favoriteIndex > -1) {
-        favoriteTemplates.value[favoriteIndex] = { ...editingTemplate.value, ...templateData }
-        updated = true
+    // 更新现有模板
+    try {
+      const templateId = parseInt(editingTemplate.value.id, 10)
+      const success = await window.electronAPI.updateTemplate(templateId, templateData)
+      if (success) {
+        // 更新本地数据
+        const index = customTemplates.value.findIndex((t: PromptTemplate) => t.id === editingTemplate.value!.id)
+        if (index > -1) {
+          customTemplates.value[index] = { ...editingTemplate.value, ...templateData }
+        }
+        ElMessage.success('模板更新成功')
+      } else {
+        ElMessage.error('模板更新失败')
       }
+    } catch (error) {
+      console.error('更新模板失败:', error)
+      ElMessage.error('模板更新失败')
     }
-    
-    if (updated) {
-      ElMessage.success('模板更新成功')
-    } else {
-      ElMessage.error('未找到要更新的模板')
-    }
-    
-    editingTemplate.value = null
   } else {
     // 创建新模板
-    const newTemplate: PromptTemplate = {
-      id: 'custom_' + Date.now(),
-      ...templateData
+    try {
+      const templateId = await window.electronAPI.createTemplate(templateData)
+      if (templateId) {
+        customTemplates.value.push({ ...templateData, id: templateId.toString() })
+        ElMessage.success('模板创建成功')
+      } else {
+        ElMessage.error('模板创建失败')
+      }
+    } catch (error) {
+      console.error('创建模板失败:', error)
+      ElMessage.error('模板创建失败')
     }
-    customTemplates.value.push(newTemplate)
-    ElMessage.success('模板创建成功')
-    // 自动切换到自定义标签页
-    activeTab.value = 'custom'
   }
   
   showCreateDialog.value = false
+  editingTemplate.value = null
+}
+
+const handleDeleteTemplate = async (templateId: string) => {
+  if (activeTab.value === 'custom') {
+    const index = customTemplates.value.findIndex((t: PromptTemplate) => t.id === templateId)
+    if (index > -1) {
+      try {
+        const id = parseInt(templateId, 10)
+        const success = await window.electronAPI.deleteTemplate(id)
+        if (success) {
+          customTemplates.value.splice(index, 1)
+          ElMessage.success('模板已删除')
+        } else {
+          ElMessage.error('删除模板失败')
+        }
+      } catch (error) {
+        console.error('删除模板失败:', error)
+        ElMessage.error('删除模板失败')
+      }
+    }
+  } else {
+    ElMessage.warning('官方模板无法删除')
+  }
 }
 
 // ============================================================================
@@ -416,13 +408,43 @@ const getCategoryLabel = (category: string): string => {
 /**
  * 组件挂载时初始化数据
  */
-onMounted(() => {
+onMounted(async () => {
+  try {
+    // 尝试通过 IPC 加载模板数据
+    const templates = await window.electronAPI.getTemplates()
+    customTemplates.value = templates.map((template: any) => ({
+      ...template,
+      id: template.id.toString()
+    }))
+  } catch (error) {
+    console.warn('通过 IPC 加载模板失败，降级到 localStorage:', error)
+    loadFromLocalStorage()
+  }
+})
+
+// 降级到localStorage的方法
+const loadFromLocalStorage = async () => {
   const savedCustomTemplates = localStorage.getItem('ai_custom_templates')
   if (savedCustomTemplates) {
     try {
-      customTemplates.value = JSON.parse(savedCustomTemplates)
+      const localTemplates = JSON.parse(savedCustomTemplates)
+      customTemplates.value = localTemplates
+      
+      // 将localStorage中的模板迁移到数据库
+      for (const template of localTemplates) {
+        try {
+          await window.electronAPI.createTemplate(template)
+        } catch (error) {
+          console.warn('迁移模板到数据库失败:', template.id, error)
+        }
+      }
+      
+      // 清除localStorage（可选）
+      // localStorage.removeItem('ai_custom_templates')
+      
     } catch (error) {
-      console.error('加载自定义模板失败:', error)
+      console.error('加载本地模板失败:', error)
+      customTemplates.value = []
     }
   }
   
@@ -432,8 +454,14 @@ onMounted(() => {
       favoriteTemplates.value = JSON.parse(savedFavoriteTemplates)
     } catch (error) {
       console.error('加载收藏模板失败:', error)
+      favoriteTemplates.value = []
     }
   }
+}
+
+// 组件卸载时保存收藏模板到localStorage（因为数据库暂时不支持收藏）
+onUnmounted(() => {
+  localStorage.setItem('ai_favorite_templates', JSON.stringify(favoriteTemplates.value))
 })
 
 // ============================================================================

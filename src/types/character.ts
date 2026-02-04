@@ -28,8 +28,8 @@ export interface Character {
   relationships: Relationship[]
   promptTemplate: string
   bookId?: number
-  created_at?: string
-  updated_at?: string
+  createdAt?: string
+  updatedAt?: string
 }
 
 /**

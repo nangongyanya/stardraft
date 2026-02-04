@@ -293,9 +293,25 @@
         </h4>
         
         <div class="section-content">
-          <el-form-item label="设为私有模板">
-            <el-switch v-model="formData.isPrivate" />
-            <span class="switch-tips">私有模板仅在当前设备可见</span>
+          <el-form-item label="设为共享模板">
+            <el-switch 
+              v-model="formData.isShared" 
+              @change="handleShareToggle"
+            />
+            <span class="switch-tips">开启后将模板上传到云端供其他用户使用</span>
+            
+            <!-- 共享状态显示 -->
+            <div v-if="formData.isShared" class="share-status-info">
+              <el-alert 
+                v-if="shareStatusInfo"
+                :title="shareStatusInfo.title"
+                :description="shareStatusInfo.description"
+                :type="shareStatusInfo.type"
+                :closable="false"
+                show-icon
+                class="share-status-alert"
+              />
+            </div>
           </el-form-item>
         </div>
       </div>
@@ -321,7 +337,7 @@
 // ============================================================================
 
 import { ref, reactive, computed, watch, nextTick } from 'vue'
-import { ElMessage, ElInput, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElInput, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   InfoFilled,
   PriceTag,
@@ -382,6 +398,8 @@ interface TemplateFormData {
   type: string
   category: string
   isPrivate: boolean
+  isShared: boolean  // 添加共享字段
+  shareStatus: 'local' | 'pending' | 'shared' | 'failed'  // 添加共享状态字段
   defaultParams: Array<{
     key: string
     label: string
@@ -397,6 +415,8 @@ const formData = reactive<TemplateFormData>({
   type: '',
   category: '',
   isPrivate: false,
+  isShared: false,  // 默认不共享
+  shareStatus: 'local',  // 默认本地状态
   defaultParams: []
 })
 
@@ -463,6 +483,47 @@ const extractedVariables = computed(() => {
   const regex = /\{([^}]+)\}/g
   const matches = formData.content.match(regex) || []
   return matches.map(match => match.replace(/[\{\}]/g, ''))
+})
+
+/**
+ * 共享状态信息提示
+ */
+const shareStatusInfo = computed(() => {
+  if (!formData.isShared) return null
+  
+  // 根据共享状态返回不同的提示信息
+  switch (formData.shareStatus) {
+    case 'local':
+      return {
+        title: '本地私有模板',
+        description: '当前模板仅在本地保存，未进行共享',
+        type: 'info' as const
+      }
+    case 'pending':
+      return {
+        title: '共享处理中',
+        description: '正在准备上传共享，请稍候...',
+        type: 'warning' as const
+      }
+    case 'shared':
+      return {
+        title: '已共享',
+        description: '模板已成功上传到云端，其他用户可以使用',
+        type: 'success' as const
+      }
+    case 'failed':
+      return {
+        title: '共享失败',
+        description: '模板共享失败，请检查网络连接后重试',
+        type: 'error' as const
+      }
+    default:
+      return {
+        title: '准备共享',
+        description: '开启共享后，模板将上传到云端供其他用户使用',
+        type: 'info' as const
+      }
+  }
 })
 
 // ============================================================================
@@ -549,6 +610,44 @@ const loadDefaultParams = () => {
       defaultValue: param.defaultValue || ''
     }))
     ElMessage.success(`已加载${config.defaultParams.length}个推荐参数`)
+  }
+}
+
+/**
+ * 处理共享开关切换
+ */
+const handleShareToggle = (value: boolean) => {
+  if (value) {
+    // 开启共享时的处理
+    ElMessageBox.confirm(
+      '开启共享后，您的模板将上传到云端供其他用户使用。当前为演示版本，实际共享功能将在后续版本中实现。',
+      '共享模板提醒',
+      {
+        confirmButtonText: '我知道了',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    ).then(() => {
+      // 模拟共享上传过程
+      formData.shareStatus = 'pending'
+      
+      // 模拟异步上传过程
+      setTimeout(() => {
+        // 这里应该是实际的网络请求
+        // 由于当前是单机版本，我们模拟上传成功
+        formData.shareStatus = 'shared'
+        ElMessage.success('模板共享成功！（演示版本）')
+      }, 2000)
+      
+    }).catch(() => {
+      // 用户取消共享
+      formData.isShared = false
+      formData.shareStatus = 'local'
+    })
+  } else {
+    // 关闭共享
+    formData.shareStatus = 'local'
+    ElMessage.info('已关闭模板共享')
   }
 }
 
@@ -692,7 +791,9 @@ watch(() => props.template, (template) => {
       tags: template.tags || [],
       type: template.type,
       category: template.category || '',
-      isPrivate: false,
+      isPrivate: template.isPrivate || false,
+      isShared: template.isShared || false,  // 初始化共享状态
+      shareStatus: template.shareStatus || 'local',  // 初始化共享状态
       defaultParams: []
     })
   } else {
@@ -705,6 +806,8 @@ watch(() => props.template, (template) => {
       type: '',
       category: '',
       isPrivate: false,
+      isShared: false,  // 默认不共享
+      shareStatus: 'local',  // 默认本地状态
       defaultParams: []
     })
     
@@ -948,6 +1051,21 @@ watch(() => props.template, (template) => {
   margin-left: 12px;
   font-size: 13px;
   color: #909399;
+}
+
+.share-status-info {
+  margin-top: 12px;
+  
+  .share-status-alert {
+    :deep(.el-alert__title) {
+      font-weight: 500;
+    }
+    
+    :deep(.el-alert__description) {
+      margin-top: 4px;
+      font-size: 12px;
+    }
+  }
 }
 
 // ============================================================================
