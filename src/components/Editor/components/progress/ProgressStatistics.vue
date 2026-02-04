@@ -1,8 +1,10 @@
 <template>
   <div class="progress-statistics">
-    <!-- 进度概览 -->
+    <!-- 进度概览区域 -->
     <div class="progress-overview">
       <h3 class="overview-title">项目进度概览</h3>
+      
+      <!-- 核心统计数据卡片 -->
       <div class="overview-stats">
         <el-row :gutter="20">
           <el-col :span="6">
@@ -40,7 +42,7 @@
         </el-row>
       </div>
       
-      <!-- 进度条 -->
+      <!-- 总体进度条 -->
       <div class="progress-bar-container">
         <el-progress 
           :percentage="statistics.completionRate" 
@@ -55,10 +57,11 @@
       </div>
     </div>
     
-    <!-- 详细统计 -->
+    <!-- 详细统计信息 -->
     <div class="detailed-stats">
       <h3 class="stats-title">详细统计</h3>
       <el-row :gutter="20">
+        <!-- 章节状态分布 -->
         <el-col :span="8">
           <el-card class="detail-card">
             <template #header>
@@ -79,6 +82,8 @@
             </div>
           </el-card>
         </el-col>
+        
+        <!-- 写作效率分析 -->
         <el-col :span="8">
           <el-card class="detail-card">
             <template #header>
@@ -99,6 +104,8 @@
             </div>
           </el-card>
         </el-col>
+        
+        <!-- 字数趋势 -->
         <el-col :span="8">
           <el-card class="detail-card">
             <template #header>
@@ -122,7 +129,7 @@
       </el-row>
     </div>
     
-    <!-- 分卷统计 -->
+    <!-- 分卷详细统计 -->
     <div v-if="volumeStats.length > 0" class="volume-stats">
       <h3 class="stats-title">分卷统计</h3>
       <el-table 
@@ -147,7 +154,7 @@
       </el-table>
     </div>
     
-    <!-- 写作提示 -->
+    <!-- 个性化写作提示 -->
     <div class="writing-tips">
       <h3 class="tips-title">
         <el-icon><Star /></el-icon>
@@ -155,6 +162,7 @@
       </h3>
       <el-card class="tips-card">
         <div class="tips-content">
+          <!-- 根据完成率显示不同的鼓励信息 -->
           <p v-if="statistics.completionRate === 0" class="tip-message">
             🚀 开始您的创作之旅吧！尝试写下第一个章节，让故事开始。
           </p>
@@ -174,6 +182,7 @@
             🎉 恭喜您完成了整个作品！这是一个了不起的成就！
           </p>
           
+          <!-- 个性化建议 -->
           <div class="tip-suggestions">
             <p>建议：</p>
             <ul>
@@ -190,6 +199,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, reactive, onMounted, watch } from 'vue'
 import { 
   Document, 
@@ -197,6 +210,10 @@ import {
   TrendCharts, 
   Star 
 } from '@element-plus/icons-vue'
+
+// ============================================================================
+// 类型定义
+// ============================================================================
 
 interface Props {
   bookId: number
@@ -210,10 +227,20 @@ interface VolumeStat {
   completionRate: number
 }
 
+// ============================================================================
+// Props 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 
-// ==================== 响应式状态 ====================
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 加载状态
 const loading = ref(false)
+
+// 核心统计数据
 const statistics = reactive({
   totalChapters: 0,
   completedChapters: 0,
@@ -224,22 +251,38 @@ const statistics = reactive({
   remainingWords: 0
 })
 
+// 分卷统计数据
 const volumeStats = ref<VolumeStat[]>([])
 
-// ==================== 生命周期 ====================
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
+
+/**
+ * 组件挂载时初始化数据
+ */
 onMounted(() => {
   if (props.bookId) {
     refresh()
   }
 })
 
+/**
+ * 监听书籍ID变化，重新加载数据
+ */
 watch(() => props.bookId, (newBookId, oldBookId) => {
   if (newBookId && newBookId !== oldBookId) {
     refresh()
   }
 })
 
-// ==================== 方法 ====================
+// ============================================================================
+// 数据加载方法
+// ============================================================================
+
+/**
+ * 刷新所有统计数据
+ */
 const refresh = async () => {
   try {
     loading.value = true
@@ -255,6 +298,9 @@ const refresh = async () => {
   }
 }
 
+/**
+ * 加载章节数据并计算统计信息
+ */
 const loadChapters = async () => {
   try {
     const chapters = await window.electronAPI.getChaptersByBookId(props.bookId)
@@ -264,6 +310,9 @@ const loadChapters = async () => {
   }
 }
 
+/**
+ * 加载分卷统计数据
+ */
 const loadVolumeStats = async () => {
   try {
     const volumes = await window.electronAPI.getVolumesByBookId(props.bookId)
@@ -294,6 +343,13 @@ const loadVolumeStats = async () => {
   }
 }
 
+// ============================================================================
+// 数据计算方法
+// ============================================================================
+
+/**
+ * 根据章节数据计算各项统计指标
+ */
 const calculateStatisticsFromChapters = (chapters: any[]) => {
   const totalChapters = chapters.length
   const completedChapters = chapters.filter(ch => 
@@ -321,18 +377,29 @@ const calculateStatisticsFromChapters = (chapters: any[]) => {
   })
 }
 
-// 暴露方法
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
+
 defineExpose({
   refresh
 })
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .progress-statistics {
   height: 100%;
   overflow-y: auto;
   padding: 4px;
 }
+
+// ============================================================================
+// 进度概览区域样式
+// ============================================================================
 
 .progress-overview {
   margin-bottom: 32px;
@@ -387,6 +454,10 @@ defineExpose({
     }
   }
 }
+
+// ============================================================================
+// 详细统计区域样式
+// ============================================================================
 
 .detailed-stats {
   margin-bottom: 32px;
@@ -444,6 +515,10 @@ defineExpose({
   }
 }
 
+// ============================================================================
+// 分卷统计区域样式
+// ============================================================================
+
 .volume-stats {
   margin-bottom: 32px;
   
@@ -458,6 +533,10 @@ defineExpose({
     margin-top: 16px;
   }
 }
+
+// ============================================================================
+// 写作提示区域样式
+// ============================================================================
 
 .writing-tips {
   .tips-title {
@@ -508,7 +587,10 @@ defineExpose({
   }
 }
 
-// 响应式调整
+// ============================================================================
+// 响应式设计
+// ============================================================================
+
 @media (max-width: 768px) {
   .progress-overview {
     .overview-stats {

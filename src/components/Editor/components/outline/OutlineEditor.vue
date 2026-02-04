@@ -1,7 +1,9 @@
 <template>
   <div class="outline-editor-wrapper">
     <div class="markdown-editor">
+      <!-- 编辑器工具栏 -->
       <div class="editor-toolbar">
+        <!-- Markdown 格式快捷按钮组 -->
         <el-button-group>
           <el-button size="small" @click="handleInsertText('## ')">大章节</el-button>
           <el-button size="small" @click="handleInsertText('### ')">小章节</el-button>
@@ -12,6 +14,8 @@
           <el-button size="small" @click="handleInsertText('- 解决：')">解决</el-button>
           <el-button size="small" @click="handleInsertText('- 伏笔：')">伏笔</el-button>
         </el-button-group>
+        
+        <!-- 右侧操作区域 -->
         <div class="right-toolbar">
           <div class="text-info">
             <span v-if="hasUnsavedChanges" class="unsaved-indicator">* 未保存</span>
@@ -29,6 +33,8 @@
           </el-button-group>
         </div>
       </div>
+      
+      <!-- 大纲内容编辑区域 -->
       <el-input
         ref="textareaRef"
         v-model="outlineContent"
@@ -43,21 +49,50 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, onMounted, watch, nextTick } from 'vue'
 import { ElMessage, ElInput, ElMessageBox } from 'element-plus'
 import { Check, CopyDocument, Delete } from '@element-plus/icons-vue'
+
+// ============================================================================
+// 类型定义
+// ============================================================================
 
 interface Props {
   bookId: number
 }
 
+// ============================================================================
+// Props 定义
+// ============================================================================
+
 const props = defineProps<Props>()
+
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 组件引用
 const textareaRef = ref<InstanceType<typeof ElInput> | null>(null)
+
+// 数据状态
 const outlineContent = ref<string>('')
 const isSaving = ref<boolean>(false)
 const hasUnsavedChanges = ref<boolean>(false)
+
+// 自动保存定时器
 let autoSaveTimer: number | null = null
 
+// ============================================================================
+// 数据加载方法
+// ============================================================================
+
+/**
+ * 加载指定书籍的大纲内容
+ */
 const loadOutline = async (): Promise<void> => {
   try {
     const outline = await window.electronAPI.getOutlineByBookId(props.bookId)
@@ -69,6 +104,13 @@ const loadOutline = async (): Promise<void> => {
   }
 }
 
+// ============================================================================
+// 文本编辑方法
+// ============================================================================
+
+/**
+ * 在光标位置插入指定文本
+ */
 const handleInsertText = async (text: string): Promise<void> => {
   const textarea = textareaRef.value?.$el?.querySelector('textarea')
   
@@ -94,10 +136,17 @@ const handleInsertText = async (text: string): Promise<void> => {
   handleContentChange()
 }
 
+// ============================================================================
+// 内容变更处理
+// ============================================================================
+
+/**
+ * 处理内容变化事件，标记为未保存并触发自动保存
+ */
 const handleContentChange = (): void => {
   hasUnsavedChanges.value = true
   
-  // 自动保存功能（可选）
+  // 自动保存功能
   if (autoSaveTimer) {
     clearTimeout(autoSaveTimer)
   }
@@ -108,6 +157,13 @@ const handleContentChange = (): void => {
   }, 3000) // 3秒后自动保存
 }
 
+// ============================================================================
+// 用户操作方法
+// ============================================================================
+
+/**
+ * 复制全部内容到剪贴板
+ */
 const handleCopyAll = async (): Promise<void> => {
   try {
     await navigator.clipboard.writeText(outlineContent.value)
@@ -118,6 +174,9 @@ const handleCopyAll = async (): Promise<void> => {
   }
 }
 
+/**
+ * 清空所有内容
+ */
 const handleClearAll = async (): Promise<void> => {
   try {
     await ElMessageBox.confirm(
@@ -141,6 +200,13 @@ const handleClearAll = async (): Promise<void> => {
   }
 }
 
+// ============================================================================
+// 保存相关方法
+// ============================================================================
+
+/**
+ * 自动保存大纲内容
+ */
 const handleAutoSave = async (): Promise<void> => {
   if (!props.bookId) return
   
@@ -155,6 +221,9 @@ const handleAutoSave = async (): Promise<void> => {
   }
 }
 
+/**
+ * 手动保存大纲内容
+ */
 const handleSave = async (): Promise<void> => {
   if (!props.bookId) {
     ElMessage.error('缺少书籍ID，无法保存')
@@ -184,13 +253,22 @@ const handleSave = async (): Promise<void> => {
   }
 }
 
-// 监听 bookId 变化重新加载大纲
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
+
+/**
+ * 监听书籍ID变化，重新加载大纲
+ */
 watch(() => props.bookId, () => {
   if (props.bookId) {
     loadOutline()
   }
 }, { immediate: true })
 
+/**
+ * 组件挂载时加载数据并设置页面离开提醒
+ */
 onMounted(() => {
   if (props.bookId) {
     loadOutline()
@@ -205,7 +283,10 @@ onMounted(() => {
   })
 })
 
-// 暴露方法供父组件调用
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
+
 defineExpose({
   handleSave,
   loadOutline,
@@ -218,6 +299,10 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 组件容器样式
+// ============================================================================
+
 .outline-editor-wrapper {
   width: 100%;
   height: 100%;
@@ -229,6 +314,10 @@ defineExpose({
   display: flex;
   flex-direction: column;
 }
+
+// ============================================================================
+// 编辑器工具栏样式
+// ============================================================================
 
 .editor-toolbar {
   margin-bottom: 12px;
@@ -260,6 +349,10 @@ defineExpose({
 .action-buttons {
   margin-left: 10px;
 }
+
+// ============================================================================
+// 内容编辑区域样式
+// ============================================================================
 
 .outline-textarea {
   flex: 1;

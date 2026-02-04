@@ -147,10 +147,10 @@
             style="width: 100%"
           >
             <el-option
-              v-for="volume in chapters"
-              :key="volume.id"
-              :label="volume.title"
-              :value="volume.id"
+              v-for="chapter in chapters"
+              :key="chapter.id"
+              :label="chapter.title"
+              :value="chapter.id"
             />
           </el-select>
         </el-form-item>
@@ -166,7 +166,7 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="addChapterDialogVisible = false">取消</el-button>
+          <el-button @click="addChapterOutlineDialogVisible = false">取消</el-button>
           <el-button 
             type="primary" 
             @click="handleCreateChapterOutline"
