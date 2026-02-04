@@ -1,5 +1,6 @@
 <template>
   <div class="templates-panel">
+    <!-- 模板面板头部区域 -->
     <div class="templates-header">
       <div class="header-left">
         <h4 class="section-title">
@@ -10,6 +11,7 @@
       </div>
       
       <div class="header-right">
+        <!-- 模板搜索框 -->
         <el-input
           v-model="searchText"
           placeholder="搜索模板..."
@@ -23,6 +25,7 @@
           </template>
         </el-input>
         
+        <!-- 分类筛选下拉框 -->
         <el-select
           v-model="selectedCategory"
           placeholder="全部分类"
@@ -39,6 +42,7 @@
           />
         </el-select>
         
+        <!-- 创建模板按钮 -->
         <el-button
           size="small"
           type="primary"
@@ -51,8 +55,10 @@
       </div>
     </div>
 
+    <!-- 模板内容区域 -->
     <div class="templates-content">
       <el-tabs v-model="activeTab" class="template-tabs">
+        <!-- 官方模板标签页 -->
         <el-tab-pane label="官方模板" name="official">
           <div class="template-grid">
             <template-card
@@ -67,6 +73,7 @@
           </div>
         </el-tab-pane>
         
+        <!-- 我的模板标签页 -->
         <el-tab-pane label="我的模板" name="custom">
           <div v-if="customTemplates.length === 0" class="empty-templates">
             <el-empty description="暂无自定义模板">
@@ -90,6 +97,7 @@
           </div>
         </el-tab-pane>
         
+        <!-- 收藏模板标签页 -->
         <el-tab-pane label="收藏模板" name="favorite">
           <div v-if="favoriteTemplates.length === 0" class="empty-templates">
             <el-empty description="暂无收藏模板">
@@ -131,6 +139,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { 
@@ -140,16 +152,28 @@ import {
 } from '@element-plus/icons-vue'
 import TemplateCard from './template/TemplateCard.vue'
 import TemplateForm from './template/TemplateForm.vue'
-import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../constants/templateOffice'
-import type { PromptTemplate } from '../types'
+import { PROMPT_TEMPLATES, SPECIALIZED_TEMPLATES } from '../constants/templateOfficial'
+import type { PromptTemplate } from '../../../types/assistant'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Emits {
   (e: 'apply-template', template: PromptTemplate): void
 }
 
+// ============================================================================
+// Emits 定义
+// ============================================================================
+
 const emit = defineEmits<Emits>()
 
-// 状态
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// UI 状态
 const activeTab = ref('official')
 const searchText = ref('')
 const selectedCategory = ref('')
@@ -157,10 +181,6 @@ const showCreateDialog = ref(false)
 const editingTemplate = ref<PromptTemplate | null>(null)
 
 // 模板数据
-const officialTemplates = computed(() => {
-  return [...PROMPT_TEMPLATES, ...SPECIALIZED_TEMPLATES]
-})
-
 const customTemplates = ref<PromptTemplate[]>([
   {
     id: 'custom_1',
@@ -175,7 +195,20 @@ const customTemplates = ref<PromptTemplate[]>([
 
 const favoriteTemplates = ref<PromptTemplate[]>([])
 
-// 分类选项
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 官方模板集合（合并核心模板和专业模板）
+ */
+const officialTemplates = computed(() => {
+  return [...PROMPT_TEMPLATES, ...SPECIALIZED_TEMPLATES]
+})
+
+/**
+ * 动态生成分类选项
+ */
 const categories = computed(() => {
   const allTemplates = [...officialTemplates.value, ...customTemplates.value, ...favoriteTemplates.value]
   const categorySet = new Set<string>()
@@ -192,7 +225,9 @@ const categories = computed(() => {
   }))
 })
 
-// 过滤后的模板
+/**
+ * 根据当前标签页和筛选条件过滤后的模板
+ */
 const filteredTemplates = computed(() => {
   const templates = (() => {
     switch (activeTab.value) {
@@ -223,7 +258,13 @@ const filteredTemplates = computed(() => {
   })
 })
 
-// 方法
+// ============================================================================
+// 事件处理方法
+// ============================================================================
+
+/**
+ * 处理搜索输入
+ */
 const handleSearch = () => {
   // 搜索时切换到对应的标签页
   if (searchText.value) {
@@ -236,15 +277,24 @@ const handleSearch = () => {
   }
 }
 
+/**
+ * 处理分类筛选变化
+ */
 const handleCategoryChange = () => {
-  // 分类变化处理
+  // 分类变化处理逻辑
 }
 
+/**
+ * 处理应用模板事件
+ */
 const handleApplyTemplate = (template: PromptTemplate) => {
   emit('apply-template', template)
   ElMessage.success(`已应用模板：${template.title}`)
 }
 
+/**
+ * 处理编辑模板事件
+ */
 const handleEditTemplate = (template: PromptTemplate) => {
   // 为了编辑，我们需要找到模板的原始来源
   let sourceArray: PromptTemplate[] | null = null
@@ -276,6 +326,9 @@ const handleEditTemplate = (template: PromptTemplate) => {
   showCreateDialog.value = true
 }
 
+/**
+ * 处理删除模板事件
+ */
 const handleDeleteTemplate = (templateId: string) => {
   if (activeTab.value === 'custom') {
     const index = customTemplates.value.findIndex(t => t.id === templateId)
@@ -292,6 +345,9 @@ const handleDeleteTemplate = (templateId: string) => {
   }
 }
 
+/**
+ * 处理模板表单提交
+ */
 const handleTemplateSubmit = (templateData: any) => {
   if (editingTemplate.value) {
     // 更新现有模板 - 需要在所有可能的数组中查找
@@ -335,6 +391,13 @@ const handleTemplateSubmit = (templateData: any) => {
   showCreateDialog.value = false
 }
 
+// ============================================================================
+// 工具方法
+// ============================================================================
+
+/**
+ * 获取分类显示标签
+ */
 const getCategoryLabel = (category: string): string => {
   const categoryMap: Record<string, string> = {
     'outline': '大纲规划',
@@ -346,7 +409,13 @@ const getCategoryLabel = (category: string): string => {
   return categoryMap[category] || category
 }
 
-// 初始化：加载保存的模板
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
+
+/**
+ * 组件挂载时初始化数据
+ */
 onMounted(() => {
   const savedCustomTemplates = localStorage.getItem('ai_custom_templates')
   if (savedCustomTemplates) {
@@ -367,7 +436,13 @@ onMounted(() => {
   }
 })
 
-// 保存模板到本地存储
+// ============================================================================
+// 数据持久化方法
+// ============================================================================
+
+/**
+ * 保存模板数据到本地存储
+ */
 const saveTemplates = () => {
   localStorage.setItem('ai_custom_templates', JSON.stringify(customTemplates.value))
   localStorage.setItem('ai_favorite_templates', JSON.stringify(favoriteTemplates.value))
@@ -375,6 +450,10 @@ const saveTemplates = () => {
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .templates-panel {
   height: 100%;
   display: flex;
@@ -382,6 +461,10 @@ const saveTemplates = () => {
   padding: 16px;
   overflow: hidden; // 防止外部溢出
 }
+
+// ============================================================================
+// 头部区域样式
+// ============================================================================
 
 .templates-header {
   margin-bottom: 20px;
@@ -430,6 +513,10 @@ const saveTemplates = () => {
     }
   }
 }
+
+// ============================================================================
+// 内容区域样式
+// ============================================================================
 
 .templates-content {
   flex: 1; // 关键：占据剩余空间

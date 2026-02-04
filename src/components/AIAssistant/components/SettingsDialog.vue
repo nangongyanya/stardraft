@@ -301,7 +301,7 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { InfoFilled, Warning } from '@element-plus/icons-vue'
-import type { AISettings } from '../types'
+import type { AISettings } from '../../../types/assistant'
 
 interface Props {
   modelValue: boolean

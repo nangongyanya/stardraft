@@ -8,7 +8,7 @@
     class="result-dialog"
   >
     <div class="result-container">
-      <!-- 结果头部 -->
+      <!-- 结果头部信息区域 -->
       <div class="result-header">
         <div class="result-info">
           <div class="info-item">
@@ -46,18 +46,13 @@
                 <el-icon><Download /></el-icon>
               </el-button>
             </el-tooltip>
-            
-            <!-- <el-tooltip content="保存到模板" placement="top">
-              <el-button @click="$emit('save-template')">
-                <el-icon><Star /></el-icon>
-              </el-button>
-            </el-tooltip> -->
           </el-button-group>
         </div>
       </div>
 
-      <!-- 结果内容 -->
+      <!-- 结果内容展示区域 -->
       <div class="result-content">
+        <!-- 提示词模式头部 -->
         <div v-if="resultMode === 'prompt'" class="prompt-header">
           <h4 class="section-title">
             <el-icon><Promotion /></el-icon>
@@ -66,6 +61,7 @@
           </h4>
         </div>
         
+        <!-- 内容编辑区域 -->
         <div class="content-editor">
           <el-input
             v-model="content"
@@ -76,6 +72,7 @@
             @input="handleContentChange"
           />
           
+          <!-- 内容编辑工具栏 -->
           <div v-if="resultMode === 'content'" class="editor-tools">
             <el-button-group size="small">
               <el-button @click="formatContent('markdown')">
@@ -100,7 +97,7 @@
         </div>
       </div>
 
-      <!-- 结果底部操作 --> 
+      <!-- 结果底部操作区域 -->
       <div v-if="resultMode === 'content'" class="result-footer">
         <div class="footer-left">
           <el-button-group>
@@ -143,6 +140,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -151,9 +152,7 @@ import {
   Clock,
   CopyDocument,
   Download,
-  Star,
   Promotion,
-  SetUp,
   Check,
   Refresh,
   Delete,
@@ -161,7 +160,11 @@ import {
   Edit,
   DataLine
 } from '@element-plus/icons-vue'
-import type { GenerateResult } from '../types'
+import type { GenerateResult } from '../../../types/assistant'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Props {
   modelValue: boolean
@@ -177,24 +180,46 @@ interface Emits {
   (e: 'discard'): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// 状态
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 内容编辑状态
 const content = ref('')
+
+// 全屏显示状态
 const isFullscreen = ref(false)
 
+// ============================================================================
 // 计算属性
+// ============================================================================
+
+/**
+ * 控制对话框显示状态
+ */
 const dialogVisible = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value)
 })
 
+/**
+ * 对话框标题
+ */
 const dialogTitle = computed(() => {
   if (!props.result) return '生成结果'
   return `${typeLabel.value} - ${props.result.title}`
 })
 
+/**
+ * 结果类型显示标签
+ */
 const typeLabel = computed(() => {
   if (!props.result) return ''
   
@@ -216,10 +241,16 @@ const typeLabel = computed(() => {
   return typeMap[props.result.type] || props.result.type
 })
 
+/**
+ * 结果模式（内容/提示词）
+ */
 const resultMode = computed(() => {
   return props.result?.mode || 'content'
 })
 
+/**
+ * 格式化的时间显示
+ */
 const formattedTime = computed(() => {
   if (!props.result?.createdAt) return ''
   
@@ -234,15 +265,27 @@ const formattedTime = computed(() => {
   })
 })
 
+/**
+ * 字数统计
+ */
 const wordCount = computed(() => {
   return content.value.replace(/\s/g, '').length
 })
 
+/**
+ * 字符统计
+ */
 const charCount = computed(() => {
   return content.value.length
 })
 
-// 方法
+// ============================================================================
+// 事件处理方法
+// ============================================================================
+
+/**
+ * 处理对话框关闭前的逻辑
+ */
 const handleBeforeClose = (done: () => void) => {
   if (content.value.trim()) {
     ElMessage.info('结果已保留，可在历史记录中查看')
@@ -250,10 +293,20 @@ const handleBeforeClose = (done: () => void) => {
   done()
 }
 
+/**
+ * 处理内容变化
+ */
 const handleContentChange = (value: string) => {
   content.value = value
 }
 
+// ============================================================================
+// 内容操作方法
+// ============================================================================
+
+/**
+ * 下载内容为文件
+ */
 const downloadContent = () => {
   if (!content.value.trim()) {
     ElMessage.warning('没有内容可下载')
@@ -280,6 +333,9 @@ const downloadContent = () => {
   }
 }
 
+/**
+ * 格式化内容
+ */
 const formatContent = (format: 'markdown' | 'plain' | 'json') => {
   if (!content.value.trim()) return
   
@@ -312,6 +368,9 @@ const formatContent = (format: 'markdown' | 'plain' | 'json') => {
   }
 }
 
+/**
+ * 切换全屏显示
+ */
 const toggleFullscreen = () => {
   isFullscreen.value = !isFullscreen.value
   
@@ -325,7 +384,13 @@ const toggleFullscreen = () => {
   }
 }
 
-// 监听结果变化
+// ============================================================================
+// 数据监听
+// ============================================================================
+
+/**
+ * 监听结果变化，同步内容
+ */
 watch(() => props.result, (newResult) => {
   if (newResult) {
     content.value = newResult.content || ''
@@ -334,6 +399,10 @@ watch(() => props.result, (newResult) => {
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 对话框样式
+// ============================================================================
+
 .result-dialog {
   :deep(.el-dialog) {
     margin: 20px;
@@ -347,11 +416,19 @@ watch(() => props.result, (newResult) => {
   }
 }
 
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .result-container {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
+
+// ============================================================================
+// 头部区域样式
+// ============================================================================
 
 .result-header {
   display: flex;
@@ -391,6 +468,10 @@ watch(() => props.result, (newResult) => {
   }
 }
 
+// ============================================================================
+// 内容区域样式
+// ============================================================================
+
 .result-content {
   flex: 1;
   overflow-y: auto;
@@ -413,11 +494,6 @@ watch(() => props.result, (newResult) => {
         color: #909399;
         font-weight: normal;
       }
-    }
-    
-    .prompt-meta {
-      display: flex;
-      gap: 8px;
     }
   }
   
@@ -452,49 +528,11 @@ watch(() => props.result, (newResult) => {
       }
     }
   }
-  
-  .params-section {
-    margin-top: 24px;
-    padding-top: 24px;
-    border-top: 1px solid #e4e7ed;
-    
-    .section-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0 0 16px 0;
-      font-size: 14px;
-      font-weight: 600;
-      color: #303133;
-    }
-    
-    .params-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      gap: 12px;
-      
-      .param-display {
-        background-color: #f8f9fa;
-        border-radius: 6px;
-        padding: 12px;
-        border: 1px solid #e4e7ed;
-        
-        .param-key {
-          font-size: 12px;
-          color: #909399;
-          margin-bottom: 4px;
-        }
-        
-        .param-value {
-          font-size: 13px;
-          color: #303133;
-          word-break: break-all;
-          line-height: 1.4;
-        }
-      }
-    }
-  }
 }
+
+// ============================================================================
+// 底部区域样式
+// ============================================================================
 
 .result-footer {
   margin-top: 20px;

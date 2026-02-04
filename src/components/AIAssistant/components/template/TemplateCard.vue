@@ -4,13 +4,17 @@
     @click="handleClick"
     :class="{ 'applying': isApplying }"
   >
+    <!-- 模板卡片头部区域 -->
     <div class="card-header" :class="{ 'favorite': template.favorite }">
       <div class="header-left">
+        <!-- 模板图标 -->
         <div class="template-icon">
           <el-icon v-if="template.favorite"><StarFilled /></el-icon>
           <el-icon v-else-if="type === 'official'"><Collection /></el-icon>
           <el-icon v-else><Folder /></el-icon>
         </div>
+        
+        <!-- 模板标题和分类 -->
         <div class="template-title">
           <h4>{{ template.title }}</h4>
           <span class="template-category">{{ getCategoryLabel(template.category) }}</span>
@@ -18,7 +22,7 @@
       </div>
       
       <div class="header-right">
-        <!-- 简化版的下拉菜单 -->
+        <!-- 操作下拉菜单 -->
         <el-dropdown @command="handleCommand">
           <el-button size="small" link>
             <el-icon><More /></el-icon>
@@ -73,9 +77,11 @@
       </div>
     </div>
     
+    <!-- 模板内容区域 -->
     <div class="card-content">
       <p class="template-description">{{ template.description }}</p>
       
+      <!-- 模板标签 -->
       <div class="template-tags">
         <el-tag 
           v-for="tag in template.tags" 
@@ -88,6 +94,7 @@
         </el-tag>
       </div>
       
+      <!-- 使用统计 -->
       <div class="template-stats" v-if="template.usageCount !== undefined">
         <span class="stat-item">
           <el-icon><DataLine /></el-icon>
@@ -96,6 +103,7 @@
       </div>
     </div>
     
+    <!-- 模板底部操作区域 -->
     <div class="card-footer">
       <div class="footer-left">
         <el-tag size="small" :type="getTypeColor(template.type)">
@@ -119,8 +127,12 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { computed, ref } from 'vue'
-import { ElMessage, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import {
   Collection,
   Folder,
@@ -133,7 +145,11 @@ import {
   DataLine,
   Loading
 } from '@element-plus/icons-vue'
-import type { PromptTemplate } from '../../types'
+import type { PromptTemplate } from '../../../../types/assistant'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Props {
   template: PromptTemplate
@@ -148,24 +164,45 @@ interface Emits {
   (e: 'unfavorite', template: PromptTemplate): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// 引用和状态
-const dropdownRef = ref()
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 应用状态标志
 const isApplying = ref(false)
 
+// ============================================================================
 // 计算属性
+// ============================================================================
+
+/**
+ * 判断是否为自定义模板
+ */
 const isCustomTemplate = computed(() => {
   return props.type === 'custom'
 })
 
-// 方法
+// ============================================================================
+// 事件处理方法
+// ============================================================================
+
+/**
+ * 处理卡片点击事件（触发应用）
+ */
 const handleClick = () => {
-  // 点击卡片时触发应用
   handleApply()
 }
 
+/**
+ * 处理应用模板操作
+ */
 const handleApply = () => {
   // 设置应用状态
   isApplying.value = true
@@ -184,11 +221,12 @@ const handleApply = () => {
   }, 300)
 }
 
+/**
+ * 处理下拉菜单命令
+ */
 const handleCommand = (command: string) => {
   // 阻止事件冒泡，避免触发卡片点击事件
   event?.stopPropagation()
-  
-  console.log('接收到命令:', command, '模板类型:', props.type)
   
   switch (command) {
     case 'apply':
@@ -217,28 +255,13 @@ const handleCommand = (command: string) => {
   }
 }
 
-// 调试方法
-const handleVisibleChange = (visible: boolean) => {
-  console.log('Dropdown可见性变化:', visible)
-}
+// ============================================================================
+// 工具方法
+// ============================================================================
 
-const logClickEvent = (event: Event) => {
-  console.log('更多按钮被点击:', event)
-  console.log('Dropdown引用:', dropdownRef.value)
-}
-
-// 测试方法
-const testDropdown = () => {
-  console.log('测试下拉菜单被点击')
-  ElMessage.info('测试按钮被点击')
-  
-  // 尝试手动控制dropdown
-  if (dropdownRef.value) {
-    console.log('尝试手动展开下拉菜单')
-    // 这里可以尝试调用dropdown的方法
-  }
-}
-
+/**
+ * 获取分类显示标签
+ */
 const getCategoryLabel = (category: string): string => {
   const categoryMap: Record<string, string> = {
     'outline': '大纲规划',
@@ -250,6 +273,9 @@ const getCategoryLabel = (category: string): string => {
   return categoryMap[category] || category
 }
 
+/**
+ * 获取模板类型显示标签
+ */
 const getTypeLabel = (type: string): string => {
   const typeMap: Record<string, string> = {
     'novel_outline': '小说大纲',
@@ -265,6 +291,9 @@ const getTypeLabel = (type: string): string => {
   return typeMap[type] || type
 }
 
+/**
+ * 获取模板类型对应的颜色
+ */
 const getTypeColor = (type: string): string => {
   const colorMap: Record<string, string> = {
     'novel_outline': 'primary',
@@ -274,12 +303,14 @@ const getTypeColor = (type: string): string => {
     'scene_description': ''
   }
   return colorMap[type] || 'info'
-
 }
-
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主卡片样式
+// ============================================================================
+
 .template-card {
   background-color: white;
   border-radius: 8px;
@@ -295,12 +326,6 @@ const getTypeColor = (type: string): string => {
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     border-color: #409eff;
-    
-    .card-header {
-      .more-btn {
-        opacity: 1;
-      }
-    }
   }
   
   // 应用时的动画效果
@@ -321,6 +346,10 @@ const getTypeColor = (type: string): string => {
   50% { transform: scale(1.02); }
   100% { transform: scale(1); }
 }
+
+// ============================================================================
+// 头部区域样式
+// ============================================================================
 
 .card-header {
   display: flex;
@@ -372,17 +401,6 @@ const getTypeColor = (type: string): string => {
     position: relative;
     z-index: 10;
     
-    .more-btn {
-      opacity: 0;
-      transition: opacity 0.3s;
-      position: relative;
-      z-index: 11;
-      
-      &:hover {
-        opacity: 1;
-      }
-    }
-    
     .applying-indicator {
       position: absolute;
       top: 50%;
@@ -402,6 +420,10 @@ const getTypeColor = (type: string): string => {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+// ============================================================================
+// 内容区域样式
+// ============================================================================
 
 .card-content {
   flex: 1;
@@ -445,6 +467,10 @@ const getTypeColor = (type: string): string => {
   }
 }
 
+// ============================================================================
+// 底部区域样式
+// ============================================================================
+
 .card-footer {
   display: flex;
   justify-content: space-between;
@@ -459,7 +485,10 @@ const getTypeColor = (type: string): string => {
   }
 }
 
-// 响应式调整
+// ============================================================================
+// 响应式设计
+// ============================================================================
+
 @media (max-width: 768px) {
   .template-card {
     padding: 12px;
@@ -472,10 +501,6 @@ const getTypeColor = (type: string): string => {
       .template-icon {
         font-size: 16px;
       }
-    }
-    
-    .more-btn {
-      opacity: 1 !important;
     }
   }
 }

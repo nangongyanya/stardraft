@@ -7,7 +7,7 @@
       label-width="100px"
       label-position="top"
     >
-      <!-- 基本信息 -->
+      <!-- 基本信息配置区域 -->
       <div class="form-section">
         <h4 class="section-title">
           <el-icon><InfoFilled /></el-icon>
@@ -15,6 +15,7 @@
         </h4>
         
         <div class="section-content">
+          <!-- 模板标题 -->
           <el-form-item label="模板标题" prop="title">
             <el-input
               v-model="formData.title"
@@ -24,6 +25,7 @@
             />
           </el-form-item>
           
+          <!-- 模板描述 -->
           <el-form-item label="模板描述" prop="description">
             <el-input
               v-model="formData.description"
@@ -35,7 +37,7 @@
             />
           </el-form-item>
           
-          <!-- 级联选择：先选分类，再选类型 -->
+          <!-- 模板分类选择 -->
           <el-form-item label="模板分类" prop="category">
             <el-select
               v-model="formData.category"
@@ -52,6 +54,7 @@
             </el-select>
           </el-form-item>
           
+          <!-- 模板类型选择 -->
           <el-form-item label="模板类型" prop="type">
             <el-select
               v-model="formData.type"
@@ -74,6 +77,7 @@
               </el-option-group>
             </el-select>
             
+            <!-- 类型选择确认提示 -->
             <div v-if="selectedTypeConfig" class="type-description">
               <el-alert 
                 :title="`已选择：${selectedTypeConfig.label}`"
@@ -88,7 +92,7 @@
         </div>
       </div>
       
-      <!-- 标签设置 -->
+      <!-- 标签设置区域 -->
       <div class="form-section">
         <h4 class="section-title">
           <el-icon><PriceTag /></el-icon>
@@ -98,6 +102,7 @@
         <div class="section-content">
           <el-form-item label="模板标签">
             <div class="tags-input-container">
+              <!-- 已添加的标签 -->
               <el-tag
                 v-for="(tag, index) in formData.tags"
                 :key="index"
@@ -108,6 +113,7 @@
                 {{ tag }}
               </el-tag>
               
+              <!-- 标签输入框 -->
               <el-input
                 v-if="inputVisible"
                 ref="tagInputRef"
@@ -118,6 +124,7 @@
                 class="tag-input"
               />
               
+              <!-- 添加标签按钮 -->
               <el-button
                 v-else
                 size="small"
@@ -129,6 +136,7 @@
               </el-button>
             </div>
             
+            <!-- 标签操作提示 -->
             <div class="tags-tips">
               <el-icon><InfoFilled /></el-icon>
               <span>按 Enter 键添加标签，最多可添加 10 个标签</span>
@@ -137,7 +145,7 @@
         </div>
       </div>
       
-      <!-- 模板内容 -->
+      <!-- 模板内容编辑区域 -->
       <div class="form-section">
         <h4 class="section-title">
           <el-icon><Document /></el-icon>
@@ -145,6 +153,7 @@
         </h4>
         
         <div class="section-content">
+          <!-- 提示词模板输入 -->
           <el-form-item label="提示词模板" prop="content">
             <div class="template-content-container">
               <el-input
@@ -156,6 +165,7 @@
                 class="template-textarea"
               />
               
+              <!-- 模板编辑工具 -->
               <div class="template-tools">
                 <div class="variables-list">
                   <span class="variables-title">可用变量：</span>
@@ -179,6 +189,7 @@
             </div>
           </el-form-item>
           
+          <!-- 变量使用说明 -->
           <el-form-item label="变量说明">
             <div class="variable-help">
               <p class="help-text">在模板中使用 <code>{{ '{' }}变量名{{ '}' }}</code> 定义变量，例如：</p>
@@ -188,7 +199,7 @@
         </div>
       </div>
       
-      <!-- 默认参数设置 -->
+      <!-- 默认参数设置区域 -->
       <div class="form-section">
         <h4 class="section-title">
           <el-icon><SetUp /></el-icon>
@@ -196,6 +207,7 @@
         </h4>
         
         <div class="section-content">
+          <!-- 参数配置提示 -->
           <el-alert 
             v-if="defaultParamsInfo"
             :title="defaultParamsInfo.title"
@@ -206,6 +218,7 @@
             class="params-info-alert"
           />
           
+          <!-- 参数列表 -->
           <div v-if="formData.defaultParams.length > 0" class="default-params-section">
             <div class="param-item" v-for="(param, index) in formData.defaultParams" :key="index">
               <el-row :gutter="12">
@@ -248,6 +261,7 @@
             </div>
           </div>
           
+          <!-- 参数操作按钮 -->
           <el-button
             v-if="selectedTypeConfig"
             size="small"
@@ -271,7 +285,7 @@
         </div>
       </div>
       
-      <!-- 高级设置 -->
+      <!-- 高级设置区域 -->
       <div class="form-section">
         <h4 class="section-title">
           <el-icon><SetUp /></el-icon>
@@ -287,7 +301,7 @@
       </div>
     </el-form>
     
-    <!-- 表单操作 -->
+    <!-- 表单操作按钮 -->
     <div class="form-actions">
       <el-button @click="$emit('cancel')">取消</el-button>
       <el-button 
@@ -302,6 +316,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { ElMessage, ElInput, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -313,9 +331,13 @@ import {
   Delete,
   Refresh
 } from '@element-plus/icons-vue'
-import type { PromptTemplate } from '../../types'
+import type { PromptTemplate } from '../../../../types/assistant'
 import { TEMPLATE_CATEGORIES, TEMPLATE_TYPES, getTypesByCategory, getTemplateConfig } from '../../constants/templateConfig'
 import type { TemplateTypeConfig } from '../../constants/templateConfig'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Props {
   template?: PromptTemplate | null
@@ -326,14 +348,32 @@ interface Emits {
   (e: 'cancel'): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
 
 // 表单引用
 const formRef = ref<FormInstance>()
 const tagInputRef = ref<InstanceType<typeof ElInput>>()
 
-// 表单数据
+// 表单提交状态
+const submitting = ref(false)
+
+// 标签输入状态
+const inputVisible = ref(false)
+const inputValue = ref('')
+
+// ============================================================================
+// 表单数据结构
+// ============================================================================
+
 interface TemplateFormData {
   title: string
   description: string
@@ -360,15 +400,18 @@ const formData = reactive<TemplateFormData>({
   defaultParams: []
 })
 
-// 标签输入状态
-const inputVisible = ref(false)
-const inputValue = ref('')
-const submitting = ref(false)
+// ============================================================================
+// 计算属性
+// ============================================================================
 
-// 分类选项
+/**
+ * 分类选项列表
+ */
 const categoryOptions = computed(() => TEMPLATE_CATEGORIES)
 
-// 类型分组（用于下拉框显示）
+/**
+ * 根据选中分类动态生成类型分组
+ */
 const typeGroups = computed(() => {
   if (!formData.category) {
     return []
@@ -387,12 +430,16 @@ const typeGroups = computed(() => {
   }]
 })
 
-// 选中的类型配置
+/**
+ * 获取选中的类型配置信息
+ */
 const selectedTypeConfig = computed(() => {
   return getTemplateConfig(formData.type)
 })
 
-// 默认参数信息
+/**
+ * 默认参数信息提示
+ */
 const defaultParamsInfo = computed(() => {
   if (!selectedTypeConfig.value) return null
   
@@ -402,7 +449,26 @@ const defaultParamsInfo = computed(() => {
   }
 })
 
+/**
+ * 模板内容字数统计
+ */
+const contentWordCount = computed(() => {
+  return formData.content.replace(/\s/g, '').length
+})
+
+/**
+ * 从模板内容中提取变量
+ */
+const extractedVariables = computed(() => {
+  const regex = /\{([^}]+)\}/g
+  const matches = formData.content.match(regex) || []
+  return matches.map(match => match.replace(/[\{\}]/g, ''))
+})
+
+// ============================================================================
 // 表单验证规则
+// ============================================================================
+
 const formRules: FormRules = {
   title: [
     { required: true, message: '请输入模板标题', trigger: 'blur' },
@@ -424,19 +490,13 @@ const formRules: FormRules = {
   ]
 }
 
-// 计算属性
-const contentWordCount = computed(() => {
-  return formData.content.replace(/\s/g, '').length
-})
+// ============================================================================
+// 工具方法
+// ============================================================================
 
-const extractedVariables = computed(() => {
-  // 从模板内容中提取所有 {{变量名}} 格式的变量
-  const regex = /\{([^}]+)\}/g
-  const matches = formData.content.match(regex) || []
-  return matches.map(match => match.replace(/[\{\}]/g, ''))
-})
-
-// 方法
+/**
+ * 获取分类显示标签
+ */
 const getCategoryLabel = (category: string): string => {
   const categoryMap: Record<string, string> = {
     'outline': '大纲规划',
@@ -448,6 +508,13 @@ const getCategoryLabel = (category: string): string => {
   return categoryMap[category] || category
 }
 
+// ============================================================================
+// 事件处理方法
+// ============================================================================
+
+/**
+ * 处理分类选择变化
+ */
 const handleCategoryChange = () => {
   // 清空类型选择
   formData.type = ''
@@ -457,6 +524,9 @@ const handleCategoryChange = () => {
   formData.tags = []
 }
 
+/**
+ * 处理类型选择变化
+ */
 const handleTypeChange = () => {
   const config = selectedTypeConfig.value
   if (config) {
@@ -467,6 +537,9 @@ const handleTypeChange = () => {
   }
 }
 
+/**
+ * 加载默认参数配置
+ */
 const loadDefaultParams = () => {
   const config = selectedTypeConfig.value
   if (config) {
@@ -479,6 +552,13 @@ const loadDefaultParams = () => {
   }
 }
 
+// ============================================================================
+// 标签管理方法
+// ============================================================================
+
+/**
+ * 显示标签输入框
+ */
 const showTagInput = () => {
   inputVisible.value = true
   nextTick(() => {
@@ -486,6 +566,9 @@ const showTagInput = () => {
   })
 }
 
+/**
+ * 添加标签
+ */
 const addTag = () => {
   if (inputValue.value.trim()) {
     if (formData.tags.length >= 10) {
@@ -502,10 +585,20 @@ const addTag = () => {
   inputValue.value = ''
 }
 
+/**
+ * 删除标签
+ */
 const removeTag = (index: number) => {
   formData.tags.splice(index, 1)
 }
 
+// ============================================================================
+// 参数管理方法
+// ============================================================================
+
+/**
+ * 添加自定义参数
+ */
 const addParam = () => {
   formData.defaultParams.push({
     key: '',
@@ -514,10 +607,20 @@ const addParam = () => {
   })
 }
 
+/**
+ * 删除参数
+ */
 const removeParam = (index: number) => {
   formData.defaultParams.splice(index, 1)
 }
 
+// ============================================================================
+// 模板编辑方法
+// ============================================================================
+
+/**
+ * 插入变量到模板内容
+ */
 const insertVariable = (variable: string) => {
   const textarea = document.querySelector('.template-textarea textarea') as HTMLTextAreaElement
   if (!textarea) return
@@ -535,6 +638,13 @@ const insertVariable = (variable: string) => {
   })
 }
 
+// ============================================================================
+// 表单提交方法
+// ============================================================================
+
+/**
+ * 处理表单提交
+ */
 const handleSubmit = async () => {
   if (!formRef.value) return
   
@@ -566,7 +676,13 @@ const handleSubmit = async () => {
   }
 }
 
-// 初始化：如果有传入模板，则填充表单数据
+// ============================================================================
+// 数据初始化和监听
+// ============================================================================
+
+/**
+ * 监听模板数据变化，初始化表单
+ */
 watch(() => props.template, (template) => {
   if (template) {
     Object.assign(formData, {
@@ -600,6 +716,10 @@ watch(() => props.template, (template) => {
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .template-form {
   .form-section {
     margin-bottom: 24px;
@@ -622,6 +742,10 @@ watch(() => props.template, (template) => {
   }
 }
 
+// ============================================================================
+// 类型选择提示样式
+// ============================================================================
+
 .type-description {
   margin-top: 12px;
   
@@ -636,6 +760,10 @@ watch(() => props.template, (template) => {
     }
   }
 }
+
+// ============================================================================
+// 参数配置样式
+// ============================================================================
 
 .params-info-alert {
   margin-bottom: 16px;
@@ -679,6 +807,10 @@ watch(() => props.template, (template) => {
   margin-bottom: 8px;
 }
 
+// ============================================================================
+// 标签输入样式
+// ============================================================================
+
 .tags-input-container {
   display: flex;
   flex-wrap: wrap;
@@ -714,6 +846,10 @@ watch(() => props.template, (template) => {
     font-size: 14px;
   }
 }
+
+// ============================================================================
+// 模板内容编辑样式
+// ============================================================================
 
 .template-content-container {
   .template-textarea {
@@ -804,11 +940,19 @@ watch(() => props.template, (template) => {
   }
 }
 
+// ============================================================================
+// 高级设置样式
+// ============================================================================
+
 .switch-tips {
   margin-left: 12px;
   font-size: 13px;
   color: #909399;
 }
+
+// ============================================================================
+// 表单操作按钮样式
+// ============================================================================
 
 .form-actions {
   display: flex;

@@ -1,6 +1,6 @@
 <template>
   <div class="generate-panel">
-    <!-- 模式选择 -->
+    <!-- 模式选择区域 -->
     <div class="mode-selection">
       <el-radio-group v-model="mode" @change="handleModeChange">
         <el-radio-button value="prompt">
@@ -14,8 +14,9 @@
       </el-radio-group>
     </div>
 
-    <!-- 根据模式显示不同面板 -->
+    <!-- 模式内容区域 -->
     <div class="mode-content">
+      <!-- 提示词生成模式 -->
       <PromptModePanel
         v-if="mode === 'prompt'"
         ref="promptPanelRef"
@@ -24,6 +25,8 @@
         :current-node-data="currentNodeData"
         @submit="handleSubmit"
       />
+      
+      <!-- 内容生成模式 -->
       <ContentModePanel
         v-if="mode === 'content'"
         ref="contentPanelRef"
@@ -34,7 +37,7 @@
       />
     </div>
 
-    <!-- 生成按钮 -->
+    <!-- 生成操作区域 -->
     <div class="generate-actions">
       <el-button 
         type="primary" 
@@ -56,11 +59,19 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, computed } from 'vue'
 import { Document, EditPen, MagicStick, InfoFilled } from '@element-plus/icons-vue'
-import ContentModePanel from './ContentModePanel.vue'
-import PromptModePanel from './PromptModePanel.vue'
-import type { GenerateRequest } from '../types'
+import ContentModePanel from './model/ContentModePanel.vue'
+import PromptModePanel from './model/PromptModePanel.vue'
+import type { GenerateRequest } from '../../../types/assistant'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Props {
   bookId: number
@@ -72,19 +83,42 @@ interface Emits {
   (e: 'generate', data: GenerateRequest): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 生成模式：提示词(prompt) 或 内容(content)
 const mode = ref<'content' | 'prompt'>('prompt')
+
+// 生成状态
 const generating = ref(false)
+
+// 子组件引用
 const contentPanelRef = ref<InstanceType<typeof ContentModePanel>>()
 const promptPanelRef = ref<InstanceType<typeof PromptModePanel>>()
 
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 生成按钮文本
+ */
 const generateButtonText = computed(() => {
   if (generating.value) return '生成中...'
   return mode.value === 'content' ? '开始生成内容' : '生成提示词'
 })
 
+/**
+ * 是否可以生成（基于当前模式的验证结果）
+ */
 const canGenerate = computed(() => {
   if (mode.value === 'content') {
     return contentPanelRef.value?.canGenerate || false
@@ -93,10 +127,21 @@ const canGenerate = computed(() => {
   }
 })
 
+// ============================================================================
+// 事件处理方法
+// ============================================================================
+
+/**
+ * 处理模式切换
+ */
 const handleModeChange = () => {
-  // 切换模式时重置
+  // 切换模式时重置相关状态
+  generating.value = false
 }
 
+/**
+ * 处理生成请求
+ */
 const handleGenerate = async () => {
   if (mode.value === 'content') {
     const data = contentPanelRef.value?.getGenerateData()
@@ -119,31 +164,52 @@ const handleGenerate = async () => {
   }
 }
 
+/**
+ * 处理子组件提交事件
+ */
 const handleSubmit = (data: GenerateRequest) => {
   emit('generate', data)
 }
 
-// 添加刷新角色列表的方法
+// ============================================================================
+// 刷新方法（供父组件调用）
+// ============================================================================
+
+/**
+ * 刷新角色列表
+ */
 const refreshCharactersList = async () => {
   if (promptPanelRef.value) {
     await promptPanelRef.value.refreshCharactersList()
   }
 }
 
-// 添加刷新章节列表的方法
+/**
+ * 刷新章节列表
+ */
 const refreshChapterList = async () => {
   if (promptPanelRef.value && typeof promptPanelRef.value.refreshChapterList === 'function') {
     await promptPanelRef.value.refreshChapterList()
   }
 }
 
-// 快捷键支持
+// ============================================================================
+// 快捷键处理
+// ============================================================================
+
+/**
+ * 处理键盘快捷键事件
+ */
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.ctrlKey && event.key === 'Enter') {
     event.preventDefault()
     handleGenerate()
   }
 }
+
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
 
 defineExpose({
   refreshCharactersList,
@@ -152,6 +218,10 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .generate-panel {
   height: 100%;
   display: flex;
@@ -159,6 +229,10 @@ defineExpose({
   padding: 16px;
   overflow: hidden; // 防止外部滚动
 }
+
+// ============================================================================
+// 模式选择区域样式
+// ============================================================================
 
 .mode-selection {
   margin-bottom: 20px;
@@ -182,6 +256,10 @@ defineExpose({
   }
 }
 
+// ============================================================================
+// 模式内容区域样式
+// ============================================================================
+
 .mode-content {
   flex: 1; // 占据剩余空间
   display: flex;
@@ -196,6 +274,10 @@ defineExpose({
     overflow-y: auto;
   }
 }
+
+// ============================================================================
+// 生成操作区域样式
+// ============================================================================
 
 .generate-actions {
   padding: 20px 0;

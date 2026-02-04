@@ -1,3 +1,12 @@
+// ============================================================================
+// AI助手相关类型定义
+// 包含AI生成结果、历史记录、提示词模板、AI设置等核心数据结构
+// ============================================================================
+
+/**
+ * AI生成结果基础接口
+ * 定义AI生成内容的基本信息结构
+ */
 export interface GenerateResult {
   id: string
   type: string
@@ -8,10 +17,18 @@ export interface GenerateResult {
   mode: 'content' | 'prompt'
 }
 
+/**
+ * 历史记录项接口
+ * 扩展GenerateResult，添加预览功能
+ */
 export interface HistoryItem extends GenerateResult {
   preview: string
 }
 
+/**
+ * 提示词模板接口
+ * 定义可复用的AI提示词模板结构
+ */
 export interface PromptTemplate {
   id: string
   title: string
@@ -25,6 +42,10 @@ export interface PromptTemplate {
   isPrivate?: boolean
 }
 
+/**
+ * AI助手设置接口
+ * 定义AI助手的各项配置参数
+ */
 export interface AISettings {
   model: string
   temperature: number
@@ -50,10 +71,18 @@ export interface AISettings {
   enableLogging: boolean
 }
 
+/**
+ * 通用生成参数类型
+ * 用于传递各种生成任务的参数配置
+ */
 export type GenerateParams = {
   [key: string]: any
 }
 
+/**
+ * 章节生成参数接口
+ * 定义生成章节内容所需的上下文参数
+ */
 export interface ChapterParams {
   chapterNumber: number
   prevChapterContent: string
@@ -66,6 +95,10 @@ export interface ChapterParams {
   wordCount: number
 }
 
+/**
+ * 大纲生成参数接口
+ * 定义生成小说大纲所需的各种参数
+ */
 export interface OutlineParams {
   genre: string
   theme: string
@@ -92,10 +125,14 @@ export interface OutlineParams {
   includeCharacterChart: boolean
   includeWorldSetting: boolean
   includeChapterTitles: boolean
-  genderOrientation?: 'male' | 'female' | 'neutral'  // 男频、女频、中性
-  detailedGenre?: string  // 详细分类
+  genderOrientation?: 'male' | 'female' | 'neutral'
+  detailedGenre?: string
 }
 
+/**
+ * AI生成请求接口
+ * 定义向AI服务发起生成请求的数据结构
+ */
 export interface GenerateRequest {
   type: string
   params: any

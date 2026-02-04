@@ -1,7 +1,9 @@
 <template>
   <div class="history-panel">
+    <!-- 历史记录头部区域 -->
     <div class="history-header">
       <div class="history-filters">
+        <!-- 搜索输入框 -->
         <el-input
           v-model="searchText"
           placeholder="搜索历史记录..."
@@ -15,6 +17,7 @@
           </template>
         </el-input>
         
+        <!-- 类型筛选下拉框 -->
         <el-select
           v-model="filterType"
           placeholder="全部类型"
@@ -30,21 +33,12 @@
             :value="type.value"
           />
         </el-select>
-        
-        <!-- <el-date-picker
-          v-model="dateRange"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          size="small"
-          @change="handleDateFilter"
-          class="date-filter"
-        /> -->
       </div>
     </div>
 
+    <!-- 历史记录内容区域 -->
     <div class="history-content">
+      <!-- 空状态显示 -->
       <div v-if="filteredHistory.length === 0" class="empty-history">
         <el-empty description="暂无历史记录">
           <el-button size="small" type="primary" @click="$emit('refresh')">
@@ -54,6 +48,7 @@
         </el-empty>
       </div>
       
+      <!-- 历史记录列表 -->
       <div v-else class="history-list">
         <div 
           v-for="item in paginatedHistory" 
@@ -61,6 +56,7 @@
           class="history-item"
           @click="$emit('select-item', item)"
         >
+          <!-- 历史项头部 -->
           <div class="history-item-header">
             <div class="history-title">
               <h4 class="title-text">{{ item.title }}</h4>
@@ -85,6 +81,7 @@
             </div>
           </div>
           
+          <!-- 历史项预览 -->
           <div class="history-preview">
             <div class="preview-text">
               {{ item.preview }}
@@ -98,7 +95,9 @@
       </div>
     </div>
 
+    <!-- 历史记录底部区域 -->
     <div class="history-footer" v-if="filteredHistory.length > 0">
+      <!-- 分页控件 -->
       <el-pagination
         v-model:current-page="currentPage"
         :page-size="pageSize"
@@ -109,23 +108,15 @@
         @current-change="handlePageChange"
         size="small"
       />
-      
-      <!-- <div class="footer-actions">
-        <el-button 
-          size="small" 
-          @click="$emit('clear')"
-          type="danger"
-          plain
-        >
-          <el-icon><Delete /></el-icon>
-          清空历史
-        </el-button>
-      </div> -->
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
@@ -134,7 +125,11 @@ import {
   CopyDocument, 
   Delete 
 } from '@element-plus/icons-vue'
-import type { HistoryItem } from '../types'
+import type { HistoryItem } from '../../../types/assistant'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Props {
   historyList: HistoryItem[]
@@ -148,19 +143,33 @@ interface Emits {
   (e: 'copy', content: string): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
 
 // 过滤条件
 const searchText = ref('')
 const filterType = ref('')
 const dateRange = ref<[Date, Date] | null>(null)
 
-// 分页
+// 分页状态
 const currentPage = ref(1)
 const pageSize = ref(10)
 
-// 类型选项
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 动态生成类型筛选选项
+ */
 const typeOptions = computed(() => {
   const types = new Set<string>()
   props.historyList.forEach(item => {
@@ -173,7 +182,9 @@ const typeOptions = computed(() => {
   }))
 })
 
-// 过滤后的历史记录
+/**
+ * 过滤后的历史记录（支持搜索、类型筛选和日期筛选）
+ */
 const filteredHistory = computed(() => {
   return props.historyList.filter(item => {
     // 搜索文本过滤
@@ -206,39 +217,69 @@ const filteredHistory = computed(() => {
   })
 })
 
-// 分页后的历史记录
+/**
+ * 分页后的历史记录
+ */
 const paginatedHistory = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
   const end = start + pageSize.value
   return filteredHistory.value.slice(start, end)
 })
 
-// 方法
+// ============================================================================
+// 事件处理方法
+// ============================================================================
+
+/**
+ * 处理搜索输入
+ */
 const handleSearch = () => {
   currentPage.value = 1
 }
 
+/**
+ * 处理类型筛选
+ */
 const handleFilter = () => {
   currentPage.value = 1
 }
 
+/**
+ * 处理日期筛选
+ */
 const handleDateFilter = () => {
   currentPage.value = 1
 }
 
+/**
+ * 处理分页大小变化
+ */
 const handleSizeChange = (size: number) => {
   pageSize.value = size
   currentPage.value = 1
 }
 
+/**
+ * 处理页码变化
+ */
 const handlePageChange = (page: number) => {
   currentPage.value = page
 }
 
+// ============================================================================
+// 工具方法
+// ============================================================================
+
+/**
+ * 获取模式标签类型
+ */
 const getTagType = (mode: string) => {
   return mode === 'content' ? 'success' : 'warning'
 }
 
+/**
+ * 获取类型显示标签
+ */
 const getTypeLabel = (type: string): string => {
   const typeMap: Record<string, string> = {
     'novel_outline': '小说大纲',
@@ -257,6 +298,9 @@ const getTypeLabel = (type: string): string => {
   return typeMap[type] || type
 }
 
+/**
+ * 格式化时间显示
+ */
 const formatTime = (time: string): string => {
   const date = new Date(time)
   return date.toLocaleDateString('zh-CN', {
@@ -267,6 +311,9 @@ const formatTime = (time: string): string => {
   })
 }
 
+/**
+ * 格式化参数显示
+ */
 const formatParams = (params: any): string => {
   if (!params) return '无'
   
@@ -286,6 +333,13 @@ const formatParams = (params: any): string => {
   }
 }
 
+// ============================================================================
+// 操作方法
+// ============================================================================
+
+/**
+ * 复制历史记录内容
+ */
 const copyItem = async (item: HistoryItem) => {
   try {
     await navigator.clipboard.writeText(item.content)
@@ -297,6 +351,9 @@ const copyItem = async (item: HistoryItem) => {
   }
 }
 
+/**
+ * 删除历史记录
+ */
 const deleteItem = (id: string) => {
   ElMessageBox.confirm('确定要删除这条历史记录吗？', '确认删除', {
     confirmButtonText: '确定',
@@ -306,18 +363,26 @@ const deleteItem = (id: string) => {
     emit('delete', id)
     ElMessage.success('删除成功')
   }).catch(() => {
-    // 取消删除
+    // 取消删除操作
   })
 }
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .history-panel {
   height: 100%;
   display: flex;
   flex-direction: column;
   padding: 16px;
 }
+
+// ============================================================================
+// 头部区域样式
+// ============================================================================
 
 .history-header {
   margin-bottom: 20px;
@@ -353,6 +418,10 @@ const deleteItem = (id: string) => {
     }
   }
 }
+
+// ============================================================================
+// 内容区域样式
+// ============================================================================
 
 .history-content {
   flex: 1;
@@ -437,33 +506,13 @@ const deleteItem = (id: string) => {
           }
         }
       }
-      
-      .history-details {
-        margin-top: 12px;
-        padding-top: 12px;
-        border-top: 1px solid #f0f0f0;
-        
-        .detail-item {
-          display: flex;
-          align-items: flex-start;
-          font-size: 12px;
-          color: #606266;
-          
-          .detail-label {
-            flex-shrink: 0;
-            color: #909399;
-            min-width: 40px;
-          }
-          
-          .detail-value {
-            flex: 1;
-            word-break: break-all;
-          }
-        }
-      }
     }
   }
 }
+
+// ============================================================================
+// 底部区域样式
+// ============================================================================
 
 .history-footer {
   margin-top: 20px;
@@ -473,22 +522,9 @@ const deleteItem = (id: string) => {
   justify-content: space-between;
   align-items: center;
   
-  .footer-actions {
-    margin-left: 20px;
-  }
-  
   @media (max-width: 768px) {
     flex-direction: column;
     gap: 12px;
-    
-    .footer-actions {
-      margin-left: 0;
-      width: 100%;
-      
-      .el-button {
-        width: 100%;
-      }
-    }
   }
 }
 </style>

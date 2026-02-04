@@ -260,7 +260,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { DocumentCopy } from '@element-plus/icons-vue'
-import type { ChapterParams } from '../../types'
+import type { ChapterParams } from '../../../../types/assistant'
 
 interface Props {
   bookId?: number

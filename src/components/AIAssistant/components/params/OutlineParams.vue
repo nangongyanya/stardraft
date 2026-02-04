@@ -345,7 +345,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { Notebook } from '@element-plus/icons-vue'
-import type { OutlineParams } from '../../types'
+import type { OutlineParams } from '../../../../types/assistant'
 
 interface Props {
   bookId?: number

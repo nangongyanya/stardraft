@@ -2,7 +2,7 @@
   <el-aside width="450px" class="ai-panel">
     <el-card class="ai-assistant-card">
       <div class="ai-assistant-panel">
-        <!-- AI 助手头部 -->
+        <!-- AI 助手头部区域 -->
         <div class="panel-header">
           <h3 class="panel-title">
             <el-icon><MagicStick /></el-icon>
@@ -24,9 +24,10 @@
           </div>
         </div>
 
-        <!-- AI 功能选择 -->
+        <!-- AI 功能切换区域 -->
         <div class="ai-functions">
           <el-tabs v-model="activeFunction" class="function-tabs">
+            <!-- 智能生成功能 -->
             <el-tab-pane label="智能生成" name="generate">
               <GeneratePanel
                 ref="generatePanelRef"
@@ -37,6 +38,7 @@
               />
             </el-tab-pane>
 
+            <!-- 历史记录功能 -->
             <el-tab-pane label="历史记录" name="history">
               <HistoryPanel
                 :history-list="historyList"
@@ -45,6 +47,7 @@
               />
             </el-tab-pane>
 
+            <!-- 提示模板功能 -->
             <el-tab-pane label="提示模板" name="templates">
               <TemplatesPanel @apply-template="applyTemplate" />
             </el-tab-pane>
@@ -74,6 +77,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MagicStick, Setting, Refresh } from '@element-plus/icons-vue'
@@ -91,7 +98,11 @@ import type {
   HistoryItem, 
   AISettings,
   PromptTemplate 
-} from './types'
+} from '../../types/assistant'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Props {
   bookId: number
@@ -103,20 +114,28 @@ interface Emits {
   (e: 'generate', result: GenerateResult): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// ==================== 响应式状态 ====================
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// UI 状态
 const activeFunction = ref('generate')
 const resultDialogVisible = ref(false)
 const showSettings = ref(false)
 const currentResult = ref<GenerateResult | null>(null)
-const generatePanelRef = ref<InstanceType<typeof GeneratePanel>>()  // 添加引用
+const generatePanelRef = ref<InstanceType<typeof GeneratePanel>>()
 
-// 历史记录
+// 数据状态
 const historyList = ref<HistoryItem[]>([])
 
-// AI 设置
+// AI 设置配置
 const aiSettings = reactive<AISettings>({
   model: 'gpt4',
   temperature: 0.7,
@@ -142,18 +161,33 @@ const aiSettings = reactive<AISettings>({
   enableLogging: false
 })
 
-// ==================== 生命周期 ====================
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
+
+/**
+ * 组件挂载时初始化数据和事件监听
+ */
 onMounted(() => {
   loadHistory()
   loadSettings()
   window.addEventListener('keydown', handleGlobalHotkey)
 })
 
+/**
+ * 组件卸载时清理事件监听器
+ */
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalHotkey)
 })
 
-// ==================== 数据加载方法 ====================
+// ============================================================================
+// 数据加载方法
+// ============================================================================
+
+/**
+ * 从本地存储加载历史记录
+ */
 const loadHistory = async () => {
   try {
     const savedHistory = localStorage.getItem('ai_generation_history')
@@ -165,6 +199,9 @@ const loadHistory = async () => {
   }
 }
 
+/**
+ * 从本地存储加载AI设置
+ */
 const loadSettings = async () => {
   try {
     const savedSettings = localStorage.getItem('ai_assistant_settings')
@@ -176,7 +213,13 @@ const loadSettings = async () => {
   }
 }
 
-// ==================== 事件处理 ====================
+// ============================================================================
+// 核心业务逻辑
+// ============================================================================
+
+/**
+ * 处理AI内容生成请求
+ */
 const handleGenerate = async (data: {
   type: string
   params: any
@@ -217,72 +260,9 @@ const handleGenerate = async (data: {
   }
 }
 
-const applyResult = () => {
-  if (!currentResult.value) return
-  emit('generate', currentResult.value)
-  resultDialogVisible.value = false
-}
-
-const regenerate = () => {
-  resultDialogVisible.value = false
-  // TODO: 重新生成逻辑
-}
-
-const copyToClipboard = async () => {
-  if (!currentResult.value) return
-  try {
-    await navigator.clipboard.writeText(currentResult.value.content)
-    ElMessage.success('已复制到剪贴板')
-  } catch (error) {
-    console.error('复制失败:', error)
-    ElMessage.error('复制失败')
-  }
-}
-
-const discardResult = () => {
-  currentResult.value = null
-  resultDialogVisible.value = false
-}
-
-const selectHistoryItem = (item: HistoryItem) => {
-  currentResult.value = item
-  resultDialogVisible.value = true
-}
-
-const clearHistory = () => {
-  ElMessageBox.confirm('确定要清空所有历史记录吗？', '确认清空', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    historyList.value = []
-    localStorage.removeItem('ai_generation_history')
-    ElMessage.success('历史记录已清空')
-  })
-}
-
-const applyTemplate = (template: PromptTemplate) => {
-  activeFunction.value = 'generate'
-  ElMessage.success(`已应用模板：${template.title}`)
-}
-
-// 添加缺失的 saveToTemplate 方法
-const saveToTemplate = () => {
-  if (!currentResult.value) return
-  
-  // 这里可以实现保存到模板的逻辑
-  // 暂时显示提示信息
-  ElMessage.info('保存到模板功能待实现')
-}
-
-const saveSettings = (settings: AISettings) => {
-  Object.assign(aiSettings, settings)
-  localStorage.setItem('ai_assistant_settings', JSON.stringify(aiSettings))
-  showSettings.value = false
-  ElMessage.success('设置已保存')
-}
-
-// ==================== AI 生成方法 ====================
+/**
+ * AI内容生成核心方法
+ */
 const generateWithAI = async (data: any): Promise<GenerateResult> => {
   // TODO: 实现实际的 AI API 调用
   return {
@@ -296,6 +276,79 @@ const generateWithAI = async (data: any): Promise<GenerateResult> => {
   }
 }
 
+// ============================================================================
+// 结果处理方法
+// ============================================================================
+
+/**
+ * 应用生成结果到主编辑器
+ */
+const applyResult = () => {
+  if (!currentResult.value) return
+  emit('generate', currentResult.value)
+  resultDialogVisible.value = false
+}
+
+/**
+ * 重新生成内容
+ */
+const regenerate = () => {
+  resultDialogVisible.value = false
+  // TODO: 重新生成逻辑
+}
+
+/**
+ * 复制内容到剪贴板
+ */
+const copyToClipboard = async () => {
+  if (!currentResult.value) return
+  try {
+    await navigator.clipboard.writeText(currentResult.value.content)
+    ElMessage.success('已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
+  }
+}
+
+/**
+ * 丢弃当前结果
+ */
+const discardResult = () => {
+  currentResult.value = null
+  resultDialogVisible.value = false
+}
+
+// ============================================================================
+// 历史记录管理
+// ============================================================================
+
+/**
+ * 选择历史记录项
+ */
+const selectHistoryItem = (item: HistoryItem) => {
+  currentResult.value = item
+  resultDialogVisible.value = true
+}
+
+/**
+ * 清空所有历史记录
+ */
+const clearHistory = () => {
+  ElMessageBox.confirm('确定要清空所有历史记录吗？', '确认清空', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    historyList.value = []
+    localStorage.removeItem('ai_generation_history')
+    ElMessage.success('历史记录已清空')
+  })
+}
+
+/**
+ * 保存结果到历史记录列表
+ */
 const saveToHistoryList = (result: GenerateResult) => {
   const historyItem: HistoryItem = {
     ...result,
@@ -310,6 +363,50 @@ const saveToHistoryList = (result: GenerateResult) => {
   localStorage.setItem('ai_generation_history', JSON.stringify(historyList.value))
 }
 
+// ============================================================================
+// 模板管理
+// ============================================================================
+
+/**
+ * 应用提示词模板
+ */
+const applyTemplate = (template: PromptTemplate) => {
+  activeFunction.value = 'generate'
+  ElMessage.success(`已应用模板：${template.title}`)
+}
+
+/**
+ * 保存结果为模板
+ */
+const saveToTemplate = () => {
+  if (!currentResult.value) return
+  
+  // 这里可以实现保存到模板的逻辑
+  // 暂时显示提示信息
+  ElMessage.info('保存到模板功能待实现')
+}
+
+// ============================================================================
+// 设置管理
+// ============================================================================
+
+/**
+ * 保存AI设置
+ */
+const saveSettings = (settings: AISettings) => {
+  Object.assign(aiSettings, settings)
+  localStorage.setItem('ai_assistant_settings', JSON.stringify(aiSettings))
+  showSettings.value = false
+  ElMessage.success('设置已保存')
+}
+
+// ============================================================================
+// 快捷键处理
+// ============================================================================
+
+/**
+ * 处理全局快捷键事件
+ */
 const handleGlobalHotkey = (event: KeyboardEvent) => {
   const hotkey = aiSettings.hotkey.toLowerCase().split('+')
   const pressed = []
@@ -324,9 +421,14 @@ const handleGlobalHotkey = (event: KeyboardEvent) => {
   }
 }
 
-// 添加刷新角色列表的方法
+// ============================================================================
+// 刷新方法（供父组件调用）
+// ============================================================================
+
+/**
+ * 刷新角色列表
+ */
 const refreshCharactersList = async () => {
-  // 获取当前激活的标签页组件
   const activeTabComponent = activeFunction.value === 'generate' 
     ? generatePanelRef.value 
     : null
@@ -336,9 +438,10 @@ const refreshCharactersList = async () => {
   }
 }
 
-// 添加刷新章节列表的方法
+/**
+ * 刷新章节列表
+ */
 const refreshChapterList = async () => {
-  // 获取当前激活的标签页组件
   const activeTabComponent = activeFunction.value === 'generate' 
     ? generatePanelRef.value 
     : null
@@ -348,15 +451,21 @@ const refreshChapterList = async () => {
   }
 }
 
-// 暴露方法给父组件
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
+
 defineExpose({
   refreshCharactersList,
   refreshChapterList
 })
-
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .ai-panel {
   height: 100%;
   overflow: hidden;
@@ -390,6 +499,10 @@ defineExpose({
   overflow: hidden;
 }
 
+// ============================================================================
+// 头部区域样式
+// ============================================================================
+
 .panel-header {
   display: flex;
   justify-content: space-between;
@@ -418,6 +531,10 @@ defineExpose({
     gap: 8px;
   }
 }
+
+// ============================================================================
+// 功能区域样式
+// ============================================================================
 
 .ai-functions {
   flex: 1;
@@ -459,7 +576,10 @@ defineExpose({
   }
 }
 
-// 为三个面板设置统一的滚动样式
+// ============================================================================
+// 面板组件通用样式
+// ============================================================================
+
 :deep(.generate-panel),
 :deep(.history-panel),
 :deep(.templates-panel) {

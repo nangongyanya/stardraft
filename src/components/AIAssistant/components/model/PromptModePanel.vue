@@ -1,6 +1,6 @@
 <template>
   <div class="prompt-mode-panel">
-    <!-- 提示词模板选择 -->
+    <!-- 提示词模板选择区域 -->
     <div class="template-selection">
       <h4 class="section-title">
         <el-icon><Collection /></el-icon>
@@ -40,7 +40,7 @@
       </el-select>
     </div>
 
-    <!-- 模板参数填写 -->
+    <!-- 模板参数填写区域 -->
     <div class="template-params" v-if="selectedTemplate">
       <h4 class="section-title">
         <el-icon><EditPen /></el-icon>
@@ -93,6 +93,7 @@
               />
             </el-select>
 
+            <!-- 文本输入框 -->
             <el-input
               v-else-if="param.type === 'text' || param.type === 'textarea'"
               v-model="paramValues[param.key]"
@@ -102,6 +103,7 @@
               resize="none"
             />
 
+            <!-- 级联选择器 -->
             <el-cascader
               v-else-if="param.type === 'cascader'"
               v-model="paramValues[param.key]"
@@ -113,6 +115,7 @@
               clearable
             />
             
+            <!-- 单选/多选下拉框 -->
             <el-select
               v-else-if="param.type === 'select' || param.type === 'select-multi'"
               v-model="paramValues[param.key]"
@@ -129,6 +132,7 @@
               />
             </el-select>
             
+            <!-- 数字输入框 -->
             <el-input-number
               v-else-if="param.type === 'number'"
               v-model="paramValues[param.key]"
@@ -139,6 +143,7 @@
               style="width: 100%"
             />
             
+            <!-- 多选下拉框 -->
             <el-select
               v-else-if="param.type === 'multi-select'"
               v-model="paramValues[param.key]"
@@ -155,6 +160,7 @@
               />
             </el-select>
             
+            <!-- 开关组件 -->
             <el-switch
               v-else-if="param.type === 'switch'"
               v-model="paramValues[param.key]"
@@ -166,7 +172,7 @@
       </div>
     </div>
 
-    <!-- 提示词预览 -->
+    <!-- 提示词预览区域 -->
     <div class="preview-section" v-if="selectedTemplate && templateParams.length > 0">
       <h4 class="section-title">
         <el-icon><View /></el-icon>
@@ -199,7 +205,7 @@
       </div>
     </div>
 
-    <!-- 模板说明 -->
+    <!-- 模板说明区域 -->
     <div class="template-description" v-if="currentTemplate">
       <el-alert
         :title="currentTemplate.title"
@@ -213,6 +219,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { 
@@ -225,11 +235,13 @@ import {
 import { 
   PROMPT_TEMPLATES, 
   SPECIALIZED_TEMPLATES 
-} from '../constants/templateOffice'
-import type { PromptTemplate } from '../types'
+} from '../../constants/templateOfficial'
+import type { PromptTemplate } from '@/types/assistant'
 import { formatCharacterInfo } from '@utils/character'
-import type { Character } from '../../../types/character'
-import { id } from 'element-plus/es/locale'
+
+// ============================================================================
+// 接口定义
+// ============================================================================
 
 interface Props {
   bookId: number
@@ -241,21 +253,29 @@ interface Emits {
   (e: 'submit', data: any): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// 模板数据
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 模板相关状态
 const CORE_TEMPLATES = PROMPT_TEMPLATES
 const selectedTemplate = ref('')
 const paramValues = ref<Record<string, any>>({})
 const customTemplates = ref<PromptTemplate[]>([])
 
-// 章节选择相关数据
+// 章节数据状态
 const volumes = ref<any[]>([])
 const chapters = ref<any[]>([])
 const chapterOptions = ref<any[]>([])
 
-// 角色相关数据
+// 角色数据状态
 const charactersList = ref<any[]>([])
 
 // 章节选择器配置
@@ -267,21 +287,29 @@ const chapterSelectorProps = {
   checkStrictly: true
 }
 
-// 获取当前选中的模板
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 获取当前选中的模板
+ */
 const currentTemplate = computed(() => {
   const allTemplates = [...CORE_TEMPLATES, ...SPECIALIZED_TEMPLATES, ...customTemplates.value]
   return allTemplates.find(t => t.id === selectedTemplate.value)
 })
 
-// 模板参数定义
+/**
+ * 根据模板获取参数配置
+ */
 const templateParams = computed(() => {
   if (!currentTemplate.value) return []
-  
-  // 根据模板ID返回对应的参数配置
   return getTemplateParams(currentTemplate.value.id)
 })
 
-// 生成的提示词
+/**
+ * 生成最终的提示词内容
+ */
 const generatedPrompt = computed(() => {
   if (!currentTemplate.value || !templateParams.value.length) {
     return currentTemplate.value?.content || ''
@@ -289,22 +317,26 @@ const generatedPrompt = computed(() => {
   
   let prompt = currentTemplate.value.content
   
-  // 替换模板中的变量
+  // 替换模板中的变量占位符
   templateParams.value.forEach(param => {
     const value = paramValues.value[param.key] || ''
     const placeholder = `{${param.key}}`
-    // console.log(placeholder, value.toString())
     prompt = prompt.replaceAll(placeholder, value.toString())
   })
   
   return prompt
 })
 
-// 统计信息
+/**
+ * 提示词字数统计
+ */
 const promptWordCount = computed(() => {
   return generatedPrompt.value.replace(/\s/g, '').length
 })
 
+/**
+ * 已填写参数数量统计
+ */
 const filledParamCount = computed(() => {
   return templateParams.value.filter(param => {
     const value = paramValues.value[param.key]
@@ -312,11 +344,20 @@ const filledParamCount = computed(() => {
   }).length
 })
 
+/**
+ * 是否可以生成（基于模板选择和参数填写情况）
+ */
 const canGenerate = computed(() => {
   return !!selectedTemplate.value && templateParams.value.length > 0
 })
 
-// 方法
+// ============================================================================
+// 模板选择处理
+// ============================================================================
+
+/**
+ * 处理模板选择变化
+ */
 const handleTemplateChange = async () => {
   paramValues.value = {}
   
@@ -327,20 +368,25 @@ const handleTemplateChange = async () => {
     }
   })
   
-  // console.log('加载章节数据...', selectedTemplate.value)
-  // 加载章节数据（如果是章节相关内容生成）
+  // 根据模板类型加载相关数据
   if (selectedTemplate.value === 'chapter_content' || selectedTemplate.value === 'chapter_outline_multi') {
     await loadChapterData()
     await loadCharactersData()
   }
   
-  // 根据当前节点数据自动填充
+  // 根据当前节点数据自动填充参数
   if (props.currentNodeData) {
     autoFillParams()
   }
 }
 
-// 加载章节数据
+// ============================================================================
+// 数据加载方法
+// ============================================================================
+
+/**
+ * 加载章节数据
+ */
 const loadChapterData = async () => {
   try {
     // 获取分卷数据
@@ -357,7 +403,9 @@ const loadChapterData = async () => {
   }
 }
 
-// 加载角色数据
+/**
+ * 加载角色数据
+ */
 const loadCharactersData = async () => {
   try {
     const rawCharacters = await window.electronAPI.getCharactersByBookId(props.bookId)
@@ -379,7 +427,9 @@ const loadCharactersData = async () => {
   }
 }
 
-// 构建章节选择器选项
+/**
+ * 构建章节选择器选项树
+ */
 const buildChapterOptions = () => {
   const options: any[] = []
   
@@ -425,7 +475,13 @@ const buildChapterOptions = () => {
   chapterOptions.value = options
 }
 
-// 处理章节选择
+// ============================================================================
+// 参数选择处理
+// ============================================================================
+
+/**
+ * 处理章节选择
+ */
 const handleChapterSelect = async (value: string | number | (string | number)[], paramKey: string) => {
   // 类型安全检查
   if (!value || typeof value !== 'string' || !value.startsWith('chapter_')) return
@@ -467,7 +523,9 @@ const handleChapterSelect = async (value: string | number | (string | number)[],
   }
 }
 
-// 处理角色选择
+/**
+ * 处理角色选择
+ */
 const handleCharacterSelect = async (selectedCharacterIds: number[]) => {
   if (!selectedCharacterIds || selectedCharacterIds.length === 0) {
     paramValues.value.characterCards = ''
@@ -493,7 +551,13 @@ const handleCharacterSelect = async (selectedCharacterIds: number[]) => {
   }
 }
 
-// 获取上一章
+// ============================================================================
+// 章节导航方法
+// ============================================================================
+
+/**
+ * 获取上一章
+ */
 const getPreviousChapter = async (currentChapterId: number) => {
   const currentIndex = chapters.value.findIndex(chapter => chapter.id === currentChapterId)
   if (currentIndex > 0) {
@@ -502,7 +566,9 @@ const getPreviousChapter = async (currentChapterId: number) => {
   return null
 }
 
-// 获取下一章
+/**
+ * 获取下一章
+ */
 const getNextChapter = async (currentChapterId: number) => {
   const currentIndex = chapters.value.findIndex(chapter => chapter.id === currentChapterId)
   if (currentIndex < chapters.value.length - 1) {
@@ -511,10 +577,16 @@ const getNextChapter = async (currentChapterId: number) => {
   return null
 }
 
+// ============================================================================
+// 自动填充和工具方法
+// ============================================================================
+
+/**
+ * 根据当前节点数据自动填充参数
+ */
 const autoFillParams = async() => {
   const data = props.currentNodeData.data
   const book = await window.electronAPI.getBookById(props.bookId)
-  // console.log('book', book)
   
   // 根据不同模板自动填充
   switch (selectedTemplate.value) {
@@ -540,6 +612,9 @@ const autoFillParams = async() => {
   }
 }
 
+/**
+ * 复制提示词到剪贴板
+ */
 const copyPrompt = async () => {
   try {
     await navigator.clipboard.writeText(generatedPrompt.value)
@@ -550,6 +625,13 @@ const copyPrompt = async () => {
   }
 }
 
+// ============================================================================
+// 数据获取方法
+// ============================================================================
+
+/**
+ * 获取生成数据供父组件使用
+ */
 const getGenerateData = () => {
   return {
     type: selectedTemplate.value,
@@ -559,6 +641,9 @@ const getGenerateData = () => {
   }
 }
 
+/**
+ * 根据模板ID获取参数配置
+ */
 const getTemplateParams = (templateId: string) => {
   // 这里定义各个模板的参数配置
   const paramsConfig: Record<string, any[]> = {
@@ -991,32 +1076,52 @@ const getTemplateParams = (templateId: string) => {
   return paramsConfig[templateId] || []
 }
 
-// 添加刷新角色列表的方法
+// ============================================================================
+// 刷新方法（供父组件调用）
+// ============================================================================
+
+/**
+ * 刷新角色列表
+ */
 const refreshCharactersList = async () => {
   if (props.bookId) {
     await loadCharactersData()
   }
 }
 
-// 添加刷新章节列表的方法
+/**
+ * 刷新章节列表
+ */
 const refreshChapterList = async () => {
   if (props.bookId && (selectedTemplate.value === 'chapter_content' || selectedTemplate.value === 'chapter_outline_multi')) {
     await loadChapterData()
   }
 }
 
-// 监听参数变化，自动生成提示词预览
+// ============================================================================
+// 监听器和生命周期
+// ============================================================================
+
+/**
+ * 监听参数变化，触发预览更新
+ */
 watch(paramValues, () => {
-  // 参数变化时触发生成
+  // 参数变化时自动更新预览
 }, { deep: true })
 
-// 组件挂载时初始化
+/**
+ * 组件挂载时初始化数据
+ */
 onMounted(async () => {
   if (props.bookId && (selectedTemplate.value === 'chapter_content' || selectedTemplate.value === 'chapter_outline_multi')) {
     await loadChapterData()
     await loadCharactersData()
   }
 })
+
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
 
 defineExpose({
   canGenerate,
@@ -1027,6 +1132,10 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 主容器样式
+// ============================================================================
+
 .prompt-mode-panel {
   height: 100%;
   display: flex;
@@ -1034,11 +1143,19 @@ defineExpose({
   gap: 20px;
 }
 
+// ============================================================================
+// 模板选择区域样式
+// ============================================================================
+
 .template-selection {
   .template-selector {
     width: 100%;
   }
 }
+
+// ============================================================================
+// 参数填写区域样式
+// ============================================================================
 
 .params-grid {
   display: grid;
@@ -1070,16 +1187,20 @@ defineExpose({
   }
 }
 
+// ============================================================================
+// 预览区域样式
+// ============================================================================
+
 .preview-section {
   .section-title {
     display: flex;
     align-items: center;
-    gap: 8px;  /* 与其他section-title保持一致 */
+    gap: 8px;
     margin-bottom: 12px;
     
     .copy-btn {
       padding: 0;
-      margin-left: auto;  /* 让复制按钮靠右对齐，但不使用space-between */
+      margin-left: auto;
     }
   }
   
@@ -1109,9 +1230,17 @@ defineExpose({
   }
 }
 
+// ============================================================================
+// 模板说明区域样式
+// ============================================================================
+
 .template-description {
   margin-top: auto;
 }
+
+// ============================================================================
+// 通用样式
+// ============================================================================
 
 .section-title {
   margin: 0 0 12px 0;
@@ -1122,6 +1251,10 @@ defineExpose({
   align-items: center;
   gap: 8px;
 }
+
+// ============================================================================
+// 响应式设计
+// ============================================================================
 
 @media (max-width: 768px) {
   .params-grid {
