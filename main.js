@@ -1,11 +1,33 @@
-// main.js
+// ======================================================================
+// Electron 主进程入口文件
+// 负责创建应用窗口、管理菜单栏和处理IPC通信
+// ======================================================================
+
 const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
 const DatabaseManager = require('./src/sqlite/database');
 
+// 全局数据库管理器实例
 let dbManager;
 
+// ======================================================================
+// 工具函数
+// ======================================================================
+
+/**
+ * 文件名安全处理函数
+ * 移除文件名中的非法字符
+ */
+function sanitizeFileName(fileName) {
+  return fileName.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim();
+}
+
+// ======================================================================
+// 窗口创建函数
+// ======================================================================
+
 function createWindow() {
+  // 创建浏览器窗口
   const win = new BrowserWindow({
     width: 1400,
     height: 800,
@@ -15,7 +37,10 @@ function createWindow() {
     },
   });
 
-  // 创建原生菜单栏
+  // ====================================================================
+  // 菜单栏配置
+  // ====================================================================
+  
   const template = [
     {
       label: '文件',
@@ -51,10 +76,16 @@ function createWindow() {
   const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
 
-  // 初始化数据库
+  // ====================================================================
+  // 数据库初始化
+  // ====================================================================
+  
   dbManager = new DatabaseManager();
 
-  // IPC处理程序 - 书籍管理
+  // ====================================================================
+  // IPC 处理程序 - 书籍管理
+  // ====================================================================
+  
   ipcMain.handle('create-book', (event, bookData) => {
     return dbManager.createBook(bookData);
   });
@@ -75,7 +106,10 @@ function createWindow() {
     return dbManager.deleteBook(id);
   });
 
-  // IPC处理程序 - 分卷管理
+  // ====================================================================
+  // IPC 处理程序 - 分卷管理
+  // ====================================================================
+  
   ipcMain.handle('create-volume', (event, volumeData) => {
     return dbManager.createVolume(volumeData);
   });
@@ -92,7 +126,10 @@ function createWindow() {
     return dbManager.deleteVolume(id);
   });
 
-  // IPC处理程序 - 章节管理
+  // ====================================================================
+  // IPC 处理程序 - 章节管理
+  // ====================================================================
+  
   ipcMain.handle('create-chapter', (event, chapterData) => {
     return dbManager.createChapter(chapterData);
   });
@@ -113,7 +150,10 @@ function createWindow() {
     return dbManager.deleteChapter(id);
   });
 
-  // IPC处理程序 - 人物卡管理
+  // ====================================================================
+  // IPC 处理程序 - 人物卡管理
+  // ====================================================================
+  
   ipcMain.handle('create-character', (event, characterData) => {
     return dbManager.createCharacter(characterData);
   });
@@ -130,7 +170,10 @@ function createWindow() {
     return dbManager.deleteCharacter(id);
   });
 
-  // IPC处理程序 - 故事大纲管理
+  // ====================================================================
+  // IPC 处理程序 - 故事大纲管理
+  // ====================================================================
+  
   ipcMain.handle('create-outline', (event, bookId, content) => {
     return dbManager.createOutline(bookId, content);
   });
@@ -143,7 +186,10 @@ function createWindow() {
     return dbManager.updateOutline(bookId, content);
   });
 
-  // IPC处理程序 - 章节大纲管理（全局章节规划）
+  // ====================================================================
+  // IPC 处理程序 - 章节大纲管理
+  // ====================================================================
+  
   ipcMain.handle('create-chapter-outline', (event, bookId, content) => {
     return dbManager.createChapterOutline(bookId, content);
   });
@@ -160,68 +206,69 @@ function createWindow() {
     return dbManager.getAllChapterOutlinesByBookId(bookId);
   });
 
-  // 获取章节内容
+  // ====================================================================
+  // IPC 处理程序 - 章节内容获取
+  // ====================================================================
+  
   ipcMain.handle('get-chapter-content', async (event, chapterId) => {
     try {
-      const chapter = dbManager.getChapter(chapterId)
-      return chapter ? chapter.content : ''
+      const chapter = dbManager.getChapter(chapterId);
+      return chapter ? chapter.content : '';
     } catch (error) {
-      console.error('获取章节内容失败:', error)
-      return ''
+      console.error('获取章节内容失败:', error);
+      return '';
     }
-  })
+  });
 
-  // 文件名安全处理函数
-  function sanitizeFileName(fileName) {
-    return fileName.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim()
-  }
-
-  // 导出书籍功能
+  // ====================================================================
+  // IPC 处理程序 - 书籍导出功能
+  // ====================================================================
+  
   ipcMain.handle('export-book', async (event, bookId, exportPath) => {
     try {
-      const fs = require('fs')
-      const path = require('path')
+      const fs = require('fs');
+      const path = require('path');
       
       // 使用已存在的dbManager实例
-      const db = dbManager
+      const db = dbManager;
       
       // 获取书籍信息
-      const book = db.getBookById(bookId)
+      const book = db.getBookById(bookId);
       if (!book) {
-        throw new Error('书籍不存在')
+        throw new Error('书籍不存在');
       }
       
       // 创建书籍根目录
-      const bookDir = path.join(exportPath, sanitizeFileName(book.name))
+      const bookDir = path.join(exportPath, sanitizeFileName(book.name));
       if (!fs.existsSync(bookDir)) {
-        fs.mkdirSync(bookDir, { recursive: true })
+        fs.mkdirSync(bookDir, { recursive: true });
       }
       
       // 1. 导出故事大纲 (01_故事大纲.txt)
-      const outline = db.getOutlineByBookId(bookId)
+      const outline = db.getOutlineByBookId(bookId);
       if (outline && outline.content) {
-        const outlinePath = path.join(bookDir, '01_故事大纲.txt')
-        fs.writeFileSync(outlinePath, outline.content, 'utf8')
+        const outlinePath = path.join(bookDir, '01_故事大纲.txt');
+        fs.writeFileSync(outlinePath, outline.content, 'utf8');
       }
       
       // 2. 导出章节大纲 (02_章节大纲.txt)
-      const chapterOutline = db.getChapterOutlineByBookId(bookId)
+      const chapterOutline = db.getChapterOutlineByBookId(bookId);
       if (chapterOutline && chapterOutline.content) {
-        const chapterOutlinePath = path.join(bookDir, '02_章节大纲.txt')
-        fs.writeFileSync(chapterOutlinePath, chapterOutline.content, 'utf8')
+        const chapterOutlinePath = path.join(bookDir, '02_章节大纲.txt');
+        fs.writeFileSync(chapterOutlinePath, chapterOutline.content, 'utf8');
       }
       
       // 3. 导出人物角色 (03_人物角色/)
-      const characters = db.getCharactersByBookId(bookId)
+      const characters = db.getCharactersByBookId(bookId);
       if (characters && characters.length > 0) {
-        const charactersDir = path.join(bookDir, '03_人物角色')
+        const charactersDir = path.join(bookDir, '03_人物角色');
         if (!fs.existsSync(charactersDir)) {
-          fs.mkdirSync(charactersDir, { recursive: true })
+          fs.mkdirSync(charactersDir, { recursive: true });
         }
         
         characters.forEach((character, index) => {
-          const fileName = `${index + 1}_${sanitizeFileName(character.name)}.txt`
-          const filePath = path.join(charactersDir, fileName)
+          const fileName = `${index + 1}_${sanitizeFileName(character.name)}.txt`;
+          const filePath = path.join(charactersDir, fileName);
           
           const characterContent = `
 角色名称：${character.name}
@@ -231,98 +278,98 @@ function createWindow() {
 性格特点：${character.personality}
 背景故事：${character.background}
 人物关系：${character.relationships}
-当前处境：${character.current_situation}
-AI提示词模板：${character.prompt_template}
-          `.trim()
+当前处境：${character.current_situation}`.trim();
           
-          fs.writeFileSync(filePath, characterContent, 'utf8')
-        })
+          fs.writeFileSync(filePath, characterContent, 'utf8');
+        });
       }
       
       // 4. 导出章节目录 (04_章节目录/)
-      const volumes = db.getVolumesByBookId(bookId)
-      const chapters = db.getChaptersByBookIdAsc(bookId)
+      const volumes = db.getVolumesByBookId(bookId);
+      const chapters = db.getChaptersByBookIdAsc(bookId);
       
       if (chapters && chapters.length > 0) {
-        const chaptersDir = path.join(bookDir, '04_章节目录')
+        const chaptersDir = path.join(bookDir, '04_章节目录');
         if (!fs.existsSync(chaptersDir)) {
-          fs.mkdirSync(chaptersDir, { recursive: true })
+          fs.mkdirSync(chaptersDir, { recursive: true });
         }
         
         // 收集全本内容
-        let fullContent = ''
+        let fullContent = '';
         
         // 按分卷组织章节
         if (volumes && volumes.length > 0) {
           // 有分卷的情况
           volumes.forEach(volume => {
-            const volumeDir = path.join(chaptersDir, sanitizeFileName(volume.title))
+            const volumeDir = path.join(chaptersDir, sanitizeFileName(volume.title));
             if (!fs.existsSync(volumeDir)) {
-              fs.mkdirSync(volumeDir, { recursive: true })
+              fs.mkdirSync(volumeDir, { recursive: true });
             }
             
             // 获取该分卷下的章节
-            const volumeChapters = chapters.filter(ch => ch.volume_id === volume.id)
+            const volumeChapters = chapters.filter(ch => ch.volume_id === volume.id);
             volumeChapters.forEach((chapter, index) => {
-              const chapterFileName = `${index + 1}_${sanitizeFileName(chapter.title)}.txt`
-              const chapterFilePath = path.join(volumeDir, chapterFileName)
+              const chapterFileName = `${index + 1}_${sanitizeFileName(chapter.title)}.txt`;
+              const chapterFilePath = path.join(volumeDir, chapterFileName);
               
-              const chapterContent = `${chapter.content || ''}`.trim()
+              const chapterContent = `${chapter.content || ''}`.trim();
               
-              fs.writeFileSync(chapterFilePath, chapterContent, 'utf8')
+              fs.writeFileSync(chapterFilePath, chapterContent, 'utf8');
               
               // 添加到全本内容
-              fullContent += `\n\n${chapter.title}\n\n${chapter.content || ''}\n\n`
-            })
-          })
+              fullContent += `\n\n${chapter.title}\n\n${chapter.content || ''}\n\n`;
+            });
+          });
         } else {
           // 没有分卷的情况，直接在章节目录下创建章节文件
           chapters.forEach((chapter, index) => {
-            const chapterFileName = `${index + 1}_${sanitizeFileName(chapter.title)}.txt`
-            const chapterFilePath = path.join(chaptersDir, chapterFileName)
+            const chapterFileName = `${index + 1}_${sanitizeFileName(chapter.title)}.txt`;
+            const chapterFilePath = path.join(chaptersDir, chapterFileName);
             
-            const chapterContent = `${chapter.content || ''}`.trim()
+            const chapterContent = `${chapter.content || ''}`.trim();
             
-            fs.writeFileSync(chapterFilePath, chapterContent, 'utf8')
+            fs.writeFileSync(chapterFilePath, chapterContent, 'utf8');
             
             // 添加到全本内容
-            fullContent += `\n\n${chapter.title}\n\n${chapter.content || ''}\n\n`
-          })
+            fullContent += `\n\n${chapter.title}\n\n${chapter.content || ''}\n\n`;
+          });
         }
         
         // 创建全本内容文件
-        const fullBookPath = path.join(chaptersDir, `${sanitizeFileName(book.name)}.txt`)
-        fs.writeFileSync(fullBookPath, fullContent.trim(), 'utf8')
+        const fullBookPath = path.join(chaptersDir, `${sanitizeFileName(book.name)}.txt`);
+        fs.writeFileSync(fullBookPath, fullContent.trim(), 'utf8');
       }
       
-      return { success: true, path: bookDir }
+      return { success: true, path: bookDir };
     } catch (error) {
-      console.error('导出书籍失败:', error)
-      return { success: false, error: error.message }
+      console.error('导出书籍失败:', error);
+      return { success: false, error: error.message };
     }
-  })
+  });
 
-  // 获取系统路径
+  // ====================================================================
+  // IPC 处理程序 - 系统路径相关
+  // ====================================================================
+  
   ipcMain.handle('get-path', (event, name) => {
-    const { app } = require('electron')
-    return app.getPath(name)
-  })
+    const { app } = require('electron');
+    return app.getPath(name);
+  });
 
-  // 显示保存对话框
   ipcMain.handle('show-save-dialog', async (event, options) => {
-    const { dialog } = require('electron')
-    return await dialog.showOpenDialog(options)
-  })
+    const { dialog } = require('electron');
+    return await dialog.showOpenDialog(options);
+  });
 
-  // 获取用户文档目录
   ipcMain.handle('get-user-documents-path', async () => {
-    const { app } = require('electron')
-    return app.getPath('documents')
-  })
+    const { app } = require('electron');
+    return app.getPath('documents');
+  });
 
-  // 加载一个本地 HTML 文件
-  // win.loadFile('index.html');
-
+  // ====================================================================
+  // 窗口加载配置
+  // ====================================================================
+  
   // 开发模式：加载 Vite 服务；生产模式：加载 dist/index.html
   if (app.isPackaged) {
     win.loadFile(path.join(__dirname, 'dist/index.html'));
@@ -331,8 +378,14 @@ AI提示词模板：${character.prompt_template}
   }
 
   // 开发时自动打开 DevTools
-  if (!app.isPackaged) win.webContents.openDevTools();
+  if (!app.isPackaged) {
+    win.webContents.openDevTools();
+  }
 }
+
+// ======================================================================
+// 应用生命周期管理
+// ======================================================================
 
 // 当 Electron 完成初始化时创建窗口
 app.whenReady().then(() => {
@@ -348,7 +401,7 @@ app.whenReady().then(() => {
 
 // 所有窗口关闭时退出（Windows/Linux）
 app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin') {
     app.quit();
   }
 });

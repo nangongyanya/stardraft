@@ -48,6 +48,16 @@
           <el-icon><Plus /></el-icon>
           创建模板
         </el-button>
+        
+        <!-- 测试按钮，用于验证编辑功能 -->
+        <el-button
+          v-if="customTemplates.length > 0"
+          size="small"
+          @click="testEditFirstTemplate"
+          class="test-edit-btn"
+        >
+          测试编辑第一个模板
+        </el-button>
       </div>
     </div>
 
@@ -241,38 +251,8 @@ const handleCategoryChange = () => {
 }
 
 const handleApplyTemplate = (template: PromptTemplate) => {
-  // 发送模板应用事件给父组件
   emit('apply-template', template)
-  
-  // 显示成功消息
-  ElMessage.success({
-    message: `✅ 已应用模板：${template.title}`,
-    duration: 3000,
-    showClose: true
-  })
-  
-  // 可以在这里添加更多应用逻辑，比如：
-  // 1. 增加使用计数
-  // 2. 记录使用历史
-  // 3. 自动填充到编辑器中
-  
-  // 示例：增加使用计数
-  if (template.usageCount !== undefined) {
-    template.usageCount += 1
-  } else {
-    template.usageCount = 1
-  }
-  
-  // 保存到本地存储
-  saveTemplates()
-  
-  console.log('模板应用详情:', {
-    templateId: template.id,
-    title: template.title,
-    type: template.type,
-    category: template.category,
-    content: template.content
-  })
+  ElMessage.success(`已应用模板：${template.title}`)
 }
 
 const handleEditTemplate = (template: PromptTemplate) => {
