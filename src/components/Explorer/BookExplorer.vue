@@ -1,13 +1,17 @@
 <template>
+  <!-- 书籍资源管理器侧边栏 -->
   <el-aside width="200px" class="sidebar">
     <el-card class="book-card">
+      <!-- 卡片头部 -->
       <template #header>
         <div class="card-header">
           <span class="card-title">📚 我的书籍</span>
         </div>
       </template>
       
+      <!-- 书籍列表区域 -->
       <div class="book-list">
+        <!-- 书籍树形结构 -->
         <el-tree
           v-if="booksTree.length > 0"
           :data="booksTree"
@@ -40,16 +44,18 @@
           </template>
         </el-tree>
         
-        <el-empty v-else description="暂无书籍" class="empty-state">
-        </el-empty>
-        <el-button type="primary" @click="handlecreateBook" size="small">
+        <!-- 空状态显示 -->
+        <el-empty v-else description="暂无书籍" class="empty-state" />
+        
+        <!-- 创建书籍按钮 -->
+        <el-button type="primary" @click="handleCreateBook" size="small">
           创建书籍
         </el-button>
       </div>
     </el-card>
   </el-aside>
   
-  <!-- 右键菜单 -->
+  <!-- 书籍编辑对话框 -->
   <el-dialog
     v-model="dialogVisible"
     :title="dialogTitle"
@@ -109,7 +115,6 @@
   <!-- 右键菜单 -->
   <div
     v-if="contextMenuVisible"
-    ref="contextMenuRef"
     class="context-menu"
     :style="contextMenuStyle"
     @click.stop
@@ -127,14 +132,14 @@
       <el-icon><Download /></el-icon>
       <span>导出</span>
     </div>
-    <!-- <div class="context-menu-item" @click="handleMenuGeneratePrompt">
-      <el-icon><MagicStick /></el-icon>
-      <span>生成 Prompt</span>
-    </div> -->
   </div>
 </template>
 
 <script setup lang="ts">
+// ======================================================================
+// 依赖导入
+// ======================================================================
+
 import { ref, onMounted, watch, computed } from 'vue'
 import { 
   ElAside, 
@@ -150,17 +155,18 @@ import {
   ElEmpty,
   ElDivider,
   ElIcon,
-  ElSelect,
-  ElOption,
   ElTooltip
 } from 'element-plus'
 import { 
   Edit, 
   Delete, 
-  Download, 
-  MagicStick
+  Download
 } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
+
+// ======================================================================
+// 类型定义
+// ======================================================================
 
 interface Book {
   id: number
@@ -190,7 +196,10 @@ interface DialogForm {
   target_word_count?: number
 }
 
-// ==================== Props ====================
+// ======================================================================
+// 组件接口定义
+// ======================================================================
+
 interface Props {
   collapsed?: boolean
 }
@@ -199,20 +208,25 @@ const props = withDefaults(defineProps<Props>(), {
   collapsed: false
 })
 
-// ==================== Emit ====================
 const emit = defineEmits<{
   (e: 'node-click', data: TreeNode): void
 }>()
 
-// ==================== 响应式状态 ====================
+// ======================================================================
+// 响应式状态管理
+// ======================================================================
+
+// 核心数据状态
 const booksTree = ref<TreeNode[]>([])
 const loading = ref<boolean>(true)
+
+// 对话框相关状态
 const dialogVisible = ref<boolean>(false)
 const dialogTitle = ref<string>('编辑节点')
 const isSubmitting = ref<boolean>(false)
 const formRef = ref<FormInstance>()
 
-// 右键菜单相关
+// 右键菜单状态
 const contextMenuVisible = ref<boolean>(false)
 const contextMenuStyle = ref({
   top: '0px',
@@ -220,24 +234,25 @@ const contextMenuStyle = ref({
 })
 const selectedNode = ref<TreeNode | null>(null)
 
-// 折叠状态下的快捷项目
-const collapsedItems = computed(() => [
-  { type: 'book', label: '新建书籍', icon: 'Collection' },
-  { type: 'outline', label: '故事大纲', icon: 'Tickets' },
-  { type: 'characters', label: '角色库', icon: 'User' },
-  { type: 'chapters', label: '章节目录', icon: 'Notebook' },
-  { type: 'progress', label: '写作进度', icon: 'DataAnalysis' }
-])
-
-// 对话框表单
+// 表单数据
 const dialogForm = ref<DialogForm>({
   id: 0,
   label: '',
   type: ''
 })
 
-// 级联选择器的值（数组形式）
+// 分类选择器状态
 const genreCascaderValue = ref<string[]>([])
+
+// ======================================================================
+// 配置数据
+// ======================================================================
+
+// 树形控件配置
+const treeProps = {
+  children: 'children',
+  label: 'label'
+}
 
 // 级联选择器配置
 const cascaderProps = {
@@ -247,7 +262,7 @@ const cascaderProps = {
   expandTrigger: 'hover' as const
 }
 
-// 级联选项数据
+// 书籍分类选项数据
 const genreCascaderOptions = [
   {
     value: '男频',
@@ -299,6 +314,7 @@ const genreCascaderOptions = [
   }
 ]
 
+// 表单验证规则
 const dialogFormRules: FormRules = {
   label: [
     { required: true, message: '请输入节点名称', trigger: 'blur' },
@@ -318,18 +334,84 @@ const dialogFormRules: FormRules = {
   ]
 }
 
-// 树配置
-const treeProps = {
-  children: 'children',
-  label: 'label'
+// ======================================================================
+// 核心业务逻辑
+// ======================================================================
+
+/**
+ * 加载书籍数据并构建树形结构
+ */
+const loadBooks = async (): Promise<void> => {
+  loading.value = true
+  
+  try {
+    const books = await window.electronAPI.getBooks()
+    booksTree.value = await Promise.all(books.map(async (book: Book) => ({
+      id: book.id,
+      label: book.name,
+      type: 'book' as const,
+      data: book,
+      children: [
+        {
+          id: `outline-${book.id}`,
+          label: '📋 故事大纲',
+          type: 'outline' as const,
+        },
+        {
+          id: `chapter_outlines-${book.id}`,
+          label: '📑 章节大纲',
+          type: 'chapter_outlines' as const,
+        },
+        {
+          id: `chars-${book.id}`,
+          label: '👥 人物角色',
+          type: 'characters' as const
+        },
+        {
+          id: `chapters-${book.id}`,
+          label: '📚 章节目录',
+          type: 'chapters' as const
+        },
+        {
+          id: `stats-${book.id}`,
+          label: '📊 当前进度',
+          type: 'progress' as const,
+          count: book.current_progress || 0,
+          data: { progress: book.current_progress || 0 }
+        },
+      ]
+    })))
+  } catch (error) {
+    console.error('加载书籍失败:', error)
+    ElMessage.error('加载书籍列表失败，请重试')
+  } finally {
+    loading.value = false
+  }
 }
 
+/**
+ * 处理节点点击事件
+ */
+const handleNodeClick = (data: TreeNode): void => {
+  emit('node-click', data)
+}
+
+/**
+ * 处理树节点过滤
+ */
 const filterNode = (value: string, data: any): boolean => {
   if (!value) return true
   return data.label?.toLowerCase().includes(value.toLowerCase()) || false
 }
 
-const handleRightClick = (event: Event, data: any, node: any): void => {
+// ======================================================================
+// 右键菜单处理
+// ======================================================================
+
+/**
+ * 处理右键点击事件
+ */
+const handleRightClick = (event: Event, data: any): void => {
   event.preventDefault()
   event.stopPropagation()
   
@@ -339,7 +421,7 @@ const handleRightClick = (event: Event, data: any, node: any): void => {
   }
 
   selectedNode.value = data
-  // 完整设置表单数据，包括目标字数和分类
+  // 完整设置表单数据
   dialogForm.value = {
     id: data.id,
     label: data.label,
@@ -348,7 +430,7 @@ const handleRightClick = (event: Event, data: any, node: any): void => {
     genre: data.data?.genre || ''
   }
   
-  // 设置级联选择器的值（从genre字符串解析）
+  // 解析并设置分类选择器的值
   if (data.data?.genre) {
     const genreParts = data.data.genre.split(',')
     if (genreParts.length >= 2) {
@@ -360,6 +442,7 @@ const handleRightClick = (event: Event, data: any, node: any): void => {
     genreCascaderValue.value = []
   }
   
+  // 定位并显示右键菜单
   contextMenuStyle.value = {
     top: `${(event as MouseEvent).clientY}px`,
     left: `${(event as MouseEvent).clientX}px`
@@ -379,20 +462,18 @@ const handleRightClick = (event: Event, data: any, node: any): void => {
 }
 
 /**
- * 处理节点点击事件
+ * 处理编辑菜单项点击
  */
-const handleNodeClick = (data: TreeNode): void => {
-  emit('node-click', data)
-}
-
 const handleMenuEdit = (): void => {
   contextMenuVisible.value = false
-  dialogTitle.value = `编辑书籍`
+  dialogTitle.value = '编辑书籍'
   dialogVisible.value = true
 }
 
+/**
+ * 处理删除菜单项点击
+ */
 const handleMenuDelete = async (): Promise<void> => {
-  // 在关闭菜单前保存当前选中节点的引用
   const currentNode = selectedNode.value
   contextMenuVisible.value = false
   
@@ -430,24 +511,21 @@ const handleMenuDelete = async (): Promise<void> => {
   }
 }
 
+/**
+ * 处理导出菜单项点击
+ */
 const handleMenuExport = async (): Promise<void> => {
-  // 在关闭菜单前保存当前选中节点的引用
   const currentNode = selectedNode.value
   contextMenuVisible.value = false
   
-  // 添加null检查
   if (!currentNode) {
     ElMessage.warning('请选择要导出的书籍')
     return
   }
 
   try {
-    // 使用Electron API获取用户文档目录
     const exportPath = await window.electronAPI.getUserDocumentsPath()
-    
     const bookId = currentNode.id as number
-    
-    // ElMessage.warning('正在导出书籍...')
     
     const exportResult = await window.electronAPI.exportBook(bookId, exportPath)
     
@@ -462,8 +540,15 @@ const handleMenuExport = async (): Promise<void> => {
   }
 }
 
-const handlecreateBook = async (): Promise<void> => {
-  // 重置表单
+// ======================================================================
+// 对话框处理
+// ======================================================================
+
+/**
+ * 处理创建书籍按钮点击
+ */
+const handleCreateBook = async (): Promise<void> => {
+  // 重置表单数据
   dialogForm.value = {
     id: 0,
     label: '',
@@ -476,6 +561,9 @@ const handlecreateBook = async (): Promise<void> => {
   dialogVisible.value = true
 }
 
+/**
+ * 处理对话框提交
+ */
 const handleDialogSubmit = async () => {
   if (!formRef.value) return
   
@@ -484,7 +572,7 @@ const handleDialogSubmit = async () => {
       isSubmitting.value = true
       
       try {
-        // 将级联选择器的数组值转换为字符串格式
+        // 转换分类数据格式
         let genreString = ''
         if (genreCascaderValue.value && genreCascaderValue.value.length >= 2) {
           genreString = `${genreCascaderValue.value[0]},${genreCascaderValue.value[1]}`
@@ -492,7 +580,7 @@ const handleDialogSubmit = async () => {
           genreString = genreCascaderValue.value[0]
         }
         
-        // 判断是创建还是更新操作
+        // 根据ID判断是创建还是更新操作
         if (dialogForm.value.id === 0) {
           // 创建新书籍
           const newBookId = await window.electronAPI.createBook({
@@ -516,7 +604,6 @@ const handleDialogSubmit = async () => {
             name: dialogForm.value.label
           }
           
-          // 只有当值存在且不为空时才添加到更新对象中
           if (genreString) {
             updates.genre = genreString
           }
@@ -548,6 +635,9 @@ const handleDialogSubmit = async () => {
   })
 }
 
+/**
+ * 处理对话框关闭确认
+ */
 const handleDialogClose = (done: () => void): void => {
   ElMessageBox.confirm('确定要放弃修改吗？', '提示', {
     confirmButtonText: '确定',
@@ -560,81 +650,22 @@ const handleDialogClose = (done: () => void): void => {
   })
 }
 
-const updateTreeNode = (nodes: TreeNode[], formData: DialogForm): boolean => {
-  for (const node of nodes) {
-    if (node.id === formData.id) {
-      node.label = formData.label
-      return true
-    }
-    if (node.children) {
-      if (updateTreeNode(node.children, formData)) {
-        return true
-      }
-    }
-  }
-  return false
-}
-
-const loadBooks = async (): Promise<void> => {
-  loading.value = true
-  
-  try {
-    const books = await window.electronAPI.getBooks()
-    booksTree.value = await Promise.all(books.map(async (book: Book) => ({
-      id: book.id,
-      label: book.name,
-      type: 'book' as const,
-      data: book,
-      children: [
-        {
-          id: `outline-${book.id}`,
-          label: '📋 故事大纲',
-          type: 'outline' as const,
-        },
-        {
-          id: `chapter_outlines-${book.id}`,
-          label: '📑 章节大纲',
-          type: 'chapter_outlines' as const,
-        },
-        {
-          id: `chars-${book.id}`,
-          label: '👥 人物角色',
-          type: 'characters' as const
-        },
-        {
-          id: `chapters-${book.id}`,
-          label: '📚 章节目录',
-          type: 'chapters' as const
-        },
-        {
-          id: `stats-${book.id}`,
-          label: '📊 当前进度',
-          type: 'progress' as const,
-          count: book.current_progress || 0, // 这里正确设置 count 属性
-          data: { progress: book.current_progress || 0 }
-        },
-      ]
-    })))
-  } catch (error) {
-    console.error('加载书籍失败:', error)
-    ElMessage.error('加载书籍列表失败，请重试')
-  } finally {
-    loading.value = false
-  }
-}
+// ======================================================================
+// 生命周期和监听器
+// ======================================================================
 
 onMounted(async () => {
   await loadBooks()
 })
 
-// 点击右键菜单外区域关闭菜单
+// 右键菜单状态监听
 watch(contextMenuVisible, (visible) => {
   if (!visible) {
     selectedNode.value = null
   }
 })
 
-// 监听折叠状态变化
+// 折叠状态监听
 watch(() => props.collapsed, (collapsed) => {
   if (!collapsed) {
     loadBooks()
@@ -643,8 +674,16 @@ watch(() => props.collapsed, (collapsed) => {
 </script>
 
 <style scoped lang="scss">
+// ======================================================================
+// 样式导入
+// ======================================================================
+
 @use '../../assets/styles/variables' as *;
 @use '../../assets/styles/mixins' as *;
+
+// ======================================================================
+// 布局样式
+// ======================================================================
 
 .sidebar {
   height: 100%;
@@ -718,6 +757,10 @@ watch(() => props.collapsed, (collapsed) => {
   }
 }
 
+// ======================================================================
+// 树节点样式
+// ======================================================================
+
 .custom-tree-node {
   display: flex;
   align-items: center;
@@ -774,6 +817,10 @@ watch(() => props.collapsed, (collapsed) => {
   }
 }
 
+// ======================================================================
+// 右键菜单样式
+// ======================================================================
+
 .context-menu {
   position: fixed;
   z-index: 1000;
@@ -799,6 +846,10 @@ watch(() => props.collapsed, (collapsed) => {
     span {
       color: $text-primary;
     }
+    
+    &:hover {
+      background-color: $bg-color-light;
+    }
   }
   
   .menu-divider {
@@ -806,12 +857,20 @@ watch(() => props.collapsed, (collapsed) => {
   }
 }
 
+// ======================================================================
+// 对话框样式
+// ======================================================================
+
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
   gap: $spacing-sm;
   margin-top: $spacing-lg;
 }
+
+// ======================================================================
+// 响应式样式
+// ======================================================================
 
 @media (max-width: 768px) {
   .sidebar {
