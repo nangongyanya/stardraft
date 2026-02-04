@@ -41,6 +41,7 @@
         label-position="top"
         class="editor-form"
       >
+        <!-- 章节基本信息 section -->
         <div class="form-section">
           <h3 class="section-title">章节信息</h3>
           <el-row :gutter="20">
@@ -79,6 +80,7 @@
           </el-row>
         </div>
 
+        <!-- 章节大纲 section -->
         <div class="form-section">
           <h3 class="section-title">
             章节大纲
@@ -98,6 +100,7 @@
           </el-form-item>
         </div>
 
+        <!-- 章节内容 section -->
         <div class="form-section">
           <h3 class="section-title">
             章节内容
@@ -124,27 +127,18 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, reactive, computed, watch, nextTick, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { CopyDocument, Close, Check } from '@element-plus/icons-vue'
+import type { Volume, Chapter } from '@/types/chapter'
 
-interface Chapter {
-  id: number | null
-  bookId: number | null
-  volumeId: number | null | undefined
-  title: string
-  outline: string
-  content: string
-  wordCount: number
-  created_at?: string
-  updated_at?: string
-}
-
-interface Volume {
-  id: number
-  title: string
-  description?: string
-}
+// ============================================================================
+// 类型定义
+// ============================================================================
 
 interface Props {
   chapter: Chapter
@@ -159,18 +153,31 @@ interface Emits {
   (e: 'auto-save', chapter: Chapter): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// ==================== 响应式状态 ====================
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 表单引用和状态
 const formRef = ref<FormInstance>()
 const contentInputRef = ref<InstanceType<typeof import('element-plus').ElInput>>()
 const isSaving = ref(false)
 const loadingVolumes = ref(false)
+
+// 数据状态
 const wordCount = ref(0)
 const hasUnsavedChanges = ref(false)
+
+// 自动保存定时器
 let autoSaveTimer: number | null = null
 
+// 表单数据模型
 const formModel = reactive<Chapter>({
   id: null,
   bookId: null,
@@ -181,16 +188,83 @@ const formModel = reactive<Chapter>({
   wordCount: 0
 })
 
-// ==================== 方法 ====================
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 判断是否为编辑模式
+ */
+const isEditing = computed(() => !!formModel.id)
+
+/**
+ * 分卷选项列表
+ */
+const volumeOptions = computed(() => props.volumes)
+
+// ============================================================================
+// 表单验证规则
+// ============================================================================
+
+const formRules: FormRules = {
+  title: [
+    { required: true, message: '请输入章节标题', trigger: 'blur' },
+    { min: 1, max: 100, message: '长度在 1 到 100 个字符', trigger: 'blur' }
+  ],
+  content: [
+    { max: 50000, message: '内容不能超过 50000 字符', trigger: 'blur' }
+  ]
+}
+
+// ============================================================================
+// 数据监听与初始化
+// ============================================================================
+
+/**
+ * 监听章节数据变化，同步到表单模型
+ */
+watch(() => props.chapter, (newChapter) => {
+  // 安全处理volumeId，确保不是null，将-1转换为undefined
+  let safeVolumeId = newChapter.volumeId;
+  if (safeVolumeId === null || safeVolumeId === -1) {
+    safeVolumeId = undefined;
+  }
+  
+  Object.assign(formModel, { 
+    ...newChapter,
+    volumeId: safeVolumeId
+  })
+  
+  calculateWordCount(newChapter.content)
+  hasUnsavedChanges.value = false
+}, { deep: true, immediate: true })
+
+// ============================================================================
+// 辅助工具方法
+// ============================================================================
+
+/**
+ * 计算字数统计
+ */
 const calculateWordCount = (content: string) => {
   wordCount.value = content.length
 }
 
+// ============================================================================
+// 表单事件处理
+// ============================================================================
+
+/**
+ * 处理内容变化事件
+ */
 const handleContentChange = (content: string) => {
   calculateWordCount(content)
   handleFieldChange()
 }
 
+/**
+ * 处理字段变化事件（触发自动保存）
+ */
 const handleFieldChange = () => {
   hasUnsavedChanges.value = true
   
@@ -205,6 +279,13 @@ const handleFieldChange = () => {
   }, 3000) // 3秒后自动保存
 }
 
+// ============================================================================
+// 保存相关方法
+// ============================================================================
+
+/**
+ * 自动保存章节
+ */
 const handleAutoSave = async () => {
   if (!formModel.id || !props.bookId) return
   
@@ -227,13 +308,15 @@ const handleAutoSave = async () => {
     if (success) {
       hasUnsavedChanges.value = false
       emit('auto-save', chapterToSave)
-      console.log('章节已自动保存')
     }
   } catch (error) {
     console.error('自动保存失败:', error)
   }
 }
 
+/**
+ * 保存章节数据
+ */
 const handleSave = async () => {
   if (!formRef.value) return
 
@@ -265,16 +348,29 @@ const handleSave = async () => {
   }
 }
 
+/**
+ * 保存并关闭编辑器
+ */
 const handleSaveAndClose = async () => {
   await handleSave()
   emit('back')
 }
 
+// ============================================================================
+// 用户操作方法
+// ============================================================================
+
+/**
+ * 取消编辑
+ */
 const handleCancel = () => {
   emit('cancel')
   emit('back')
 }
 
+/**
+ * 复制章节内容到剪贴板
+ */
 const handleCopyContent = async () => {
   try {
     let copyContent = formModel.content
@@ -288,46 +384,9 @@ const handleCopyContent = async () => {
   }
 }
 
-// ==================== 计算属性 ====================
-const isEditing = computed(() => !!formModel.id)
-const volumeOptions = computed(() => props.volumes)
-
-// ==================== 表单验证规则 ====================
-const formRules: FormRules = {
-  title: [
-    { required: true, message: '请输入章节标题', trigger: 'blur' },
-    { min: 1, max: 100, message: '长度在 1 到 100 个字符', trigger: 'blur' }
-  ],
-  content: [
-    { max: 50000, message: '内容不能超过 50000 字符', trigger: 'blur' }
-  ]
-}
-
-// ==================== 监听与初始化 ====================
-watch(() => props.chapter, (newChapter) => {
-  // 安全处理volumeId，确保不是null，将-1转换为undefined
-  let safeVolumeId = newChapter.volumeId;
-  if (safeVolumeId === null || safeVolumeId === -1) {
-    safeVolumeId = undefined;
-  }
-  
-  Object.assign(formModel, { 
-    ...newChapter,
-    volumeId: safeVolumeId
-  })
-  
-  calculateWordCount(newChapter.content)
-  hasUnsavedChanges.value = false
-}, { deep: true, immediate: true })
-
-// 组件卸载时清除定时器
-onUnmounted(() => {
-  if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer)
-    autoSaveTimer = null
-  }
-})
-
+/**
+ * 插入文本到光标位置
+ */
 const handleInsertText = (text: string) => {
   const textarea = contentInputRef.value?.$el?.querySelector('textarea')
   if (!textarea) return
@@ -364,7 +423,24 @@ const handleInsertText = (text: string) => {
   })
 }
 
-// 暴露方法供父组件调用
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
+
+/**
+ * 组件卸载时清除定时器
+ */
+onUnmounted(() => {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer)
+    autoSaveTimer = null
+  }
+})
+
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
+
 defineExpose({
   focus: () => {
     nextTick(() => {
@@ -376,6 +452,10 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 组件容器样式
+// ============================================================================
+
 .chapter-editor-container {
   height: 100%;
   display: flex;
@@ -385,6 +465,10 @@ defineExpose({
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
   overflow: hidden;
 }
+
+// ============================================================================
+// 编辑器头部样式
+// ============================================================================
 
 .editor-header {
   display: flex;
@@ -421,6 +505,10 @@ defineExpose({
   }
 }
 
+// ============================================================================
+// 编辑器主体样式
+// ============================================================================
+
 .editor-body {
   flex: 1;
   overflow-y: auto;
@@ -432,6 +520,10 @@ defineExpose({
   display: flex;
   flex-direction: column;
 }
+
+// ============================================================================
+// 表单区块样式
+// ============================================================================
 
 .form-section {
   margin-bottom: 24px;
@@ -467,6 +559,10 @@ defineExpose({
   width: 100%;
 }
 
+// ============================================================================
+// 内容编辑区域样式
+// ============================================================================
+
 .content-textarea {
   :deep(textarea) {
     font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
@@ -475,7 +571,10 @@ defineExpose({
   }
 }
 
-// 响应式调整
+// ============================================================================
+// 响应式设计
+// ============================================================================
+
 @media (max-width: 768px) {
   .editor-header {
     flex-direction: column;

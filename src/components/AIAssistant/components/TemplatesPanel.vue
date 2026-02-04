@@ -48,16 +48,6 @@
           <el-icon><Plus /></el-icon>
           创建模板
         </el-button>
-        
-        <!-- 测试按钮，用于验证编辑功能 -->
-        <el-button
-          v-if="customTemplates.length > 0"
-          size="small"
-          @click="testEditFirstTemplate"
-          class="test-edit-btn"
-        >
-          测试编辑第一个模板
-        </el-button>
       </div>
     </div>
 
@@ -382,18 +372,6 @@ const saveTemplates = () => {
   localStorage.setItem('ai_custom_templates', JSON.stringify(customTemplates.value))
   localStorage.setItem('ai_favorite_templates', JSON.stringify(favoriteTemplates.value))
 }
-
-// 测试编辑功能的方法
-const testEditFirstTemplate = () => {
-  if (customTemplates.value.length > 0) {
-    const firstTemplate = customTemplates.value[0]
-    console.log('测试编辑模板:', firstTemplate)
-    handleEditTemplate(firstTemplate)
-  } else {
-    ElMessage.warning('没有可编辑的自定义模板')
-  }
-}
-
 </script>
 
 <style scoped lang="scss">

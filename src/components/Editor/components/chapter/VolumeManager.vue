@@ -335,6 +335,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { 
@@ -349,27 +353,11 @@ import {
   Location
 } from '@element-plus/icons-vue'
 import ChapterEditor from './ChapterEditor.vue'
+import type { Volume, Chapter } from '@/types/chapter'
 
-interface Volume {
-  id: number
-  bookId: number
-  title: string
-  description: string
-  created_at?: string
-  updated_at?: string
-}
-
-interface Chapter {
-  id: number | null
-  bookId: number | null
-  volumeId: number | null | undefined
-  title: string
-  outline: string
-  content: string
-  wordCount: number
-  created_at?: string
-  updated_at?: string
-}
+// ============================================================================
+// 类型定义
+// ============================================================================
 
 interface Props {
   bookId: number
@@ -383,17 +371,31 @@ interface Emits {
   (e: 'volume-deleted', volumeId: number): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// ==================== 响应式状态 ====================
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 数据状态
 const volumes = ref<Volume[]>([])
 const chapters = ref<Chapter[]>([])
 const loading = ref(false)
+
+// 悬停状态
 const hoveredVolume = ref<number | null>(null)
 const hoveredChapter = ref<number | null>(null)
+
+// 分卷展开控制
 const expandedVolumes = ref<Set<number>>(new Set()) // 记录展开的分卷
 const volumeRefs = ref<Record<number, HTMLElement>>({}) // 分卷DOM引用
+
+// 视图控制
 const showChapterEditor = ref(false) // 控制章节编辑器显示
 
 // 分卷对话框相关
@@ -402,6 +404,17 @@ const volumeFormRef = ref<FormInstance>()
 const isSavingVolume = ref(false)
 const isEditingVolume = ref(false)
 
+// 章节编辑器相关
+const chapterDialogVisible = ref(false)
+const chapterEditorRef = ref<InstanceType<typeof ChapterEditor>>()
+
+// ============================================================================
+// 数据模型
+// ============================================================================
+
+/**
+ * 当前编辑的分卷数据
+ */
 const currentVolume = reactive<Volume>({
   id: 0,
   bookId: 0,
@@ -409,9 +422,9 @@ const currentVolume = reactive<Volume>({
   description: ''
 })
 
-// 章节编辑器相关
-const chapterDialogVisible = ref(false)
-const chapterEditorRef = ref<InstanceType<typeof ChapterEditor>>()
+/**
+ * 当前编辑的章节数据
+ */
 const currentChapter = ref<Chapter>({
   id: null,
   bookId: null,
@@ -424,7 +437,10 @@ const currentChapter = ref<Chapter>({
   updated_at: undefined
 })
 
-// ==================== 表单验证规则 ====================
+// ============================================================================
+// 表单验证规则
+// ============================================================================
+
 const volumeFormRules: FormRules = {
   title: [
     { required: true, message: '请输入分卷标题', trigger: 'blur' },
@@ -435,29 +451,25 @@ const volumeFormRules: FormRules = {
   ]
 }
 
-// ==================== 生命周期 ====================
-onMounted(() => {
-  if (props.bookId) {
-    loadData()
-  }
-})
+// ============================================================================
+// 计算属性
+// ============================================================================
 
-// ==================== 监听器 ====================
-// 监听书籍ID变化，自动重新加载数据
-watch(() => props.bookId, (newBookId, oldBookId) => {
-  if (newBookId && newBookId !== oldBookId) {
-    loadData()
-  }
-})
-
-// ==================== 计算属性 ====================
+/**
+ * 总章节数统计
+ */
 const totalChapters = computed(() => chapters.value.length)
 
+/**
+ * 未分卷的章节列表
+ */
 const ungroupedChapters = computed(() => {
   return chapters.value.filter(chapter => !chapter.volumeId)
 })
 
-// 获取分卷的可见章节（用于折叠显示）
+/**
+ * 获取分卷的可见章节（用于折叠显示）
+ */
 const getVisibleChapters = (volumeId: number): Chapter[] => {
   const allChapters = getVolumeChapters(volumeId)
   if (expandedVolumes.value.has(volumeId)) {
@@ -466,38 +478,48 @@ const getVisibleChapters = (volumeId: number): Chapter[] => {
   return allChapters.slice(0, 3) // 默认只显示前3个章节
 }
 
-// 判断分卷是否需要折叠按钮
+/**
+ * 判断分卷是否需要折叠按钮
+ */
 const shouldShowExpandButton = (volumeId: number): boolean => {
   return getVolumeChapters(volumeId).length > 3
 }
 
-// 判断分卷是否已展开
+/**
+ * 判断分卷是否已展开
+ */
 const isVolumeExpanded = (volumeId: number): boolean => {
   return expandedVolumes.value.has(volumeId)
 }
 
-// ==================== 方法 ====================
-// 切换分卷展开状态
-const toggleVolumeExpansion = (volumeId: number) => {
-  if (expandedVolumes.value.has(volumeId)) {
-    expandedVolumes.value.delete(volumeId)
-  } else {
-    expandedVolumes.value.add(volumeId)
-  }
-}
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
 
-// 跳转到指定分卷
-const scrollToVolume = (volumeId: number) => {
-  const volumeElement = volumeRefs.value[volumeId]
-  if (volumeElement) {
-    volumeElement.scrollIntoView({ 
-      behavior: 'smooth',
-      block: 'start'
-    })
+onMounted(() => {
+  if (props.bookId) {
+    loadData()
   }
-}
+})
 
-// ==================== 数据加载方法 ====================
+// ============================================================================
+// 数据监听器
+// ============================================================================
+
+// 监听书籍ID变化，自动重新加载数据
+watch(() => props.bookId, (newBookId, oldBookId) => {
+  if (newBookId && newBookId !== oldBookId) {
+    loadData()
+  }
+})
+
+// ============================================================================
+// 数据加载方法
+// ============================================================================
+
+/**
+ * 加载所有数据（分卷和章节）
+ */
 const loadData = async () => {
   loading.value = true
   
@@ -514,6 +536,9 @@ const loadData = async () => {
   }
 }
 
+/**
+ * 加载分卷数据
+ */
 const loadVolumes = async () => {
   try {
     const data = await window.electronAPI.getVolumesByBookId(props.bookId)
@@ -531,6 +556,9 @@ const loadVolumes = async () => {
   }
 }
 
+/**
+ * 加载章节数据
+ */
 const loadChapters = async () => {
   try {
     const data = await window.electronAPI.getChaptersByBookId(props.bookId)
@@ -553,20 +581,35 @@ const loadChapters = async () => {
   }
 }
 
-// ==================== 辅助方法 ====================
+// ============================================================================
+// 辅助工具方法
+// ============================================================================
+
+/**
+ * 获取指定分卷的所有章节
+ */
 const getVolumeChapters = (volumeId: number): Chapter[] => {
   return chapters.value.filter(chapter => chapter.volumeId === volumeId)
 }
 
+/**
+ * 计算分卷总字数
+ */
 const getVolumeTotalWords = (volumeId: number): number => {
   return getVolumeChapters(volumeId).reduce((total, chapter) => total + (chapter.wordCount || 0), 0)
 }
 
+/**
+ * 获取内容预览文本
+ */
 const getContentPreview = (content: string): string => {
   const plainText = content.replace(/[#*`>\[\]]/g, '').trim()
   return plainText.length > 100 ? plainText.substring(0, 100) + '...' : plainText
 }
 
+/**
+ * 格式化时间显示
+ */
 const formatTime = (time?: string): string => {
   if (!time) return '未知时间'
   
@@ -583,7 +626,13 @@ const formatTime = (time?: string): string => {
   }
 }
 
-// ==================== 分卷操作方法 ====================
+// ============================================================================
+// 分卷操作方法
+// ============================================================================
+
+/**
+ * 添加新分卷
+ */
 const handleAddVolume = () => {
   isEditingVolume.value = false
   currentVolume.id = 0
@@ -597,6 +646,9 @@ const handleAddVolume = () => {
   })
 }
 
+/**
+ * 编辑分卷
+ */
 const handleEditVolume = (volume: Volume) => {
   isEditingVolume.value = true
   currentVolume.id = volume.id
@@ -610,6 +662,9 @@ const handleEditVolume = (volume: Volume) => {
   })
 }
 
+/**
+ * 删除分卷
+ */
 const handleDeleteVolume = async (volume: Volume) => {
   try {
     await ElMessageBox.confirm(
@@ -638,6 +693,9 @@ const handleDeleteVolume = async (volume: Volume) => {
   }
 }
 
+/**
+ * 保存分卷（新增或更新）
+ */
 const handleSaveVolume = async () => {
   if (!volumeFormRef.value) return
 
@@ -688,6 +746,9 @@ const handleSaveVolume = async () => {
   }
 }
 
+/**
+ * 处理分卷对话框关闭
+ */
 const handleVolumeDialogClose = (done: () => void) => {
   if (currentVolume.title.trim() || currentVolume.description.trim()) {
     ElMessageBox.confirm('您有未保存的更改，确定要关闭吗？', '提示', {
@@ -704,7 +765,13 @@ const handleVolumeDialogClose = (done: () => void) => {
   }
 }
 
-// ==================== 章节操作方法 ====================
+// ============================================================================
+// 章节操作方法
+// ============================================================================
+
+/**
+ * 添加新章节（未分卷）
+ */
 const handleAddChapter = () => {
   currentChapter.value = {
     id: null,
@@ -718,12 +785,18 @@ const handleAddChapter = () => {
   showChapterEditor.value = true
 }
 
+/**
+ * 返回章节列表视图
+ */
 const handleEditorBack = () => {
   showChapterEditor.value = false
   // 重新加载数据确保显示最新状态
   loadData()
 }
 
+/**
+ * 为指定分卷添加章节
+ */
 const handleAddChapterToVolume = (volume: Volume) => {
   currentChapter.value = {
     id: null,
@@ -737,6 +810,9 @@ const handleAddChapterToVolume = (volume: Volume) => {
   showChapterEditor.value = true
 }
 
+/**
+ * 编辑章节
+ */
 const handleEditChapter = (chapter: Chapter) => {
   currentChapter.value = { 
     id: chapter.id,
@@ -753,6 +829,9 @@ const handleEditChapter = (chapter: Chapter) => {
   showChapterEditor.value = true
 }
 
+/**
+ * 删除章节
+ */
 const handleDeleteChapter = async (chapter: Chapter) => {
   try {
     await ElMessageBox.confirm(
@@ -786,6 +865,9 @@ const handleDeleteChapter = async (chapter: Chapter) => {
   }
 }
 
+/**
+ * 保存章节（新增或更新）
+ */
 const handleSaveChapter = async (chapter: Chapter) => {
   try {
     let success = false
@@ -838,6 +920,9 @@ const handleSaveChapter = async (chapter: Chapter) => {
   }
 }
 
+/**
+ * 自动保存章节
+ */
 const handleAutoSaveChapter = async (chapter: Chapter) => {
   try {
     if (!chapter.id) return
@@ -864,15 +949,52 @@ const handleAutoSaveChapter = async (chapter: Chapter) => {
   }
 }
 
+/**
+ * 取消章节编辑
+ */
 const handleChapterEditorCancel = () => {
   showChapterEditor.value = false
 }
 
+// ============================================================================
+// UI交互方法
+// ============================================================================
+
+/**
+ * 切换分卷展开状态
+ */
+const toggleVolumeExpansion = (volumeId: number) => {
+  if (expandedVolumes.value.has(volumeId)) {
+    expandedVolumes.value.delete(volumeId)
+  } else {
+    expandedVolumes.value.add(volumeId)
+  }
+}
+
+/**
+ * 跳转到指定分卷
+ */
+const scrollToVolume = (volumeId: number) => {
+  const volumeElement = volumeRefs.value[volumeId]
+  if (volumeElement) {
+    volumeElement.scrollIntoView({ 
+      behavior: 'smooth',
+      block: 'start'
+    })
+  }
+}
+
+/**
+ * 刷新数据
+ */
 const handleRefresh = () => {
   loadData()
 }
 
-// 暴露方法供父组件调用
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
+
 defineExpose({
   refresh: loadData,
   addChapter: handleAddChapter,
@@ -881,13 +1003,19 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 组件容器样式
+// ============================================================================
+
 .volume-manager {
   height: 100%;
   display: flex;
   flex-direction: column;
-  // padding: 20px;
-  // background-color: #f5f7fa;
 }
+
+// ============================================================================
+// 头部操作区域样式
+// ============================================================================
 
 .manager-header {
   display: flex;
@@ -917,7 +1045,10 @@ defineExpose({
   }
 }
 
-// 分卷快速导航
+// ============================================================================
+// 分卷导航样式
+// ============================================================================
+
 .volume-navigation {
   display: flex;
   align-items: center;
@@ -948,6 +1079,10 @@ defineExpose({
     flex: 1;
   }
 }
+
+// ============================================================================
+// 分卷容器样式
+// ============================================================================
 
 .volumes-container {
   flex: 1;
@@ -1022,6 +1157,10 @@ defineExpose({
     }
   }
 }
+
+// ============================================================================
+// 章节列表样式
+// ============================================================================
 
 .chapters-container {
   margin: 12px;
@@ -1109,25 +1248,9 @@ defineExpose({
   }
 }
 
-.expand-toggle {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: 16px 0;
-  
-  .el-button {
-    font-size: 14px;
-    
-    .el-icon {
-      margin-right: 4px;
-    }
-  }
-}
-
-.empty-chapters {
-  grid-column: 1 / -1;
-  padding: 20px;
-  text-align: center;
-}
+// ============================================================================
+// 未分卷章节样式
+// ============================================================================
 
 .ungrouped-section {
   margin-top: 32px;
@@ -1151,11 +1274,11 @@ defineExpose({
       }
     }
   }
-
-  // .chapters-list { 
-  //   padding: 12px;
-  // }
 }
+
+// ============================================================================
+// 空状态样式
+// ============================================================================
 
 .empty-state {
   height: 300px;
@@ -1171,7 +1294,10 @@ defineExpose({
   }
 }
 
+// ============================================================================
 // 响应式设计
+// ============================================================================
+
 @media (max-width: 768px) {
   .volume-manager {
     padding: 16px;

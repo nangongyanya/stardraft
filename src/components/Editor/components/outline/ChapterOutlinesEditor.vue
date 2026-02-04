@@ -184,18 +184,10 @@
 import { ref, onMounted, watch, nextTick } from 'vue'
 import { ElMessage, ElInput, ElMessageBox, ElForm } from 'element-plus'
 import { Check, CopyDocument, Delete, Plus, Document } from '@element-plus/icons-vue'
+import type { Volume } from '@/types/chapter'
 
 interface Props {
   bookId: number
-}
-
-interface Volume {
-  id: number
-  bookId: number
-  title: string
-  description: string
-  created_at?: string
-  updated_at?: string
 }
 
 interface Emits {
