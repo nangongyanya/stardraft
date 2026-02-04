@@ -228,7 +228,7 @@ import {
 } from '../constants/templateOffice'
 import type { PromptTemplate } from '../types'
 import { formatCharacterInfo } from '@utils/character'
-import type { Character } from '../../Editor/components/characters/types'
+import type { Character } from '../../../types/character'
 import { id } from 'element-plus/es/locale'
 
 interface Props {

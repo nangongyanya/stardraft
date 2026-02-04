@@ -1,5 +1,6 @@
 <template>
   <div class="character-card-editor">
+    <!-- 角色信息表单 -->
     <el-form 
       ref="formRef"
       :model="formModel" 
@@ -8,6 +9,7 @@
       label-position="top"
       class="character-form"
     >
+      <!-- 基础信息 section -->
       <div class="form-section">
         <h3 class="section-title">基础信息</h3>
         <el-row :gutter="20">
@@ -50,6 +52,7 @@
         </el-row>
       </div>
 
+      <!-- 角色特征 section -->
       <div class="form-section">
         <h3 class="section-title">角色特征</h3>
         <el-row :gutter="20">
@@ -82,6 +85,7 @@
         </el-row>
       </div>
 
+      <!-- 背景故事 section -->
       <div class="form-section">
         <h3 class="section-title">背景故事</h3>
         <el-form-item prop="background">
@@ -97,6 +101,7 @@
         </el-form-item>
       </div>
 
+      <!-- 当前状态 section -->
       <div class="form-section">
         <h3 class="section-title">当前状态</h3>
         <el-form-item prop="currentSituation">
@@ -112,6 +117,7 @@
         </el-form-item>
       </div>
 
+      <!-- 角色关系 section -->
       <div class="form-section">
         <h3 class="section-title">
           角色关系
@@ -174,25 +180,7 @@
         </el-form-item>
       </div>
 
-      <!-- <div class="form-section">
-        <h3 class="section-title">提示词模板</h3>
-        <el-form-item prop="promptTemplate">
-          <el-input
-            v-model="formModel.promptTemplate"
-            type="textarea"
-            :rows="4"
-            placeholder="例如：请以{{name}}的视角，表现出其{{personality}}..."
-            maxlength="1000"
-            show-word-limit
-            resize="vertical"
-          />
-          <div class="prompt-tips">
-            <el-icon><InfoFilled /></el-icon>
-            <span v-text="'提示：可使用 {{name}}、{{gender}}、{{personality}} 等变量'"></span>
-          </div>
-        </el-form-item>
-      </div> -->
-
+      <!-- 表单操作按钮 -->
       <div class="form-actions">
         <el-button 
           type="primary" 
@@ -258,10 +246,18 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { Plus, InfoFilled } from '@element-plus/icons-vue'
-import type { Character, SaveResult, Relationship } from './types'
+import { Plus } from '@element-plus/icons-vue'
+import type { Character, SaveResult, Relationship } from '@/types/character'
+
+// ============================================================================
+// 类型定义
+// ============================================================================
 
 interface Props {
   character: Character
@@ -274,7 +270,10 @@ interface Emits {
   (e: 'reset'): void
 }
 
-// ==================== Props & Emits ====================
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = withDefaults(defineProps<Props>(), {
   character: () => ({
     id: null,
@@ -292,18 +291,28 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
-// ==================== 响应式状态 ====================
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 表单相关引用
 const formRef = ref<FormInstance>()
 const relationFormRef = ref<FormInstance>()
+
+// 加载状态
 const isSaving = ref(false)
 const isSavingRelation = ref(false)
+
+// 关系编辑对话框状态
 const relationshipDialogVisible = ref(false)
 const relationshipDialogTitle = ref('')
 const editingIndex = ref(-1)
-const isFormModified = ref(false)
 
+// 表单修改状态
+const isFormModified = ref(false)
 const originalData = ref<Character>({ ...props.character })
 
+// 表单数据模型
 const formModel = reactive<Character>({
   id: null,
   name: '',
@@ -317,12 +326,46 @@ const formModel = reactive<Character>({
   promptTemplate: ''
 })
 
+// 关系编辑模型
 const editingRelation = reactive<Relationship>({
   name: '',
   relation: ''
 })
 
-// ==================== 表单验证规则 ====================
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 判断是否为新建角色
+ */
+const isCreating = computed(() => {
+  return !props.character.id
+})
+
+/**
+ * 获取待保存的角色数据
+ */
+const characterToSave = computed(() => {
+  return {
+    id: formModel.id,
+    name: formModel.name,
+    gender: formModel.gender,
+    age: formModel.age,
+    appearance: formModel.appearance,
+    personality: formModel.personality,
+    background: formModel.background,
+    currentSituation: formModel.currentSituation,
+    relationships: formModel.relationships,
+    promptTemplate: formModel.promptTemplate,
+    bookId: props.bookId
+  }
+})
+
+// ============================================================================
+// 表单验证规则
+// ============================================================================
+
 const formRules: FormRules = {
   name: [
     { required: true, message: '请输入角色姓名', trigger: 'blur' },
@@ -359,44 +402,41 @@ const relationRules: FormRules = {
   ]
 }
 
-// ==================== 计算属性 ====================
-const isCreating = computed(() => {
-  return !props.character.id
-})
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
 
-const characterToSave = computed(() => {
-  return {
-    id: formModel.id,
-    name: formModel.name,
-    gender: formModel.gender,
-    age: formModel.age,
-    appearance: formModel.appearance,
-    personality: formModel.personality,
-    background: formModel.background,
-    currentSituation: formModel.currentSituation,
-    relationships: formModel.relationships,
-    promptTemplate: formModel.promptTemplate,
-    bookId: props.bookId
-  }
-})
-
-// ==================== 生命周期 ====================
 onMounted(() => {
   initForm()
 })
 
-// ==================== Watchers ====================
+// ============================================================================
+// 数据监听器
+// ============================================================================
+
+/**
+ * 监听传入角色数据变化，重新初始化表单
+ */
 watch(() => props.character, (newCharacter) => {
   if (newCharacter) {
     initForm()
   }
 }, { deep: true })
 
+/**
+ * 监听表单数据变化，检测是否被修改
+ */
 watch(formModel, () => {
   checkFormModified()
 }, { deep: true })
 
-// ==================== 初始化方法 ====================
+// ============================================================================
+// 初始化方法
+// ============================================================================
+
+/**
+ * 初始化表单数据
+ */
 const initForm = () => {
   formModel.id = props.character.id
   formModel.name = props.character.name
@@ -413,7 +453,13 @@ const initForm = () => {
   isFormModified.value = false
 }
 
-// ==================== 表单修改检测 ====================
+// ============================================================================
+// 表单状态管理
+// ============================================================================
+
+/**
+ * 检测表单是否被修改
+ */
 const checkFormModified = () => {
   const current = JSON.stringify({
     name: formModel.name,
@@ -431,7 +477,13 @@ const checkFormModified = () => {
   isFormModified.value = current !== original
 }
 
-// ==================== 表单操作方法 ====================
+// ============================================================================
+// 表单操作方法
+// ============================================================================
+
+/**
+ * 提交表单数据
+ */
 const handleSubmit = async () => {
   if (!formRef.value) return
 
@@ -506,6 +558,9 @@ const handleSubmit = async () => {
   }
 }
 
+/**
+ * 重置表单
+ */
 const handleReset = () => {
   ElMessageBox.confirm(
     '确定要重置表单吗？所有未保存的更改将会丢失。',
@@ -524,6 +579,9 @@ const handleReset = () => {
   })
 }
 
+/**
+ * 取消编辑
+ */
 const handleCancel = () => {
   if (isFormModified.value) {
     ElMessageBox.confirm(
@@ -544,7 +602,13 @@ const handleCancel = () => {
   }
 }
 
-// ==================== 角色关系方法 ====================
+// ============================================================================
+// 角色关系管理方法
+// ============================================================================
+
+/**
+ * 添加新关系
+ */
 const handleAddRelationship = () => {
   editingIndex.value = -1
   relationshipDialogTitle.value = '添加角色关系'
@@ -556,6 +620,9 @@ const handleAddRelationship = () => {
   })
 }
 
+/**
+ * 编辑现有关系
+ */
 const handleEditRelationship = (index: number) => {
   editingIndex.value = index
   relationshipDialogTitle.value = '编辑角色关系'
@@ -568,6 +635,9 @@ const handleEditRelationship = (index: number) => {
   })
 }
 
+/**
+ * 删除关系
+ */
 const handleRemoveRelationship = async (index: number) => {
   try {
     await ElMessageBox.confirm(
@@ -588,12 +658,10 @@ const handleRemoveRelationship = async (index: number) => {
   }
 }
 
+/**
+ * 确认编辑关系
+ */
 const handleConfirmEditRelation = async () => {
-  // console.log('handleConfirmEditRelation called')
-  // console.log('  editingIndex:', editingIndex.value)
-  // console.log('  editingRelation:', { ...editingRelation })
-  // console.log('  formModel before update:', { ...formModel })
-  
   if (!relationFormRef.value) return
 
   try {
@@ -610,15 +678,11 @@ const handleConfirmEditRelation = async () => {
       ElMessage.success('关系添加成功')
     }
 
-    // console.log('  formModel after update:', { ...formModel })
-    
     relationshipDialogVisible.value = false
     editingIndex.value = -1
     // 重置编辑关系对象，避免残留数据
     editingRelation.name = ''
     editingRelation.relation = ''
-    
-    // console.log('  editingRelation after reset:', { ...editingRelation })
   } catch (error) {
     console.error('保存关系失败:', error)
   } finally {
@@ -626,6 +690,9 @@ const handleConfirmEditRelation = async () => {
   }
 }
 
+/**
+ * 处理对话框关闭
+ */
 const handleDialogClose = (done: () => void) => {
   ElMessageBox.confirm('确定要关闭吗？编辑的内容将不会保存。', '提示', {
     confirmButtonText: '确定',
@@ -642,13 +709,20 @@ const handleDialogClose = (done: () => void) => {
   })
 }
 
-// 暴露给父组件的方法和属性
+// ============================================================================
+// 暴露给父组件的属性和方法
+// ============================================================================
+
 defineExpose({
   isFormModified
 })
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 组件容器样式
+// ============================================================================
+
 .character-card-editor {
   height: 100%;
   overflow-y: auto;
@@ -659,6 +733,10 @@ defineExpose({
   max-width: 900px;
   margin: 0 auto;
 }
+
+// ============================================================================
+// 表单区块样式
+// ============================================================================
 
 .form-section {
   margin-bottom: 32px;
@@ -687,6 +765,10 @@ defineExpose({
   width: 100%;
 }
 
+// ============================================================================
+// 角色关系表格样式
+// ============================================================================
+
 .relationships-container {
   .relationships-table {
     margin-bottom: 16px;
@@ -706,19 +788,9 @@ defineExpose({
   }
 }
 
-.prompt-tips {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #909399;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  
-  .el-icon {
-    font-size: 14px;
-    color: #409eff;
-  }
-}
+// ============================================================================
+// 表单操作按钮样式
+// ============================================================================
 
 .form-actions {
   margin-top: 32px;
@@ -735,7 +807,10 @@ defineExpose({
   gap: 12px;
 }
 
-// 响应式调整
+// ============================================================================
+// 响应式设计
+// ============================================================================
+
 @media (max-width: 768px) {
   .character-card-editor {
     padding: 12px;

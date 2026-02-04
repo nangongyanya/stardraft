@@ -100,10 +100,10 @@
      */
     "paths": {
       "@/*": ["src/*"],
-      "@components/*": ["src/components/*"],
-      "@assets/*": ["src/assets/*"],
-      "@utils/*": ["src/utils/*"],
-      "@types/*": ["src/types/*"]
+      // "@components/*": ["src/components/*"],
+      // "@assets/*": ["src/assets/*"],
+      // "@types/*": ["src/types/*"],
+      "@utils/*": ["src/utils/*"]
     }
   },
 

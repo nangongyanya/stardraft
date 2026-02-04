@@ -1,12 +1,15 @@
 <template>
+  <!-- 主编辑区域容器 -->
   <el-main class="main-editor">
     <el-card class="editor-card" :body-style="{ padding: 0, height: '100%' }">
+      <!-- 卡片头部 - 控制区域 -->
       <template #header>
         <div class="card-header">
           <div class="header-content">
+            <!-- 左侧：书籍和节点选择 -->
             <div class="header-left">
-              <!-- 书籍选择下拉框 -->
               <div class="title-selector">
+                <!-- 书籍选择下拉框 -->
                 <el-select
                   v-model="selectedBookId"
                   placeholder="请选择书籍"
@@ -39,11 +42,14 @@
                 </el-select>
               </div>
               
+              <!-- 书籍信息显示 -->
               <div v-if="bookInfo" class="book-info">
                 <el-tag type="info" size="small">{{ bookInfo.genre }}</el-tag>
                 <span class="word-count">目标字数: {{ bookInfo.target_word_count }} 万字</span>
               </div>
             </div>
+            
+            <!-- 右侧：功能按钮 -->
             <div class="header-right">
               <!-- AI助手切换按钮 -->
               <el-button 
@@ -62,6 +68,7 @@
         </div>
       </template>
 
+      <!-- 编辑器主体容器 -->
       <div class="editor-container">
         <!-- 大纲编辑器 -->
         <div v-if="currentNodeType === 'outline'" class="editor-wrapper">
@@ -132,6 +139,10 @@
 </template>
 
 <script setup lang="ts">
+// ======================================================================
+// 依赖导入
+// ======================================================================
+
 import { ref, onMounted, watch } from 'vue'
 import { 
   Edit, 
@@ -147,7 +158,10 @@ import CharactersManager from './components/characters/CharactersManager.vue'
 import VolumeManager from './components/chapter/VolumeManager.vue'
 import ProgressStatistics from './components/progress/ProgressStatistics.vue'
 
-// ==================== 类型定义 ====================
+// ======================================================================
+// 类型定义
+// ======================================================================
+
 interface Book {
   id: number
   name: string
@@ -179,7 +193,10 @@ interface Chapter {
   updated_at?: string
 }
 
-// ==================== Props & Emits ====================
+// ======================================================================
+// 组件接口定义
+// ======================================================================
+
 interface Props {
   bookId: number
   bookInfo?: Book | null
@@ -210,14 +227,20 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// ==================== 响应式状态 ====================
+// ======================================================================
+// 响应式状态管理
+// ======================================================================
+
+// 当前节点状态
 const currentNodeType = ref<string>('')
 const currentNodeId = ref<string | number>('')
 
-// 书籍和节点选择相关
+// 选择器状态
 const selectedBookId = ref<number>(props.bookId || 0)
 const selectedNodeType = ref<string>('outline') // 默认选中故事大纲
 const booksList = ref<Book[]>([])
+
+// 节点类型选项配置
 const nodeTypes = ref([
   { value: 'book', label: '📝 请选择要编辑的内容' },
   { value: 'outline', label: '📋 故事大纲' },
@@ -234,34 +257,46 @@ const charactersManagerRef = ref<InstanceType<typeof CharactersManager>>()
 const volumeManagerRef = ref<InstanceType<typeof VolumeManager>>()
 const progressStatisticsRef = ref<InstanceType<typeof ProgressStatistics>>()
 
-// 本地数据
+// 本地数据缓存
 const localChaptersList = ref<Chapter[]>([])
 
-// ==================== 方法 ====================
+// ======================================================================
+// 核心业务逻辑
+// ======================================================================
+
 /**
- * 获取编辑器标题（保持兼容性）
+ * 加载书籍列表数据
  */
-const getEditorTitle = (): string => {
-  console.log('getEditorTitle', selectedBookId.value, selectedNodeType.value)
-  if (!selectedBookId.value || !selectedNodeType.value || selectedNodeType.value === 'book') {
-    return '📝 编辑区域 - 请选择要编辑的内容'
+const loadBooks = async () => {
+  try {
+    booksList.value = await window.electronAPI.getBooks()
+    
+    // 如果书籍列表不为空，设置默认选中项
+    if (booksList.value.length > 0) {
+      // 如果还没有选中书籍，或者当前选中的书籍不在列表中，则选中第一个
+      if (!selectedBookId.value || !booksList.value.some(book => book.id === selectedBookId.value)) {
+        selectedBookId.value = booksList.value[0].id
+        emit('book-change', selectedBookId.value)
+      }
+      
+      // 确保节点类型有默认值
+      if (!selectedNodeType.value) {
+        selectedNodeType.value = 'outline'
+        emit('node-type-change', selectedNodeType.value)
+      }
+    } else {
+      // 如果没有书籍，清空选择
+      selectedBookId.value = 0
+      selectedNodeType.value = ''
+    }
+  } catch (error) {
+    console.error('加载书籍列表失败:', error)
+    ElMessage.error('加载书籍列表失败')
   }
-  
-  const typeMap: Record<string, string> = {
-    'outline': '📋 故事大纲',
-    'chapter_outlines': '📑 章节大纲',
-    'characters': '👥 人物角色',
-    'chapters': '📚 章节管理',
-    'progress': '📊 项目进度'
-  }
-  
-  const selectedBook = booksList.value.find(book => book.id === selectedBookId.value)
-  const typeText = typeMap[selectedNodeType.value] || '未知类型'
-  return `${typeText} - ${selectedBook?.name || '未命名书籍'}`
 }
 
 /**
- * 刷新编辑器内容
+ * 刷新当前编辑器内容
  */
 const refreshEditor = async () => {
   if (!props.currentNode) return
@@ -289,37 +324,32 @@ const refreshEditor = async () => {
   }
 }
 
-// ==================== 事件处理方法 ====================
 /**
- * 处理章节创建事件
- * 当从章节大纲创建新章节后，刷新分卷管理器
+ * 获取编辑器标题（保持兼容性）
  */
-const handleChapterCreated = () => {
-  if (volumeManagerRef.value) {
-    volumeManagerRef.value.refresh()
+const getEditorTitle = (): string => {
+  console.log('getEditorTitle', selectedBookId.value, selectedNodeType.value)
+  if (!selectedBookId.value || !selectedNodeType.value || selectedNodeType.value === 'book') {
+    return '📝 编辑区域 - 请选择要编辑的内容'
   }
+  
+  const typeMap: Record<string, string> = {
+    'outline': '📋 故事大纲',
+    'chapter_outlines': '📑 章节大纲',
+    'characters': '👥 人物角色',
+    'chapters': '📚 章节管理',
+    'progress': '📊 项目进度'
+  }
+  
+  const selectedBook = booksList.value.find(book => book.id === selectedBookId.value)
+  const typeText = typeMap[selectedNodeType.value] || '未知类型'
+  return `${typeText} - ${selectedBook?.name || '未命名书籍'}`
 }
 
-/**
- * 处理章节列表更新
- */
-const handleChaptersUpdated = (chapters: Chapter[]) => {
-  localChaptersList.value = chapters
-  emit('chapters-updated', chapters)
-}
+// ======================================================================
+// 事件处理方法
+// ======================================================================
 
-// ==================== 暴露方法 ====================
-defineExpose({
-  refreshEditor,
-  getEditorTitle,
-  outlineEditorRef,
-  chapterOutlinesEditorRef,
-  charactersManagerRef,
-  volumeManagerRef,
-  progressStatisticsRef
-})
-
-// ==================== 方法 ====================
 /**
  * 处理书籍选择变化
  */
@@ -348,36 +378,27 @@ const handleNodeTypeChange = (nodeType: string) => {
 }
 
 /**
- * 加载书籍列表
+ * 处理章节创建事件
+ * 当从章节大纲创建新章节后，刷新分卷管理器
  */
-const loadBooks = async () => {
-  try {
-    booksList.value = await window.electronAPI.getBooks()
-    // 如果书籍列表不为空，设置默认选中项
-    if (booksList.value.length > 0) {
-      // 如果还没有选中书籍，或者当前选中的书籍不在列表中，则选中第一个
-      if (!selectedBookId.value || !booksList.value.some(book => book.id === selectedBookId.value)) {
-        selectedBookId.value = booksList.value[0].id
-        emit('book-change', selectedBookId.value)
-      }
-      
-      // 确保节点类型有默认值
-      if (!selectedNodeType.value) {
-        selectedNodeType.value = 'outline'
-        emit('node-type-change', selectedNodeType.value)
-      }
-    } else {
-      // 如果没有书籍，清空选择
-      selectedBookId.value = 0
-      selectedNodeType.value = ''
-    }
-  } catch (error) {
-    console.error('加载书籍列表失败:', error)
-    ElMessage.error('加载书籍列表失败')
+const handleChapterCreated = () => {
+  if (volumeManagerRef.value) {
+    volumeManagerRef.value.refresh()
   }
 }
 
-// ==================== 生命周期和观察器 ====================
+/**
+ * 处理章节列表更新
+ */
+const handleChaptersUpdated = (chapters: Chapter[]) => {
+  localChaptersList.value = chapters
+  emit('chapters-updated', chapters)
+}
+
+// ======================================================================
+// 组件生命周期和监听器
+// ======================================================================
+
 onMounted(async () => {
   await loadBooks()
   
@@ -415,11 +436,33 @@ watch(() => props.chaptersList, (chapters) => {
     localChaptersList.value = chapters
   }
 }, { immediate: true })
+
+// ======================================================================
+// 暴露方法供外部调用
+// ======================================================================
+
+defineExpose({
+  refreshEditor,
+  getEditorTitle,
+  outlineEditorRef,
+  chapterOutlinesEditorRef,
+  charactersManagerRef,
+  volumeManagerRef,
+  progressStatisticsRef
+})
 </script>
 
 <style scoped lang="scss">
+// ======================================================================
+// 样式导入
+// ======================================================================
+
 @use "sass:color";
 @use '../../assets/styles/variables' as *;
+
+// ======================================================================
+// 布局基础样式
+// ======================================================================
 
 .main-editor {
   padding: 20px;
@@ -445,6 +488,10 @@ watch(() => props.chaptersList, (chapters) => {
     padding: 0;
   }
 }
+
+// ======================================================================
+// 头部控制区域样式
+// ======================================================================
 
 .card-header {
   .header-content {
@@ -474,15 +521,6 @@ watch(() => props.chaptersList, (chapters) => {
         .node-selector {
           width: 160px;
         }
-      }
-      
-      .editor-title {
-        margin: 0;
-        font-size: 18px;
-        font-weight: 600;
-        color: $text-primary;
-        line-height: 1.4;
-        display: none; // 隐藏原来的标题，因为我们现在使用选择器
       }
       
       .book-info {
@@ -526,6 +564,10 @@ watch(() => props.chaptersList, (chapters) => {
   }
 }
 
+// ======================================================================
+// 编辑器主体样式
+// ======================================================================
+
 .editor-container {
   height: 100%;
   padding: $spacing-lg;
@@ -552,7 +594,10 @@ watch(() => props.chaptersList, (chapters) => {
   }
 }
 
-// 响应式调整
+// ======================================================================
+// 响应式样式调整
+// ======================================================================
+
 @media (max-width: 1200px) {
   .ai-toggle-btn {
     span {
@@ -608,10 +653,6 @@ watch(() => props.chaptersList, (chapters) => {
 @media (max-width: 768px) {
   .editor-container {
     padding: $spacing-md;
-  }
-  
-  .editor-title {
-    font-size: 16px;
   }
   
   .book-info {

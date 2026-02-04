@@ -40,7 +40,7 @@
       />
     </div>
 
-    <!-- 全局加载状态 -->
+    <!-- 全局加载状态对话框 -->
     <el-dialog
       v-model="showLoading"
       title="处理中"
@@ -58,6 +58,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
@@ -68,9 +72,12 @@ import {
 } from '@element-plus/icons-vue'
 import CharactersListEditor from './CharactersListEditor.vue'
 import CharacterCardEditor from './CharacterCardEditor.vue'
-import type { Character, SaveResult } from './types'
+import type { Character, SaveResult } from '@/types/character'
 
-// ==================== 类型定义 ====================
+// ============================================================================
+// 类型定义
+// ============================================================================
+
 interface Props {
   bookId: number
 }
@@ -82,19 +89,36 @@ interface Emits {
   (e: 'close'): void
 }
 
-// ==================== Props & Emits ====================
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// ==================== 响应式状态 ====================
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 视图模式控制
 const viewMode = ref<'list' | 'editor'>('list')
+
+// 加载状态
 const refreshing = ref(false)
 const showLoading = ref(false)
 const loadingMessage = ref('')
+
+// 组件引用
 const listEditorRef = ref<InstanceType<typeof CharactersListEditor>>()
 const editorRef = ref<InstanceType<typeof CharacterCardEditor>>()
 
-// ==================== 角色数据 ====================
+// ============================================================================
+// 角色数据管理
+// ============================================================================
+
+/**
+ * 当前编辑的角色数据
+ */
 const currentCharacter = ref<Character>({
   id: null,
   name: '',
@@ -108,6 +132,9 @@ const currentCharacter = ref<Character>({
   promptTemplate: ''
 })
 
+/**
+ * 空角色模板，用于初始化新角色
+ */
 const emptyCharacter: Character = {
   id: null,
   name: '',
@@ -121,12 +148,24 @@ const emptyCharacter: Character = {
   promptTemplate: ''
 }
 
-// ==================== 计算属性 ====================
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 判断是否处于编辑模式
+ */
 const isEditing = computed(() => {
   return currentCharacter.value.id !== null && currentCharacter.value.id !== undefined
 })
 
-// ==================== 视图切换方法 ====================
+// ============================================================================
+// 视图切换方法
+// ============================================================================
+
+/**
+ * 切换到新建角色视图
+ */
 const switchToCreateView = () => {
   if (!props.bookId) {
     ElMessage.warning('请先选择书籍')
@@ -141,6 +180,9 @@ const switchToCreateView = () => {
   })
 }
 
+/**
+ * 切换到列表视图
+ */
 const switchToListView = async () => {
   viewMode.value = 'list'
   currentCharacter.value = { ...emptyCharacter }
@@ -150,12 +192,21 @@ const switchToListView = async () => {
   })
 }
 
-// ==================== 角色操作方法 ====================
+// ============================================================================
+// 角色操作处理方法
+// ============================================================================
+
+/**
+ * 处理角色选择事件
+ */
 const handleSelectCharacter = (character: Character) => {
   // 可以在这里添加选中角色的预览逻辑
   console.log('选中角色:', character)
 }
 
+/**
+ * 处理角色编辑事件
+ */
 const handleEditCharacter = (character: Character) => {
   currentCharacter.value = {
     ...character,
@@ -170,6 +221,9 @@ const handleEditCharacter = (character: Character) => {
   })
 }
 
+/**
+ * 处理角色复制事件
+ */
 const handleDuplicateCharacter = async (character: Character) => {
   try {
     showLoading.value = true
@@ -211,6 +265,9 @@ const handleDuplicateCharacter = async (character: Character) => {
   }
 }
 
+/**
+ * 处理保存成功事件
+ */
 const handleSaveSuccess = async (result: SaveResult) => {
   showLoadingMessage('正在保存...')
   
@@ -226,25 +283,42 @@ const handleSaveSuccess = async (result: SaveResult) => {
   }
 }
 
+/**
+ * 处理取消编辑事件
+ */
 const handleCancelEdit = () => {
   switchToListView()
 }
 
+/**
+ * 处理表单重置事件
+ */
 const handleResetEdit = () => {
   // 重置表单时的额外逻辑
   console.log('表单已重置')
 }
 
+/**
+ * 处理角色删除事件
+ */
 const handleCharacterDeleted = (characterId: number) => {
   emit('delete', characterId)
-  // ElMessage.success('角色删除成功')
 }
 
+/**
+ * 处理角色列表加载完成事件
+ */
 const handleCharactersLoaded = (characters: Character[]) => {
   emit('load', characters)
 }
 
-// ==================== 辅助方法 ====================
+// ============================================================================
+// 辅助工具方法
+// ============================================================================
+
+/**
+ * 处理刷新操作
+ */
 const handleRefresh = async () => {
   refreshing.value = true
   
@@ -259,23 +333,35 @@ const handleRefresh = async () => {
   }
 }
 
+/**
+ * 刷新角色列表
+ */
 const refreshList = async () => {
   if (listEditorRef.value) {
     await listEditorRef.value.refresh()
   }
 }
 
+/**
+ * 显示加载消息
+ */
 const showLoadingMessage = (message: string) => {
   loadingMessage.value = message
   showLoading.value = true
 }
 
+/**
+ * 隐藏加载消息
+ */
 const hideLoadingMessage = () => {
   showLoading.value = false
   loadingMessage.value = ''
 }
 
-// ==================== 生命周期 ====================
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
+
 onMounted(() => {
   if (props.bookId) {
     refreshList()
@@ -296,7 +382,10 @@ watch(() => props.bookId, (newBookId) => {
   }
 })
 
-// 暴露方法供父组件调用
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
+
 defineExpose({
   createCharacter: switchToCreateView,
   refresh: refreshList,
@@ -305,6 +394,10 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 组件容器样式
+// ============================================================================
+
 .characters-manager {
   height: 100%;
   display: flex;
@@ -318,27 +411,9 @@ defineExpose({
   flex-direction: column;
 }
 
-.view-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #e4e7ed;
-  flex-shrink: 0;
-  
-  .view-title {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    color: #303133;
-  }
-  
-  .view-actions {
-    display: flex;
-    gap: 12px;
-  }
-}
+// ============================================================================
+// 编辑器头部样式
+// ============================================================================
 
 .editor-header {
   display: flex;
@@ -364,6 +439,10 @@ defineExpose({
     color: #303133;
   }
 }
+
+// ============================================================================
+// 加载状态样式
+// ============================================================================
 
 .loading-content {
   display: flex;
@@ -394,18 +473,11 @@ defineExpose({
   }
 }
 
-// 响应式调整
+// ============================================================================
+// 响应式设计
+// ============================================================================
+
 @media (max-width: 768px) {
-  .view-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    
-    .view-actions {
-      justify-content: flex-end;
-    }
-  }
-  
   .editor-header {
     .back-button {
       flex-shrink: 0;

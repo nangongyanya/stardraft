@@ -7,7 +7,7 @@
 // 依赖导入
 // ---------------------------------------------------------------------
 
-import type { Character } from '../components/Editor/components/characters/types'
+import type { Character } from '../types/character'
 import { ElMessage } from 'element-plus'
 
 // ---------------------------------------------------------------------

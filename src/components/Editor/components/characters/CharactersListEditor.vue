@@ -1,5 +1,6 @@
 <template>
   <div class="characters-list-editor">
+    <!-- 头部操作区域 -->
     <div class="list-header">
       <div class="header-left">
         <h2 class="list-title">角色列表</h2>
@@ -46,10 +47,12 @@
       </div>
     </div>
 
+    <!-- 加载状态 -->
     <div v-if="loading" class="loading-container">
       <el-skeleton :rows="5" animated />
     </div>
 
+    <!-- 空状态 -->
     <div v-else-if="filteredCharacters.length === 0" class="empty-state">
       <el-empty description="暂无角色数据">
         <template #image>
@@ -61,6 +64,7 @@
       </el-empty>
     </div>
 
+    <!-- 角色卡片列表 -->
     <div v-else class="characters-grid">
       <el-card
         v-for="character in paginatedCharacters"
@@ -154,6 +158,7 @@
       </el-card>
     </div>
 
+    <!-- 分页控件 -->
     <div v-if="filteredCharacters.length > 0" class="pagination-container">
       <el-pagination
         v-model:current-page="pagination.currentPage"
@@ -179,6 +184,10 @@
 </template>
 
 <script setup lang="ts">
+// ============================================================================
+// 导入依赖模块
+// ============================================================================
+
 import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
@@ -190,8 +199,12 @@ import {
   CopyDocument,
   Search
 } from '@element-plus/icons-vue'
-import type { Character } from './types'
+import type { Character } from '@/types/character'
 import CharacterDetailDialog from './CharacterDetailDialog.vue'
+
+// ============================================================================
+// 类型定义
+// ============================================================================
 
 interface Props {
   bookId: number
@@ -206,64 +219,64 @@ interface Emits {
   (e: 'duplicate', character: Character): void
 }
 
+// ============================================================================
+// Props 和 Emits 定义
+// ============================================================================
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// ==================== 响应式状态 ====================
+// ============================================================================
+// 响应式状态管理
+// ============================================================================
+
+// 角色数据和加载状态
 const characters = ref<Character[]>([])
 const loading = ref(false)
+
+// 搜索相关状态
 const searchQuery = ref('')
 const searchField = ref('all') // 搜索字段：all/name/personality/background/appearance/gender
+
+// 分页状态
 const pagination = ref({
   currentPage: 1,
   pageSize: 12,
   total: 0
 })
+
+// 对话框状态
 const showDetailDialog = ref(false)
 const selectedCharacter = ref<Character | null>(null)
 
-// ==================== 计算属性 ====================
+// ============================================================================
+// 计算属性
+// ============================================================================
+
+/**
+ * 过滤后的角色列表
+ * 根据搜索关键词和字段进行筛选
+ */
 const filteredCharacters = computed(() => {
   if (!searchQuery.value.trim()) {
     return characters.value
   }
   
   const query = searchQuery.value.toLowerCase().trim()
-  // console.log('执行搜索，关键词:', query, '搜索字段:', searchField.value)
   
-  const result = characters.value.filter(character => {
+  return characters.value.filter(character => {
     // 根据选择的搜索字段进行匹配
     switch (searchField.value) {
       case 'name':
-        const nameMatch = character.name?.toLowerCase().includes(query) || false
-        if (nameMatch) {
-          // console.log('姓名匹配:', character.name)
-        }
-        return nameMatch
+        return character.name?.toLowerCase().includes(query) || false
       case 'personality':
-        const personalityMatch = character.personality?.toLowerCase().includes(query) || false
-        if (personalityMatch) {
-          // console.log('性格匹配:', character.name)
-        }
-        return personalityMatch
+        return character.personality?.toLowerCase().includes(query) || false
       case 'background':
-        const backgroundMatch = character.background?.toLowerCase().includes(query) || false
-        if (backgroundMatch) {
-          // console.log('背景匹配:', character.name)
-        }
-        return backgroundMatch
+        return character.background?.toLowerCase().includes(query) || false
       case 'appearance':
-        const appearanceMatch = character.appearance?.toLowerCase().includes(query) || false
-        if (appearanceMatch) {
-          // console.log('外貌匹配:', character.name)
-        }
-        return appearanceMatch
+        return character.appearance?.toLowerCase().includes(query) || false
       case 'gender':
-        const genderMatch = character.gender?.toLowerCase().includes(query) || false
-        if (genderMatch) {
-          // console.log('性别匹配:', character.name)
-        }
-        return genderMatch
+        return character.gender?.toLowerCase().includes(query) || false
       case 'all':
       default:
         // 多字段搜索
@@ -272,28 +285,31 @@ const filteredCharacters = computed(() => {
         const backgroundAllMatch = character.background?.toLowerCase().includes(query) || false
         const appearanceAllMatch = character.appearance?.toLowerCase().includes(query) || false
         const genderAllMatch = character.gender?.toLowerCase().includes(query) || false
-        const isMatch = nameAllMatch || personalityAllMatch || backgroundAllMatch || appearanceAllMatch || genderAllMatch
-        return isMatch
+        return nameAllMatch || personalityAllMatch || backgroundAllMatch || appearanceAllMatch || genderAllMatch
     }
   })
-  
-  // console.log('搜索结果数量:', result.length)
-  return result
 })
 
+/**
+ * 分页后的角色列表
+ */
 const paginatedCharacters = computed(() => {
   const start = (pagination.value.currentPage - 1) * pagination.value.pageSize
   const end = start + pagination.value.pageSize
   return filteredCharacters.value.slice(start, end)
 })
 
-// ==================== 生命周期 ====================
+// ============================================================================
+// 生命周期钩子
+// ============================================================================
+
 onMounted(() => {
   if (props.bookId) {
     loadCharacters()
   }
 })
 
+// 监听书籍ID变化
 watch(() => props.bookId, (newBookId) => {
   if (newBookId) {
     loadCharacters()
@@ -303,7 +319,13 @@ watch(() => props.bookId, (newBookId) => {
   }
 })
 
-// ==================== 数据方法 ====================
+// ============================================================================
+// 数据加载方法
+// ============================================================================
+
+/**
+ * 加载角色列表数据
+ */
 const loadCharacters = async () => {
   if (!props.bookId) return
   
@@ -340,29 +362,43 @@ const loadCharacters = async () => {
   }
 }
 
-// ==================== 事件处理 ====================
+// ============================================================================
+// 用户交互事件处理
+// ============================================================================
+
+/**
+ * 选择角色查看详情
+ */
 const handleSelectCharacter = (character: Character) => {
   selectedCharacter.value = character
   showDetailDialog.value = true
 }
 
+/**
+ * 编辑角色
+ */
 const handleEditCharacter = (character: Character) => {
   emit('edit', character)
 }
 
+/**
+ * 新增角色
+ */
 const handleAddNew = () => {
   emit('add')
 }
 
+/**
+ * 搜索处理
+ */
 const handleSearch = () => {
-  // console.log('搜索关键词:', searchQuery.value)
-  // console.log('过滤前数据量:', characters.value.length)
-  // console.log('过滤后数据量:', filteredCharacters.value.length)
-  
   pagination.value.currentPage = 1
   pagination.value.total = filteredCharacters.value.length
 }
 
+/**
+ * 删除角色
+ */
 const handleDeleteCharacter = async (character: Character) => {
   try {
     await ElMessageBox.confirm(
@@ -402,6 +438,9 @@ const handleDeleteCharacter = async (character: Character) => {
   }
 }
 
+/**
+ * 复制角色
+ */
 const handleDuplicateCharacter = async (character: Character) => {
   try {
     await ElMessageBox.confirm(
@@ -422,16 +461,27 @@ const handleDuplicateCharacter = async (character: Character) => {
   }
 }
 
+/**
+ * 快速编辑角色
+ */
 const handleQuickEdit = (character: Character) => {
-  // 快速编辑逻辑（可以扩展为抽屉或弹窗编辑）
   handleEditCharacter(character)
 }
 
+/**
+ * 详情弹窗中的编辑操作
+ */
 const handleDetailEdit = (character: Character) => {
   handleEditCharacter(character)
 }
 
-// ==================== 辅助方法 ====================
+// ============================================================================
+// 辅助工具方法
+// ============================================================================
+
+/**
+ * 根据性别获取标签类型
+ */
 const getGenderTagType = (gender: string): string => {
   const map: Record<string, string> = {
     '男': 'primary',
@@ -441,10 +491,16 @@ const getGenderTagType = (gender: string): string => {
   return map[gender] || 'info'
 }
 
+/**
+ * 获取角色关系数量
+ */
 const getRelationshipsCount = (character: Character): number => {
   return character.relationships?.length || 0
 }
 
+/**
+ * 格式化时间显示
+ */
 const formatTime = (time?: string): string => {
   if (!time) return '未知'
   
@@ -460,27 +516,48 @@ const formatTime = (time?: string): string => {
   }
 }
 
+// ============================================================================
+// 分页处理方法
+// ============================================================================
+
+/**
+ * 页面大小改变处理
+ */
 const handleSizeChange = (size: number) => {
   pagination.value.pageSize = size
   pagination.value.currentPage = 1
 }
 
+/**
+ * 当前页码改变处理
+ */
 const handleCurrentChange = (page: number) => {
   pagination.value.currentPage = page
 }
 
-// 暴露刷新方法
+// ============================================================================
+// 暴露给父组件的方法
+// ============================================================================
+
 defineExpose({
   refresh: loadCharacters
 })
 </script>
 
 <style scoped lang="scss">
+// ============================================================================
+// 组件容器样式
+// ============================================================================
+
 .characters-list-editor {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
+
+// ============================================================================
+// 头部操作区域样式
+// ============================================================================
 
 .list-header {
   display: flex;
@@ -531,6 +608,10 @@ defineExpose({
   }
 }
 
+// ============================================================================
+// 状态展示样式
+// ============================================================================
+
 .loading-container {
   padding: 40px 0;
   flex: 1;
@@ -548,6 +629,10 @@ defineExpose({
     }
   }
 }
+
+// ============================================================================
+// 角色卡片网格样式
+// ============================================================================
 
 .characters-grid {
   flex: 1;
@@ -651,6 +736,10 @@ defineExpose({
   }
 }
 
+// ============================================================================
+// 分页控件样式
+// ============================================================================
+
 .pagination-container {
   flex-shrink: 0;
   display: flex;
@@ -666,7 +755,10 @@ defineExpose({
   }
 }
 
-// 响应式调整
+// ============================================================================
+// 响应式设计
+// ============================================================================
+
 @media (max-width: 768px) {
   .list-header {
     flex-direction: column;
