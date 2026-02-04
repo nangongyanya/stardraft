@@ -17,7 +17,7 @@
         </div>
       </div>
       
-      <!-- 中央：主编辑区域（已提取为组件） -->
+      <!-- 中央：主编辑区域 -->
       <MainEditor
         :book-id="currentBookId"
         :book-info="currentBook"
@@ -102,16 +102,26 @@
 </template>
 
 <script setup lang="ts">
+// ======================================================================
+// 核心依赖导入
+// ======================================================================
+
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Loading, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 
+// ======================================================================
 // 组件导入
+// ======================================================================
+
 import BookExplorer from './components/Explorer/BookExplorer.vue'
 import MainEditor from './components/Editor/MainEditor.vue'
 import AIAssistantPanel from './components/AIAssistant/AIAssistantPanel.vue'
 
-// ==================== 类型定义 ====================
+// ======================================================================
+// 类型定义
+// ======================================================================
+
 interface Book {
   id: number
   name: string
@@ -143,13 +153,28 @@ interface Chapter {
   updated_at?: string
 }
 
-// ==================== 响应式状态 ====================
+interface AIGenerateResult {
+  id: string
+  type: string
+  content: string
+  title: string
+  wordCount: number
+  createdAt: string
+  mode: 'content' | 'prompt'
+  params?: Record<string, any>
+}
+
+// ======================================================================
+// 响应式状态管理
+// ======================================================================
+
 // 当前编辑状态
 const currentNodeData = ref<TreeNode | null>(null)
 const currentNodeType = ref<string>('')
 const currentBookId = ref<number>(0)
 const currentBook = ref<Book | null>(null)
 const explorerVisible = ref<boolean>(true) // 项目资源管理器可见状态
+const aiPanelVisible = ref(false) // AI面板显示状态
 
 // 组件引用
 const bookExplorerRef = ref<InstanceType<typeof BookExplorer>>()
@@ -158,8 +183,6 @@ const aiAssistantRef = ref<InstanceType<typeof AIAssistantPanel>>()
 
 // 数据状态
 const chaptersList = ref<Chapter[]>([])
-// AI面板显示状态
-const aiPanelVisible = ref(false) // 默认隐藏
 
 // 全局对话框状态
 const globalLoading = reactive({
@@ -167,7 +190,6 @@ const globalLoading = reactive({
   message: '',
   progress: null as number | null
 })
-
 
 const confirmDialog = reactive({
   visible: false,
@@ -179,9 +201,13 @@ const confirmDialog = reactive({
   onCancel: null as (() => void) | null
 })
 
-// ==================== 方法 ====================
+// ======================================================================
+// 核心业务逻辑方法
+// ======================================================================
+
 /**
- * 处理节点点击事件
+ * 处理树节点点击事件
+ * @param data - 被点击的树节点数据
  */
 const handleNodeClick = async (data: TreeNode) => {
   try {
@@ -191,21 +217,18 @@ const handleNodeClick = async (data: TreeNode) => {
     currentNodeData.value = data
     currentNodeType.value = data.type
 
-    console.log('点击节点:', data)
-    
-    // 提取书籍ID
+    // 提取书籍ID并加载书籍信息
     if (data.type !== 'book') {
       const idParts = data.id.toString().split('-')
       if (idParts.length > 1) {
         const bookId = parseInt(idParts[1], 10)
         if (!isNaN(bookId)) {
           currentBookId.value = bookId
-          // 加载书籍信息
           await loadBookInfo(bookId)
         }
       }
     } else {
-      // 如果是直接点击书籍节点
+      // 直接点击书籍节点的情况
       currentBookId.value = data.id as number
       await loadBookInfo(data.id as number)
     }
@@ -219,7 +242,8 @@ const handleNodeClick = async (data: TreeNode) => {
 }
 
 /**
- * 加载书籍信息
+ * 加载指定书籍的详细信息
+ * @param bookId - 书籍ID
  */
 const loadBookInfo = async (bookId: number): Promise<void> => {
   try {
@@ -245,41 +269,56 @@ const loadBookInfo = async (bookId: number): Promise<void> => {
 }
 
 /**
- * 处理大纲保存
+ * 切换项目资源管理器显示状态
+ */
+const toggleExplorer = () => {
+  explorerVisible.value = !explorerVisible.value
+}
+
+/**
+ * 切换AI面板显示状态
+ */
+const toggleAIPanel = () => {
+  aiPanelVisible.value = !aiPanelVisible.value
+}
+
+// ======================================================================
+// 数据处理和事件回调方法
+// ======================================================================
+
+/**
+ * 处理故事大纲保存
  */
 const handleSaveOutline = async () => {
   // 主编辑器组件内部会处理保存逻辑
-  // 这里可以添加一些额外的保存后处理
   await new Promise(resolve => setTimeout(resolve, 500)) // 模拟保存过程
 }
 
 /**
- * 处理大纲保存成功事件
+ * 处理故事大纲保存成功事件
  */
 const handleOutlineSaved = () => {
-  ElMessage.success('大纲已保存')
+  // 故事大纲保存成功操作
 }
 
 /**
  * 处理章节大纲保存成功事件
  */
 const handleChapterOutlinesSaved = () => {
-  ElMessage.success('章节大纲已保存')
+  // 章节大纲保存成功操作
 }
 
 /**
  * 处理新建章节
  */
 const handleAddChapter = () => {
-  // 主编辑器组件内部会处理
-  ElMessage.info('开始新建章节')
+  // 开始新建章节操作
 }
 
 /**
  * 处理新建角色
  */
 const handleCreateCharacter = () => {
-  // 主编辑器组件内部会处理
   ElMessage.info('开始新建角色')
 }
 
@@ -294,7 +333,6 @@ const handleChaptersUpdated = (chapters: Chapter[]) => {
  * 处理章节保存事件
  */
 const handleChapterSaved = (chapter: any) => {
-  // ElMessage.success('章节保存成功')
   // 刷新AI助手面板中的章节列表
   if (aiAssistantRef.value && typeof aiAssistantRef.value.refreshChapterList === 'function') {
     aiAssistantRef.value.refreshChapterList()
@@ -305,7 +343,6 @@ const handleChapterSaved = (chapter: any) => {
  * 处理章节删除事件
  */
 const handleChapterDeleted = (chapterId: number) => {
-  // ElMessage.success('章节删除成功')
   // 从本地列表中移除已删除的章节
   const index = chaptersList.value.findIndex(ch => ch.id === chapterId)
   if (index !== -1) {
@@ -321,21 +358,20 @@ const handleChapterDeleted = (chapterId: number) => {
  * 处理分卷保存事件
  */
 const handleVolumeSaved = (volume: any) => {
-  // ElMessage.success('分卷保存成功')
+  // 分卷保存成功处理
 }
 
 /**
  * 处理分卷删除事件
  */
 const handleVolumeDeleted = (volumeId: number) => {
-  ElMessage.success('分卷删除成功')
+  // 分卷删除成功操作
 }
 
 /**
  * 处理角色保存事件
  */
 const handleCharacterSaved = (result: any) => {
-  // ElMessage.success(result.isNew ? '角色创建成功' : '角色更新成功')
   // 刷新AI助手面板中的角色列表
   if (aiAssistantRef.value && typeof aiAssistantRef.value.refreshChapterList === 'function') {
     aiAssistantRef.value.refreshChapterList()
@@ -346,7 +382,6 @@ const handleCharacterSaved = (result: any) => {
  * 处理角色删除事件
  */
 const handleCharacterDeleted = (characterId: number) => {
-  // ElMessage.success('角色删除成功')
   // 刷新AI助手面板中的角色列表
   if (aiAssistantRef.value && typeof aiAssistantRef.value.refreshChapterList === 'function') {
     aiAssistantRef.value.refreshChapterList()
@@ -354,36 +389,13 @@ const handleCharacterDeleted = (characterId: number) => {
 }
 
 /**
- * 处理 AI 生成
+ * 处理AI生成结果
  */
 const handleAIGenerate = (result: any) => {
   console.log('AI 生成结果:', result)
   
-  // 根据生成的内容类型，将其插入到相应的编辑器中
   const aiResult = result as AIGenerateResult
-  
-  // 通知主编辑器应用 AI 生成的内容
-  if (mainEditorRef.value) {
-    // 这里可以根据需要调用主编辑器的方法来处理 AI 生成的内容
-    ElMessage.success(`AI 生成完成：${aiResult.title}`)
-    
-    // 可以在这里添加逻辑，将 AI 生成的内容应用到当前编辑器
-    // 例如：mainEditorRef.value.applyAIContent(aiResult)
-  }
-}
-
-/**
- * 切换项目资源管理器显示状态
- */
-const toggleExplorer = () => {
-  explorerVisible.value = !explorerVisible.value
-}
-
-/**
- * 切换AI面板显示状态
- */
-const toggleAIPanel = () => {
-  aiPanelVisible.value = !aiPanelVisible.value
+  ElMessage.success(`AI 生成完成：${aiResult.title}`)
 }
 
 /**
@@ -393,30 +405,24 @@ const handleBookChange = async (bookId: number) => {
   try {
     showGlobalLoading('正在切换书籍...')
     
-    // 更新当前书籍ID
+    // 更新当前书籍ID并加载信息
     currentBookId.value = bookId
-    
-    // 加载新的书籍信息
     await loadBookInfo(bookId)
     
-    // 查找对应的书籍节点并更新当前节点数据
+    // 更新当前节点数据
     const books = await window.electronAPI.getBooks()
     const selectedBook = books.find((b: any) => b.id === bookId)
     
     if (selectedBook) {
-      // 保持当前的节点类型，只更新书籍相关信息
-      const currentType = currentNodeType.value || 'outline' // 如果没有当前类型，默认为outline
-      
+      const currentType = currentNodeType.value || 'outline'
       currentNodeData.value = {
         id: `${currentType}-${bookId}`,
         label: selectedBook.name,
         type: currentType as any
       }
-      // 不再强制设置currentNodeType为'book'，保持原来的类型
     }
     
     hideGlobalLoading()
-    // ElMessage.success(`已切换到书籍: ${selectedBook?.name || '未知书籍'}`)
   } catch (error) {
     console.error('切换书籍失败:', error)
     hideGlobalLoading()
@@ -444,21 +450,13 @@ const handleNodeTypeChange = async (nodeType: string) => {
     }
     
     const nodeLabel = typeLabels[nodeType] || '未知内容'
-    
-    // 创建节点数据（使用当前书籍ID）
     currentNodeData.value = {
       id: `${nodeType}-${currentBookId.value}`,
       label: nodeLabel,
       type: nodeType as any
     }
     
-    // 如果是大纲类型，加载对应的大纲数据
-    if (nodeType === 'outline') {
-      // 可以在这里添加加载大纲数据的逻辑
-    }
-    
     hideGlobalLoading()
-    // ElMessage.success(`已切换到: ${nodeLabel}`)
   } catch (error) {
     console.error('切换节点类型失败:', error)
     hideGlobalLoading()
@@ -467,25 +465,20 @@ const handleNodeTypeChange = async (nodeType: string) => {
 }
 
 /**
- * 处理刷新进度
+ * 处理刷新进度（预留方法）
  */
 const handleRefreshProgress = async () => {
-  // try {
-  //   showGlobalLoading('正在刷新进度...')
-  //   // 这里可以添加具体的刷新逻辑
-  //   await new Promise(resolve => setTimeout(resolve, 1000)) // 模拟刷新过程
-  //   hideGlobalLoading()
-  //   ElMessage.success('进度刷新完成')
-  // } catch (error) {
-  //   console.error('刷新进度失败:', error)
-  //   hideGlobalLoading()
-  //   ElMessage.error('刷新进度失败')
-  // }
+  // 进度刷新逻辑待实现
 }
 
-// ==================== 全局对话框控制 ====================
+// ======================================================================
+// 全局对话框控制方法
+// ======================================================================
+
 /**
  * 显示全局加载对话框
+ * @param message - 显示的消息
+ * @param progress - 进度百分比（可选）
  */
 const showGlobalLoading = (message: string, progress: number | null = null) => {
   globalLoading.visible = true
@@ -503,7 +496,7 @@ const hideGlobalLoading = () => {
 }
 
 /**
- * 处理确认对话框确认
+ * 处理确认对话框确认操作
  */
 const handleConfirmConfirm = async () => {
   if (!confirmDialog.onConfirm) return
@@ -519,7 +512,7 @@ const handleConfirmConfirm = async () => {
 }
 
 /**
- * 处理确认对话框取消
+ * 处理确认对话框取消操作
  */
 const handleConfirmCancel = () => {
   if (confirmDialog.onCancel) {
@@ -528,20 +521,13 @@ const handleConfirmCancel = () => {
   confirmDialog.visible = false
 }
 
-// ==================== 类型定义 ====================
-interface AIGenerateResult {
-  id: string
-  type: string
-  content: string
-  title: string
-  wordCount: number
-  createdAt: string
-  mode: 'content' | 'prompt'
-  params?: Record<string, any>
-}
+// ======================================================================
+// 生命周期钩子
+// ======================================================================
 
-// ==================== 生命周期 ====================
-// 添加键盘快捷键支持
+/**
+ * 键盘快捷键处理
+ */
 const handleKeydown = (e: KeyboardEvent) => {
   // Ctrl+Shift+A 切换AI面板
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
@@ -552,25 +538,20 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
-
-  // 监听窗口关闭前的事件
-  window.addEventListener('beforeunload', (e) => {
-    // 可以在这里检查是否有未保存的内容
-    // 如果有，可以提示用户保存
-    // e.preventDefault()
-    // e.returnValue = '您有未保存的更改，确定要离开吗？'
-  })
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
 
-// ==================== 暴露方法供外部调用 ====================
+// ======================================================================
+// 暴露方法供外部调用
+// ======================================================================
+
 defineExpose({
   refresh: () => {
     if (bookExplorerRef.value) {
-      // 刷新项目列表
+      // 刷新书籍列表逻辑
     }
   },
   getCurrentState: () => ({
@@ -582,6 +563,10 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+// ======================================================================
+// 布局基础样式
+// ======================================================================
+
 .common-layout {
   height: 100vh;
   overflow: hidden;
@@ -591,11 +576,14 @@ defineExpose({
 .layout-container {
   height: 100%;
   box-sizing: border-box;
-  min-height: 0; /* 重要：修复弹性盒子高度计算 */
+  min-height: 0;
   display: flex;
 }
 
-/* 项目资源管理器容器 */
+// ======================================================================
+// 项目资源管理器样式
+// ======================================================================
+
 .explorer-container {
   position: relative;
   width: 200px;
@@ -614,7 +602,6 @@ defineExpose({
   }
 }
 
-/* 折叠控制条 */
 .collapse-control {
   position: absolute;
   top: 50%;
@@ -647,12 +634,12 @@ defineExpose({
     font-size: 16px;
     color: #909399;
     transition: all 0.3s ease;
-    
-    &.collapsed {
-      transform: rotate(180deg);
-    }
   }
 }
+
+// ======================================================================
+// 全局对话框样式
+// ======================================================================
 
 .global-loading-content {
   display: flex;
@@ -690,7 +677,10 @@ defineExpose({
   }
 }
 
-/* 响应式调整 */
+// ======================================================================
+// 响应式样式
+// ======================================================================
+
 @media (max-width: 768px) {
   .explorer-container {
     width: 240px;

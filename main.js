@@ -45,11 +45,11 @@ function createWindow() {
     {
       label: '文件',
       submenu: [
-        { label: '剪切', role: 'cut' },
+        { label: '全选', role: 'selectAll' },
         { label: '复制', role: 'copy' },
         { label: '黏贴', role: 'paste' },
+        { label: '剪切', role: 'cut' },
         { label: '撤销', role: 'undo' },
-        { label: '全选', role: 'selectAll' },
         { label: '退出', role: 'quit' }
       ]
     },
@@ -66,7 +66,7 @@ function createWindow() {
       label: '帮助',
       submenu: [
         { label: '文档', click: () => win.webContents.send('menu-docs') },
-        { label: '反馈', click: () => win.webContents.send('menu-feedback') },
+        // { label: '反馈', click: () => win.webContents.send('menu-feedback') },
         { type: 'separator' },
         { label: '关于', click: () => win.webContents.send('menu-about') }
       ]
