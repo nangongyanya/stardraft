@@ -23,7 +23,7 @@ class TemplateService {
    * 初始化数据库表结构
    */
   initDatabase() {
-    // 创建模板表（恢复category字段，与tags字段共存）
+    // 创建模板表（包含所有必要字段）
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS templates (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,6 +56,7 @@ class TemplateService {
 
   /**
    * 检查并添加缺失的数据库列
+   * @private
    */
   addMissingColumns() {
     try {
@@ -63,29 +64,80 @@ class TemplateService {
       const tableInfo = this.db.prepare("PRAGMA table_info(templates)").all();
       const existingColumns = tableInfo.map(col => col.name);
       
+      // 需要确保存在的列
+      const requiredColumns = [
+        { name: 'category', sql: 'ALTER TABLE templates ADD COLUMN category TEXT' },
+        { name: 'tags', sql: 'ALTER TABLE templates ADD COLUMN tags TEXT' },
+        { name: 'default_params', sql: 'ALTER TABLE templates ADD COLUMN default_params TEXT' },
+        { name: 'is_applied', sql: 'ALTER TABLE templates ADD COLUMN is_applied BOOLEAN DEFAULT FALSE' }
+      ];
+      
       // 检查并添加缺失的列
-      if (!existingColumns.includes('category')) {
-        console.log('Adding missing column: category');
-        this.db.exec('ALTER TABLE templates ADD COLUMN category TEXT');
-      }
-      
-      if (!existingColumns.includes('tags')) {
-        console.log('Adding missing column: tags');
-        this.db.exec('ALTER TABLE templates ADD COLUMN tags TEXT');
-      }
-      
-      if (!existingColumns.includes('default_params')) {
-        console.log('Adding missing column: default_params');
-        this.db.exec('ALTER TABLE templates ADD COLUMN default_params TEXT');
-      }
-      
-      if (!existingColumns.includes('is_applied')) {
-        console.log('Adding missing column: is_applied');
-        this.db.exec('ALTER TABLE templates ADD COLUMN is_applied BOOLEAN DEFAULT FALSE');
-      }
+      requiredColumns.forEach(column => {
+        if (!existingColumns.includes(column.name)) {
+          console.log(`添加缺失的列: ${column.name}`);
+          this.db.exec(column.sql);
+        }
+      });
     } catch (error) {
-      console.error('Error checking/adding missing columns:', error);
+      console.error('检查/添加缺失列时出错:', error);
     }
+  }
+
+  /**
+   * 解析模板数据中的JSON字段
+   * @private
+   * @param {Object} template - 模板对象
+   * @returns {Object} 解析后的模板对象
+   */
+  parseTemplateFields(template) {
+    if (!template) return null;
+    
+    // 解析默认参数配置
+    if (template.default_params) {
+      try {
+        template.default_params = JSON.parse(template.default_params);
+      } catch (error) {
+        console.warn('解析模板参数配置失败:', error);
+        template.default_params = [];
+      }
+    } else {
+      template.default_params = [];
+    }
+    
+    // 解析标签
+    if (template.tags) {
+      try {
+        template.tags = JSON.parse(template.tags);
+      } catch (error) {
+        console.warn('解析模板标签失败:', error);
+        template.tags = [];
+      }
+    } else {
+      template.tags = [];
+    }
+    
+    return template;
+  }
+
+  /**
+   * 序列化模板数据中的对象字段为JSON
+   * @private
+   * @param {Object} templateData - 模板数据对象
+   * @returns {Object} 序列化后的数据对象
+   */
+  serializeTemplateFields(templateData) {
+    return {
+      name: typeof templateData.name === 'string' ? templateData.name : '',
+      description: typeof templateData.description === 'string' ? templateData.description : '',
+      content: typeof templateData.content === 'string' ? templateData.content : '',
+      type: typeof templateData.type === 'string' ? templateData.type : '',
+      category: typeof templateData.category === 'string' ? templateData.category : '',
+      tags: templateData.tags ? JSON.stringify(templateData.tags) : null,
+      default_params: templateData.defaultParams ? JSON.stringify(templateData.defaultParams) : null,
+      is_official: typeof templateData.is_official === 'boolean' ? templateData.is_official : false,
+      is_applied: typeof templateData.is_applied === 'boolean' ? templateData.is_applied : false
+    };
   }
 
   /**
@@ -94,28 +146,25 @@ class TemplateService {
    * @returns {number} 新创建模板的ID
    */
   createTemplate(templateData) {
-    const stmt = this.db.prepare(`
+    const serializedData = this.serializeTemplateFields(templateData);
+    
+    const sql = `
       INSERT INTO templates (name, description, content, type, category, tags, default_params, is_official, is_applied)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+    `;
     
-    // 序列化参数配置和标签
-    const defaultParamsJson = templateData.defaultParams ? 
-      JSON.stringify(templateData.defaultParams) : null;
-    const tagsJson = templateData.tags ? 
-      JSON.stringify(templateData.tags) : null;
-    
-    const result = stmt.run(
-      templateData.name,
-      templateData.description || '',
-      templateData.content || '',
-      templateData.type || '',
-      templateData.category || '',
-      tagsJson,
-      defaultParamsJson,
-      templateData.is_official ? 1 : 0,
-      templateData.is_applied ? 1 : 0  
+    const result = this.db.prepare(sql).run(
+      serializedData.name,
+      serializedData.description,
+      serializedData.content,
+      serializedData.type,
+      serializedData.category,
+      serializedData.tags,
+      serializedData.default_params,
+      serializedData.is_official ? 1 : 0,
+      serializedData.is_applied ? 1 : 0
     );
+    
     return result.lastInsertRowid;
   }
 
@@ -125,26 +174,7 @@ class TemplateService {
    */
   getTemplates() {
     const templates = this.db.prepare('SELECT * FROM templates ORDER BY created_at DESC').all();
-    // 解析JSON字段
-    return templates.map(template => {
-      if (template.default_params) {
-        try {
-          template.default_params = JSON.parse(template.default_params);
-        } catch (error) {
-          console.error('解析模板参数配置失败:', error);
-          template.default_params = [];
-        }
-      }
-      if (template.tags) {
-        try {
-          template.tags = JSON.parse(template.tags);
-        } catch (error) {
-          console.error('解析模板标签失败:', error);
-          template.tags = [];
-        }
-      }
-      return template;
-    });
+    return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
@@ -154,51 +184,7 @@ class TemplateService {
    */
   getTemplatesByType(type) {
     const templates = this.db.prepare('SELECT * FROM templates WHERE type = ? ORDER BY created_at DESC').all(type);
-    return templates.map(template => {
-      if (template.default_params) {
-        try {
-          template.default_params = JSON.parse(template.default_params);
-        } catch (error) {
-          template.default_params = [];
-        }
-      }
-      if (template.tags) {
-        try {
-          template.tags = JSON.parse(template.tags);
-        } catch (error) {
-          template.tags = [];
-        }
-      }
-      return template;
-    });
-  }
-
-  /**
-   * 根据标签获取模板列表
-   * @param {string} tag - 模板标签
-   * @returns {Array} 模板数组
-   */
-  getTemplatesByTag(tag) {
-    const templates = this.db.prepare('SELECT * FROM templates ORDER BY created_at DESC').all();
-    return templates
-      .map(template => {
-        if (template.default_params) {
-          try {
-            template.default_params = JSON.parse(template.default_params);
-          } catch (error) {
-            template.default_params = [];
-          }
-        }
-        if (template.tags) {
-          try {
-            template.tags = JSON.parse(template.tags);
-          } catch (error) {
-            template.tags = [];
-          }
-        }
-        return template;
-      })
-      .filter(template => template.tags && template.tags.includes(tag));
+    return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
@@ -208,23 +194,19 @@ class TemplateService {
    */
   getTemplatesByCategory(category) {
     const templates = this.db.prepare('SELECT * FROM templates WHERE category = ? ORDER BY created_at DESC').all(category);
-    return templates.map(template => {
-      if (template.default_params) {
-        try {
-          template.default_params = JSON.parse(template.default_params);
-        } catch (error) {
-          template.default_params = [];
-        }
-      }
-      if (template.tags) {
-        try {
-          template.tags = JSON.parse(template.tags);
-        } catch (error) {
-          template.tags = [];
-        }
-      }
-      return template;
-    });
+    return templates.map(template => this.parseTemplateFields(template));
+  }
+
+  /**
+   * 根据标签获取模板列表
+   * @param {string} tag - 模板标签
+   * @returns {Array} 模板数组
+   */
+  getTemplatesByTag(tag) {
+    const templates = this.getTemplates();
+    return templates.filter(template => 
+      template.tags && Array.isArray(template.tags) && template.tags.includes(tag)
+    );
   }
 
   /**
@@ -234,47 +216,7 @@ class TemplateService {
    */
   getTemplateById(id) {
     const template = this.db.prepare('SELECT * FROM templates WHERE id = ?').get(id);
-    if (template) {
-      if (template.default_params) {
-        try {
-          template.default_params = JSON.parse(template.default_params);
-        } catch (error) {
-          console.error('解析模板参数配置失败:', error);
-          template.default_params = [];
-        }
-      }
-      if (template.tags) {
-        try {
-          template.tags = JSON.parse(template.tags);
-        } catch (error) {
-          console.error('解析模板标签失败:', error);
-          template.tags = [];
-        }
-      }
-    }
-    return template;
-  }
-
-  /**
-   * 应用模板（更新应用状态为true）
-   * @param {number} id - 模板ID
-   * @returns {boolean} 更新是否成功
-   */
-  applyTemplate(id) {
-    const stmt = this.db.prepare('UPDATE templates SET is_applied = 1 WHERE id = ?');
-    const result = stmt.run(id);
-    return result.changes > 0;
-  }
-
-  /**
-   * 取消应用模板（更新应用状态为false）
-   * @param {number} id - 模板ID
-   * @returns {boolean} 更新是否成功
-   */
-  unapplyTemplate(id) {
-    const stmt = this.db.prepare('UPDATE templates SET is_applied = 0 WHERE id = ?');
-    const result = stmt.run(id);
-    return result.changes > 0;
+    return this.parseTemplateFields(template);
   }
 
   /**
@@ -284,36 +226,27 @@ class TemplateService {
    * @returns {boolean} 更新是否成功
    */
   updateTemplate(id, templateData) {
-    // 数据验证和清理
-    const cleanData = {
-      name: typeof templateData.name === 'string' ? templateData.name : '',
-      description: typeof templateData.description === 'string' ? templateData.description : null,
-      content: typeof templateData.content === 'string' ? templateData.content : '',
-      type: typeof templateData.type === 'string' ? templateData.type : '',
-      category: typeof templateData.category === 'string' ? templateData.category : null,
-      tags: templateData.tags ? JSON.stringify(templateData.tags) : null,
-      default_params: templateData.defaultParams ? JSON.stringify(templateData.defaultParams) : null,
-      is_official: typeof templateData.is_official === 'boolean' ? templateData.is_official : false,
-      is_applied: typeof templateData.is_applied === 'boolean' ? templateData.is_applied : false
-    };
+    const serializedData = this.serializeTemplateFields(templateData);
     
-    const stmt = this.db.prepare(`
+    const sql = `
       UPDATE templates 
       SET name = ?, description = ?, content = ?, type = ?, category = ?, tags = ?, default_params = ?, is_official = ?, is_applied = ?
       WHERE id = ?
-    `);
-    const result = stmt.run(
-      cleanData.name,
-      cleanData.description,
-      cleanData.content,
-      cleanData.type,
-      cleanData.category,
-      cleanData.tags,
-      cleanData.default_params,
-      cleanData.is_official ? 1 : 0,
-      cleanData.is_applied ? 1 : 0,  
+    `;
+    
+    const result = this.db.prepare(sql).run(
+      serializedData.name,
+      serializedData.description,
+      serializedData.content,
+      serializedData.type,
+      serializedData.category,
+      serializedData.tags,
+      serializedData.default_params,
+      serializedData.is_official ? 1 : 0,
+      serializedData.is_applied ? 1 : 0,
       id
     );
+    
     return result.changes > 0;
   }
 
@@ -323,8 +256,27 @@ class TemplateService {
    * @returns {boolean} 删除是否成功
    */
   deleteTemplate(id) {
-    const stmt = this.db.prepare('DELETE FROM templates WHERE id = ?');
-    const result = stmt.run(id);
+    const result = this.db.prepare('DELETE FROM templates WHERE id = ?').run(id);
+    return result.changes > 0;
+  }
+
+  /**
+   * 应用模板（更新应用状态为true）
+   * @param {number} id - 模板ID
+   * @returns {boolean} 更新是否成功
+   */
+  applyTemplate(id) {
+    const result = this.db.prepare('UPDATE templates SET is_applied = 1 WHERE id = ?').run(id);
+    return result.changes > 0;
+  }
+
+  /**
+   * 取消应用模板（更新应用状态为false）
+   * @param {number} id - 模板ID
+   * @returns {boolean} 更新是否成功
+   */
+  unapplyTemplate(id) {
+    const result = this.db.prepare('UPDATE templates SET is_applied = 0 WHERE id = ?').run(id);
     return result.changes > 0;
   }
 
@@ -334,29 +286,19 @@ class TemplateService {
    * @returns {Array} 匹配的模板数组
    */
   searchTemplates(keyword) {
-    const templates = this.db.prepare(`
+    const sql = `
       SELECT * FROM templates 
       WHERE name LIKE ? OR description LIKE ? OR content LIKE ?
       ORDER BY created_at DESC
-    `).all(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+    `;
     
-    return templates.map(template => {
-      if (template.default_params) {
-        try {
-          template.default_params = JSON.parse(template.default_params);
-        } catch (error) {
-          template.default_params = [];
-        }
-      }
-      if (template.tags) {
-        try {
-          template.tags = JSON.parse(template.tags);
-        } catch (error) {
-          template.tags = [];
-        }
-      }
-      return template;
-    });
+    const templates = this.db.prepare(sql).all(
+      `%${keyword}%`, 
+      `%${keyword}%`, 
+      `%${keyword}%`
+    );
+    
+    return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
@@ -364,7 +306,8 @@ class TemplateService {
    * @returns {Array} 官方模板数组
    */
   getOfficialTemplates() {
-    return this.db.prepare('SELECT * FROM templates WHERE is_official = 1 ORDER BY created_at DESC').all();
+    const templates = this.db.prepare('SELECT * FROM templates WHERE is_official = 1 ORDER BY created_at DESC').all();
+    return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
@@ -373,27 +316,30 @@ class TemplateService {
    * @returns {Array} 插入成功的ID数组
    */
   batchCreateTemplates(templates) {
-    const stmt = this.db.prepare(`
+    const sql = `
       INSERT INTO templates (name, description, content, type, category, default_params, is_official, is_applied)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+    `;
     
+    const stmt = this.db.prepare(sql);
     const insertedIds = [];
+    
     const transaction = this.db.transaction((templateArray) => {
       for (const template of templateArray) {
         const defaultParamsJson = template.defaultParams ? 
           JSON.stringify(template.defaultParams) : null;
           
         const result = stmt.run(
-          template.name,
+          template.name || '',
           template.description || null,
-          template.content,
-          template.type,
+          template.content || '',
+          template.type || '',
           template.category || null,
           defaultParamsJson,
           template.is_official || false,
-          template.is_applied || false  // 添加应用状态字段，默认为false
+          template.is_applied || false
         );
+        
         insertedIds.push(result.lastInsertRowid);
       }
     });
@@ -406,7 +352,9 @@ class TemplateService {
    * 关闭数据库连接
    */
   close() {
-    this.db.close();
+    if (this.db) {
+      this.db.close();
+    }
   }
 }
 

@@ -1,27 +1,105 @@
 // ======================================================================
-// 数据库管理类
-// 负责Stardraft应用的SQLite数据库操作
+// 书籍数据库服务
+// 负责Stardraft应用的书籍相关数据管理
 // 使用 better-sqlite3 实现高性能本地数据存储
 // ======================================================================
 
 const Database = require('better-sqlite3');
 
-class BookService {
-  constructor() {
-    // 使用现有的数据库文件
-    this.db = new Database('stardraft.db');
-    
-    // 初始化模板相关表结构
+/**
+ * 数据库基类
+ * 提供通用的数据库操作方法和错误处理
+ */
+class DatabaseService {
+  constructor(dbPath = 'stardraft.db') {
+    this.db = new Database(dbPath);
     this.initDatabase();
   }
 
-  // ====================================================================
-  // 数据库初始化
-  // ====================================================================
-  
   /**
    * 初始化数据库表结构和触发器
-   * 创建所有必要的数据表和自动更新时间戳的触发器
+   */
+  initDatabase() {
+    // 子类需要实现具体的表结构初始化
+    throw new Error('initDatabase method must be implemented by subclass');
+  }
+
+  /**
+   * 执行查询并返回单个结果
+   * @param {string} sql - SQL查询语句
+   * @param {...any} params - 查询参数
+   * @returns {Object|null} 查询结果或null
+   */
+  get(sql, ...params) {
+    try {
+      return this.db.prepare(sql).get(...params);
+    } catch (error) {
+      console.error('Database GET error:', error);
+      throw new Error(`数据库查询失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 执行查询并返回所有结果
+   * @param {string} sql - SQL查询语句
+   * @param {...any} params - 查询参数
+   * @returns {Array} 查询结果数组
+   */
+  all(sql, ...params) {
+    try {
+      return this.db.prepare(sql).all(...params);
+    } catch (error) {
+      console.error('Database ALL error:', error);
+      throw new Error(`数据库查询失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 执行插入/更新/删除操作
+   * @param {string} sql - SQL操作语句
+   * @param {...any} params - 操作参数
+   * @returns {Object} 操作结果
+   */
+  run(sql, ...params) {
+    try {
+      return this.db.prepare(sql).run(...params);
+    } catch (error) {
+      console.error('Database RUN error:', error);
+      throw new Error(`数据库操作失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 执行事务操作
+   * @param {Function} callback - 事务回调函数
+   * @returns {*} 事务执行结果
+   */
+  transaction(callback) {
+    try {
+      return this.db.transaction(callback)();
+    } catch (error) {
+      console.error('Database TRANSACTION error:', error);
+      throw new Error(`数据库事务失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 关闭数据库连接
+   */
+  close() {
+    if (this.db) {
+      this.db.close();
+    }
+  }
+}
+
+/**
+ * 书籍数据库服务类
+ * 负责书籍、分卷、章节、人物等相关数据的增删改查操作
+ */
+class BookService extends DatabaseService {
+  /**
+   * 初始化书籍相关的数据库表结构
    */
   initDatabase() {
     // ------------------------------------------------------------------
@@ -116,27 +194,12 @@ class BookService {
       )
     `);
 
-    // 创建模板表 - 存储AI模板
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS templates (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        description TEXT,
-        content TEXT NOT NULL,
-        type TEXT NOT NULL,
-        category TEXT,
-        is_official BOOLEAN DEFAULT FALSE,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
     // ------------------------------------------------------------------
     // 触发器创建 - 自动更新时间戳
     // ------------------------------------------------------------------
     
     // 为所有表创建更新时间戳触发器
-    const tables = ['books', 'volumes', 'chapters', 'characters', 'outlines', 'chapter_outlines', 'templates'];
+    const tables = ['books', 'volumes', 'chapters', 'characters', 'outlines', 'chapter_outlines'];
     tables.forEach(table => {
       this.db.exec(`
         CREATE TRIGGER IF NOT EXISTS ${table}_updated_at
@@ -158,11 +221,11 @@ class BookService {
    * @returns {number} 新创建书籍的ID
    */
   createBook(bookData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       INSERT INTO books (name, cover_image, description, genre, target_word_count)
       VALUES (?, ?, ?, ?, ?)
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       bookData.name,
       bookData.cover_image || null,
       bookData.description || null,
@@ -177,7 +240,7 @@ class BookService {
    * @returns {Array} 书籍数组
    */
   getBooks() {
-    return this.db.prepare('SELECT * FROM books ORDER BY created_at DESC').all();
+    return this.all('SELECT * FROM books ORDER BY created_at DESC');
   }
 
   /**
@@ -186,7 +249,7 @@ class BookService {
    * @returns {Object|null} 书籍对象或null
    */
   getBookById(id) {
-    return this.db.prepare('SELECT * FROM books WHERE id = ?').get(id);
+    return this.get('SELECT * FROM books WHERE id = ?', id);
   }
 
   /**
@@ -196,12 +259,12 @@ class BookService {
    * @returns {boolean} 更新是否成功
    */
   updateBook(id, bookData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       UPDATE books 
       SET name = ?, cover_image = ?, description = ?, genre = ?, target_word_count = ?
       WHERE id = ?
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       bookData.name,
       bookData.cover_image || null,
       bookData.description || null,
@@ -218,8 +281,7 @@ class BookService {
    * @returns {boolean} 删除是否成功
    */
   deleteBook(id) {
-    const stmt = this.db.prepare('DELETE FROM books WHERE id = ?');
-    const result = stmt.run(id);
+    const result = this.run('DELETE FROM books WHERE id = ?', id);
     return result.changes > 0;
   }
 
@@ -233,11 +295,11 @@ class BookService {
    * @returns {number} 新创建分卷的ID
    */
   createVolume(volumeData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       INSERT INTO volumes (book_id, title, description)
       VALUES (?, ?, ?)
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       volumeData.book_id,
       volumeData.title,
       volumeData.description || null
@@ -251,7 +313,7 @@ class BookService {
    * @returns {Array} 分卷数组
    */
   getVolumesByBookId(bookId) {
-    return this.db.prepare('SELECT * FROM volumes WHERE book_id = ? ORDER BY id').all(bookId);
+    return this.all('SELECT * FROM volumes WHERE book_id = ? ORDER BY id', bookId);
   }
 
   /**
@@ -261,12 +323,12 @@ class BookService {
    * @returns {boolean} 更新是否成功
    */
   updateVolume(id, volumeData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       UPDATE volumes 
       SET title = ?, description = ?
       WHERE id = ?
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       volumeData.title,
       volumeData.description || null,
       id
@@ -280,8 +342,7 @@ class BookService {
    * @returns {boolean} 删除是否成功
    */
   deleteVolume(id) {
-    const stmt = this.db.prepare('DELETE FROM volumes WHERE id = ?');
-    const result = stmt.run(id);
+    const result = this.run('DELETE FROM volumes WHERE id = ?', id);
     return result.changes > 0;
   }
 
@@ -295,11 +356,11 @@ class BookService {
    * @returns {number} 新创建章节的ID
    */
   createChapter(chapterData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       INSERT INTO chapters (book_id, volume_id, title, content, outline, word_count)
       VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       chapterData.book_id,
       chapterData.volume_id || null,
       chapterData.title,
@@ -316,11 +377,11 @@ class BookService {
    * @returns {Array} 章节数组
    */
   getChaptersByBookId(bookId) {
-    return this.db.prepare(`
+    return this.all(`
       SELECT * FROM chapters 
       WHERE book_id = ? 
       ORDER BY created_at ASC
-    `).all(bookId);
+    `, bookId);
   }
 
   /**
@@ -329,11 +390,11 @@ class BookService {
    * @returns {Array} 章节数组
    */
   getChaptersByBookIdAsc(bookId) {
-    return this.db.prepare(`
+    return this.all(`
       SELECT * FROM chapters 
       WHERE book_id = ? 
       ORDER BY id ASC
-    `).all(bookId);
+    `, bookId);
   }
 
   /**
@@ -342,7 +403,7 @@ class BookService {
    * @returns {Array} 章节数组
    */
   getChaptersByVolumeId(volumeId) {
-    return this.db.prepare('SELECT * FROM chapters WHERE volume_id = ? ORDER BY id').all(volumeId);
+    return this.all('SELECT * FROM chapters WHERE volume_id = ? ORDER BY id', volumeId);
   }
 
   /**
@@ -351,7 +412,7 @@ class BookService {
    * @returns {Object|null} 章节对象或null
    */
   getChapter(id) {
-    return this.db.prepare('SELECT * FROM chapters WHERE id = ?').get(id);
+    return this.get('SELECT * FROM chapters WHERE id = ?', id);
   }
 
   /**
@@ -361,12 +422,12 @@ class BookService {
    * @returns {boolean} 更新是否成功
    */
   updateChapter(id, chapterData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       UPDATE chapters 
       SET title = ?, content = ?, outline = ?, word_count = ?
       WHERE id = ?
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       chapterData.title,
       chapterData.content || null,
       chapterData.outline || null,
@@ -382,8 +443,7 @@ class BookService {
    * @returns {boolean} 删除是否成功
    */
   deleteChapter(id) {
-    const stmt = this.db.prepare('DELETE FROM chapters WHERE id = ?');
-    const result = stmt.run(id);
+    const result = this.run('DELETE FROM chapters WHERE id = ?', id);
     return result.changes > 0;
   }
 
@@ -397,11 +457,11 @@ class BookService {
    * @returns {number} 新创建人物的ID
    */
   createCharacter(characterData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       INSERT INTO characters (book_id, name, gender, age, appearance, personality, background, relationships, current_situation)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       characterData.book_id,
       characterData.name,
       characterData.gender || null,
@@ -421,7 +481,7 @@ class BookService {
    * @returns {Array} 人物数组
    */
   getCharactersByBookId(bookId) {
-    return this.db.prepare('SELECT * FROM characters WHERE book_id = ? ORDER BY created_at DESC').all(bookId);
+    return this.all('SELECT * FROM characters WHERE book_id = ? ORDER BY created_at DESC', bookId);
   }
 
   /**
@@ -430,7 +490,7 @@ class BookService {
    * @returns {Object|null} 人物对象或null
    */
   getCharacterById(id) {
-    return this.db.prepare('SELECT * FROM characters WHERE id = ?').get(id);
+    return this.get('SELECT * FROM characters WHERE id = ?', id);
   }
 
   /**
@@ -440,12 +500,12 @@ class BookService {
    * @returns {boolean} 更新是否成功
    */
   updateCharacter(id, characterData) {
-    const stmt = this.db.prepare(`
+    const sql = `
       UPDATE characters 
       SET name = ?, gender = ?, age = ?, appearance = ?, personality = ?, background = ?, relationships = ?, current_situation = ?
       WHERE id = ?
-    `);
-    const result = stmt.run(
+    `;
+    const result = this.run(sql,
       characterData.name,
       characterData.gender || null,
       characterData.age || null,
@@ -465,8 +525,7 @@ class BookService {
    * @returns {boolean} 删除是否成功
    */
   deleteCharacter(id) {
-    const stmt = this.db.prepare('DELETE FROM characters WHERE id = ?');
-    const result = stmt.run(id);
+    const result = this.run('DELETE FROM characters WHERE id = ?', id);
     return result.changes > 0;
   }
 
@@ -481,11 +540,11 @@ class BookService {
    * @returns {number} 大纲ID
    */
   createOutline(bookId, content) {
-    const stmt = this.db.prepare(`
+    const sql = `
       INSERT INTO outlines (book_id, content)
       VALUES (?, ?)
-    `);
-    const result = stmt.run(bookId, content);
+    `;
+    const result = this.run(sql, bookId, content);
     return result.lastInsertRowid;
   }
 
@@ -495,7 +554,7 @@ class BookService {
    * @returns {Object|null} 大纲对象或null
    */
   getOutlineByBookId(bookId) {
-    return this.db.prepare('SELECT * FROM outlines WHERE book_id = ?').get(bookId);
+    return this.get('SELECT * FROM outlines WHERE book_id = ?', bookId);
   }
 
   /**
@@ -506,18 +565,18 @@ class BookService {
    */
   updateOutline(bookId, content) {
     // 先尝试更新，如果不存在则插入
-    const updateStmt = this.db.prepare(`
+    const updateSql = `
       UPDATE outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE book_id = ?
-    `);
-    const updateResult = updateStmt.run(content, bookId);
+    `;
+    const updateResult = this.run(updateSql, content, bookId);
     
     if (updateResult.changes === 0) {
       // 如果更新没有影响任何行，则插入新记录
-      const insertStmt = this.db.prepare(`
+      const insertSql = `
         INSERT INTO outlines (book_id, content)
         VALUES (?, ?)
-      `);
-      const result = insertStmt.run(bookId, content);
+      `;
+      const result = this.run(insertSql, bookId, content);
       return result.changes > 0;
     }
     return updateResult.changes > 0;
@@ -534,11 +593,11 @@ class BookService {
    * @returns {number} 大纲ID
    */
   createChapterOutline(bookId, content) {
-    const stmt = this.db.prepare(`
+    const sql = `
       INSERT INTO chapter_outlines (book_id, content)
       VALUES (?, ?)
-    `);
-    const result = stmt.run(bookId, content);
+    `;
+    const result = this.run(sql, bookId, content);
     return result.lastInsertRowid;
   }
 
@@ -548,7 +607,7 @@ class BookService {
    * @returns {Object|null} 章节大纲对象或null
    */
   getChapterOutlineByBookId(bookId) {
-    return this.db.prepare('SELECT * FROM chapter_outlines WHERE book_id = ?').get(bookId);
+    return this.get('SELECT * FROM chapter_outlines WHERE book_id = ?', bookId);
   }
 
   /**
@@ -559,21 +618,30 @@ class BookService {
    */
   updateChapterOutline(bookId, content) {
     // 先尝试更新，如果不存在则插入
-    const updateStmt = this.db.prepare(`
+    const updateSql = `
       UPDATE chapter_outlines SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE book_id = ?
-    `);
-    const updateResult = updateStmt.run(content, bookId);
+    `;
+    const updateResult = this.run(updateSql, content, bookId);
     
     if (updateResult.changes === 0) {
       // 如果更新没有影响任何行，则插入新记录
-      const insertStmt = this.db.prepare(`
+      const insertSql = `
         INSERT INTO chapter_outlines (book_id, content)
         VALUES (?, ?)
-      `);
-      const result = insertStmt.run(bookId, content);
+      `;
+      const result = this.run(insertSql, bookId, content);
       return result.changes > 0;
     }
     return updateResult.changes > 0;
+  }
+
+  /**
+   * 获取所有章节大纲（用于导出功能）
+   * @param {number} bookId - 书籍ID
+   * @returns {Array} 章节大纲数组
+   */
+  getAllChapterOutlinesByBookId(bookId) {
+    return this.all('SELECT * FROM chapter_outlines WHERE book_id = ?', bookId);
   }
 }
 
