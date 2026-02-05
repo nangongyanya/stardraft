@@ -523,7 +523,8 @@ onMounted(async () => {
     customTemplates.value = templates.map((template: any) => ({
       ...template,
       id: template.id.toString(),
-      isApplied: template.is_applied || false  // 确保包含应用状态字段
+      isApplied: template.is_applied || false,  
+      defaultParams: template.default_params
     }))
     // console.log('从数据库加载模板:', customTemplates.value)
   } catch (error) {
