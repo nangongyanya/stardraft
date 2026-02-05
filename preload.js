@@ -280,6 +280,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
    * @returns {Promise<Array>} 官方模板数组
    */
   getOfficialTemplates: () => ipcRenderer.invoke('get-official-templates'),
+
+  /**
+   * 获取已应用模板
+   * @returns {Promise<Array>} 官方模板数组
+   */
+  getAppliedTemplates: () => ipcRenderer.invoke('get-applied-templates'),
   
   /**
    * 批量创建模板

@@ -211,6 +211,10 @@ class DatabaseManager {
     return this.templateService.getOfficialTemplates();
   }
 
+  getAppliedTemplates() {
+    return this.templateService.getAppliedTemplates();
+  }
+
   batchCreateTemplates(templates) {
     return this.templateService.batchCreateTemplates(templates);
   }

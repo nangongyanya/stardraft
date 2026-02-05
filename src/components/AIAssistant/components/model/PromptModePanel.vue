@@ -385,6 +385,20 @@ const handleTemplateChange = async () => {
 // ============================================================================
 
 /**
+ * 加载模板数据
+ */
+const loadCustomTemplates = async () => {
+  try {
+    // 加载我的已应用模板
+    customTemplates.value = await window.electronAPI.getAppliedTemplates()
+    console.log('从数据库加载模板:', customTemplates.value)
+  } catch (error) {
+    console.error('加载模板数据失败:', error)
+    ElMessage.error('加载模板数据失败')
+  }
+}
+
+/**
  * 加载章节数据
  */
 const loadChapterData = async () => {
@@ -682,6 +696,7 @@ onMounted(async () => {
     await loadChapterData()
     await loadCharactersData()
   }
+  await loadCustomTemplates()
 })
 
 // ============================================================================

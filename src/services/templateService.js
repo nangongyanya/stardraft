@@ -195,6 +195,14 @@ class TemplateService extends DatabaseService {
   }
 
   /**
+   * 根据是否应用获取模板列表
+   */
+  getTemplatesByApplied(isApplied) {
+    const templates = this.all('SELECT * FROM templates WHERE is_applied = ? ORDER BY id DESC', isApplied ? 1 : 0 );
+    return templates.map(template => this.parseTemplateFields(template));
+  }
+
+  /**
    * 更新模板信息
    */
   updateTemplate(id, templateData) {
@@ -271,7 +279,15 @@ class TemplateService extends DatabaseService {
    * 获取官方模板
    */
   getOfficialTemplates() {
-    const templates = this.all('SELECT * FROM templates WHERE is_official = 1 ORDER BY created_at DESC');
+    const templates = this.all('SELECT * FROM templates WHERE is_official = 1 ORDER BY id DESC');
+    return templates.map(template => this.parseTemplateFields(template));
+  }
+
+  /**
+   * 获取已应用模板
+   */
+  getAppliedTemplates() {
+    const templates = this.all('SELECT * FROM templates WHERE is_applied = 1 ORDER BY id DESC');
     return templates.map(template => this.parseTemplateFields(template));
   }
 

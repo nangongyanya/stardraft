@@ -310,6 +310,12 @@ export interface ElectronAPI {
    * @returns Promise<any[]> 官方模板数组
    */
   getOfficialTemplates: () => Promise<any[]>
+
+  /**
+   * 获取已应用模板
+   * @returns Promise<any[]> 官方模板数组
+   */
+  getAppliedTemplates: () => Promise<any[]>
   
   /**
    * 批量创建模板

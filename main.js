@@ -460,6 +460,10 @@ function registerTemplateIPC() {
     return databaseManager.getOfficialTemplates();
   });
 
+  ipcMain.handle('get-applied-templates', () => {
+    return databaseManager.getAppliedTemplates();
+  });
+
   ipcMain.handle('batch-create-templates', (event, templates) => {
     return databaseManager.batchCreateTemplates(templates);
   });
