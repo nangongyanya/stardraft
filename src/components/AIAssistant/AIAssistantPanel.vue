@@ -49,7 +49,10 @@
 
             <!-- 提示模板功能 -->
             <el-tab-pane label="提示模板" name="templates">
-              <TemplatesPanel @apply-template="applyTemplate" />
+              <TemplatesPanel 
+                @template-applied="handleTemplateApplied"
+                @template-unapplied="handleTemplateUnapplied"
+              />
             </el-tab-pane>
           </el-tabs>
         </div>
@@ -221,18 +224,17 @@ const loadSettings = async () => {
  * 处理AI内容生成请求
  */
 const handleGenerate = async (data: {
+  name: string
   type: string
   params: any
   context: string
   mode: 'content' | 'prompt'
 }) => {
+  console.log("handleGenerate data = ", data)
   try {
-    // 调用 AI API 生成内容
-    const result = await generateWithAI(data)
-    
     if (data.mode === 'content') {
       // 内容模式：直接显示结果
-      currentResult.value = result
+      currentResult.value = await generateWithAI(data)
       resultDialogVisible.value = true
     } else {
       // 提示词模式：只显示提示词，不调用AI
@@ -240,7 +242,7 @@ const handleGenerate = async (data: {
         id: Date.now().toString(),
         type: data.type,
         content: data.context,
-        title: data.type === 'chapter_content' ? data.params.chapterTitle || '提示词' : data.params.novelName || '提示词',
+        title: data.name + "-" + (data.type === 'chapter_content' ? data.params.chapterTitle || '提示词' : data.params.novelName || '提示词'),
         wordCount: data.context.length,
         createdAt: new Date().toISOString(),
         mode: data.mode
@@ -368,13 +370,6 @@ const saveToHistoryList = (result: GenerateResult) => {
 // ============================================================================
 
 /**
- * 应用提示词模板
- */
-const applyTemplate = (template: PromptTemplate) => {
-  activeFunction.value = 'generate'
-}
-
-/**
  * 保存结果为模板
  */
 const saveToTemplate = () => {
@@ -383,6 +378,28 @@ const saveToTemplate = () => {
   // 这里可以实现保存到模板的逻辑
   // 暂时显示提示信息
   ElMessage.info('保存到模板功能待实现')
+}
+
+/**
+ * 处理模板应用事件
+ */
+const handleTemplateApplied = () => {
+  // 通知GeneratePanel刷新模板数据
+  if (generatePanelRef.value && typeof generatePanelRef.value.refreshCustomTemplates === 'function') {
+    generatePanelRef.value.refreshCustomTemplates()
+  }
+  activeFunction.value = 'generate'
+}
+
+/**
+ * 处理模板取消应用事件
+ */
+const handleTemplateUnapplied = () => {
+  // 通知GeneratePanel刷新模板数据
+  if (generatePanelRef.value && typeof generatePanelRef.value.refreshCustomTemplates === 'function') {
+    generatePanelRef.value.refreshCustomTemplates()
+  }
+  activeFunction.value = 'generate'
 }
 
 // ============================================================================

@@ -24,6 +24,7 @@
         :current-node-type="currentNodeType"
         :current-node-data="currentNodeData"
         @submit="handleSubmit"
+        @refresh-custom-templates="refreshCustomTemplates"
       />
       
       <!-- 内容生成模式 -->
@@ -155,6 +156,7 @@ const handleGenerate = async () => {
     }
   } else {
     const data = promptPanelRef.value?.getGenerateData()
+    console.log('handleGenerate', data)
     if (data) {
       emit('generate', {
         ...data,
@@ -193,6 +195,15 @@ const refreshChapterList = async () => {
   }
 }
 
+/**
+ * 刷新自定义模板列表
+ */
+const refreshCustomTemplates = async () => {
+  if (promptPanelRef.value) {
+    await promptPanelRef.value.loadCustomTemplates()
+  }
+}
+
 // ============================================================================
 // 快捷键处理
 // ============================================================================
@@ -213,7 +224,8 @@ const handleKeydown = (event: KeyboardEvent) => {
 
 defineExpose({
   refreshCharactersList,
-  refreshChapterList
+  refreshChapterList,
+  refreshCustomTemplates
 })
 </script>
 

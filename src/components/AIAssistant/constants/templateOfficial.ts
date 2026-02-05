@@ -567,7 +567,7 @@ export const getTemplateParams = (templateId: string) => {
     ],
     
     // 6. 故事情节参数配置
-    'plot_twist': [
+    'static_plot_twist': [
       {
         key: 'currentPlot',
         label: '当前情节',

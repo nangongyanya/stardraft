@@ -160,7 +160,8 @@ import { TEMPLATE_TYPES } from '../constants/templateConfig'
 // ============================================================================
 
 interface Emits {
-  (e: 'apply-template', template: PromptTemplate): void
+  (e: 'template-applied'): void
+  (e: 'template-unapplied'): void
 }
 
 // ============================================================================
@@ -305,14 +306,16 @@ const handleApplyTemplate = async (template: PromptTemplate) => {
           }
         }
         ElMessage.success(`已应用模板：${template.name}`)
-        emit('apply-template', template)
+        // 通知父组件刷新PromptModePanel
+        emit('template-applied')
       } else {
         ElMessage.error('应用模板失败')
       }
     } else {
       // 对于官方模板，直接应用而不更新数据库
       ElMessage.success(`已应用模板：${template.name}`)
-      emit('apply-template', template)
+      // 通知父组件刷新PromptModePanel
+      emit('template-applied')
     }
   } catch (error) {
     console.error('应用模板失败:', error)
@@ -338,12 +341,16 @@ const handleUnapplyTemplate = async (template: PromptTemplate) => {
           }
         }
         ElMessage.success(`已取消应用模板：${template.name}`)
+        // 通知父组件刷新PromptModePanel
+        emit('template-unapplied')
       } else {
         ElMessage.error('取消应用模板失败')
       }
     } else {
       // 对于官方模板，直接取消应用
       ElMessage.success(`已取消应用模板：${template.name}`)
+      // 通知父组件刷新PromptModePanel
+      emit('template-unapplied')
     }
   } catch (error) {
     console.error('取消应用模板失败:', error)

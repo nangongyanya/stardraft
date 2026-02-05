@@ -214,7 +214,7 @@ const dialogVisible = computed({
  */
 const dialogTitle = computed(() => {
   if (!props.result) return '生成结果'
-  return `${typeLabel.value} - ${props.result.title}`
+  return props.result.title
 })
 
 /**
@@ -224,18 +224,23 @@ const typeLabel = computed(() => {
   if (!props.result) return ''
   
   const typeMap: Record<string, string> = {
+    'static_novel_outline': '小说大纲',
+    'static_chapter_outline': '章节大纲',
+    'static_chapter_content': '章节内容',
+    'static_character_dialogue': '角色对话',
+    'static_scene_description': '场景描写',
+    'static_plot_twist': '情节转折',
     'novel_outline': '小说大纲',
-    'chapter_outline_multi': '章节大纲',
+    'chapter_outline_single': '单章大纲',
+    'multi_chapter_outline': '章节大纲',
     'chapter_content': '章节内容',
     'continue_writing': '继续写作',
     'polish': '润色修改',
     'expand': '扩写段落',
-    'condense': '缩写精简',
     'character_dialogue': '角色对话',
+    'character_profile': '角色档案',
     'scene_description': '场景描写',
-    'conflict_design': '冲突设计',
-    'foreshadowing': '伏笔设置',
-    'plot_twist': '情节转折'
+    'setting_world': '世界观设定'
   }
   
   return typeMap[props.result.type] || props.result.type

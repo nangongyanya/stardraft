@@ -31,7 +31,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'novel_outline',
     label: '小说大纲',
-    category: 'outline',
+    category: 'novel_outline',
     tags: ['大纲', '结构', '规划'],
     defaultContent: `请你作为专业的小说创作助手，根据以下信息生成一部小说的完整大纲：
 
@@ -79,7 +79,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'chapter_outline_single',
     label: '单章节大纲',
-    category: 'outline',
+    category: 'chapter_outline_single',
     tags: ['章节', '大纲', '结构'],
     defaultContent: `请为小说《{novelName}》的第{chapterNumber}章生成详细的章节大纲。
 
@@ -129,7 +129,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'multi_chapter_outline',
     label: '多章节规划',
-    category: 'outline',
+    category: 'multi_chapter_outline',
     tags: ['多章节', '规划', '结构'],
     defaultContent: `请为小说《{novelName}》的第{startChapter}章至第{endChapter}章生成整体规划。
 
@@ -179,7 +179,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'chapter_content',
     label: '章节内容',
-    category: 'content',
+    category: 'chapter_content',
     tags: ['章节', '内容', '写作'],
     defaultContent: `请为小说《{novelName}》第{chapterNumber}章生成完整的章节内容。
 
@@ -226,7 +226,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'continue_writing',
     label: '继续写作',
-    category: 'content',
+    category: 'continue_writing',
     tags: ['续写', '内容', '延续'],
     defaultContent: `请继续写作小说《{novelName}》的内容。
 
@@ -257,7 +257,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'polish',
     label: '润色修改',
-    category: 'content',
+    category: 'polish',
     tags: ['润色', '修改', '优化'],
     defaultContent: `请对以下文本进行润色和修改：
 
@@ -290,7 +290,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'expand',
     label: '扩写段落',
-    category: 'content',
+    category: 'expand',
     tags: ['扩写', '扩展', '丰富'],
     defaultContent: `请对以下段落进行扩写和丰富：
 
@@ -325,7 +325,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'character_dialogue',
     label: '角色对话',
-    category: 'character',
+    category: 'character_dialogue',
     tags: ['对话', '角色', '互动'],
     defaultContent: `请你作为专业的小说创作助手，以{characterName}的视角和口吻，生成一段对话场景。
 
@@ -354,7 +354,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'character_profile',
     label: '角色档案',
-    category: 'character',
+    category: 'character_profile',
     tags: ['角色', '档案', '设定'],
     defaultContent: `请为小说《{novelName}》创建一个详细的角色档案。
 
@@ -428,7 +428,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'scene_description',
     label: '场景描写',
-    category: 'scene',
+    category: 'scene_description',
     tags: ['场景', '描写', '环境'],
     defaultContent: `请描写以下场景：{sceneDescription}。
 
@@ -464,7 +464,7 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
   {
     value: 'setting_world',
     label: '世界观设定',
-    category: 'scene',
+    category: 'setting_world',
     tags: ['世界观', '设定', '背景'],
     defaultContent: `请为小说《{novelName}》构建详细的世界观设定。
 

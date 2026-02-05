@@ -230,6 +230,8 @@ export interface OutlineParams {
  * 定义向AI服务发起生成请求的数据结构
  */
 export interface GenerateRequest {
+  /** 请求名称 */
+  name: string
   /** 请求类型 */
   type: string
   /** 请求参数 */

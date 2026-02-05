@@ -135,6 +135,7 @@ const handleTypeChange = () => {
 
 const getGenerateData = (): GenerateRequest => {
   return {
+    name: "请求名称",
     type: selectedType.value,
     params: generateParams.value,
     context: contextText.value,

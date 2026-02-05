@@ -679,7 +679,8 @@ const copyPrompt = async () => {
  */
 const getGenerateData = () => {
   return {
-    type: selectedTemplate.value,
+    name: (currentTemplate.value as any)?.name || '',
+    type: (currentTemplate.value as any)?.type || '',
     params: paramValues.value,
     context: generatedPrompt.value,
     mode: 'prompt'
@@ -738,7 +739,8 @@ defineExpose({
   canGenerate,
   getGenerateData,
   refreshCharactersList,
-  refreshChapterList  
+  refreshChapterList,
+  loadCustomTemplates
 })
 </script>
 
