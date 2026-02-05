@@ -5,11 +5,13 @@
 
 const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
-const { databaseManager } = require('./src/services');
+const DatabaseManager = require('./src/services');
 
 // ======================================================================
 // 工具函数
 // ======================================================================
+
+const databaseManager = new DatabaseManager();
 
 /**
  * 文件名安全处理函数

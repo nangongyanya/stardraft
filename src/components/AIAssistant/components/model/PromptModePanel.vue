@@ -239,6 +239,7 @@ import {
 } from '../../constants/templateOfficial'
 import type { PromptTemplate } from '@/types/assistant'
 import { formatCharacterInfo } from '@utils/character'
+import DefaultParams from '../params/DefaultParams.vue'
 
 // ============================================================================
 // 接口定义
@@ -305,7 +306,33 @@ const currentTemplate = computed(() => {
  */
 const templateParams = computed(() => {
   if (!currentTemplate.value) return []
-  return getTemplateParams(currentTemplate.value.id)
+  // console.log('currentTemplate.value:', currentTemplate.value)  
+
+  // 官方模版
+  if (currentTemplate.value.type.startsWith('static_')) {
+    const templateParams = getTemplateParams(currentTemplate.value.id)
+    return templateParams
+  }
+
+  // 自定义模版 - 需要类型检查确保有 defaultParams 属性
+  const customParams: Array<{
+    key: string
+    label: string
+    type: string
+    placeholder: string
+  }> = []
+  
+  if ('defaultParams' in currentTemplate.value && currentTemplate.value.defaultParams) {
+    currentTemplate.value.defaultParams.forEach(param => {
+      customParams.push({
+          key: param.key,
+          label: param.label,
+          type: param.type || 'text',
+          placeholder: param.placeholder || `请输入${param.label}`
+      })
+    })
+  }
+  return customParams
 })
 
 /**
@@ -390,7 +417,12 @@ const handleTemplateChange = async () => {
 const loadCustomTemplates = async () => {
   try {
     // 加载我的已应用模板
-    customTemplates.value = await window.electronAPI.getAppliedTemplates()
+    const templates = await window.electronAPI.getAppliedTemplates()
+    customTemplates.value = templates.map((template: any) => ({
+      ...template,
+      id: template.id.toString(),
+      defaultParams: template.default_params
+    }))
     console.log('从数据库加载模板:', customTemplates.value)
   } catch (error) {
     console.error('加载模板数据失败:', error)
@@ -599,18 +631,17 @@ const getNextChapter = async (currentChapterId: number) => {
  * 根据当前节点数据自动填充参数
  */
 const autoFillParams = async() => {
-  const data = props.currentNodeData.data
   const book = await window.electronAPI.getBookById(props.bookId)
   
   // 根据不同模板自动填充
   switch (selectedTemplate.value) {
-    case 'novel_outline':
+    case 'static_novel_outline':
       paramValues.value.novelName = book.name || ''
       paramValues.value.genre = book.genre?.split(',') || ['男频','东方仙侠']
       paramValues.value.targetWordCount = book.target_word_count || 100
       break
       
-    case 'chapter_outline_multi':
+    case 'static_chapter_outline_multi':
       paramValues.value.novelName = book.name || ''
       paramValues.value.startChapter = 1
       paramValues.value.endChapter = paramValues.value.startChapter + 4
@@ -619,7 +650,7 @@ const autoFillParams = async() => {
       paramValues.value.overallOutline = outline?.content || ''
       break
       
-    case 'chapter_content':
+    case 'static_chapter_content':
       paramValues.value.novelName = book.name || ''
       // 章节相关信息由章节选择器处理
       break

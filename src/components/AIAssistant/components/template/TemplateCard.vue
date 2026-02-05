@@ -150,7 +150,6 @@
 // ============================================================================
 
 import { computed, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   Collection,
   Folder,
@@ -161,8 +160,6 @@ import {
   Close,
   Edit,
   Delete,
-  DataLine,
-  Loading
 } from '@element-plus/icons-vue'
 import type { PromptTemplate } from '../../../../types/assistant'
 

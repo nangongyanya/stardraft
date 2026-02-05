@@ -373,10 +373,4 @@ class DatabaseManager {
   }
 }
 
-// 创建单例实例
-const databaseManager = new DatabaseManager();
-
-module.exports = {
-  databaseManager,
-  DatabaseManager
-};
+module.exports = DatabaseManager

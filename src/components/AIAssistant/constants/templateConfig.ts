@@ -11,7 +11,7 @@ export interface TemplateTypeConfig {
     label: string
     defaultValue?: string
     placeholder?: string
-    type?: 'text' | 'number' | 'select'
+    type?: 'text' | 'textarea' | 'number' | 'select'
     options?: Array<{ label: string; value: string }>
   }>
   tags: string[]
@@ -71,9 +71,9 @@ export const TEMPLATE_TYPES: TemplateTypeConfig[] = [
       { key: 'genre', label: '作品类型', placeholder: '如：玄幻、都市、仙侠等' },
       { key: 'targetAudience', label: '目标读者', placeholder: '如：青少年、成年男性等' },
       { key: 'targetWordCount', label: '预计字数', type: 'number', placeholder: '单位：万字' },
-      { key: 'theme', label: '核心主题', placeholder: '如：成长、复仇、爱情等' },
-      { key: 'characters', label: '角色信息', placeholder: '简要描述主要角色' },
-      { key: 'summary', label: '故事梗概', placeholder: '简要描述故事核心内容' }
+      { key: 'theme', label: '核心主题', type: 'textarea', placeholder: '如：成长、复仇、爱情等' },
+      { key: 'characters', label: '角色信息', type: 'textarea', placeholder: '简要描述主要角色' },
+      { key: 'summary', label: '故事梗概', type: 'textarea', placeholder: '简要描述故事核心内容' }
     ]
   },
   {
