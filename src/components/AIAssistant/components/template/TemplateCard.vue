@@ -219,27 +219,13 @@ const handleClick = () => {
  * 处理应用模板操作
  */
 const handleApply = () => {
-  // 添加视觉反馈
-  // ElMessage.info({
-  //   message: `正在应用模板：${props.template.name}`,
-  //   duration: 1500
-  // })
-  
-  // 延迟发送应用事件，让用户看到反馈
-  setTimeout(() => {
-    emit('apply', props.template)
-  }, 300)
+  emit('apply', props.template)
 }
 
 /**
  * 处理取消应用模板操作
  */
 const handleUnapply = () => {
-  // ElMessage.info({
-  //   message: `正在取消应用模板：${props.template.name}`,
-  //   duration: 1500
-  // })
-  
   emit('unapply', props.template)
 }
 

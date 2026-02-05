@@ -13,6 +13,14 @@
         size="small"
         @change="handleTemplateChange"
       >
+        <el-option-group label="我的模板">
+          <el-option 
+            v-for="template in customTemplates" 
+            :key="template.id"
+            :label="template.name" 
+            :value="template.id"
+          />
+        </el-option-group>
         <el-option-group label="核心创作模板">
           <el-option 
             v-for="template in CORE_TEMPLATES" 
@@ -24,14 +32,6 @@
         <el-option-group label="专业功能模板">
           <el-option 
             v-for="template in SPECIALIZED_TEMPLATES" 
-            :key="template.id"
-            :label="template.name" 
-            :value="template.id"
-          />
-        </el-option-group>
-        <el-option-group label="我的模板">
-          <el-option 
-            v-for="template in customTemplates" 
             :key="template.id"
             :label="template.name" 
             :value="template.id"

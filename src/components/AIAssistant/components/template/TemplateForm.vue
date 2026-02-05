@@ -330,7 +330,7 @@
       </div>
       
       <!-- 高级设置区域 -->
-      <div class="form-section">
+      <!-- <div class="form-section">
         <h4 class="section-title">
           <el-icon><SetUp /></el-icon>
           高级设置
@@ -342,7 +342,7 @@
               v-model="formData.isShared" 
               @change="handleShareToggle"
             />
-            <span class="switch-tips">开启后将模板上传到云端供其他用户使用</span>
+            <span class="switch-tips">开启后将模板上传到云端供其他用户使用</span> -->
             
             <!-- 共享状态显示 -->
             <!-- <div v-if="formData.isShared" class="share-status-info">
@@ -355,10 +355,10 @@
                 show-icon
                 class="share-status-alert"
               />
-            </div> -->
+            </div>
           </el-form-item>
         </div>
-      </div>
+      </div> -->
     </el-form>
     
     <!-- 表单操作按钮 -->
@@ -855,7 +855,7 @@ const handleSubmit = async () => {
     // 添加序列化预检日志
     try {
       const serializedData = JSON.stringify(cleanFormData);
-      console.log('数据可序列化检查通过，大小:', serializedData.length, '字符');
+      // console.log('数据可序列化检查通过，大小:', serializedData.length, '字符');
     } catch (serializeError) {
       console.error('数据序列化失败:', serializeError);
       throw new Error('提交的数据包含不可序列化的属性');
