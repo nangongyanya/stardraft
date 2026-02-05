@@ -1,30 +1,21 @@
 // ============================================================================
 // 模板数据库服务
-// 提供模板数据的持久化存储和管理功能
-// 集成到现有的stardraft.db数据库中
+// 继承DatabaseService基类
 // ============================================================================
 
-const Database = require('better-sqlite3');
+const DatabaseService = require('./databaseService');
 
 /**
  * 模板数据库服务类
  * 负责模板数据的增删改查和持久化存储
  */
-class TemplateService {
-  constructor() {
-    // 使用现有的数据库文件
-    this.db = new Database('stardraft.db');
-    
-    // 初始化模板相关表结构
-    this.initDatabase();
-  }
-
+class TemplateService extends DatabaseService {
   /**
    * 初始化数据库表结构
    */
   initDatabase() {
     // 创建模板表（包含所有必要字段）
-    this.db.exec(`
+    this.exec(`
       CREATE TABLE IF NOT EXISTS templates (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -45,13 +36,7 @@ class TemplateService {
     this.addMissingColumns();
 
     // 创建更新时间戳触发器
-    this.db.exec(`
-      CREATE TRIGGER IF NOT EXISTS templates_updated_at
-      AFTER UPDATE ON templates
-      BEGIN
-        UPDATE templates SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
-      END
-    `);
+    this.createUpdateTimestampTrigger('templates');
   }
 
   /**
@@ -76,7 +61,7 @@ class TemplateService {
       requiredColumns.forEach(column => {
         if (!existingColumns.includes(column.name)) {
           console.log(`添加缺失的列: ${column.name}`);
-          this.db.exec(column.sql);
+          this.exec(column.sql);
         }
       });
     } catch (error) {
@@ -142,8 +127,6 @@ class TemplateService {
 
   /**
    * 创建新模板
-   * @param {Object} templateData - 模板数据对象
-   * @returns {number} 新创建模板的ID
    */
   createTemplate(templateData) {
     const serializedData = this.serializeTemplateFields(templateData);
@@ -153,7 +136,8 @@ class TemplateService {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     
-    const result = this.db.prepare(sql).run(
+    const result = this.run(
+      sql,
       serializedData.name,
       serializedData.description,
       serializedData.content,
@@ -170,37 +154,30 @@ class TemplateService {
 
   /**
    * 获取所有模板列表
-   * @returns {Array} 模板数组
    */
   getTemplates() {
-    const templates = this.db.prepare('SELECT * FROM templates ORDER BY created_at DESC').all();
+    const templates = this.all('SELECT * FROM templates ORDER BY created_at DESC');
     return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
    * 根据类型获取模板列表
-   * @param {string} type - 模板类型
-   * @returns {Array} 模板数组
    */
   getTemplatesByType(type) {
-    const templates = this.db.prepare('SELECT * FROM templates WHERE type = ? ORDER BY created_at DESC').all(type);
+    const templates = this.all('SELECT * FROM templates WHERE type = ? ORDER BY created_at DESC', type);
     return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
    * 根据分类获取模板列表
-   * @param {string} category - 模板分类
-   * @returns {Array} 模板数组
    */
   getTemplatesByCategory(category) {
-    const templates = this.db.prepare('SELECT * FROM templates WHERE category = ? ORDER BY created_at DESC').all(category);
+    const templates = this.all('SELECT * FROM templates WHERE category = ? ORDER BY created_at DESC', category);
     return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
    * 根据标签获取模板列表
-   * @param {string} tag - 模板标签
-   * @returns {Array} 模板数组
    */
   getTemplatesByTag(tag) {
     const templates = this.getTemplates();
@@ -211,19 +188,14 @@ class TemplateService {
 
   /**
    * 根据ID获取模板详情
-   * @param {number} id - 模板ID
-   * @returns {Object|null} 模板对象或null
    */
   getTemplateById(id) {
-    const template = this.db.prepare('SELECT * FROM templates WHERE id = ?').get(id);
+    const template = this.get('SELECT * FROM templates WHERE id = ?', id);
     return this.parseTemplateFields(template);
   }
 
   /**
    * 更新模板信息
-   * @param {number} id - 模板ID
-   * @param {Object} templateData - 更新的模板数据
-   * @returns {boolean} 更新是否成功
    */
   updateTemplate(id, templateData) {
     const serializedData = this.serializeTemplateFields(templateData);
@@ -234,7 +206,8 @@ class TemplateService {
       WHERE id = ?
     `;
     
-    const result = this.db.prepare(sql).run(
+    const result = this.run(
+      sql,
       serializedData.name,
       serializedData.description,
       serializedData.content,
@@ -252,38 +225,30 @@ class TemplateService {
 
   /**
    * 删除模板
-   * @param {number} id - 模板ID
-   * @returns {boolean} 删除是否成功
    */
   deleteTemplate(id) {
-    const result = this.db.prepare('DELETE FROM templates WHERE id = ?').run(id);
+    const result = this.run('DELETE FROM templates WHERE id = ?', id);
     return result.changes > 0;
   }
 
   /**
    * 应用模板（更新应用状态为true）
-   * @param {number} id - 模板ID
-   * @returns {boolean} 更新是否成功
    */
   applyTemplate(id) {
-    const result = this.db.prepare('UPDATE templates SET is_applied = 1 WHERE id = ?').run(id);
+    const result = this.run('UPDATE templates SET is_applied = 1 WHERE id = ?', id);
     return result.changes > 0;
   }
 
   /**
    * 取消应用模板（更新应用状态为false）
-   * @param {number} id - 模板ID
-   * @returns {boolean} 更新是否成功
    */
   unapplyTemplate(id) {
-    const result = this.db.prepare('UPDATE templates SET is_applied = 0 WHERE id = ?').run(id);
+    const result = this.run('UPDATE templates SET is_applied = 0 WHERE id = ?', id);
     return result.changes > 0;
   }
 
   /**
    * 搜索模板
-   * @param {string} keyword - 搜索关键词
-   * @returns {Array} 匹配的模板数组
    */
   searchTemplates(keyword) {
     const sql = `
@@ -292,7 +257,8 @@ class TemplateService {
       ORDER BY created_at DESC
     `;
     
-    const templates = this.db.prepare(sql).all(
+    const templates = this.all(
+      sql,
       `%${keyword}%`, 
       `%${keyword}%`, 
       `%${keyword}%`
@@ -303,17 +269,14 @@ class TemplateService {
 
   /**
    * 获取官方模板
-   * @returns {Array} 官方模板数组
    */
   getOfficialTemplates() {
-    const templates = this.db.prepare('SELECT * FROM templates WHERE is_official = 1 ORDER BY created_at DESC').all();
+    const templates = this.all('SELECT * FROM templates WHERE is_official = 1 ORDER BY created_at DESC');
     return templates.map(template => this.parseTemplateFields(template));
   }
 
   /**
    * 批量插入模板
-   * @param {Array} templates - 模板数组
-   * @returns {Array} 插入成功的ID数组
    */
   batchCreateTemplates(templates) {
     const sql = `
@@ -324,7 +287,7 @@ class TemplateService {
     const stmt = this.db.prepare(sql);
     const insertedIds = [];
     
-    const transaction = this.db.transaction((templateArray) => {
+    const transaction = this.transaction((templateArray) => {
       for (const template of templateArray) {
         const defaultParamsJson = template.defaultParams ? 
           JSON.stringify(template.defaultParams) : null;
@@ -347,21 +310,6 @@ class TemplateService {
     transaction(templates);
     return insertedIds;
   }
-
-  /**
-   * 关闭数据库连接
-   */
-  close() {
-    if (this.db) {
-      this.db.close();
-    }
-  }
 }
 
-// 导出单例实例
-const templateService = new TemplateService();
-
-module.exports = {
-  templateService: templateService,
-  default: TemplateService
-};
+module.exports = TemplateService;

@@ -5,16 +5,7 @@
 
 const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
-const { bookService } = require('./src/services/bookService.js');
-const { templateService } = require('./src/services/templateService.js');
-
-// ======================================================================
-// 全局变量声明
-// ======================================================================
-
-// 数据库管理器实例
-let bookManager;
-let templateManager;
+const { databaseManager } = require('./src/services');
 
 // ======================================================================
 // 工具函数
@@ -122,8 +113,8 @@ function createWindow() {
   // 数据库服务初始化
   // ====================================================================
   
-  bookManager = bookService;
-  templateManager = templateService;
+  databaseManager = bookService;
+  databaseManager = templateService;
 
   // ====================================================================
   // IPC 处理程序注册
@@ -163,23 +154,23 @@ function registerBookIPC() {
   // --------------------------------------------------------------------
   
   ipcMain.handle('create-book', (event, bookData) => {
-    return bookManager.createBook(bookData);
+    return databaseManager.createBook(bookData);
   });
 
   ipcMain.handle('get-books', () => {
-    return bookManager.getBooks();
+    return databaseManager.getBooks();
   });
 
   ipcMain.handle('get-book-by-id', (event, id) => {
-    return bookManager.getBookById(id);
+    return databaseManager.getBookById(id);
   });
 
   ipcMain.handle('update-book', (event, id, bookData) => {
-    return bookManager.updateBook(id, bookData);
+    return databaseManager.updateBook(id, bookData);
   });
 
   ipcMain.handle('delete-book', (event, id) => {
-    return bookManager.deleteBook(id);
+    return databaseManager.deleteBook(id);
   });
 
   // --------------------------------------------------------------------
@@ -187,19 +178,19 @@ function registerBookIPC() {
   // --------------------------------------------------------------------
   
   ipcMain.handle('create-volume', (event, volumeData) => {
-    return bookManager.createVolume(volumeData);
+    return databaseManager.createVolume(volumeData);
   });
 
   ipcMain.handle('get-volumes-by-book-id', (event, bookId) => {
-    return bookManager.getVolumesByBookId(bookId);
+    return databaseManager.getVolumesByBookId(bookId);
   });
 
   ipcMain.handle('update-volume', (event, id, volumeData) => {
-    return bookManager.updateVolume(id, volumeData);
+    return databaseManager.updateVolume(id, volumeData);
   });
 
   ipcMain.handle('delete-volume', (event, id) => {
-    return bookManager.deleteVolume(id);
+    return databaseManager.deleteVolume(id);
   });
 
   // --------------------------------------------------------------------
@@ -207,23 +198,23 @@ function registerBookIPC() {
   // --------------------------------------------------------------------
   
   ipcMain.handle('create-chapter', (event, chapterData) => {
-    return bookManager.createChapter(chapterData);
+    return databaseManager.createChapter(chapterData);
   });
 
   ipcMain.handle('get-chapters-by-book-id', (event, bookId) => {
-    return bookManager.getChaptersByBookId(bookId);
+    return databaseManager.getChaptersByBookId(bookId);
   });
 
   ipcMain.handle('get-chapters-by-volume-id', (event, volumeId) => {
-    return bookManager.getChaptersByVolumeId(volumeId);
+    return databaseManager.getChaptersByVolumeId(volumeId);
   });
 
   ipcMain.handle('update-chapter', (event, id, chapterData) => {
-    return bookManager.updateChapter(id, chapterData);
+    return databaseManager.updateChapter(id, chapterData);
   });
 
   ipcMain.handle('delete-chapter', (event, id) => {
-    return bookManager.deleteChapter(id);
+    return databaseManager.deleteChapter(id);
   });
 
   // --------------------------------------------------------------------
@@ -231,19 +222,19 @@ function registerBookIPC() {
   // --------------------------------------------------------------------
   
   ipcMain.handle('create-character', (event, characterData) => {
-    return bookManager.createCharacter(characterData);
+    return databaseManager.createCharacter(characterData);
   });
 
   ipcMain.handle('get-characters-by-book-id', (event, bookId) => {
-    return bookManager.getCharactersByBookId(bookId);
+    return databaseManager.getCharactersByBookId(bookId);
   });
 
   ipcMain.handle('update-character', (event, id, characterData) => {
-    return bookManager.updateCharacter(id, characterData);
+    return databaseManager.updateCharacter(id, characterData);
   });
 
   ipcMain.handle('delete-character', (event, id) => {
-    return bookManager.deleteCharacter(id);
+    return databaseManager.deleteCharacter(id);
   });
 
   // --------------------------------------------------------------------
@@ -251,15 +242,15 @@ function registerBookIPC() {
   // --------------------------------------------------------------------
   
   ipcMain.handle('create-outline', (event, bookId, content) => {
-    return bookManager.createOutline(bookId, content);
+    return databaseManager.createOutline(bookId, content);
   });
 
   ipcMain.handle('get-outline-by-book-id', (event, bookId) => {
-    return bookManager.getOutlineByBookId(bookId);
+    return databaseManager.getOutlineByBookId(bookId);
   });
 
   ipcMain.handle('update-outline', (event, bookId, content) => {
-    return bookManager.updateOutline(bookId, content);
+    return databaseManager.updateOutline(bookId, content);
   });
 
   // --------------------------------------------------------------------
@@ -267,19 +258,19 @@ function registerBookIPC() {
   // --------------------------------------------------------------------
   
   ipcMain.handle('create-chapter-outline', (event, bookId, content) => {
-    return bookManager.createChapterOutline(bookId, content);
+    return databaseManager.createChapterOutline(bookId, content);
   });
 
   ipcMain.handle('get-chapter-outline-by-book-id', (event, bookId) => {
-    return bookManager.getChapterOutlineByBookId(bookId);
+    return databaseManager.getChapterOutlineByBookId(bookId);
   });
 
   ipcMain.handle('update-chapter-outline', (event, bookId, content) => {
-    return bookManager.updateChapterOutline(bookId, content);
+    return databaseManager.updateChapterOutline(bookId, content);
   });
 
   ipcMain.handle('get-all-chapter-outlines-by-book-id', (event, bookId) => {
-    return bookManager.getAllChapterOutlinesByBookId(bookId);
+    return databaseManager.getAllChapterOutlinesByBookId(bookId);
   });
 
   // --------------------------------------------------------------------
@@ -288,7 +279,7 @@ function registerBookIPC() {
   
   ipcMain.handle('get-chapter-content', async (event, chapterId) => {
     try {
-      const chapter = bookManager.getChapter(chapterId);
+      const chapter = databaseManager.getChapter(chapterId);
       return chapter ? chapter.content : '';
     } catch (error) {
       console.error('获取章节内容失败:', error);
@@ -305,8 +296,8 @@ function registerBookIPC() {
       const fs = require('fs');
       const path = require('path');
       
-      // 使用已存在的bookManager实例
-      const db = bookManager;
+      // 使用已存在的databaseManager实例
+      const db = databaseManager;
       
       // 获取书籍信息
       const book = db.getBookById(bookId);
@@ -433,51 +424,51 @@ function registerTemplateIPC() {
   // ====================================================================
   
   ipcMain.handle('create-template', (event, templateData) => {
-    return templateManager.createTemplate(templateData);
+    return databaseManager.createTemplate(templateData);
   });
 
   ipcMain.handle('get-templates', () => {
-    return templateManager.getTemplates();
+    return databaseManager.getTemplates();
   });
 
   ipcMain.handle('get-templates-by-type', (event, type) => {
-    return templateManager.getTemplatesByType(type);
+    return databaseManager.getTemplatesByType(type);
   });
 
   ipcMain.handle('get-templates-by-category', (event, category) => {
-    return templateManager.getTemplatesByCategory(category);
+    return databaseManager.getTemplatesByCategory(category);
   });
 
   ipcMain.handle('get-template-by-id', (event, id) => {
-    return templateManager.getTemplateById(id);
+    return databaseManager.getTemplateById(id);
   });
 
   ipcMain.handle('update-template', (event, id, templateData) => {
-    return templateManager.updateTemplate(id, templateData);
+    return databaseManager.updateTemplate(id, templateData);
   });
 
   ipcMain.handle('delete-template', (event, id) => {
-    return templateManager.deleteTemplate(id);
+    return databaseManager.deleteTemplate(id);
   });
 
   ipcMain.handle('apply-template', (event, id) => {
-    return templateManager.applyTemplate(id);
+    return databaseManager.applyTemplate(id);
   });
 
   ipcMain.handle('unapply-template', (event, id) => {
-    return templateManager.unapplyTemplate(id);
+    return databaseManager.unapplyTemplate(id);
   });
 
   ipcMain.handle('search-templates', (event, keyword) => {
-    return templateManager.searchTemplates(keyword);
+    return databaseManager.searchTemplates(keyword);
   });
 
   ipcMain.handle('get-official-templates', () => {
-    return templateManager.getOfficialTemplates();
+    return databaseManager.getOfficialTemplates();
   });
 
   ipcMain.handle('batch-create-templates', (event, templates) => {
-    return templateManager.batchCreateTemplates(templates);
+    return databaseManager.batchCreateTemplates(templates);
   });
 }
 
