@@ -28,7 +28,7 @@
                 <!-- 节点类型选择下拉框 -->
                 <el-select
                   v-model="selectedNodeType"
-                  placeholder="请选择编辑内容"
+                  placeholder="请选择要编辑的内容"
                   size="small"
                   class="node-selector"
                   @change="handleNodeTypeChange"
@@ -45,7 +45,7 @@
               <!-- 书籍信息显示 -->
               <div v-if="bookInfo" class="book-info">
                 <el-tag type="info" size="small">{{ bookInfo.genre }}</el-tag>
-                <span class="word-count">目标字数: {{ bookInfo.target_word_count }} 万字</span>
+                <span class="word-count">目标字数: {{ bookInfo.targetWordCount }} 万字</span>
               </div>
             </div>
             
@@ -158,40 +158,8 @@ import CharactersManager from './components/characters/CharactersManager.vue'
 import VolumeManager from './components/chapter/VolumeManager.vue'
 import ProgressStatistics from './components/progress/ProgressStatistics.vue'
 
-// ======================================================================
-// 类型定义
-// ======================================================================
-
-interface Book {
-  id: number
-  name: string
-  description?: string
-  genre?: string
-  target_word_count?: number
-  current_progress?: number
-  created_at?: string
-  updated_at?: string
-}
-
-interface TreeNode {
-  id: string | number
-  label: string
-  type: 'book' | 'outline' | 'chapter_outlines' | 'characters' | 'chapters' | 'progress'
-  children?: TreeNode[]
-  data?: any
-}
-
-interface Chapter {
-  id: number | null
-  bookId: number | null
-  volumeId: number | null | undefined
-  title: string
-  outline: string
-  content: string
-  wordCount: number
-  created_at?: string
-  updated_at?: string
-}
+// 类型定义导入
+import { Book, TreeNode, Chapter } from '@/types/index'
 
 // ======================================================================
 // 组件接口定义
@@ -288,6 +256,10 @@ const loadBooks = async () => {
       // 如果没有书籍，清空选择
       selectedBookId.value = 0
       selectedNodeType.value = ''
+      booksList.value = [{
+        id: 0,
+        name: '请创建您的第一本书籍'
+      }]
     }
   } catch (error) {
     console.error('加载书籍列表失败:', error)

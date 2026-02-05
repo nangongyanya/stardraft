@@ -174,7 +174,7 @@ const emit = defineEmits<Emits>()
 // ============================================================================
 
 // UI 状态
-const activeTab = ref('official')
+const activeTab = ref('custom')
 const searchText = ref('')
 const selectedCategory = ref('')
 const showCreateDialog = ref(false)
