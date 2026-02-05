@@ -1,23 +1,21 @@
 // ======================================================================
-// Electron API 类型定义
-// 定义主进程暴露给渲染进程的所有API接口
+// Electron API 全局类型定义
+// 定义主进程暴露给渲染进程的所有API接口和全局类型扩展
 // ======================================================================
 
 // ---------------------------------------------------------------------
 // 核心数据类型定义
 // ---------------------------------------------------------------------
 
-import { Book } from './types/book'
-import { Outline, ChapterOutlines } from './types/outline'
-import { Character } from './types/character'
-import { Volume, Chapter } from './types/chapter'
-
 /**
  * 导出结果接口
  */
 interface ExportResult {
+  /** 导出是否成功 */
   success: boolean
+  /** 导出路径（成功时） */
   path?: string
+  /** 错误信息（失败时） */
   error?: string
 }
 
@@ -35,21 +33,21 @@ export interface ElectronAPI {
    * 获取所有书籍列表
    * @returns Promise<Book[]> 书籍数组
    */
-  getBooks: () => Promise<Book[]>
+  getBooks: () => Promise<any[]>
   
   /**
    * 根据ID获取书籍详情
    * @param bookId 书籍ID
    * @returns Promise<Book> 书籍对象
    */
-  getBookById: (bookId: number) => Promise<Book>
+  getBookById: (bookId: number) => Promise<any>
   
   /**
    * 创建新书籍
    * @param book 书籍数据对象
    * @returns Promise<number> 新创建的书籍ID
    */
-  createBook: (book: Partial<Book>) => Promise<number>
+  createBook: (book: any) => Promise<number>
   
   /**
    * 更新书籍信息
@@ -57,10 +55,7 @@ export interface ElectronAPI {
    * @param updates 更新的数据
    * @returns Promise<boolean> 更新是否成功
    */
-  updateBook: (
-    id: number, 
-    updates: Partial<Book>
-  ) => Promise<boolean>
+  updateBook: (id: number, updates: any) => Promise<boolean>
   
   /**
    * 删除书籍
@@ -151,14 +146,14 @@ export interface ElectronAPI {
    * @param bookId 书籍ID
    * @returns Promise<Character[]> 人物数组
    */
-  getCharactersByBookId: (bookId: number) => Promise<Character[]>
+  getCharactersByBookId: (bookId: number) => Promise<any[]>
   
   /**
    * 创建新人物卡
    * @param character 人物数据对象
    * @returns Promise<number> 新创建的人物ID
    */
-  createCharacter: (character: Partial<Character>) => Promise<number>
+  createCharacter: (character: any) => Promise<number>
   
   /**
    * 更新人物信息
@@ -166,10 +161,7 @@ export interface ElectronAPI {
    * @param character 更新的人物数据
    * @returns Promise<boolean> 更新是否成功
    */
-  updateCharacter: (
-    id: number, 
-    character: Partial<Character>
-  ) => Promise<boolean>
+  updateCharacter: (id: number, character: any) => Promise<boolean>
   
   /**
    * 删除人物
@@ -187,7 +179,7 @@ export interface ElectronAPI {
    * @param bookId 书籍ID
    * @returns Promise<Outline | undefined> 大纲对象或undefined
    */
-  getOutlineByBookId: (bookId: number) => Promise<Outline | undefined>
+  getOutlineByBookId: (bookId: number) => Promise<any | undefined>
   
   /**
    * 更新故事大纲
@@ -222,7 +214,7 @@ export interface ElectronAPI {
    * @param bookId 书籍ID
    * @returns Promise<Outline | undefined> 章节大纲对象或undefined
    */
-  getChapterOutlineByBookId: (bookId: number) => Promise<Outline | undefined>
+  getChapterOutlineByBookId: (bookId: number) => Promise<any | undefined>
   
   /**
    * 更新章节大纲
@@ -370,9 +362,9 @@ export interface ElectronAPI {
 declare global {
   /**
    * 扩展Window接口，添加Electron API访问
-   * 直接引用已定义的ElectronAPI接口避免重复定义
    */
   interface Window {
+    /** Electron主进程API接口 */
     electronAPI: ElectronAPI
   }
 }

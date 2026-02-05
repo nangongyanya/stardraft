@@ -59,7 +59,7 @@
     <div class="templates-content">
       <el-tabs v-model="activeTab" class="template-tabs">
         <!-- 官方模板标签页 -->
-        <el-tab-pane label="官方模板" name="official">
+        <!-- <el-tab-pane label="官方模板" name="official">
           <div class="template-grid">
             <template-card
               v-for="template in officialTemplates"
@@ -72,7 +72,7 @@
               @delete="handleDeleteTemplate"
             />
           </div>
-        </el-tab-pane>
+        </el-tab-pane> -->
         
         <!-- 我的模板标签页 -->
         <el-tab-pane label="我的模板" name="custom">
@@ -100,7 +100,7 @@
         </el-tab-pane>
         
         <!-- 收藏模板标签页 -->
-        <el-tab-pane label="收藏模板" name="favorite">
+        <!-- <el-tab-pane label="收藏模板" name="favorite">
           <div v-if="favoriteTemplates.length === 0" class="empty-templates">
             <el-empty description="暂无收藏模板">
               <el-button size="small" @click="activeTab = 'official'">
@@ -121,7 +121,7 @@
               @delete="handleDeleteTemplate"
             />
           </div>
-        </el-tab-pane>
+        </el-tab-pane> -->
       </el-tabs>
     </div>
 
