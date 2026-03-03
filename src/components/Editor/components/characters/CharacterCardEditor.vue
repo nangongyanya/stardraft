@@ -375,7 +375,22 @@ const formRules: FormRules = {
     { required: true, message: '请选择性别', trigger: 'change' }
   ],
   age: [
-    { type: 'number', min: 0, max: 150, message: '年龄必须在 0 到 150 之间', trigger: 'blur' }
+    { 
+      validator: (rule, value, callback) => {
+        // 允许空值或空字符串
+        if (!value || value === '') {
+          callback()
+          return
+        }
+        const num = Number(value)
+        if (isNaN(num) || num < 0 || num > 150) {
+          callback(new Error('年龄必须在 0 到 150 之间'))
+        } else {
+          callback()
+        }
+      }, 
+      trigger: 'blur' 
+    }
   ],
   appearance: [
     { max: 500, message: '不能超过 500 个字符', trigger: 'blur' }
@@ -441,7 +456,9 @@ const initForm = () => {
   formModel.id = props.character.id
   formModel.name = props.character.name
   formModel.gender = props.character.gender
-  formModel.age = props.character.age
+  // 将数据库返回的年龄字符串转换为数字，如果为空则设为 null
+  const ageValue = props.character.age as string | number | null | undefined
+  formModel.age = (ageValue !== null && ageValue !== '' && ageValue !== undefined) ? Number(ageValue) : null
   formModel.appearance = props.character.appearance
   formModel.personality = props.character.personality
   formModel.background = props.character.background
@@ -503,7 +520,7 @@ const handleSubmit = async () => {
           book_id: props.bookId,
           name: formModel.name,
           gender: formModel.gender,
-          age: formModel.age,
+          age: formModel.age !== null ? String(formModel.age) : null,
           appearance: formModel.appearance,
           personality: formModel.personality,
           background: formModel.background,
@@ -518,7 +535,7 @@ const handleSubmit = async () => {
           book_id: props.bookId,
           name: formModel.name,
           gender: formModel.gender,
-          age: formModel.age,
+          age: formModel.age !== null ? String(formModel.age) : null,
           appearance: formModel.appearance,
           personality: formModel.personality,
           background: formModel.background,

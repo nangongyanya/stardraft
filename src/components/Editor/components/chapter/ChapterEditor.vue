@@ -217,29 +217,6 @@ const formRules: FormRules = {
 }
 
 // ============================================================================
-// 数据监听与初始化
-// ============================================================================
-
-/**
- * 监听章节数据变化，同步到表单模型
- */
-watch(() => props.chapter, (newChapter) => {
-  // 安全处理volumeId，确保不是null，将-1转换为undefined
-  let safeVolumeId = newChapter.volumeId;
-  if (safeVolumeId === null || safeVolumeId === -1) {
-    safeVolumeId = undefined;
-  }
-  
-  Object.assign(formModel, { 
-    ...newChapter,
-    volumeId: safeVolumeId
-  })
-  
-  calculateWordCount(newChapter.content)
-  hasUnsavedChanges.value = false
-}, { deep: true, immediate: true })
-
-// ============================================================================
 // 辅助工具方法
 // ============================================================================
 
@@ -249,6 +226,29 @@ watch(() => props.chapter, (newChapter) => {
 const calculateWordCount = (content: string) => {
   wordCount.value = content.length
 }
+
+// ============================================================================
+// 数据监听与初始化
+// ============================================================================
+
+/**
+ * 监听章节数据变化，同步到表单模型
+ */
+watch(() => props.chapter, (newChapter) => {
+  // 安全处理 volumeId，确保不是 null，将 -1 转换为 undefined
+  let safeVolumeId = newChapter.volumeId;
+  if (safeVolumeId === null || safeVolumeId === -1) {
+    safeVolumeId = undefined;
+  }
+  
+  Object.assign(formModel, { 
+    ...newChapter,
+    volumeId: safeVolumeId
+  });
+  
+  calculateWordCount(newChapter.content || '');
+  hasUnsavedChanges.value = false;
+}, { deep: true, immediate: true });
 
 // ============================================================================
 // 表单事件处理

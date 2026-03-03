@@ -161,10 +161,15 @@
                       </div>
                       <div class="chapter-meta">
                         <div class="meta-item">
+                          <el-icon><Document /></el-icon>
+                          <span>{{ chapter.wordCount || 0 }} 字</span>
+                        </div>
+                        <div class="meta-item">
                           <el-icon><Clock /></el-icon>
-                          <span>{{ formatTime(chapter.updated_at) }}</span>
+                          <span>{{ formatTime(chapter.updatedAt) }}</span>
                         </div>
                       </div>
+
                     </div>
                   </el-card>
                 </div>
@@ -243,7 +248,7 @@
                       </div>
                       <div class="meta-item">
                         <el-icon><Clock /></el-icon>
-                        <span>{{ formatTime(chapter.updated_at) }}</span>
+                        <span>{{ formatTime(chapter.updatedAt) }}</span>
                       </div>
                     </div>
                   </div>
@@ -433,8 +438,8 @@ const currentChapter = ref<Chapter>({
   outline: '',
   content: '',
   wordCount: 0,
-  created_at: undefined,
-  updated_at: undefined
+  createdAt: undefined,
+  updatedAt: undefined
 })
 
 // ============================================================================
@@ -547,8 +552,8 @@ const loadVolumes = async () => {
       bookId: item.book_id,
       title: item.title,
       description: item.description,
-      created_at: item.created_at,
-      updated_at: item.updated_at
+      createdAt: item.created_at,
+      updatedAt: item.updated_at
     }))
   } catch (error) {
     console.error('加载分卷失败:', error)
@@ -570,10 +575,11 @@ const loadChapters = async () => {
       outline: item.outline,
       content: item.content,
       wordCount: item.word_count,
-      created_at: item.created_at,
-      updated_at: item.updated_at
+      createdAt: item.created_at,
+      updatedAt: item.updated_at
     }))
     
+    // 数据库已按创建时间和 ID 倒序排序，无需再次排序
     emit('update:chaptersList', chapters.value)
   } catch (error) {
     console.error('加载章节失败:', error)
@@ -822,11 +828,11 @@ const handleEditChapter = (chapter: Chapter) => {
     outline: chapter.outline,
     content: chapter.content,
     wordCount: chapter.wordCount,
-    created_at: chapter.created_at,
-    updated_at: chapter.updated_at
-  }
+    createdAt: chapter.createdAt,
+    updatedAt: chapter.updatedAt
+  };
   
-  showChapterEditor.value = true
+  showChapterEditor.value = true;
 }
 
 /**

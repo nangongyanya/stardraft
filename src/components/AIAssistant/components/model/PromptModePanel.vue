@@ -423,7 +423,7 @@ const loadCustomTemplates = async () => {
       id: template.id.toString(),
       defaultParams: template.default_params
     }))
-    console.log('从数据库加载模板:', customTemplates.value)
+    // console.log('从数据库加载模板:', customTemplates.value)
   } catch (error) {
     console.error('加载模板数据失败:', error)
     ElMessage.error('加载模板数据失败')

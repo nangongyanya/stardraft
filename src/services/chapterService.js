@@ -46,13 +46,13 @@ class ChapterService extends DatabaseService {
   }
 
   /**
-   * 根据书籍ID获取章节列表（按创建时间排序）
+   * 根据书籍ID 获取章节列表（按创建时间倒序排序）
    */
   getChaptersByBookId(bookId) {
     return this.all(`
       SELECT * FROM chapters 
       WHERE book_id = ? 
-      ORDER BY created_at ASC
+      ORDER BY created_at DESC, id DESC
     `, bookId);
   }
 
@@ -68,10 +68,10 @@ class ChapterService extends DatabaseService {
   }
 
   /**
-   * 根据分卷ID获取章节列表
+   * 根据分卷 ID 获取章节列表（按创建时间倒序、ID 倒序排序）
    */
   getChaptersByVolumeId(volumeId) {
-    return this.all('SELECT * FROM chapters WHERE volume_id = ? ORDER BY id', volumeId);
+    return this.all('SELECT * FROM chapters WHERE volume_id = ? ORDER BY created_at DESC, id DESC', volumeId);
   }
 
   /**
@@ -85,18 +85,44 @@ class ChapterService extends DatabaseService {
    * 更新章节信息
    */
   updateChapter(id, chapterData) {
-    const sql = `
-      UPDATE chapters 
-      SET title = ?, content = ?, outline = ?, word_count = ?
-      WHERE id = ?
-    `;
-    const result = this.run(sql,
-      chapterData.title,
-      chapterData.content || null,
-      chapterData.outline || null,
-      chapterData.word_count || 0,
-      id
-    );
+    // 动态构建 SQL 语句，只更新提供的字段
+    const updates = [];
+    const params = [];
+    
+    if (chapterData.title !== undefined && chapterData.title !== null) {
+      updates.push('title = ?');
+      params.push(chapterData.title);
+    }
+    
+    if (chapterData.content !== undefined) {
+      updates.push('content = ?');
+      params.push(chapterData.content || null);
+    }
+    
+    if (chapterData.outline !== undefined) {
+      updates.push('outline = ?');
+      params.push(chapterData.outline || null);
+    }
+    
+    if (chapterData.word_count !== undefined) {
+      updates.push('word_count = ?');
+      params.push(chapterData.word_count || 0);
+    }
+    
+    if (chapterData.volume_id !== undefined) {
+      updates.push('volume_id = ?');
+      params.push(chapterData.volume_id || null);
+    }
+    
+    // 如果没有提供任何要更新的字段，直接返回
+    if (updates.length === 0) {
+      return false;
+    }
+    
+    const sql = `UPDATE chapters SET ${updates.join(', ')} WHERE id = ?`;
+    params.push(id);
+    
+    const result = this.run(sql, ...params);
     return result.changes > 0;
   }
 
