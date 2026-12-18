@@ -1,0 +1,153 @@
+# 运维手册
+
+> 星尘手稿（Stardraft）· 开发与发布操作手册
+
+**版本：** v0.1  
+**更新：** 2026-12-18
+
+> 当前状态：v0.1 已实现并通过 Stage 4 自动化门控（详见 `docs/v0.1/test-report.md`）；人工验收与 Stage 5 发布文档尚未完成。未实际执行通过的验证不得在 `test-report.md` 中记为通过。
+
+---
+
+## 一、环境要求
+
+| 项 | 版本/要求 |
+|---|---|
+| 运行时 | Node.js 24 LTS（最低 24.15；当前使用 v24.22.3，见 `.node-version`） |
+| 包管理器 | pnpm 11.28.5（`packageManager` 字段锁定）；仓库固定 `nodeLinker: hoisted` |
+| 桌面运行时 | Electron 45.8.2（由根 `postinstall` 运行 `node node_modules/electron/install.js` 下载） |
+| 外部依赖 | v0.1 不需要数据库服务器、账号或任何外部服务；不需要 `.env` 或 API Key |
+| 操作系统 | Windows 10/11 x64；当前开发/验证环境为 Windows 11 x64 |
+| 图形环境 | E2E 与窗口验证需要可用的 Windows 桌面会话及 Electron 图形进程权限 |
+
+- 所有命令从仓库根目录执行（Windows PowerShell）。
+- 如果终端找不到 `node`/`pnpm`，先使用运行时的绝对路径，或把 Node 目录加入当前会话的 `PATH`，再执行以下命令。
+- v0.1 依赖已锁定在 `package.json` 与 `pnpm-lock.yaml`；不要在本版本中顺手升级 Electron、React、TipTap、TypeScript 或 SQLite。
+
+---
+
+## 二、首次搭建
+
+```powershell
+pnpm install
+pnpm typecheck
+pnpm test
+```
+
+1. `pnpm install` 按 `pnpm-lock.yaml` 安装依赖。`pnpm-workspace.yaml` 固定了 `nodeLinker: hoisted`，并通过 `allowBuilds` 放行 `esbuild`、`electron-winstaller` 的构建脚本。
+2. 根 `postinstall` 运行 `node node_modules/electron/install.js`，把 Electron 45.8.2 运行时下载到 `node_modules/electron/dist/`。如果 Electron 运行时已存在，脚本直接退出。
+3. 不需要初始化数据库：首次启动应用时，主进程会在 userData 目录创建 `library.db` 并执行 Drizzle 迁移。
+4. 不需要配置环境变量。`STARDRAFT_USER_DATA_DIR` 只供测试/自动化使用，不是用户功能。
+
+**首次安装自检：**
+
+```powershell
+Test-Path node_modules\electron\dist\electron.exe
+Test-Path node_modules\better-sqlite3\prebuilds\win32-x64.node
+```
+
+两者都应为 `True`。better-sqlite3 13.2.0 自带 Node-API 预编译，**不需要**、也**不要**运行 `electron-rebuild` 或 `electron-builder install-app-deps`。
+
+> 在受限的自动化沙箱中，依赖下载缓存或 pnpm 生命周期子进程可能需要更宽的执行权限；见 §六 排障。日常本机开发无需这些变通。
+
+---
+
+## 三、本地开发
+
+| 场景 | 命令 | 说明 |
+|---|---|---|
+| 启动开发环境 | `pnpm dev` | `scripts/dev.mjs` 调用 electron-vite 启动 Vite 渲染 dev server 与 Electron 主进程；Windows build ≥ 26200 会提示并启用 Electron 沙箱兼容开关，见 §六 |
+| 构建（不打包） | `pnpm build` | 产出 `out/main`、`out/preload`、`out/renderer` |
+| 生成 schema 迁移 | `pnpm db:generate` | 修改 `src/main/db/schema.ts` 后运行；生成的 SQL 在 `drizzle/`，需提交评审 |
+| 监听单元测试 | `pnpm test:watch` | Vitest watch 模式 |
+
+- v0.1 没有后端服务、没有数据库端口、没有需要单独启动的进程。
+- 数据目录默认是 `%APPDATA%\Stardraft\`；开发与 E2E 测试不能拿真实用户数据目录做破坏性测试。
+- 若改了 `src/main/db/schema.ts`：重新运行 `pnpm db:generate`，检查生成的迁移 SQL；启动开发环境时由 Drizzle migrator 在事务中执行。不要手写 `CREATE TABLE IF NOT EXISTS` 绕过迁移。
+- 修改 Electron 窗口/CSP 等主进程代码后，需要重新启动 `pnpm dev`；只改渲染层时由 electron-vite HMR 处理。
+
+---
+
+## 四、构建与测试
+
+| 场景 | 命令 | 备注 |
+|---|---|---|
+| 类型检查 | `pnpm typecheck` | Node 侧与 Web 侧分别 `tsc --noEmit` |
+| Lint | `pnpm lint` | ESLint flat config |
+| 格式检查（辅助） | `pnpm format:check` | 非交付门控 |
+| 构建 | `pnpm build` | electron-vite 三端产物 |
+| 单元测试 | `pnpm test:unit` | `tests/unit/`；含 `tests/unit/renderer/` 组件测试 |
+| 纯组件测试 | `pnpm test:component` | 只运行 `tests/unit/renderer/`（jsdom + RTL） |
+| 集成测试 | `pnpm test:integration` | 临时 SQLite 文件 + 真实 services/migrations；不启动 BrowserWindow |
+| 全部 Vitest | `pnpm test` | 单元 + 组件 + 集成；一次 run |
+| 覆盖率 | `pnpm test:coverage` | V8 行覆盖率；门槛与范围见 `docs/specs/TEST_STANDARDS.md` |
+| E2E | `pnpm build` 然后 `pnpm test:e2e` | Playwright 启动 Electron；单 worker；使用临时 `STARDRAFT_USER_DATA_DIR` |
+| 一键门控 | `pnpm verify` | typecheck → lint → test → test:e2e（需要可用桌面会话） |
+| 打包 Windows 安装包 | `pnpm dist:win` | 先 build，再 electron-builder 生成 NSIS 安装包；产物在 `release/` |
+
+- 测试分层、BDD/TDD 要求、覆盖率口径与隔离方式以 [TEST_STANDARDS.md](specs/TEST_STANDARDS.md) 为准。
+- 覆盖率只统计 `docs/v0.1/tech.md` §9.3 指定的核心/持久化/IPC 范围，门槛为行覆盖率 ≥ 80%；`pnpm test` 通过不等于覆盖率达标。
+- E2E 必须先 `pnpm build` 从 `out/` 启动构建产物，不能对着开发服务器跑。
+- 结果与证据记录在 `docs/v0.1/test-report.md`；未执行的命令必须注明“未执行”，不能写成通过。
+- 故障注入测试只在 `STARDRAFT_E2E=1` 时启用的主进程测试钩子中执行；不得在正常用户路径暴露。
+
+---
+
+## 五、构建发布与回滚
+
+v0.1 是内部试用版：不发布到服务器、不配置自动更新、不做代码签名。
+
+| 项 | 说明 |
+|---|---|
+| 目标环境 | Windows 10/11 x64（当前实机验证为 Windows 11 x64） |
+| 发布方式 | `pnpm dist:win` 产出 NSIS 安装包 `release/Stardraft-0.1.0-setup.exe` |
+| 发布前门控 | typecheck / lint / test / test:coverage / build / test:e2e 全通过；测试报告达标；PRD 验收项逐条核对 |
+| 安装验证 | Windows 11 安装、启动、基本写作、导出、卸载后重装数据保留；Windows 10 x64 实机或 VM 做安装/启动/基本写作 smoke |
+| 回滚方式 | v0.1 内部版本没有自动更新；直接用上一份安装包覆盖安装。迁移为 forward-only，若已升级到更新 schema，不保证旧版能打开数据库，所以测试升级前先复制整个 `%APPDATA%\Stardraft` 数据目录 |
+| 签名/安全提示 | 安装包未签名，Windows SmartScreen 可能提示；在 release-plan 记录为已知项 |
+| 数据目录 | `%APPDATA%\Stardraft`（可在应用的“数据与关于”中打开）；卸载不删除该目录 |
+
+发布说明与团队部署/回滚清单在 `docs/v0.1/release-note.md`、`docs/v0.1/release-plan.md` 中维护（Stage 5 生成）。
+
+**本地回滚数据留档（开发/验收前手动执行）：**
+
+```powershell
+$backup = Join-Path $env:TEMP ("stardraft-data-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+Copy-Item -LiteralPath (Join-Path $env:APPDATA "Stardraft") -Destination $backup -Recurse
+Write-Output $backup
+```
+
+---
+
+## 六、排障
+
+以下为 Stage 0 工程 spike 实际遇到过的现象；后续新增排障项按“现象 → 根因 → 处理”追加。
+
+| 现象 | 根因 | 处理 |
+|---|---|---|
+| `pnpm install` 报 `ERR_PNPM_SYMLINK_FAILED ... Maximum call stack size exceeded` | pnpm 11.28.5 的默认符号链接布局在 electron-builder 传递依赖上栈溢出 | 确认 `pnpm-workspace.yaml` 中 `nodeLinker: hoisted` 仍在；清理 `node_modules` 后重新 `pnpm install`。不要改回 symlink 布局或换包管理器 |
+| `pnpm install` 在生命周期脚本处报 `spawn EPERM` | 受限自动化沙箱不允许 pnpm 创建带管道的子进程 | 在正常本机终端重试，或在获准的更宽执行权限下安装；受限情况下可先 `pnpm install --ignore-scripts`，再手动执行 `node node_modules/electron/install.js` 补齐 Electron 运行时（仅环境变通，不改仓库脚本） |
+| Electron 下载/安装报 `EPERM ... AppData\Local\electron` | 当前执行环境不允许写默认下载缓存 | 把 Electron 下载缓存指向可写目录（例如设置 `$env:LOCALAPPDATA` 到工作区下的缓存目录）后重试 `node node_modules/electron/install.js`；或配置可用的 Electron 镜像/代理。不要改用其他 Electron 版本绕过 |
+| 启动 Electron 报 `FATAL: mojo platform_channel.cc Check failed: 拒绝访问 (0x5)` | 受限沙箱不允许 Electron 图形进程使用其 Mojo IPC 通道，不是应用代码崩溃 | 在正常 Windows 桌面运行，或由用户确认后在更宽的执行权限下运行 Electron/E2E。Node 层加载与测试不受此影响 |
+| `pnpm dev` 在 Electron 启动后立刻退出，退出码 `2147483651`（`0x80000003`）；日志可能只有 crashpad `not connected` | Windows 11 26200/26300 上，工作区受限 ACL 与 Electron 45 的沙箱子进程不兼容（sandboxed GPU/utility 在应用脚本运行前退出）；`--disable-gpu-sandbox` 不足以绕过 | 使用项目 `pnpm dev`（`scripts/dev.mjs` 会在这些 Windows build 上向 electron-vite 传 `--noSandbox`）；这只影响开发启动，生产 `BrowserWindow` 的 `sandbox: true` 不修改。打包产物复制到正常 ACL 的位置后无需此开关可启动；不要把 `--no-sandbox` 写进正常发布路径 |
+| `better-sqlite3` 原生模块加载失败 | 依赖安装不完整、版本/运行时与锁定基线不符，或被错误地按 Electron ABI 重建 | 确认 Node 24.22.3 与 better-sqlite3 13.2.0；确认 `node_modules/better-sqlite3/prebuilds/win32-x64.node` 存在；**不要**运行 electron-rebuild / install-app-deps。若升级了大版本，先记录决策并验证预编译策略 |
+| `pnpm` 命令找不到 | 当前会话没有把 Node 目录加入 `PATH` | 使用运行时的完整路径调用，或把 Node 24 的 bin 目录加入当前 PowerShell 会话的 `PATH`；确认 `packageManager` 仍为 pnpm 11.28.5 |
+| 测试/E2E 与正在运行的应用争用数据或单实例 | 使用了同一 userData，或上次测试残留实例 | 测试使用独立的临时 `STARDRAFT_USER_DATA_DIR` 并确保进程退出；E2E 单 worker 顺序运行；先关闭手动启动的应用实例再跑 E2E |
+
+---
+
+## 七、命令速查
+
+| 目的 | 命令 |
+|---|---|
+| 安装依赖 | `pnpm install` |
+| 启动开发 | `pnpm dev` |
+| 构建产物 | `pnpm build` |
+| 类型检查 | `pnpm typecheck` |
+| Lint | `pnpm lint` |
+| 全量 Vitest | `pnpm test` |
+| 覆盖率 | `pnpm test:coverage` |
+| E2E | `pnpm build` → `pnpm test:e2e` |
+| 打包 Windows 安装包 | `pnpm dist:win` |
+| 生成数据库迁移 | `pnpm db:generate` |
+| 一键门控 | `pnpm verify` |

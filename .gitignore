@@ -1,0 +1,14 @@
+.pnpm-store/
+.electron-cache/
+node_modules/
+out/
+release/
+coverage/
+test-results/
+playwright-report/
+.vite/
+*.tsbuildinfo
+*.log
+.e2e-data-*/
+.DS_Store
+Thumbs.db

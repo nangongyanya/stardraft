@@ -1,0 +1,141 @@
+# Project Agent Map
+
+This file is the root harness guide for **Stardraft** — a local-first, Windows desktop writing tool for Chinese web-novel authors.
+
+It is the first document an engineer or coding agent should read. Use `docs/INDEX.md` as the navigation hub. Normative product and engineering documents are listed below rather than inside this file's historic template.
+
+> Language rule: this file is English only. Documentation under `docs/` is Chinese unless a spec states otherwise.
+> This file is an instantiated project document; `AGENTS.template.md` has been superseded by it.
+
+## 1. Start Here
+
+Read in this order before making changes:
+
+1. `docs/INDEX.md` — documentation map.
+2. `docs/misc/progress.md` — **current stage, open gate, next action**. Never assume a stage is unlocked if progress says otherwise.
+3. `docs/misc/task-plan.md` — version scope, acceptance, gates, cost rules (§3, §5, §6 are mandatory reading).
+4. `docs/v0.1/prd.md` — confirmed product requirements for the active version.
+5. `docs/v0.1/design.md` — approved interaction and visual design.
+6. `docs/v0.1/tech.md` — approved architecture, data model, IPC contract, dependencies and test plan.
+7. `docs/ARCHITECTURE.md` and `docs/specs/TECH_STACK.md` — system boundaries and technology decisions.
+8. Supporting standards, when the task touches them: `docs/specs/DESIGN.md` (visual tokens and component rules), `docs/DATABASE.md` (tables), `docs/RUNBOOKS.md` (commands and release), `docs/specs/CONTRIBUTING.md`, `docs/specs/DOC_STANDARDS.md`, `docs/specs/TEST_STANDARDS.md`.
+
+The active version is **v0.1** only. Do not start v0.2–v1.0, pre-build their tables/APIs, or implement their features while v0.1 is active.
+
+## 2. Authoritative Documents
+
+| Concern | Authoritative source |
+|---|---|
+| Navigation | `docs/INDEX.md` |
+| Current stage / gate / next action | `docs/misc/progress.md` |
+| Version scope, acceptance, gates, cost rules | `docs/misc/task-plan.md` |
+| Product requirements (v0.1) | `docs/v0.1/prd.md` |
+| Interaction, states, visual tokens (v0.1) | `docs/v0.1/design.md` |
+| Data model, IPC, dependencies, test design (v0.1) | `docs/v0.1/tech.md` |
+| System boundaries, modules, glossary | `docs/ARCHITECTURE.md` |
+| Technology choices, pinned versions, decision log, banned dependencies | `docs/specs/TECH_STACK.md` |
+| Visual tokens, app-shell sizes, component and accessibility rules | `docs/specs/DESIGN.md` + approved `docs/v0.1/design.md` |
+| Tables, columns, indexes and data-dictionary rules | `docs/DATABASE.md` |
+| Setup, commands, packaging, release and troubleshooting | `docs/RUNBOOKS.md` |
+| Branch, commit, code and PR conventions | `docs/specs/CONTRIBUTING.md` |
+| Document types, naming, gates and maintenance rules | `docs/specs/DOC_STANDARDS.md` |
+| Test layers, coverage gates, BDD/TDD and isolation | `docs/specs/TEST_STANDARDS.md` (with `docs/v0.1/tech.md` §9) |
+| Version scope, gates and cost rules | `docs/misc/task-plan.md` §3/§5/§6 |
+
+Precedence for product behavior: **PRD > design > tech**. For visual tokens and cross-version component rules, `docs/specs/DESIGN.md` plus the approved v0.1 design are authoritative. For implementation details inside the approved scope, tech is authoritative. For dependencies, TECH_STACK is authoritative. If two documents conflict, stop and report the conflict rather than silently choosing one.
+
+All former `.template.md` files have been instantiated into the authoritative documents above and removed. Do not reintroduce template copies or treat an old template as authoritative.
+
+## 3. Current Stage and Gate History
+
+Recorded approvals (2026-12-18):
+
+- v0.1 scope: confirmed by the project owner.
+- PRD: confirmed and signed in `docs/v0.1/prd.md` by Rimon.
+- Interaction design: approved by Rimon.
+- Technical plan: approved by Rimon.
+
+Check `docs/misc/progress.md` for the live stage. **Stage 4 automated gates passed on 2026-12-18**:
+
+1. `docs/v0.1/test-cases.md` contains the BDD scenarios and the TDD test matrix; `docs/v0.1/test-report.md` contains the actual evidence.
+2. The v0.1 application is implemented (main, preload, renderer, core, shared, SQLite/Drizzle migrations).
+3. Vitest: 70/70 tests in 10 files, 98.09% line coverage across the tech.md §9.3 scope (threshold >= 80%); Playwright Electron E2E: 9/9; production build and NSIS packaging succeeded, and the unpacked packaged app passed a launch smoke test.
+
+**v0.1 is not released yet.** Manual acceptance items remain (see `test-report.md` §4): Windows 10 x64 smoke, real NSIS install/uninstall/reinstall, Chinese IME composition, real OS save dialog, real "open folder", system-theme/DPI display-scaling checks, window-state/single-instance verification, and several secondary UI branches. Stage 5 documents (`release-note.md`, `release-plan.md`) are not written. Do not claim those checks passed or call v0.1 published without evidence.
+
+Next work: complete the manual acceptance and automation gaps recorded in `test-cases.md` §4 / `test-report.md` §4; then write the Stage 5 release documents and ask the owner to decide whether to release the internal build. For any new behavior, write a failing test first. Do not claim a gate is passed without the evidence named in `tech.md` §9.
+
+Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API prebuilds (no per-runtime rebuild; Vitest runs directly on Node 24), and pnpm needs `nodeLinker: hoisted` with `allowBuilds` for esbuild and electron-winstaller. Electron userData must be set before the single-instance lock/profile initialisation; the E2E runner uses a workspace-local profile because its default AppData is restricted.
+
+## 4. Change Routing
+
+| If the task is about… | Start with |
+|---|---|
+| What v0.1 includes or excludes | `docs/misc/task-plan.md` §3 and `docs/v0.1/prd.md` §8 |
+| A user-visible interaction, copy or visual value | `docs/v0.1/design.md` and PRD acceptance criteria |
+| Visual tokens, shell sizes, component or accessibility pattern | `docs/specs/DESIGN.md` (v0.1 baseline in `docs/v0.1/design.md` §4) |
+| Database tables, IPC channels, services, validation, test design | `docs/v0.1/tech.md` |
+| Adding/removing/upgrading a dependency | `docs/specs/TECH_STACK.md` §2/§4, then `docs/v0.1/tech.md` §2.2 |
+| Naming a component or domain term | `docs/ARCHITECTURE.md` §Glossary |
+| Build, test, packaging or running commands | `docs/RUNBOOKS.md`; details in `docs/v0.1/tech.md` §2.3/§8/§9 |
+| Table/column names or ownership | `docs/DATABASE.md` |
+| Contribution, commit, PR, doc or test standards | `docs/specs/CONTRIBUTING.md`, `DOC_STANDARDS.md`, `TEST_STANDARDS.md` |
+| Status reporting / restoring context | `docs/misc/progress.md` |
+
+## 5. Engineering Guardrails (v0.1)
+
+- **Single data writer.** Electron main is the only process that opens SQLite, writes files or calls the OS. The renderer has no Node integration and reaches data only through the typed preload API.
+- **Renderer security.** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`; deny navigation/new windows/permissions; no remote resources. Do not weaken the production CSP to make a feature work.
+- **No network.** v0.1 produces no network requests: no telemetry, crash reporting, auto-update, remote fonts or HTTP. `connect-src 'none'` in the production build.
+- **Typed IPC only.** Every invoke returns `Result<T>`; validate with the shared Zod schema in main; check the sender is the main window; preload exposes only named business methods, never raw `ipcRenderer`.
+- **SQLite safety.** WAL, `foreign_keys = ON`, `synchronous = FULL`; multi-step writes in one transaction. Schema changes happen only via Drizzle-generated forward migrations. Do not pre-create v0.2+ tables.
+- **Autosave invariants.** Follow tech.md §6.1: 800 ms debounce, 5 s max wait, explicit flush before switch/rename/delete/reorder/export/close, failed saves stay dirty and block destructive transitions, 800 ms debounce/pure-DOM handling for IME composition. The close handshake in tech.md §3.5 is mandatory.
+- **Single sources of truth.** Word count, daily net increase and progress percentages live once in `src/core/`. Word-count definition and the daily-stats formula are fixed by PRD §2 and tech.md §4.6.
+- **Type safety.** TypeScript strict; `as any`, `@ts-ignore`, `@ts-expect-error` are forbidden. Do not suppress lint warnings to get a green gate.
+- **Pinned dependencies.** TypeScript is pinned to 5.9.3 for typescript-eslint compatibility. Do not upgrade Electron, React, TipTap, SQLite or TypeScript without a new decision record in TECH_STACK. Use pnpm only; never npm/yarn.
+- **Native module.** better-sqlite3 13.2.0 ships Node-API prebuilds (`gypfile: false`) and needs no electron-rebuild or ABI switching. Do not add `electron-builder install-app-deps` or a second native-driver shim. Keep the native prebuild out of the JS bundle and verify it works in packaged Electron. Vitest runs directly on Node 24.
+- **No future features.** No snapshots, recycle bin, backups, import, other export formats, search, settings library, AI, sync, tabs or auto-update in v0.1. New ideas go to the task-plan candidate pool.
+
+## 6. Verification Expectations
+
+Once the toolchain is bootstrapped, the contract is (see `docs/v0.1/tech.md` §2.3):
+
+```text
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:coverage
+pnpm test:e2e
+pnpm build
+```
+
+- Unit and integration tests run with Node 24 directly; E2E uses Playwright against the built Electron application with an isolated `STARDRAFT_USER_DATA_DIR`.
+- PRD NFR-06 gate: typecheck, lint, test and build pass; core/persistence/IPC line coverage >= 80%; every PRD user story has an E2E happy path; save/export failure paths have automated coverage.
+- Test-only fault hooks are gated by `STARDRAFT_E2E=1` and absent in normal/packaged runs.
+- Evidence is part of the change: record commands, environment, results and uncovered high-risk areas in `docs/v0.1/test-report.md`. Do not claim a command passed without running it.
+
+## 7. Documentation Drift Rule
+
+- New dependency / version change -> update `docs/specs/TECH_STACK.md` §4 (decision record) and, if it affects the active version, `docs/v0.1/tech.md` §2.2.
+- New or changed table/field -> update schema/migration and `docs/DATABASE.md`; update tech.md for v0.1 planning changes.
+- New document under `docs/` -> register it in `docs/INDEX.md` in the same change.
+- Stage/gate completed or next action changed -> update `docs/misc/progress.md` and the status tables in `docs/misc/task-plan.md`/`docs/INDEX.md`.
+- Product scope or visible behavior change -> PRD change and human confirmation; do not silently edit an approved PRD.
+- Code is the source of truth once implementation exists; documentation that disagrees must be corrected promptly.
+- All standards are now instantiated. Do not add a new `*.template.md` alongside an active document.
+
+## 8. Cost and Scope Discipline
+
+The project owner is deliberately controlling AI cost by developing one slice at a time. In every session:
+
+- Work on the current version/current stage only. Do not generate future-version docs, unused abstractions, extra tables, plugin systems, or "while I'm here" refactors.
+- Prefer minimal diffs over regenerating whole files. Before editing, read the relevant current file.
+- Do not load the entire repository or future-version docs into context. Use `docs/INDEX.md` routing and read the files needed for the task.
+- The stop-loss rule in `task-plan.md` §6 applies: if a task exceeds its estimate by ~50% or two repair rounds still fail, stop, re-scope or split instead of rewriting blindly.
+- Commit only when the user asks. Do not revert or overwrite user changes without explicit permission.
+
+## 9. Communication
+
+- Report concrete results, commands run, and any remaining risk. Be explicit about what is not done.
+- User-facing conversation and docs are in Chinese; this file stays English.
+- When blocked by a missing approval, missing test environment, or a document conflict, stop at the gate and state the single concrete blocker.

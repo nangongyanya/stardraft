@@ -1,0 +1,1239 @@
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import {
+  ArrowLeft,
+  Download,
+  FileText,
+  GripVertical,
+  LoaderCircle,
+  MoreHorizontal,
+  Plus,
+  Settings,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
+import type {
+  ChapterContent,
+  ChapterMeta,
+  PmDoc,
+  SaveDraftResult,
+  VolumeNode,
+  WorkSummary,
+  WorkTree,
+} from '@shared/types'
+import { chapterTitleSchema, volumeTitleSchema } from '@shared/schemas'
+import { countDoc } from '@core/word-count'
+import { dailyProgressPercent, progressPercent } from '@core/progress'
+import { useAppStore } from '../stores/appStore'
+import { SaveController, type SaveSnapshot } from '../lib/saveController'
+import { setCloseHandler } from '../lib/closeBridge'
+import {
+  formatClockTime,
+  formatNumber,
+  formatSignedNumber,
+} from '../lib/format'
+import { ChapterEditor, type ChapterEditorHandle } from './ChapterEditor'
+import { WorkFormDialog } from './WorkFormDialog'
+import { ExportDialog } from './ExportDialog'
+import { ConfirmDialog } from './ConfirmDialog'
+import { CloseFailureDialog } from './CloseFailureDialog'
+import type { SettingsTab } from './SettingsDialog'
+
+interface WorkspacePageProps {
+  workId: string
+  autoFocusTitle?: boolean
+  onBack: () => void
+  onOpenSettings: (tab?: SettingsTab) => void
+}
+
+type Editing =
+  | { kind: 'volume' | 'chapter'; id: string; value: string; isNew: boolean }
+  | null
+
+type ConfirmTarget =
+  | { kind: 'chapter'; chapter: ChapterMeta }
+  | { kind: 'volume'; volume: VolumeNode }
+  | null
+
+type DragState = { type: 'volume' | 'chapter'; id: string; volumeId?: string }
+
+const IDLE_SNAPSHOT: SaveSnapshot = { status: 'saved', lastSavedAt: null, error: null }
+
+function moveId(ids: string[], sourceId: string, targetId: string): string[] | null {
+  const from = ids.indexOf(sourceId)
+  const to = ids.indexOf(targetId)
+  if (from < 0 || to < 0 || from === to) return null
+  const next = [...ids]
+  const moved = next[from]
+  if (moved === undefined) return null
+  next.splice(from, 1)
+  next.splice(to, 0, moved)
+  return next
+}
+
+function cleanReason(error: string | null): string {
+  const reason = error?.trim() || '无法写入作品数据'
+  return reason.replace(/[。.!！]+$/u, '')
+}
+
+function SaveStatusPill({
+  snapshot,
+  onRetry,
+}: {
+  snapshot: SaveSnapshot
+  onRetry: () => void
+}) {
+  if (snapshot.status === 'error') {
+    return (
+      <button
+        type="button"
+        className="save-status save-status-error"
+        data-save-status="error"
+        title="点击重试保存"
+        onClick={onRetry}
+      >
+        <TriangleAlert size={15} strokeWidth={1.75} />
+        <span>保存失败</span>
+      </button>
+    )
+  }
+
+  let label = '已保存'
+  if (snapshot.status === 'saved') {
+    label = snapshot.lastSavedAt === null ? '已保存' : `已保存 · ${formatClockTime(snapshot.lastSavedAt)}`
+  } else if (snapshot.status === 'saving') {
+    label = '保存中'
+  } else if (snapshot.status === 'dirty') {
+    label = '有未保存修改'
+  }
+
+  return (
+    <div
+      className={`save-status save-status-${snapshot.status}`}
+      data-save-status={snapshot.status}
+      aria-live="polite"
+    >
+      {snapshot.status === 'saving' ? (
+        <LoaderCircle size={15} strokeWidth={1.75} className="spin" />
+      ) : (
+        <span className={`save-dot save-dot-${snapshot.status}`} aria-hidden="true" />
+      )}
+      <span>{label}</span>
+    </div>
+  )
+}
+
+export function WorkspacePage({
+  workId,
+  autoFocusTitle = false,
+  onBack,
+  onOpenSettings,
+}: WorkspacePageProps) {
+  const settings = useAppStore((state) => state.settings)
+  const today = useAppStore((state) => state.today)
+
+  const [tree, setTree] = useState<WorkTree | null>(null)
+  const treeRef = useRef<WorkTree | null>(null)
+  const [chapter, setChapter] = useState<ChapterContent | null>(null)
+  const [activeChapterId, setActiveChapterId] = useState<string | null>(null)
+  const activeIdRef = useRef<string | null>(null)
+  const [title, setTitle] = useState('')
+  const [wordCount, setWordCount] = useState(0)
+  const [saveSnapshot, setSaveSnapshot] = useState<SaveSnapshot>(IDLE_SNAPSHOT)
+  const [focusMode, setFocusMode] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadToken, setLoadToken] = useState(0)
+  const [structureBusy, setStructureBusy] = useState(false)
+  const structureLock = useRef(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [workFormOpen, setWorkFormOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget>(null)
+  const [editing, setEditingState] = useState<Editing>(null)
+  const editingRef = useRef<Editing>(null)
+  const [editError, setEditError] = useState<string | null>(null)
+  const editInputRef = useRef<HTMLInputElement>(null)
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false)
+  const [closeBusy, setCloseBusy] = useState(false)
+  const pendingTitleFocus = useRef(autoFocusTitle)
+  const editorHandleRef = useRef<ChapterEditorHandle | null>(null)
+  const [dragState, setDragState] = useState<DragState | null>(null)
+  const [dropKey, setDropKey] = useState<string | null>(null)
+
+  function updateEditing(next: Editing): void {
+    editingRef.current = next
+    setEditingState(next)
+  }
+
+  function applyTree(next: WorkTree): void {
+    treeRef.current = next
+    setTree(next)
+  }
+
+  function applySaveResult(result: SaveDraftResult): void {
+    const previous = treeRef.current
+    if (previous !== null) {
+      const next: WorkTree = {
+        ...previous,
+        work: {
+          ...previous.work,
+          wordCount: result.workWordCount,
+          updatedAt: result.workUpdatedAt,
+        },
+        volumes: previous.volumes.map((volume) => {
+          if (!volume.chapters.some((item) => item.id === result.chapterId)) return volume
+          return {
+            ...volume,
+            wordCount: result.volumeWordCount,
+            chapters: volume.chapters.map((item) =>
+              item.id === result.chapterId
+                ? { ...item, title: result.title, wordCount: result.wordCount, updatedAt: result.updatedAt }
+                : item,
+            ),
+          }
+        }),
+      }
+      applyTree(next)
+    }
+
+    setChapter((previous) =>
+      previous !== null && previous.id === result.chapterId
+        ? {
+            ...previous,
+            title: result.title,
+            wordCount: result.wordCount,
+            updatedAt: result.updatedAt,
+          }
+        : previous,
+    )
+    useAppStore.getState().setToday(result.today)
+  }
+
+  const [controller] = useState(
+    () =>
+      new SaveController({
+        save: (request) => window.stardraft.chapters.saveDraft(request),
+        onChange: (snapshot) => setSaveSnapshot(snapshot),
+        onSaved: (result) => applySaveResult(result),
+      }),
+  )
+
+  function markOpened(chapterId: string): void {
+    void window.stardraft.workspace
+      .markChapterOpened(workId, chapterId)
+      .catch(() => undefined)
+  }
+
+  function clearActiveChapter(): void {
+    activeIdRef.current = null
+    setActiveChapterId(null)
+    setChapter(null)
+    setTitle('')
+    setWordCount(0)
+    updateEditing(null)
+    setEditError(null)
+    pendingTitleFocus.current = false
+    setFocusMode(false)
+    controller.clear()
+  }
+
+  function applyLoadedChapter(data: ChapterContent, mark: boolean): void {
+    activeIdRef.current = data.id
+    setActiveChapterId(data.id)
+    setChapter(data)
+    setTitle(data.title)
+    setWordCount(data.wordCount)
+    updateEditing(null)
+    setEditError(null)
+    controller.loadChapter(data)
+    if (mark) markOpened(data.id)
+  }
+
+  async function syncAfterTree(next: WorkTree): Promise<void> {
+    const previousActive = activeIdRef.current
+    const nextActive = next.activeChapterId
+    if (nextActive === null) {
+      applyTree(next)
+      clearActiveChapter()
+      return
+    }
+    if (nextActive === previousActive) {
+      applyTree(next)
+      return
+    }
+    try {
+      const result = await window.stardraft.chapters.get(nextActive)
+      if (!result.ok) {
+        applyTree(next)
+        setActionError(result.error.message)
+        return
+      }
+      applyTree({ ...next, activeChapterId: nextActive })
+      applyLoadedChapter(result.data, false)
+      markOpened(nextActive)
+    } catch {
+      applyTree(next)
+      setActionError('读取新的当前章节失败，请重试。')
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function load(): Promise<void> {
+      setLoading(true)
+      setLoadError(null)
+      try {
+        const treeResult = await window.stardraft.workspace.get(workId)
+        if (cancelled) return
+        if (!treeResult.ok) {
+          setLoadError(treeResult.error.message)
+          return
+        }
+        const loadedTree = treeResult.data
+        if (loadedTree.activeChapterId === null) {
+          applyTree(loadedTree)
+          clearActiveChapter()
+          return
+        }
+
+        const chapterResult = await window.stardraft.chapters.get(loadedTree.activeChapterId)
+        if (cancelled) return
+        if (!chapterResult.ok) {
+          applyTree(loadedTree)
+          setLoadError(chapterResult.error.message)
+          return
+        }
+        applyTree({ ...loadedTree, activeChapterId: chapterResult.data.id })
+        applyLoadedChapter(chapterResult.data, false)
+        if (autoFocusTitle) pendingTitleFocus.current = true
+        markOpened(chapterResult.data.id)
+      } catch {
+        if (!cancelled) setLoadError('暂时无法打开作品，请重试。')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      cancelled = true
+    }
+    // The loader is intentionally tied to the work/retry token, not to transient callbacks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workId, loadToken, autoFocusTitle])
+
+  useEffect(() => {
+    if (chapter === null || !pendingTitleFocus.current) return
+    pendingTitleFocus.current = false
+    const timer = window.setTimeout(() => editorHandleRef.current?.focusTitle(), 0)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter?.id])
+
+  const editingId = editing?.id ?? null
+
+  useEffect(() => {
+    if (editingId === null) return
+    const frame = window.requestAnimationFrame(() => {
+      editInputRef.current?.focus()
+      editInputRef.current?.select()
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [editingId])
+
+  useEffect(() => {
+    setCloseHandler(async () => {
+      const saved = await controller.flush()
+      if (saved) {
+        window.stardraft.app.allowClose()
+      } else {
+        setCloseDialogOpen(true)
+      }
+    })
+    return () => {
+      setCloseHandler(null)
+      controller.dispose()
+    }
+  }, [controller])
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent): void {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        void controller.flush()
+        return
+      }
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'f') {
+        if (event.isComposing) return
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return
+        event.preventDefault()
+        setFocusMode((value) => !value)
+        return
+      }
+      if (event.key === 'Escape' && focusMode && !event.isComposing) {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return
+        const target = event.target
+        if (target instanceof HTMLElement && target.classList.contains('chapter-title-input')) {
+          return
+        }
+        setFocusMode(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    const handleWindowBlur = (): void => {
+      void controller.flush()
+    }
+    window.addEventListener('blur', handleWindowBlur)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('blur', handleWindowBlur)
+    }
+  }, [controller, focusMode])
+
+  useEffect(() => {
+    let cancelled = false
+    const refresh = (): void => {
+      void window.stardraft.stats
+        .getToday()
+        .then((result) => {
+          if (!cancelled && result.ok) useAppStore.getState().setToday(result.data)
+        })
+        .catch(() => undefined)
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
+  async function withStructure(action: () => Promise<void>): Promise<void> {
+    if (structureLock.current) return
+    structureLock.current = true
+    setStructureBusy(true)
+    try {
+      const saved = await controller.flush()
+      if (!saved) return
+      await action()
+    } catch (error) {
+      console.error('Workspace operation failed', error)
+      setActionError('操作失败，请重试。')
+    } finally {
+      structureLock.current = false
+      setStructureBusy(false)
+    }
+  }
+
+  async function handleBack(): Promise<void> {
+    if (structureLock.current) return
+    structureLock.current = true
+    setStructureBusy(true)
+    const saved = await controller.flush()
+    if (!saved) {
+      structureLock.current = false
+      setStructureBusy(false)
+      return
+    }
+    onBack()
+  }
+
+  async function selectChapter(chapterId: string): Promise<void> {
+    if (structureLock.current || chapterId === activeIdRef.current) return
+    structureLock.current = true
+    setStructureBusy(true)
+    try {
+      const saved = await controller.flush()
+      if (!saved) return
+      const result = await window.stardraft.chapters.get(chapterId)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      const currentTree = treeRef.current
+      if (currentTree !== null) applyTree({ ...currentTree, activeChapterId: chapterId })
+      applyLoadedChapter(result.data, true)
+    } catch {
+      setActionError('切换章节失败，请重试。')
+    } finally {
+      structureLock.current = false
+      setStructureBusy(false)
+    }
+  }
+
+  function handleTitleChange(value: string): void {
+    setTitle(value)
+    controller.updateTitle(value)
+  }
+
+  function handleContentChange(content: PmDoc): void {
+    setWordCount(countDoc(content))
+    controller.updateContent(content)
+  }
+
+  function handleTitleEnter(): void {
+    void controller.flush().then((saved) => {
+      if (saved) editorHandleRef.current?.focusBodyStart()
+    })
+  }
+
+  function handleTitleEscape(): void {
+    if (chapter === null) return
+    setTitle(chapter.title)
+    controller.updateTitle(chapter.title)
+  }
+
+  async function openExport(): Promise<void> {
+    await withStructure(async () => {
+      setExportOpen(true)
+    })
+  }
+
+  async function openWorkForm(): Promise<void> {
+    await withStructure(async () => {
+      setWorkFormOpen(true)
+    })
+  }
+
+  async function createNewVolume(): Promise<void> {
+    await withStructure(async () => {
+      const previousIds = new Set(treeRef.current?.volumes.map((volume) => volume.id) ?? [])
+      const result = await window.stardraft.volumes.create(workId)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      applyTree(result.data)
+      const created = result.data.volumes.find((volume) => !previousIds.has(volume.id))
+      if (created !== undefined) {
+        updateEditing({ kind: 'volume', id: created.id, value: created.title, isNew: true })
+      }
+    })
+  }
+
+  async function createNewChapter(volumeId: string): Promise<void> {
+    await withStructure(async () => {
+      const previousIds = new Set(
+        treeRef.current?.volumes.flatMap((volume) => volume.chapters.map((item) => item.id)) ?? [],
+      )
+      const result = await window.stardraft.chapters.create(volumeId)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      const next = result.data
+      const created = next.volumes
+        .flatMap((volume) => volume.chapters)
+        .find((item) => !previousIds.has(item.id))
+      if (created === undefined) {
+        applyTree(next)
+        return
+      }
+
+      const contentResult = await window.stardraft.chapters.get(created.id)
+      if (!contentResult.ok) {
+        applyTree(next)
+        setActionError(contentResult.error.message)
+        return
+      }
+      applyTree({ ...next, activeChapterId: created.id })
+      applyLoadedChapter(contentResult.data, false)
+      updateEditing({ kind: 'chapter', id: created.id, value: created.title, isNew: true })
+    })
+  }
+
+  async function commitEditing(fromBlur: boolean): Promise<void> {
+    const current = editingRef.current
+    if (current === null) return
+    const schema = current.kind === 'volume' ? volumeTitleSchema : chapterTitleSchema
+    const parsed = schema.safeParse(current.value)
+    if (!parsed.success) {
+      if (fromBlur) {
+        updateEditing(null)
+        setEditError(null)
+      } else {
+        setEditError(parsed.error.issues[0]?.message ?? '名称不合法')
+      }
+      return
+    }
+
+    const nextTitle = parsed.data
+    updateEditing(null)
+    setEditError(null)
+
+    if (current.kind === 'chapter' && current.id === activeIdRef.current) {
+      setTitle(nextTitle)
+      controller.updateTitle(nextTitle)
+      const saved = await controller.flush()
+      if (saved && current.isNew) {
+        window.setTimeout(() => editorHandleRef.current?.focusBodyStart(), 0)
+      }
+      return
+    }
+
+    await withStructure(async () => {
+      if (current.kind === 'volume') {
+        const result = await window.stardraft.volumes.rename(current.id, nextTitle)
+        if (!result.ok) {
+          setActionError(result.error.message)
+          return
+        }
+        applyTree(result.data)
+      } else {
+        const result = await window.stardraft.chapters.rename(current.id, nextTitle)
+        if (!result.ok) {
+          setActionError(result.error.message)
+          return
+        }
+        applyTree(result.data)
+      }
+    })
+  }
+
+  function startEditingChapter(chapterMeta: ChapterMeta, isNew = false): void {
+    setEditError(null)
+    updateEditing({ kind: 'chapter', id: chapterMeta.id, value: chapterMeta.title, isNew })
+  }
+
+  function startEditingVolume(volume: VolumeNode): void {
+    setEditError(null)
+    updateEditing({ kind: 'volume', id: volume.id, value: volume.title, isNew: false })
+  }
+
+  function cancelEditing(): void {
+    updateEditing(null)
+    setEditError(null)
+  }
+
+  function updateEditingValue(value: string): void {
+    const current = editingRef.current
+    if (current === null) return
+    setEditError(null)
+    updateEditing({ ...current, value })
+  }
+
+  function requestDeleteChapter(chapterMeta: ChapterMeta): void {
+    setConfirmTarget({ kind: 'chapter', chapter: chapterMeta })
+  }
+
+  function requestDeleteVolume(volume: VolumeNode): void {
+    setConfirmTarget({ kind: 'volume', volume })
+  }
+
+  async function confirmDelete(): Promise<void> {
+    const target = confirmTarget
+    if (target === null) return
+    await withStructure(async () => {
+      const result =
+        target.kind === 'chapter'
+          ? await window.stardraft.chapters.delete(target.chapter.id)
+          : await window.stardraft.volumes.delete(target.volume.id)
+      setConfirmTarget(null)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      await syncAfterTree(result.data)
+    })
+  }
+
+  async function reorderVolumesTo(orderedIds: string[]): Promise<void> {
+    await withStructure(async () => {
+      const result = await window.stardraft.volumes.reorder(workId, orderedIds)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      applyTree(result.data)
+    })
+  }
+
+  async function reorderChaptersTo(volumeId: string, orderedIds: string[]): Promise<void> {
+    await withStructure(async () => {
+      const result = await window.stardraft.chapters.reorder(volumeId, orderedIds)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      applyTree(result.data)
+    })
+  }
+
+  function handleVolumeDragStart(event: ReactDragEvent<HTMLSpanElement>, volumeId: string): void {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', volumeId)
+    setDragState({ type: 'volume', id: volumeId })
+  }
+
+  function handleChapterDragStart(
+    event: ReactDragEvent<HTMLSpanElement>,
+    chapterId: string,
+    volumeId: string,
+  ): void {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', chapterId)
+    setDragState({ type: 'chapter', id: chapterId, volumeId })
+  }
+
+  function endDrag(): void {
+    setDragState(null)
+    setDropKey(null)
+  }
+
+  function dragOverVolume(event: ReactDragEvent<HTMLDivElement>, volumeId: string): void {
+    if (dragState?.type !== 'volume' || dragState.id === volumeId) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    setDropKey(`volume:${volumeId}`)
+  }
+
+  function dragOverChapter(event: ReactDragEvent<HTMLDivElement>, chapterId: string, volumeId: string): void {
+    if (dragState?.type !== 'chapter' || dragState.volumeId !== volumeId || dragState.id === chapterId) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    setDropKey(`chapter:${chapterId}`)
+  }
+
+  function dropOnVolume(event: ReactDragEvent<HTMLDivElement>, targetId: string): void {
+    if (dragState?.type !== 'volume') return
+    event.preventDefault()
+    const currentTree = treeRef.current
+    if (currentTree === null) {
+      endDrag()
+      return
+    }
+    const next = moveId(
+      currentTree.volumes.map((volume) => volume.id),
+      dragState.id,
+      targetId,
+    )
+    endDrag()
+    if (next !== null) void reorderVolumesTo(next)
+  }
+
+  function dropOnChapter(event: ReactDragEvent<HTMLDivElement>, targetId: string, volumeId: string): void {
+    if (dragState?.type !== 'chapter' || dragState.volumeId !== volumeId) return
+    event.preventDefault()
+    const currentTree = treeRef.current
+    const volume = currentTree?.volumes.find((item) => item.id === volumeId)
+    if (volume === undefined) {
+      endDrag()
+      return
+    }
+    const next = moveId(
+      volume.chapters.map((item) => item.id),
+      dragState.id,
+      targetId,
+    )
+    endDrag()
+    if (next !== null) void reorderChaptersTo(volumeId, next)
+  }
+
+  async function retryCloseSave(): Promise<void> {
+    if (closeBusy) return
+    setCloseBusy(true)
+    try {
+      const saved = await controller.flush()
+      if (saved) {
+        setCloseDialogOpen(false)
+        window.stardraft.app.allowClose()
+      }
+    } finally {
+      setCloseBusy(false)
+    }
+  }
+
+  function cancelClose(): void {
+    window.stardraft.app.cancelClose()
+    setCloseDialogOpen(false)
+  }
+
+  function discardAndClose(): void {
+    window.stardraft.app.allowClose()
+    setCloseDialogOpen(false)
+  }
+
+  const titleValidation = chapter === null ? null : chapterTitleSchema.safeParse(title)
+  const titleError =
+    chapter !== null && titleValidation !== null && !titleValidation.success
+      ? titleValidation.error.issues[0]?.message ?? '请输入章节标题'
+      : null
+
+  if (loadError !== null) {
+    return (
+      <div className="boot-screen boot-error" role="alert">
+        <div className="boot-error-icon">
+          <TriangleAlert size={28} strokeWidth={1.5} />
+        </div>
+        <h1>暂时无法打开作品</h1>
+        <p>{loadError}</p>
+        <div className="dialog-actions-centered">
+          <button type="button" className="btn btn-secondary" onClick={onBack}>
+            返回作品列表
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setLoadToken((value) => value + 1)}
+          >
+            重试
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading || tree === null) {
+    return (
+      <div className="boot-screen" role="status">
+        <LoaderCircle size={24} strokeWidth={1.5} className="spin" />
+        <p>正在打开作品…</p>
+      </div>
+    )
+  }
+
+  const currentTree = tree
+  const dailyGoal = settings.dailyGoal
+  const dailyPercent = dailyProgressPercent(today.words, dailyGoal)
+  const workTarget = currentTree.work.targetWords
+  const workPercent = workTarget === null ? 0 : progressPercent(currentTree.work.wordCount, workTarget)
+  const saveErrorReason = cleanReason(saveSnapshot.error)
+
+  return (
+    <div className={`app-page workspace-page${focusMode ? ' workspace-focus' : ''}`}>
+      <header className={`topbar workspace-topbar${focusMode ? ' focus-hidden' : ''}`}>
+        <div className="workspace-topbar-left">
+          <button type="button" className="btn btn-ghost back-button" onClick={() => void handleBack()}>
+            <ArrowLeft size={16} strokeWidth={1.5} />
+            作品列表
+          </button>
+          <button
+            type="button"
+            className="work-title-button"
+            title={currentTree.work.title}
+            onClick={() => void openWorkForm()}
+          >
+            {currentTree.work.title}
+          </button>
+        </div>
+        <div className="workspace-topbar-right">
+          <SaveStatusPill snapshot={saveSnapshot} onRetry={() => void controller.flush()} />
+          <button
+            type="button"
+            className="btn btn-ghost typography-button"
+            onClick={() => onOpenSettings('typography')}
+          >
+            <span className="typography-mark" aria-hidden="true">
+              Aa
+            </span>
+            排版
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => void openExport()}>
+            <Download size={15} strokeWidth={1.5} />
+            导出 TXT
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="打开设置"
+            onClick={() => onOpenSettings('typography')}
+          >
+            <Settings size={18} strokeWidth={1.5} />
+          </button>
+        </div>
+      </header>
+
+      {actionError !== null ? (
+        <div className={`inline-error error-with-dismiss workspace-action-error${focusMode ? ' focus-hidden' : ''}`} role="alert">
+          <TriangleAlert size={16} strokeWidth={1.5} />
+          <span>{actionError}</span>
+          <button
+            type="button"
+            className="inline-dismiss"
+            aria-label="关闭错误提示"
+            onClick={() => setActionError(null)}
+          >
+            <X size={15} strokeWidth={1.5} />
+          </button>
+        </div>
+      ) : null}
+
+      {saveSnapshot.status === 'error' ? (
+        <div className={`save-error-bar${focusMode ? ' save-error-bar-focus' : ''}`} role="alert">
+          <TriangleAlert size={17} strokeWidth={1.6} />
+          <span>保存失败：{saveErrorReason}。你的修改仍保留在编辑器中。</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={() => void controller.flush()}
+          >
+            重试
+          </button>
+        </div>
+      ) : null}
+
+      <div className="workspace-body">
+        <aside className={`sidebar${focusMode ? ' focus-hidden' : ''}`} aria-label="目录">
+          <div className="sidebar-title-row">
+            <span>目录</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              disabled={structureBusy}
+              onClick={() => void createNewVolume()}
+            >
+              <Plus size={14} strokeWidth={1.75} />
+              新建卷
+            </button>
+          </div>
+          <div className="outline-list">
+            {currentTree.volumes.map((volume) => {
+              const editingVolume = editing?.kind === 'volume' && editing.id === volume.id ? editing : null
+              return (
+                <div className="outline-volume" key={volume.id}>
+                  <div
+                    className={`outline-row outline-volume-row${dropKey === `volume:${volume.id}` ? ' drag-over-top' : ''}`}
+                    onDragOver={(event) => dragOverVolume(event, volume.id)}
+                    onDrop={(event) => dropOnVolume(event, volume.id)}
+                  >
+                    <span
+                      className="drag-handle"
+                      draggable
+                      title="拖动排序"
+                      aria-hidden="true"
+                      onDragStart={(event) => handleVolumeDragStart(event, volume.id)}
+                      onDragEnd={endDrag}
+                    >
+                      <GripVertical size={14} strokeWidth={1.5} />
+                    </span>
+                    {editingVolume !== null ? (
+                      <div className="inline-edit-wrap">
+                        <input
+                          ref={editInputRef}
+                          className={`inline-edit-input${editError !== null ? ' input-invalid' : ''}`}
+                          aria-label="卷名"
+                          value={editingVolume.value}
+                          onChange={(event) => updateEditingValue(event.target.value)}
+                          onBlur={() => void commitEditing(true)}
+                          onKeyDown={(event) => {
+                            if (event.nativeEvent.isComposing) return
+                            if (event.key === 'Enter') {
+                              event.preventDefault()
+                              void commitEditing(false)
+                            } else if (event.key === 'Escape') {
+                              event.preventDefault()
+                              cancelEditing()
+                            }
+                          }}
+                        />
+                        {editError !== null ? (
+                          <span className="inline-edit-error" role="alert">
+                            {editError}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <span className="outline-volume-title" title={volume.title}>
+                        {volume.title}
+                      </span>
+                    )}
+                    <span className="outline-words">{formatNumber(volume.wordCount)} 字</span>
+                    <button
+                      type="button"
+                      className="icon-button row-icon-button"
+                      aria-label={`新建章节：${volume.title}`}
+                      disabled={structureBusy}
+                      onClick={() => void createNewChapter(volume.id)}
+                    >
+                      <Plus size={14} strokeWidth={1.75} />
+                    </button>
+                    <DropdownMenu.Root>
+                      <DropdownMenu.Trigger asChild>
+                        <button
+                          type="button"
+                          className="icon-button row-icon-button"
+                          aria-label={`卷操作：${volume.title}`}
+                        >
+                          <MoreHorizontal size={16} strokeWidth={1.5} />
+                        </button>
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content className="menu-content" sideOffset={4} align="start">
+                          <DropdownMenu.Item
+                            className="menu-item"
+                            disabled={structureBusy}
+                            onSelect={() => void createNewChapter(volume.id)}
+                          >
+                            新建章节
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            className="menu-item"
+                            onSelect={() => startEditingVolume(volume)}
+                          >
+                            重命名
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Separator className="menu-separator" />
+                          <DropdownMenu.Item
+                            className="menu-item menu-item-danger"
+                            disabled={currentTree.volumes.length <= 1}
+                            title={
+                              currentTree.volumes.length <= 1
+                                ? '作品至少需要一个卷，不能删除最后一个卷。'
+                                : undefined
+                            }
+                            onSelect={() => requestDeleteVolume(volume)}
+                          >
+                            {currentTree.volumes.length <= 1
+                              ? '删除卷（至少保留一个卷）'
+                              : '删除卷'}
+                          </DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                  </div>
+
+                  {volume.chapters.map((chapterMeta) => {
+                    const isActive = chapterMeta.id === activeChapterId
+                    const editingChapter =
+                      editing?.kind === 'chapter' && editing.id === chapterMeta.id ? editing : null
+                    return (
+                      <div
+                        className={`outline-row outline-chapter-row${isActive ? ' chapter-active' : ''}${dropKey === `chapter:${chapterMeta.id}` ? ' drag-over-top' : ''}`}
+                        key={chapterMeta.id}
+                        onDragOver={(event) => dragOverChapter(event, chapterMeta.id, volume.id)}
+                        onDrop={(event) => dropOnChapter(event, chapterMeta.id, volume.id)}
+                      >
+                        <span
+                          className="drag-handle"
+                          draggable
+                          title="拖动排序"
+                          aria-hidden="true"
+                          onDragStart={(event) => handleChapterDragStart(event, chapterMeta.id, volume.id)}
+                          onDragEnd={endDrag}
+                        >
+                          <GripVertical size={14} strokeWidth={1.5} />
+                        </span>
+                        {editingChapter !== null ? (
+                          <div className="inline-edit-wrap">
+                            <input
+                              ref={editInputRef}
+                              className={`inline-edit-input${editError !== null ? ' input-invalid' : ''}`}
+                              aria-label="章节标题"
+                              value={editingChapter.value}
+                              onChange={(event) => updateEditingValue(event.target.value)}
+                              onBlur={() => void commitEditing(true)}
+                              onKeyDown={(event) => {
+                                if (event.nativeEvent.isComposing) return
+                                if (event.key === 'Enter') {
+                                  event.preventDefault()
+                                  void commitEditing(false)
+                                } else if (event.key === 'Escape') {
+                                  event.preventDefault()
+                                  cancelEditing()
+                                }
+                              }}
+                            />
+                            {editError !== null ? (
+                              <span className="inline-edit-error" role="alert">
+                                {editError}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="outline-chapter-name"
+                            title={chapterMeta.title}
+                            aria-current={isActive ? 'true' : undefined}
+                            onClick={() => void selectChapter(chapterMeta.id)}
+                            onDoubleClick={() => startEditingChapter(chapterMeta)}
+                          >
+                            {chapterMeta.title}
+                          </button>
+                        )}
+                        <span className="outline-words">{formatNumber(chapterMeta.wordCount)} 字</span>
+                        <DropdownMenu.Root>
+                          <DropdownMenu.Trigger asChild>
+                            <button
+                              type="button"
+                              className="icon-button row-icon-button"
+                              aria-label={`章节操作：${chapterMeta.title}`}
+                            >
+                              <MoreHorizontal size={16} strokeWidth={1.5} />
+                            </button>
+                          </DropdownMenu.Trigger>
+                          <DropdownMenu.Portal>
+                            <DropdownMenu.Content className="menu-content" sideOffset={4} align="start">
+                              <DropdownMenu.Item
+                                className="menu-item"
+                                onSelect={() => startEditingChapter(chapterMeta)}
+                              >
+                                重命名
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
+                                className="menu-item menu-item-danger"
+                                onSelect={() => requestDeleteChapter(chapterMeta)}
+                              >
+                                删除章节
+                              </DropdownMenu.Item>
+                            </DropdownMenu.Content>
+                          </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
+        </aside>
+
+        <main className="workspace-main">
+          <div className={`focus-capsule${focusMode ? '' : ' focus-hidden'}`}>
+            <SaveStatusPill snapshot={saveSnapshot} onRetry={() => void controller.flush()} />
+            <button type="button" className="focus-exit-button" onClick={() => setFocusMode(false)}>
+              退出专注 Esc
+            </button>
+          </div>
+
+          {chapter !== null ? (
+            <ChapterEditor
+              key={chapter.id}
+              chapterId={chapter.id}
+              title={title}
+              initialContent={chapter.content}
+              titleError={titleError}
+              focusMode={focusMode}
+              readOnly={structureBusy}
+              handleRef={editorHandleRef}
+              onTitleChange={handleTitleChange}
+              onTitleEnter={handleTitleEnter}
+              onTitleEscape={handleTitleEscape}
+              onContentChange={handleContentChange}
+              onCompositionChange={(composing) => controller.setComposing(composing)}
+              onToggleFocusMode={() => setFocusMode(true)}
+            />
+          ) : (
+            <div className="workspace-empty">
+              <div className="workspace-empty-icon">
+                <FileText size={36} strokeWidth={1.25} />
+              </div>
+              <h2>这部作品还没有章节</h2>
+              <p>在左侧卷旁点击 ＋ 新建章节，或直接新建一章。</p>
+              {currentTree.volumes[0] !== undefined ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={structureBusy}
+                  onClick={() => void createNewChapter(currentTree.volumes[0]!.id)}
+                >
+                  新建章节
+                </button>
+              ) : null}
+            </div>
+          )}
+        </main>
+      </div>
+
+      <footer className={`statusbar${focusMode ? ' focus-hidden' : ''}`}>
+        <span className="status-left">本章 {formatNumber(wordCount)} 字</span>
+        <button
+          type="button"
+          className="status-today"
+          title="今日新增按所有作品合计"
+          onClick={() => onOpenSettings('daily')}
+        >
+          今日新增 {formatSignedNumber(today.words)} 字
+          {dailyGoal !== null ? (
+            <>
+              {' '}
+              / {formatNumber(dailyGoal)} 字 · {dailyPercent}%
+              <span className="micro-progress" aria-hidden="true">
+                <span className="micro-progress-fill" style={{ width: `${dailyPercent}%` }} />
+              </span>
+            </>
+          ) : null}
+        </button>
+        <span className="status-right">
+          全书 {formatNumber(currentTree.work.wordCount)} 字
+          {workTarget !== null ? (
+            <>
+              {' '}
+              / {formatNumber(workTarget)} 字 · {workPercent}%
+              <span className="micro-progress" aria-hidden="true">
+                <span className="micro-progress-fill" style={{ width: `${workPercent}%` }} />
+              </span>
+            </>
+          ) : null}
+        </span>
+      </footer>
+
+      <WorkFormDialog
+        open={workFormOpen}
+        mode="edit"
+        work={currentTree.work}
+        onClose={() => setWorkFormOpen(false)}
+        onCreated={() => setWorkFormOpen(false)}
+        onUpdated={(summary: WorkSummary) => {
+          const latest = treeRef.current
+          if (latest !== null) applyTree({ ...latest, work: summary })
+          setWorkFormOpen(false)
+        }}
+      />
+
+      <ExportDialog open={exportOpen} workId={workId} onClose={() => setExportOpen(false)} />
+
+      <ConfirmDialog
+        open={confirmTarget !== null}
+        title={
+          confirmTarget?.kind === 'chapter'
+            ? '删除章节？'
+            : confirmTarget?.kind === 'volume'
+              ? '删除卷？'
+              : '删除'
+        }
+        confirmLabel={
+          confirmTarget?.kind === 'chapter'
+            ? '删除章节'
+            : confirmTarget?.kind === 'volume'
+              ? '删除卷'
+              : '删除'
+        }
+        busy={structureBusy}
+        onCancel={() => {
+          if (!structureBusy) setConfirmTarget(null)
+        }}
+        onConfirm={() => void confirmDelete()}
+      >
+        {confirmTarget?.kind === 'chapter' ? (
+          <>
+            <p>删除《{confirmTarget.chapter.title}》后，本章正文将一并删除。</p>
+            <p>v0.1 没有回收站，删除后不可恢复。</p>
+          </>
+        ) : confirmTarget?.kind === 'volume' ? (
+          <>
+            <p className="confirm-name">{confirmTarget.volume.title}</p>
+            <p>
+              {confirmTarget.volume.chapters.length === 0
+                ? '该卷下没有章节。'
+                : `将同时删除该卷下的 ${confirmTarget.volume.chapters.length} 个章节。`}
+            </p>
+            <p>v0.1 没有回收站，删除后不可恢复。</p>
+          </>
+        ) : null}
+      </ConfirmDialog>
+
+      <CloseFailureDialog
+        open={closeDialogOpen}
+        error={saveSnapshot.error}
+        busy={closeBusy}
+        onRetry={() => void retryCloseSave()}
+        onCancel={cancelClose}
+        onDiscard={discardAndClose}
+      />
+    </div>
+  )
+}

@@ -1,0 +1,32 @@
+appId: com.stardraft.app
+productName: 星尘手稿
+copyright: Stardraft
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - drizzle/**
+  - package.json
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3/**
+npmRebuild: false
+nodeGypRebuild: false
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  executableName: Stardraft
+  icon: build/icon.ico
+  artifactName: Stardraft-${version}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 星尘手稿
+  uninstallDisplayName: 星尘手稿
+  deleteAppDataOnUninstall: false

@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术选型权威文档
 
-**版本：** v0.1（规划中）  
+**版本：** v0.1  
 **更新：** 2026-12-18
 
 ---
@@ -18,7 +18,7 @@
 
 **凡未在「2. § 已确认技术栈」中明确写定的内容，均视为 TBD，不得在代码、文档或部署说明中提前固化。**
 
-本文件目前记录的是 v0.1 启动前的方案基线；v0.1 初始化工程时，按第 2 节执行并锁定具体版本。版本规划见 [task-plan](../misc/task-plan.md)，系统结构见 [ARCHITECTURE](../ARCHITECTURE.md)。
+本文件记录 v0.1 的技术选型基线；v0.1 的直接依赖精确版本见 [tech.md](../v0.1/tech.md) §2.2，实际安装以 `pnpm-lock.yaml` 为准。版本规划见 [task-plan](../misc/task-plan.md)，系统结构见 [ARCHITECTURE](../ARCHITECTURE.md)。
 
 ---
 
@@ -28,24 +28,25 @@
 |------|-----------|---------|---------|
 | 产品架构 | 本地优先（Local-first） | 写作、搜索、统计等核心能力离线可用；不依赖账号与自建服务端；AI 与同步均为可选能力，不进入核心数据链路 | 2026-12-18 |
 | 发布平台 | Windows 10/11 x64 优先 | v1.0 以 Windows 为发布验收平台；macOS/Linux 保持架构兼容，但不列入 v1.0 验收，发布优先级见 §3 | 2026-12-18 |
-| 桌面框架 | Electron（v0.1 初始化时锁定最新稳定版，不低于 36） | 主进程独占数据库与文件访问；渲染进程 `nodeIntegration: false`、启用 `contextIsolation` 与 `sandbox` | 2026-12-18 |
-| 运行时 | Node.js 22 LTS | 开发与构建使用 22 LTS；应用内主进程以 Electron 内置 Node 为准 | 2026-12-18 |
-| 包管理 | pnpm | 本仓库唯一的依赖管理器；只保留一份 lockfile，禁止混用 npm/yarn | 2026-12-18 |
-| 语言/严格度 | TypeScript 5.x，`strict: true` | 类型配置集中在根 `tsconfig.json`；禁止 `as any`、`@ts-ignore`、`@ts-expect-error` | 2026-12-18 |
+| 桌面框架 | Electron 45.8.2（v0.1 锁定） | 主进程独占数据库与文件访问；渲染进程 `nodeIntegration: false`、启用 `contextIsolation` 与 `sandbox` | 2026-12-18 |
+| 运行时 | Node.js 24 LTS（最低 24.15；当前 v24.22.3） | 开发与构建使用 Node 24；应用内主进程以 Electron 内置 Node 为准；不使用 Node 22 作为验收基线 | 2026-12-18 |
+| 包管理 | pnpm 11.28.5 | 本仓库唯一的依赖管理器；只保留一份 lockfile，禁止混用 npm/yarn；仓库固定 `nodeLinker: hoisted`（Stage 0 实测避免 pnpm symlink 栈溢出） | 2026-12-18 |
+| 语言/严格度 | TypeScript 5.9.3，`strict: true` | 类型配置集中在根 `tsconfig.json`；禁止 `as any`、`@ts-ignore`、`@ts-expect-error` | 2026-12-18 |
 | 工程形态 | 单应用仓库（single package） | 目录边界代替 workspace 边界；出现第二个独立发布物时再评估拆包，不提前搭 monorepo | 2026-12-18 |
-| 构建 | electron-vite + Vite | 统一产出 main / preload / renderer 三端产物；不引入 webpack 或 Electron Forge | 2026-12-18 |
+| 构建 | electron-vite 6.0.0 + Vite 8.4.4 | 统一产出 main / preload / renderer 三端产物；不引入 webpack 或 Electron Forge | 2026-12-18 |
 | 界面 | React 19 + Tailwind CSS 4 + Radix UI 原语 | 只使用 Radix 原语 + 自有样式，不引入 Element Plus、Ant Design 等整套组件库 | 2026-12-18 |
-| 状态管理 | Zustand + Immer | 仅管理界面状态与编辑态；作品正文、设定等主数据以主进程数据库为准，不在渲染进程复制一份持久化副本 | 2026-12-18 |
-| 编辑器 | TipTap 3（ProseMirror） | 正文以 ProseMirror JSON 为唯一存储真源，不以 HTML 或纯文本落库；不并行引入第二套编辑器框架 | 2026-12-18 |
-| 拖拽排序 | `@dnd-kit` | 仅用于章节树、大纲卡片等列表排序；不自行实现通用拖拽 | 2026-12-18 |
-| 数据存储 | SQLite 3（better-sqlite3），WAL 模式，FTS5 | 数据库只在主进程打开；数据目录默认为 Electron `userData`；渲染进程通过 IPC 访问 | 2026-12-18 |
-| 数据访问与迁移 | Drizzle ORM + drizzle-kit | schema 由 TypeScript 定义；迁移 forward-only；写迁移前必须评估备份策略 | 2026-12-18 |
+| 状态管理 | Zustand 5.1.0 + Immer 11.2.15 | 仅管理界面状态与编辑态；作品正文、设定等主数据以主进程数据库为准，不在渲染进程复制一份持久化副本 | 2026-12-18 |
+| 编辑器 | TipTap 3.35.2（ProseMirror） | 正文以 ProseMirror JSON 为唯一存储真源，不以 HTML 或纯文本落库；不并行引入第二套编辑器框架 | 2026-12-18 |
+| 拖拽排序 | `@dnd-kit` 6.3.1（core） | 仅用于章节树、大纲卡片等列表排序；不自行实现通用拖拽 | 2026-12-18 |
+| 图标 | `lucide-react` 1.94.0 | 统一 16/20px 线性图标；不引入图标字体、远程图标或位图图标 | 2026-12-18 |
+| 数据存储 | SQLite 3（better-sqlite3 13.2.0），WAL 模式；FTS5 留待 v0.3 | 数据库只在主进程打开；数据目录为 Electron `userData` 下的 `Stardraft`；渲染进程通过 IPC 访问 | 2026-12-18 |
+| 数据访问与迁移 | Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 | schema 由 TypeScript 定义；迁移 forward-only；写迁移前必须评估备份策略 | 2026-12-18 |
 | 配置与密钥 | 应用设置存 SQLite；密钥经 Electron `safeStorage` 加密后落库 | 不使用 `electron-store`；禁止在配置、日志、源码中出现明文 API Key | 2026-12-18 |
 | 进程通信 | `contextBridge` + 类型化 IPC channel + Zod 校验 | channel 契约集中在 `src/shared/`；preload 只暴露最小业务 API，不把 `ipcRenderer` 原样透传 | 2026-12-18 |
-| 测试 | Vitest（单元/集成）+ Playwright（Electron E2E）+ React Testing Library（关键组件） | 核心业务逻辑与 IPC 处理必须有单元/集成测试；界面流程走 BDD E2E；覆盖率门控见各版本 tech | 2026-12-18 |
-| 打包 | electron-builder（Windows NSIS） | 每个交付版本产出可安装包；代码签名策略在 v1.0 前确认 | 2026-12-18 |
-| 代码质量 | ESLint + Prettier | 统一配置；类型检查、lint、测试作为交付前必跑项 | 2026-12-18 |
-| 日志 | electron-log | 仅记录技术日志与错误栈；默认不写入正文内容，不记录密钥与完整提示词中的敏感信息 | 2026-12-18 |
+| 测试 | Vitest 5.1.2（单元/集成）+ Playwright 1.66.1（Electron E2E）+ React Testing Library（关键组件）；Vitest 直接在 Node 24 运行 | 核心业务逻辑与 IPC 处理必须有单元/集成测试；界面流程走 BDD E2E；覆盖率门控见各版本 tech | 2026-12-18 |
+| 打包 | electron-builder 26.18.0（Windows NSIS） | 每个交付版本产出可安装包；代码签名策略在 v1.0 前确认 | 2026-12-18 |
+| 代码质量 | ESLint 10.17.0 + Prettier 3.10.3 | 统一配置；类型检查、lint、测试作为交付前必跑项 | 2026-12-18 |
+| 日志 | electron-log 5.4.4 | 仅记录技术日志与错误栈；默认不写入正文内容，不记录密钥与完整提示词中的敏感信息 | 2026-12-18 |
 | 自动更新 | electron-updater | 只在 v1.0 引入；更新源与签名方案见 §3 | 2026-12-18 |
 | 服务端 | 无自建后端 | v0.1–v0.6 不需要服务器；v0.6 的 AI 与 v0.7 的同步只连接用户配置的外部服务 | 2026-12-18 |
 | AI 接入 | 主进程内调用 OpenAI 兼容 HTTP 接口，流式返回 | 只在 v0.6 引入；用户主动触发；默认不自动生成、不自动改写正文；接口与密钥管理不依赖业务库结构 | 2026-12-18 |
@@ -79,6 +80,11 @@
 | 2026-12-18 | 界面方案 | Tailwind + Radix / Element Plus / Ant Design | 选择 Tailwind + Radix；理由：写作界面需要高密度自定义排版与主题，基础控件可控，避免整套组件库的样式约束与包体开销 | 项目负责人 |
 | 2026-12-18 | 状态管理 | Zustand + Immer / Redux Toolkit | 选择 Zustand + Immer；理由：界面状态轻量，减少模板代码；主数据以 IPC 查询结果为准，避免双份持久化状态 | 项目负责人 |
 | 2026-12-18 | 发布平台 | Windows 优先 / 三端并行 | 选择 Windows 优先；理由：先在一个平台完成数据安全与写作体验验证，减少签名与发布维护成本；架构保持跨平台能力 | 项目负责人 |
+| 2026-12-18 | 开发运行时版本 | Node.js 22 LTS / Node.js 24 LTS | 采用 Node.js 24 LTS（当前 v24.22.3；最低 24.15），Node 22 不再作为验收基线；理由：当前工具链（Vitest 5、jsdom 31）需要受支持的较新 24 LTS；主进程仍以 Electron 内置 Node 为准 | 项目负责人 |
+| 2026-12-18 | v0.1 依赖版本锁定 | 各包 npm latest / 保守旧版本 | 按 tech.md §2.2 精确锁定（无 `^`/`~`）；TypeScript 取 5.9.3 而非 latest 7.1.2（typescript-eslint 8.76.0 的 peer 要求 `<6.1.0`）；Electron 45.8.2、React 19.3.1、TipTap 3.35.2、Vite 8.4.4、better-sqlite3 13.2.0；按各包 peer 兼容性选定后以 pnpm-lock.yaml 固化 | 项目负责人 |
+| 2026-12-18 | 图标库 | lucide-react / 手写 SVG / 图标字体 | 选择 lucide-react 1.94.0；理由：统一线性风格、按需引入、无网络字体依赖；尺寸与描边遵循 design | 项目负责人 |
+| 2026-12-18 | better-sqlite3 加载策略（Stage 0 实测） | Node-API 预编译 / 为 Electron 重建 | 13.2.0 自带 win32-x64 Node-API 预编译（`gypfile: false`），在 Node 24.22.3 与 Electron 45.8.2 中均加载成功（SQLite 3.54.1，FTS5 enabled）；不执行 electron-rebuild、不添加 install-app-deps；Vitest 直接用 Node 24 | 项目负责人 |
+| 2026-12-18 | pnpm 链接器（Stage 0 实测） | symlink / hoisted | pnpm 11.28.5 的默认 symlink 布局在本机触发 `ERR_PNPM_SYMLINK_FAILED`（symlinkAllModules 栈溢出）；改用 `nodeLinker: hoisted` 后安装成功；`allowBuilds` 放行 esbuild、electron-winstaller；根 postinstall 下载 Electron 运行时 | 项目负责人 |
 
 ---
 
@@ -94,20 +100,22 @@
 - 禁止用 `electron-store` 等额外配置存储方案替代 SQLite 设置表；禁止将密钥以明文写入配置文件、日志或数据库。
 - 禁止在渲染进程直接发起 AI 或同步网络请求；必须经主进程并保持用户可见、可取消、可追溯。
 - 禁止在没有决策记录的情况下升级 Electron、React、TipTap、SQLite 的大版本；补丁版本只做修复，不做无关依赖升级。
+- 禁止在 typescript-eslint 未明确支持前将 TypeScript 升到 6/7；v0.1 锁定 5.9.3。
+- 禁止为 better-sqlite3 13.2.0 添加 electron-rebuild / electron-builder install-app-deps 等重复 ABI 重建步骤（它使用 Node-API 跨运行时预编译）；也禁止为它另建第二套 Node ABI 的二进制副本。升级大版本前先重新验证预编译策略。
 - 禁止每次修改都重新生成整文件、整模块或整仓库；遵守当前版本的边界与最小改动原则（见 [task-plan](../misc/task-plan.md) §四）。
 
 ---
 
 ## 6. 当前状态总结
 
-**运行时与工程基础：** Node.js 22 LTS + pnpm + TypeScript strict；electron-vite 构建，单应用仓库，ESLint + Prettier + Vitest + Playwright。
+**运行时与工程基础：** Node.js 24 LTS（最低 24.15；当前 v24.22.3）+ pnpm 11.28.5（`nodeLinker: hoisted`）+ TypeScript 5.9.3 strict；electron-vite 6.0.0 + Vite 8.4.4 构建，单应用仓库，ESLint 10.17.0 + Prettier 3.10.3 + Vitest 5.1.2 + Playwright 1.66.1；Vitest 直接运行于 Node 24。
 
-**前端/界面：** React 19 + Tailwind CSS 4 + Radix UI 原语 + Zustand/Immer；TipTap 3 为唯一编辑器，`@dnd-kit` 负责拖拽排序。
+**前端/界面：** React 19.3.1 + Tailwind CSS 4.3.5（`@tailwindcss/vite` 引入基础 reset；v0.1 组件使用引用 `tokens.css` 的语义类）+ Radix UI 原语 + Zustand 5.1.0；TipTap 3.35.2 为唯一编辑器，`lucide-react` 1.94.0 提供图标。`@dnd-kit` 6.3.1 与 Immer 11.2.15 仍为已锁定依赖，但 v0.1 的目录拖拽实际使用原生 HTML5 Drag and Drop，Zustand 未接 Immer 中间件（实现偏差记录在案，未来若重做拖拽再评估）。
 
-**主进程/数据：** Electron；better-sqlite3 + Drizzle ORM（WAL、FTS5）；`contextBridge` + 类型化 IPC + Zod；设置与密钥存 SQLite，密钥经 `safeStorage` 加密；electron-log 记录技术日志。
+**主进程/数据：** Electron 45.8.2；better-sqlite3 13.2.0（Node-API 预编译，无需重建）+ Drizzle ORM 0.45.4（WAL、synchronous FULL；FTS5 留待 v0.3）；`contextBridge` + 类型化 IPC + Zod 4.6.7；设置存 SQLite（v0.1 无密钥）；electron-log 5.4.4 记录技术日志。
 
 **业务核心：** 本地优先，无自建后端；写作、搜索、统计离线可用；AI 与同步是 v0.6/v0.7 的可选外部集成。
 
-**部署：** electron-builder 产出 Windows NSIS 安装包；自动更新从 v1.0 开始。
+**部署：** electron-builder 26.18.0 产出 Windows NSIS 安装包；自动更新从 v1.0 开始。
 
 TBD 共 7 项：中文检索分词、DOCX/EPUB/Markdown 转换、同步协议与远端、中文错别字检查、自动更新托管与 Windows 签名、macOS/Linux 发布范围、崩溃与匿名遥测。

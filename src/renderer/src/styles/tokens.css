@@ -1,0 +1,90 @@
+:root {
+  --color-bg-canvas: #f2eee6;
+  --color-bg-surface: #faf7f1;
+  --color-bg-raised: #fffcf6;
+  --color-bg-paper: #fffdf9;
+  --color-bg-hover: #eae4d8;
+  --color-bg-active: #dfebee;
+  --color-text-primary: #2a2723;
+  --color-text-secondary: #625b50;
+  --color-text-muted: #6a6053;
+  --color-text-on-accent: #ffffff;
+  --color-border-subtle: #e1d9cb;
+  --color-border-strong: #c9bfae;
+  --color-accent: #33657a;
+  --color-accent-hover: #285469;
+  --color-accent-soft: #dfebee;
+  --color-success: #2e6c4f;
+  --color-success-soft: #e1eee5;
+  --color-warning: #7c5a1c;
+  --color-warning-soft: #f5ebd5;
+  --color-danger: #a13e32;
+  --color-danger-hover: #873228;
+  --color-danger-soft: #f6e2de;
+  --color-focus-ring: #33657a;
+  --color-selection: rgba(51, 101, 122, 0.2);
+  --color-scrim: rgba(31, 27, 21, 0.36);
+
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --font-reading-system: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-reading-song: 'SimSun', '宋体', serif;
+  --font-reading-hei: 'Microsoft YaHei', '微软雅黑', sans-serif;
+  --font-reading-kai: 'KaiTi', '楷体', serif;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  --shadow-card: 0 1px 2px rgba(42, 39, 35, 0.06), 0 8px 24px -16px rgba(42, 39, 35, 0.18);
+  --shadow-dialog: 0 24px 64px -16px rgba(20, 16, 12, 0.32);
+
+  --header-height: 56px;
+  --sidebar-width: 300px;
+  --editor-toolbar-height: 44px;
+  --status-height: 32px;
+  --z-header: 20;
+  --z-popover: 40;
+  --z-scrim: 60;
+  --z-dialog: 70;
+  --z-toast: 80;
+
+  --editor-font-family: var(--font-reading-system);
+  --editor-font-size: 18px;
+  --editor-line-height: 1.8;
+  --editor-paragraph-gap: 12px;
+  --editor-indent: 2em;
+  --editor-page-width: 720px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg-canvas: #161513;
+    --color-bg-surface: #1d1c19;
+    --color-bg-raised: #25231f;
+    --color-bg-paper: #22201c;
+    --color-bg-hover: #2b2823;
+    --color-bg-active: #223238;
+    --color-text-primary: #ede7dc;
+    --color-text-secondary: #b7ae9f;
+    --color-text-muted: #a39a8b;
+    --color-text-on-accent: #0e2026;
+    --color-border-subtle: #34302a;
+    --color-border-strong: #4a443b;
+    --color-accent: #7cbed0;
+    --color-accent-hover: #96cfde;
+    --color-accent-soft: #1e333a;
+    --color-success: #75be96;
+    --color-success-soft: #1d2e25;
+    --color-warning: #d6ab61;
+    --color-warning-soft: #332b1b;
+    --color-danger: #e68b80;
+    --color-danger-hover: #f0a49a;
+    --color-danger-soft: #3a2320;
+    --color-focus-ring: #8ac7da;
+    --color-selection: rgba(124, 190, 208, 0.26);
+    --color-scrim: rgba(0, 0, 0, 0.55);
+  }
+}

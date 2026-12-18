@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v0.1（规划中）  
+**版本：** v0.1  
 **更新：** 2026-12-18
 
 ---
@@ -11,30 +11,37 @@
 
 | 文档 | 说明 | 适用场景 |
 |------|------|----------|
+| [AGENTS.md](../AGENTS.md) | 项目 Agent 入口：阅读顺序、阶段门控、工程护栏与验证契约 | 每次开始工作前必读 |
 | [ARCHITECTURE](./ARCHITECTURE.md) | 系统架构、模块边界、关键流程、当前状态与演进路线 | 理解整体设计、命名组件、规划版本 |
+| [DATABASE](./DATABASE.md) | 数据表、字段、索引、迁移与数据字典维护规则 | 修改表结构、查字段归属 |
+| [RUNBOOKS](./RUNBOOKS.md) | 环境、首次搭建、开发/测试命令、发布与排障 | 日常开发、构建、测试、发布 |
 | [specs/TECH_STACK](./specs/TECH_STACK.md) | 技术选型、TBD 清单、决策记录与禁用依赖 | 技术决策、引入新依赖前必读 |
+| [specs/DESIGN](./specs/DESIGN.md) | 设计令牌、应用外壳尺寸、组件模式与可访问性规则 | 写页面/组件、修改视觉值前必读 |
+| [specs/CONTRIBUTING](./specs/CONTRIBUTING.md) | 分支、提交、代码、PR 与发布规范 | 提交代码前必读 |
+| [specs/DOC_STANDARDS](./specs/DOC_STANDARDS.md) | 文档类型、命名、版本门控与维护规则 | 写/改文档时参考 |
+| [specs/TEST_STANDARDS](./specs/TEST_STANDARDS.md) | 测试分层、覆盖率、BDD/TDD、隔离与证据要求 | 写测试或报告测试结果前必读 |
 
-> 以下模板尚未实例化：`specs/DOC_STANDARDS`、`specs/CONTRIBUTING`、`specs/TEST_STANDARDS`、`specs/DESIGN`、`RUNBOOKS`、根目录 `AGENTS.md`。在对应规范启用前，版本门控与成本规则以 [task-plan](./misc/task-plan.md) 为准。
+> 所有原 `*.template.md` 已实例化为上述文档并移除；模板副本不再作为权威来源。
 
 ---
 
 ## 版本交付文档
 
-尚无已启动版本。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1 已完成实现与 Stage 4 自动化验证；人工验收与 Stage 5 发布文档待执行。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v0.1 — 能写（待启动）
+### v0.1 — 能写（自动化通过，待人工验收）
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
-| v0.1/prd.md | 未创建 | Stage 1：产品需求，人工确认后才能编码 |
-| v0.1/design.md | 未创建 | Stage 2：UI 交互设计 |
-| v0.1/tech.md | 未创建 | Stage 3：技术方案（数据模型、IPC 契约、快捷键、字数口径） |
-| v0.1/test-cases.md | 未创建 | Stage 4：BDD 场景 + TDD 测试桩 |
-| v0.1/test-report.md | 未创建 | Stage 4：测试报告 |
+| [v0.1/prd.md](./v0.1/prd.md) | 已确认 | Stage 1：产品需求，已由 Rimon 于 2026-12-18 确认 |
+| [v0.1/design.md](./v0.1/design.md) | 已评审通过 | Stage 2：交互与界面设计、设计令牌与状态规范；Rimon 于 2026-12-18 确认 |
+| [v0.1/tech.md](./v0.1/tech.md) | 已评审通过 | Stage 3：技术方案（依赖锁定、数据模型、IPC 契约、测试与验证）；Rimon 于 2026-12-18 确认 |
+| [v0.1/test-cases.md](./v0.1/test-cases.md) | 已生成 | Stage 4：BDD 场景 + TDD 测试桩矩阵 + 未自动化清单 |
+| [v0.1/test-report.md](./v0.1/test-report.md) | 自动化通过，人工待验收 | Stage 4：Vitest 70/70、E2E 9/9、行覆盖率 98.09%、构建/NSIS 打包与解包启动冒烟 |
 | v0.1/release-note.md | 未创建 | Stage 5：用户侧发布说明 |
 | v0.1/release-plan.md | 未创建 | Stage 5：发布与回滚计划 |
 
-> 以上文件在版本启动后创建；文件名不带链接，避免当前指向不存在的文档。
+> `prd.md`、`design.md`、`tech.md` 均已通过评审；Stage 4 自动化门控通过，但人工验收未完成，v0.1 尚未发布。`release-note.md` / `release-plan.md` 在 Stage 5 创建后再补链接。
 
 ---
 
@@ -54,14 +61,20 @@ stardraft/
 ├─ docs/
 │  ├─ INDEX.md                       # 文档入口
 │  ├─ ARCHITECTURE.md                # 系统架构与术语表
-│  ├─ specs/TECH_STACK.md            # 技术选型权威文档
+│  ├─ DATABASE.md                    # 数据模型
+│  ├─ RUNBOOKS.md                    # 开发/构建/测试/发布手册
 │  ├─ misc/task-plan.md              # 版本清单与开发计划
 │  ├─ misc/progress.md               # 当前进度
-│  ├─ v0.1/                          # v0.1 启动后创建版本文档
-│  └─ *.template.md                  # 尚未实例化的模板
-├─ src/                              # v0.1 起创建：main / preload / renderer / core / shared
-├─ tests/                            # v0.1 起创建：unit / e2e
-└─ package.json                      # v0.1 起创建
+│  ├─ v0.1/prd.md                    # v0.1 产品需求（已确认）
+│  ├─ v0.1/design.md                 # v0.1 交互与界面设计（已评审通过）
+│  ├─ v0.1/tech.md                   # v0.1 技术方案（已评审通过）
+│  ├─ v0.1/test-cases.md             # BDD 场景与 TDD 矩阵
+│  ├─ v0.1/test-report.md            # 自动化测试证据与人工待验
+│  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
+├─ src/                              # v0.1 实现：main / preload / renderer / core / shared
+├─ tests/                            # unit(含 renderer 组件) / integration / e2e
+├─ release/                          # 本地打包产物（不提交）：NSIS 安装包与 win-unpacked
+└─ package.json                      # v0.1 依赖与脚本
 ```
 
-> **当前阶段：** 规划完成，等待 v0.1 范围确认。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.1 Stage 4 自动化门控通过——应用已实现；Vitest 70/70、E2E 9/9、覆盖率 98.09%、构建与 NSIS 安装包生成成功；人工验收项与剩余缺口见 [test-report.md](./v0.1/test-report.md) §四。下一步完成人工验收，再生成 Stage 5 发布文档并决定是否内部发布。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

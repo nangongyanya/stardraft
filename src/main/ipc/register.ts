@@ -1,0 +1,73 @@
+import { ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { IPC_CHANNELS } from '@shared/ipc'
+import type { Result } from '@shared/types'
+import { failureResult } from './envelope'
+
+const INVOKE_CHANNELS = [
+  IPC_CHANNELS.appBootstrap,
+  IPC_CHANNELS.appOpenDataDir,
+  IPC_CHANNELS.appCopyDataDirPath,
+  IPC_CHANNELS.worksList,
+  IPC_CHANNELS.worksCreate,
+  IPC_CHANNELS.worksUpdate,
+  IPC_CHANNELS.worksDelete,
+  IPC_CHANNELS.workspaceGet,
+  IPC_CHANNELS.workspaceMarkChapterOpened,
+  IPC_CHANNELS.chaptersGet,
+  IPC_CHANNELS.chaptersCreate,
+  IPC_CHANNELS.chaptersSaveDraft,
+  IPC_CHANNELS.chaptersRename,
+  IPC_CHANNELS.chaptersDelete,
+  IPC_CHANNELS.chaptersReorder,
+  IPC_CHANNELS.volumesCreate,
+  IPC_CHANNELS.volumesRename,
+  IPC_CHANNELS.volumesDelete,
+  IPC_CHANNELS.volumesReorder,
+  IPC_CHANNELS.settingsSetTheme,
+  IPC_CHANNELS.settingsSetTypography,
+  IPC_CHANNELS.settingsSetDailyGoal,
+  IPC_CHANNELS.statsGetToday,
+  IPC_CHANNELS.exportTxt,
+  IPC_CHANNELS.exportRevealLast,
+] as const
+
+const UNAUTHORIZED: Result<never> = failureResult({
+  code: 'VALIDATION_FAILED',
+  message: '未授权的调用来源。',
+})
+
+export interface RegisterIpcOptions {
+  getWindow: () => BrowserWindow | null
+  invoke: (channel: string, payload: unknown) => Promise<Result<unknown>>
+  onAllowClose: () => void
+  onCancelClose: () => void
+  onQuit: () => void
+}
+
+export function registerIpcHandlers(options: RegisterIpcOptions): void {
+  const trusted = (event: IpcMainInvokeEvent | IpcMainEvent): boolean => {
+    const window = options.getWindow()
+    return window !== null && !window.isDestroyed() && event.sender.id === window.webContents.id
+  }
+
+  for (const channel of INVOKE_CHANNELS) {
+    ipcMain.handle(channel, async (event, payload: unknown): Promise<Result<unknown>> => {
+      if (!trusted(event)) return UNAUTHORIZED
+      return options.invoke(channel, payload)
+    })
+  }
+
+  ipcMain.on(IPC_CHANNELS.appAllowClose, (event) => {
+    if (trusted(event)) options.onAllowClose()
+  })
+  ipcMain.on(IPC_CHANNELS.appCancelClose, (event) => {
+    if (trusted(event)) options.onCancelClose()
+  })
+  ipcMain.on(IPC_CHANNELS.appQuit, (event) => {
+    if (trusted(event)) options.onQuit()
+  })
+}
+
+export function trustedInvokeChannels(): readonly string[] {
+  return INVOKE_CHANNELS
+}

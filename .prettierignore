@@ -1,0 +1,11 @@
+node_modules
+out
+release
+coverage
+test-results
+playwright-report
+.pnpm-store
+.electron-cache
+pnpm-lock.yaml
+docs
+*.md
