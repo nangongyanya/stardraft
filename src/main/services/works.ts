@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { WorkInput, WorkSummary, WorkTree } from '@shared/types'
 import {
   DEFAULT_CHAPTER_TITLE,
@@ -15,6 +15,7 @@ import {
   type Db,
 } from '../db/repositories'
 import { asPersistence, notFound } from '../errors'
+import { addDailyWordsDelta } from './stats'
 
 export function listWorks(db: Db): WorkSummary[] {
   return listWorkSummaries(db)
@@ -107,11 +108,19 @@ export function updateWork(
   return summary
 }
 
-export function deleteWork(db: Db, workId: string): void {
+export function deleteWork(db: Db, workId: string, nowMs: number): void {
   asPersistence(() => {
     db.transaction((tx) => {
+      const wordRow = tx
+        .select({ total: sql<number>`coalesce(sum(${schema.chapters.wordCount}), 0)` })
+        .from(schema.chapters)
+        .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
+        .where(eq(schema.volumes.workId, workId))
+        .get()
+
       const result = tx.delete(schema.works).where(eq(schema.works.id, workId)).run()
       if (result.changes === 0) throw notFound('作品不存在或已被删除。')
+      addDailyWordsDelta(tx, -(wordRow?.total ?? 0), nowMs)
     })
   })
 }

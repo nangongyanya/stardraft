@@ -14,6 +14,7 @@ export interface AppStore {
   worksError: string | null
   bootstrap: () => Promise<void>
   refreshWorks: () => Promise<boolean>
+  refreshToday: () => Promise<void>
   setSettings: (settings: SettingsDto) => void
   setToday: (today: TodayStats) => void
 }
@@ -66,6 +67,15 @@ export const useAppStore = create<AppStore>((set) => ({
     } catch {
       set({ worksError: '暂时无法读取作品列表，请重试。' })
       return false
+    }
+  },
+
+  async refreshToday() {
+    try {
+      const result = await window.stardraft.stats.getToday()
+      if (result.ok) set({ today: result.data })
+    } catch {
+      // The next focus refresh or bootstrap will retry; the deletion itself succeeded.
     }
   },
 

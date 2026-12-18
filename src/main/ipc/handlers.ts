@@ -109,7 +109,7 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     }
     case IPC_CHANNELS.worksDelete: {
       const { workId } = parseRequest(workIdRequestSchema, payload)
-      deleteWork(deps.db, workId)
+      deleteWork(deps.db, workId, deps.now())
       return null
     }
     case IPC_CHANNELS.workspaceGet: {

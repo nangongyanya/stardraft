@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { workInputSchema } from '@shared/schemas'
 import { getChapterRow, getWorkTree } from '../../src/main/db/repositories'
 import { createWork } from '../../src/main/services/works'
+import { createChapter, saveDraft } from '../../src/main/services/chapters'
+import { getTodayStats } from '../../src/main/services/stats'
 import {
   createVolume,
   deleteVolume,
@@ -64,6 +66,33 @@ describe('volumes service', () => {
     expect(tree.work.wordCount).toBe(0)
     expect(getWorkTree(testDb.db, workId)?.volumes[0]?.chapters).toEqual([])
     expect(getChapterRow(testDb.db, firstChapterId)).toBeNull()
+  })
+
+  it('subtracts all chapter words in the deleted volume from today', () => {
+    const { workId, firstVolumeId, firstChapterId } = seed()
+    const secondChapterId = createChapter(
+      testDb.db,
+      firstVolumeId,
+      localTime(2026, 11, 18, 10),
+    ).activeChapterId!
+    const savedAt = localTime(2026, 11, 18, 10)
+    saveDraft(
+      testDb.db,
+      { chapterId: firstChapterId, title: '新章节', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '一二三四五六' }] }] } },
+      savedAt,
+    )
+    saveDraft(
+      testDb.db,
+      { chapterId: secondChapterId, title: '新章节', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '七八九十' }] }] } },
+      savedAt,
+    )
+    expect(getTodayStats(testDb.db, savedAt).words).toBe(10)
+
+    createVolume(testDb.db, workId, localTime(2026, 11, 18, 10))
+    const tree = deleteVolume(testDb.db, firstVolumeId, localTime(2026, 11, 18, 11))
+
+    expect(tree.work.wordCount).toBe(0)
+    expect(getTodayStats(testDb.db, localTime(2026, 11, 18, 11)).words).toBe(0)
   })
 
   it('refuses to delete the last remaining volume', () => {

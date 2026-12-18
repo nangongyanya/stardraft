@@ -59,7 +59,7 @@ Check `docs/misc/progress.md` for the live stage. **Stage 4 automated gates pass
 
 1. `docs/v0.1/test-cases.md` contains the BDD scenarios and the TDD test matrix; `docs/v0.1/test-report.md` contains the actual evidence.
 2. The v0.1 application is implemented (main, preload, renderer, core, shared, SQLite/Drizzle migrations).
-3. Vitest: 70/70 tests in 10 files, 98.09% line coverage across the tech.md §9.3 scope (threshold >= 80%); Playwright Electron E2E: 9/9; production build and NSIS packaging succeeded, and the unpacked packaged app passed a launch smoke test.
+3. Vitest: 72/72 tests in 10 files, 98.12% line coverage across the tech.md §9.3 scope (threshold >= 80%); Playwright Electron E2E: 10/10; production build and NSIS packaging succeeded, and the unpacked packaged app passed a launch smoke test.
 
 **v0.1 is not released yet.** Manual acceptance items remain (see `test-report.md` §4): Windows 10 x64 smoke, real NSIS install/uninstall/reinstall, Chinese IME composition, real OS save dialog, real "open folder", system-theme/DPI display-scaling checks, window-state/single-instance verification, and several secondary UI branches. Stage 5 documents (`release-note.md`, `release-plan.md`) are not written. Do not claim those checks passed or call v0.1 published without evidence.
 

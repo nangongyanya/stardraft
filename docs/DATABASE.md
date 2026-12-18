@@ -78,7 +78,7 @@
 
 **索引：** `idx_works_updated_at (updated_at)`（列表按 `updated_at DESC` 查询，SQLite 可反向扫描该索引）。
 
-**注意事项：** 物理删除；`volumes`、`work_state` 通过外键 `ON DELETE CASCADE` 级联。删除作品不修改 `daily_stats`。v0.1 没有 `deleted_at`（回收站从 v0.2 开始）。
+**注意事项：** 物理删除；`volumes`、`work_state` 通过外键 `ON DELETE CASCADE` 级联。删除作品时，同一事务内把其中全部章节的 `word_count` 之和从删除当日的 `daily_stats.words_delta` 扣除（可为负）。v0.1 没有 `deleted_at`（回收站从 v0.2 开始）。
 
 ---
 
@@ -131,7 +131,7 @@
 - `content_json` 是正文唯一真源；`word_count` 是可重建的派生缓存，渲染层传入的字数不写库，主进程重新计算。
 - 空文档规范值 `{"type":"doc","content":[{"type":"paragraph"}]}`，`word_count=0`。
 - 保存 `title`、`content_json`、`word_count`、`updated_at`、`daily_stats` 必须在同一事务内（见 tech.md §6.1）。
-- 物理删除；`work_state.last_chapter_id` 通过 `ON DELETE SET NULL` 清理。删除章节不回退 `daily_stats`。
+- 物理删除；`work_state.last_chapter_id` 通过 `ON DELETE SET NULL` 清理。删除章节时，同一事务内把该章 `word_count` 从删除当日的 `daily_stats.words_delta` 扣除（可为负；0 字不写入）。
 
 ---
 
@@ -168,7 +168,7 @@
 
 **注意事项：**
 
-- 这是**全局**表：不按作品拆分、没有外键。删除作品/卷/章、改标题/元信息/目标、重复保存相同内容都不修改它。
+- 这是**全局**表：不按作品拆分、没有外键。删除章节时扣除该章 `word_count`；删除卷时扣除卷内全部章节 `word_count` 之和；删除作品时扣除该作品全部章节 `word_count` 之和——均在删除当日的同一事务内 upsert 负 delta，不回溯此前日期。改标题/元信息/目标、重复保存相同内容不修改它。
 - 每次成功保存正文时 `delta = 新字数 − 该章上次保存字数`，在保存事务内 upsert；`delta=0` 不写。
 - 跨本地 0 点的保存计入新日期。保存失败不计数。负值不 clamp，进度展示时才对今日值取 `max(0, today)`。
 - 无记录视为 0。v0.1 不提供历史查询 UI；后续统计必须先读此表。

@@ -15,7 +15,7 @@
 | 单元测试 | Vitest 5.1.2，Node 24.22.3 | `tests/unit/*.test.ts` | 已实现并通过 |
 | 组件测试 | Vitest + jsdom + Testing Library | `tests/unit/renderer/*.test.tsx` | 已实现并通过 |
 | 集成测试 | Vitest + 临时 SQLite + 真实 Drizzle 迁移 | `tests/integration/*.test.ts` | 已实现并通过 |
-| E2E | Playwright 1.66.1 `_electron.launch`，隔离 `STARDRAFT_USER_DATA_DIR` | `tests/e2e/app.spec.ts` | 9 条已实现并通过 |
+| E2E | Playwright 1.66.1 `_electron.launch`，隔离 `STARDRAFT_USER_DATA_DIR` | `tests/e2e/app.spec.ts` | 10 条已实现并通过 |
 | 人工验收 | 真实 Windows 桌面/安装包 | 见 [test-report.md](./test-report.md) | 见报告“待人工”项 |
 
 **状态图例：** `自动化通过` = 已有可执行自动化用例且本次运行通过；`部分自动化` = 主路径有自动化、但有明确缺口（见该场景备注）；`待人工` = 尚未执行或不能自动化的验收项。自动化缺口不会写成“已覆盖”。
@@ -87,7 +87,7 @@
 | BDD-06-1 | **Given** 中英文、数字、标点、空白、换行、零宽字符混合文本，**Then** 字数严格按 Unicode 码点口径，排除空白/控制/格式字符；标题与元信息不计入 | 自动化通过；单元 `core.test.ts` 17 项 |
 | BDD-06-2 | **Given** 编辑正文后，**Then** 状态栏「本章 N 字」实时更新；保存后卷/全书/目录合计一致 | 自动化通过；E2E 状态栏断言；集成 `saveDraft` 返回卷/全书字数、树节点合计断言 |
 | BDD-06-3 | **Given** 今日新增与目标，**When** 计算进度，**Then** 四舍五入、封顶 100%、无目标/目标 0 时 0%，负数按 0% 画但实际数值显示负数 | 自动化通过；单元 `core.test.ts` 覆盖进度取整/封顶/无目标/负数，集成 `saveDraft` 覆盖跨日与负数日增 |
-| BDD-06-4 | **Given** 同日新增 6 再删 1，**Then** 今日新增净变化 +5；删除章/作品不改 daily_stats；跨本地日重新累计 | 自动化通过；集成 `chapters.test.ts`、`works.test.ts` |
+| BDD-06-4 | **Given** 同日新增后删正文，**Then** 今日新增净变化；**When** 删除章节，**Then** 从删除当天今日新增扣除该章最后保存字数；**When** 删除卷/作品，**Then** 扣除其中全部章节字数；空章不改、可为负、不回溯此前日期；跨本地日重新累计 | 自动化通过；集成 `chapters.test.ts`、`volumes.test.ts`、`works.test.ts`；E2E `deleting a chapter subtracts…` |
 | BDD-06-5 | **Given** 设置每日目标 2000，**Then** 设置状态卡和底栏显示目标、百分比、微型进度；今日新增全局合计 | 主路径自动化通过；E2E `settings apply theme…` 断言底栏；另一部作品共同计入由服务层全局表设计/集成覆盖 |
 
 ### US-07 导出 TXT
@@ -121,11 +121,11 @@
 | 确认/阻断对话框、作品表单 | `tests/unit/renderer/ConfirmDialog.test.tsx`、`WorkFormDialog.test.tsx` | 取消/确认不串线、busy 禁用、空书名错误、非法目标字数、规范化输入、编辑回填 |
 | DB 建立/迁移、works 生命周期、默认卷章 | `tests/integration/works.test.ts` | 默认「第一卷」「新章节」与 work_state；按 updatedAt 排序；更新元信息不改字数；物理删除与级联 |
 | 卷 CRUD、最后卷保护、排序校验 | `tests/integration/volumes.test.ts` | 创建默认「新卷」/追加；重命名；级联；最后卷 CONFLICT；完整排列/重复/缺项拒绝且不落库 |
-| 章节 CRUD、active 回退、saveDraft、跨日净增、事务回滚 | `tests/integration/chapters.test.ts` | 新建/读取/重命名/删除；active 回退；word_count 由内容重算；changed=false；标题单独保存；负增量；跨本地日；删除不回退；缺章；SQLite 触发器注入失败后章节/字数/时间/daily_stats 全部回滚 |
+| 章节 CRUD、active 回退、saveDraft、跨日净增、事务回滚 | `tests/integration/chapters.test.ts` | 新建/读取/重命名/删除；active 回退；word_count 由内容重算；changed=false；标题单独保存；负增量；跨本地日；删除从删除当日扣减（跨日删除计入删除日、可为负）；空章不扣；缺章；SQLite 触发器注入失败后章节/字数/时间/daily_stats 全部回滚 |
 | HTML settings 表、窗口状态、损坏值回退 | `tests/integration/settings.test.ts` | 默认值、主题/排版/目标写入读取、清空目标、非法存储回退默认、windowState 内部键 |
 | TXT 准备、导出原子写入 | `tests/integration/export.test.ts` | 树序而非选区序、卷标题开关/原标题/编号、默认文件名清洗、空/跨作品/缺作品/损坏内容拒绝；UTF-8 原子替换、失败包 EXPORT_FAILED、无 tmp 残留 |
 | IPC envelope / handlers | `tests/integration/handlers.test.ts` | 所有 invoke 通道走真实校验+服务；Zod → VALIDATION_FAILED+字段错误；NOT_FOUND；未知异常日志且不泄漏堆栈；导出/打开目录等依赖注入调用 |
-| Electron 用户流程、失败注入、保存状态 | `tests/e2e/app.spec.ts`、`fixtures.ts` | 9 条：首次写作与重开；表单校验/编辑/删除；主题/字号/每日目标；卷章增删改与最后卷禁用；TXT 成功/失败（读取真实文件）；保存失败阻断切换与重试；专注模式；关闭失败对话框与取消；拖拽排序。测试钩子只在 `STARDRAFT_E2E=1` 挂载 |
+| Electron 用户流程、失败注入、保存状态 | `tests/e2e/app.spec.ts`、`fixtures.ts` | 10 条：首次写作与重开；表单校验/编辑/删除；主题/字号/每日目标；卷章增删改与最后卷禁用；TXT 成功/失败（读取真实文件）；保存失败阻断切换与重试；专注模式；关闭失败对话框与取消；拖拽排序；删除当前有字章节后全书与今日新增同步扣减并回退剩余章节。测试钩子只在 `STARDRAFT_E2E=1` 挂载 |
 
 ---
 

@@ -91,7 +91,7 @@ describe('chapters service: create, get, rename, delete', () => {
     expect(getWorkTree(testDb.db, workId)?.volumes[0]?.chapters[0]?.title).toBe('第一章 雪落')
   })
 
-  it('deletes a chapter, leaves today stats intact and falls back to the next chapter', () => {
+  it('deleting an empty chapter leaves today stats unchanged and falls back to the next chapter', () => {
     const { chapterId, volumeId, workId } = seed()
     const second = createChapter(testDb.db, volumeId, localTime(2026, 11, 18, 10)).activeChapterId!
     const saved = saveDraft(testDb.db, { chapterId, title: '新章节', content: doc('一二三四五六') }, localTime(2026, 11, 18, 10))
@@ -103,7 +103,7 @@ describe('chapters service: create, get, rename, delete', () => {
     expect(getTodayStats(testDb.db, localTime(2026, 11, 18, 11)).words).toBe(6)
   })
 
-  it('deleting a chapter keeps daily history and updates totals', () => {
+  it('deleting a chapter subtracts its saved words from today and updates totals', () => {
     const { chapterId, volumeId, workId } = seed()
     saveDraft(testDb.db, { chapterId, title: '新章节', content: doc('一二三四五六') }, localTime(2026, 11, 18, 10))
     createChapter(testDb.db, volumeId, localTime(2026, 11, 18, 10))
@@ -111,7 +111,7 @@ describe('chapters service: create, get, rename, delete', () => {
 
     expect(tree.volumes[0]?.chapters).toHaveLength(1)
     expect(tree.volumes[0]?.wordCount).toBe(0)
-    expect(getTodayStats(testDb.db, localTime(2026, 11, 18, 11)).words).toBe(6)
+    expect(getTodayStats(testDb.db, localTime(2026, 11, 18, 11)).words).toBe(0)
     expect(getWorkTree(testDb.db, workId)?.work.wordCount).toBe(0)
   })
 })
@@ -167,15 +167,30 @@ describe('chapters service: saveDraft', () => {
     expect(getTodayStats(testDb.db, dayOne).words).toBe(6)
   })
 
-  it('does not change daily stats when a chapter is deleted or a work is removed', () => {
+  it('subtracts the deleted chapter words from today and leaves no chapter total', () => {
     const { chapterId, workId } = seed()
     const day = localTime(2026, 11, 18, 12)
     saveDraft(testDb.db, { chapterId, title: '新章节', content: doc('六个字正文') }, day)
     expect(getTodayStats(testDb.db, day).words).toBe(5)
 
     deleteChapter(testDb.db, chapterId, day)
-    expect(getTodayStats(testDb.db, day).words).toBe(5)
+    expect(getTodayStats(testDb.db, day).words).toBe(0)
     expect(getWorkTree(testDb.db, workId)?.work.wordCount).toBe(0)
+  })
+
+  it('subtracts a chapter from the day it is deleted, not from the day it was written', () => {
+    const { chapterId } = seed()
+    const writtenOn = localTime(2026, 11, 18, 12)
+    const deletedOn = localTime(2026, 11, 19, 9)
+    saveDraft(
+      testDb.db,
+      { chapterId, title: '新章节', content: doc('一二三四五六') },
+      writtenOn,
+    )
+    deleteChapter(testDb.db, chapterId, deletedOn)
+
+    expect(getTodayStats(testDb.db, writtenOn).words).toBe(6)
+    expect(getTodayStats(testDb.db, deletedOn)).toEqual({ day: '2026-12-19', words: -6 })
   })
 
   it('rejects saving to a missing chapter and saves valid input', () => {

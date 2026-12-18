@@ -4,7 +4,7 @@
 
 **版本：** v0.1  
 **测试日期：** 2026-12-18  
-**结论：** 自动化门控通过（类型检查、Lint、70 条 Vitest、覆盖率、构建、9 条 E2E、NSIS 打包）；人工验收项尚未完成，v0.1 **尚不能标记为已发布**。
+**结论：** 自动化门控通过（类型检查、Lint、72 条 Vitest、覆盖率、构建、10 条 E2E、NSIS 打包）；人工验收项尚未完成，v0.1 **尚不能标记为已发布**。
 
 ---
 
@@ -26,7 +26,7 @@
 - 本运行器的默认 `%APPDATA%`/`%TEMP%` 对 Electron 子进程的锁文件和缓存写入被拒绝。E2E 使用 `STARDRAFT_USER_DATA_DIR` 指向项目内可写的隔离目录；`%APPDATA%\Stardraft` 默认路径在本沙箱中未能实测。
 - 启动时在 `requestSingleInstanceLock()` 之前设置 `userData`，避免 Chromium 使用不可写默认 profile 提前崩溃；修复后解包产物与开发构建均正常启动。
 - 初次安装时，`pnpm` 的前置依赖状态检查因本运行器无 TTY 报 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` 警告（未删除 `node_modules`，脚本仍以 0 退出）；最终门控使用等价的底层 CLI 执行。`pnpm dist:win` 的嵌套 `pnpm` 在本 PATH 下找不到，因此打包直接运行 `electron-builder` CLI；在普通带 pnpm 的终端中脚本应可用，但本条未在该环境记作验证通过。用户之后重新执行 `pnpm install` 成功。
-- **Windows 11 26200/26300 的 Electron 开发启动兼容性：** 在 `E:\workspace` 的受限工作区 ACL 下，Electron 45 的无额外参数启动会在应用脚本执行前以 `2147483651 / 0x80000003` 退出；加 `--disable-gpu-sandbox` 仍崩溃，只有不再启用 Chromium 沙箱才能启动。`scripts/dev.mjs` 因此在 Windows build ≥ 26200 时为 electron-vite 传 `--noSandbox`（只影响开发启动；浏览器窗口的 `sandbox: true` 设置未改）。加上该开关后，又发现本终端环境的 Electron 主进程无法创建 `%APPDATA%\Roaming\Stardraft`（`EPERM`）并以 `4294930435 / 0xFFFF7003` 退出；因此开发包装脚本默认把 `STARDRAFT_USER_DATA_DIR` 设为项目内被 gitignore 的 `.dev-data/`（显式环境变量优先）。修正后，在未预先设置 `STARDRAFT_USER_DATA_DIR` 的情况下运行 `pnpm dev` 成功显示「星尘手稿」窗口并记录 `Library database opened`。把 `release/win-unpacked` 复制到 `%TEMP%` 的正常 ACL 目录后，Playwright 不带 `--no-sandbox` 也能成功启动，说明该问题属于工作区/终端环境兼容性而非应用逻辑；实际安装路径仍需人工验收。
+- **Windows 11 26200/26300 的 Electron 开发启动兼容性：** 在本 DSH 运行器的文件权限环境下，Electron 45 的无额外参数启动会在应用脚本执行前以 `2147483651 / 0x80000003` 退出；加 `--disable-gpu-sandbox` 仍崩溃，只有不再启用 Chromium 沙箱才能启动。`scripts/dev.mjs` 因此在 Windows build ≥ 26200 时为 electron-vite 传 `--noSandbox`（只影响开发启动；浏览器窗口的 `sandbox: true` 设置未改）。加上该开关后，又发现本终端环境的 Electron 主进程无法创建 `%APPDATA%\Roaming\Stardraft`（`EPERM`）并以 `4294930435 / 0xFFFF7003` 退出；因此开发包装脚本默认把 `STARDRAFT_USER_DATA_DIR` 设为项目内被 gitignore 的 `.dev-data/`（显式环境变量优先）。修正后，在未预先设置 `STARDRAFT_USER_DATA_DIR` 的情况下运行 `pnpm dev` 成功显示「星尘手稿」窗口并记录 `Library database opened`。把 `release/win-unpacked` 复制到 `%TEMP%` 的普通权限目录后，Playwright 不带 `--no-sandbox` 也能成功启动，说明该问题属于本运行器终端环境的权限上下文兼容性，不是项目目录或应用逻辑的问题；实际安装路径仍需人工验收。
 
 ---
 
@@ -37,10 +37,10 @@
 | Node 侧类型检查 | `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json --composite false` | 退出 0 |
 | Web 侧类型检查 | `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.web.json --composite false` | 退出 0 |
 | Lint | `node node_modules/eslint/bin/eslint.js .` | 退出 0，0 errors / 0 warnings |
-| Vitest（单元+组件+集成） | `node node_modules/vitest/vitest.mjs run` | 10 个文件，70 / 70 通过 |
-| 覆盖率 | `node node_modules/vitest/vitest.mjs run --coverage` | 通过；行覆盖率 98.09%，门槛 ≥80% |
+| Vitest（单元+组件+集成） | `node node_modules/vitest/vitest.mjs run` | 10 个文件，72 / 72 通过 |
+| 覆盖率 | `node node_modules/vitest/vitest.mjs run --coverage` | 通过；行覆盖率 98.12%，门槛 ≥80% |
 | 构建 | `node node_modules/electron-vite/bin/electron-vite.js build` | 退出 0；三端产物输出到 `out/` |
-| E2E | `node node_modules/@playwright/test/cli.js test` | 9 / 9 通过（19.6 s，1 worker） |
+| E2E | `node node_modules/@playwright/test/cli.js test` | 10 / 10 通过（23.3 s，1 worker） |
 | Windows 安装包 | `node node_modules/electron-builder/cli.js --win nsis --x64`（`CSC_IDENTITY_AUTO_DISCOVERY=false`） | 退出 0；产物见 §五 |
 | 打包产物启动冒烟 | Playwright `executablePath=release/win-unpacked/Stardraft.exe`，隔离 userData | 显示「我的作品」空态；`library.db` 已创建 |
 | 开发启动冒烟 | `pnpm dev`（经 `scripts/dev.mjs`；本机 build 10.0.26300 自动启用 `--noSandbox`，开发数据默认写 `.dev-data/`，未手工设置环境变量） | 主窗口标题「星尘手稿」；日志 `Library database opened`；开发服务器 `http://localhost:5173/` |
@@ -52,11 +52,11 @@
 | 范围 | 行覆盖率 |
 |---|---|
 | `src/core/` | 100% |
-| `src/main/services/` | 98.58% |
+| `src/main/services/` | 98.63% |
 | `src/main/ipc/`（envelope、handlers） | 100% |
 | `src/main/db/`（client、repositories） | 90% |
 | `src/shared/`（defaults、schemas） | 100% |
-| **合计** | **98.09% 行 / 95.72% 语句 / 88% 分支 / 98.18% 函数** |
+| **合计** | **98.12% 行 / 95.8% 语句 / 87.44% 分支 / 98.19% 函数** |
 
 分文件：`document.ts`、`filename.ts`、`local-day.ts`、`progress.ts`、`txt-export.ts`、`word-count.ts`、`stats.ts`、`handlers.ts` 等为 100% 行；`repositories.ts` 93.33%；`settings.ts` 95.65%；`works.ts` 100%；`volumes.ts` 100%；`chapters.ts` 100%；`export.ts` 94.11%；`client.ts` 80%；`envelope.ts` 100%。未覆盖少量行是错误处理/边界分支（如 `client.ts` 的关闭回退、`repositories.ts` 的损坏内容分支、`settings.ts` 的 JSON 解析失败分支），不涉及当前已通过的用户路径。
 
@@ -69,14 +69,16 @@
 | 组件（jsdom） | `tests/unit/renderer/ConfirmDialog.test.tsx` | 2 |
 | 组件（jsdom） | `tests/unit/renderer/WorkFormDialog.test.tsx` | 2 |
 | 集成 | `tests/integration/works.test.ts` | 6 |
-| 集成 | `tests/integration/volumes.test.ts` | 6 |
-| 集成 | `tests/integration/chapters.test.ts` | 13 |
+| 集成 | `tests/integration/volumes.test.ts` | 7 |
+| 集成 | `tests/integration/chapters.test.ts` | 14 |
 | 集成 | `tests/integration/settings.test.ts` | 5 |
 | 集成 | `tests/integration/export.test.ts` | 5 |
 | 集成 | `tests/integration/handlers.test.ts` | 5 |
-| **合计** | **10 个文件** | **70** |
+| **合计** | **10 个文件** | **72** |
 
 新增的事务回滚用例用临时 SQLite `BEFORE UPDATE ON works` 触发器在写 `works` 时注入失败，断言章节标题、正文、`word_count`、`updated_at` 与 `daily_stats` 一同回滚，随后移除触发器再保存成功。测试钩子只存在于 `STARDRAFT_E2E=1`；正常启动/打包运行不挂载。
+
+**本轮新增回归（2026-12-18，删除扣字数）：** 删除章节时在同一事务内从删除当日的今日新增扣除该章最后保存的正文字数；删除卷/作品时扣除其中全部章节字数；空章节不扣，跨日删除计入删除日并可为负，不回溯此前日期。集成用例覆盖章节跨日扣为负数、删除卷汇总扣除、删除作品汇总扣除与 IPC `worksDelete` 扣减；E2E 新增删除 3 字当前章后「全书 8→5、今日新增 +8→+5」及回退到剩余章节的断言。
 
 ### 2.3 E2E 用例（`tests/e2e/app.spec.ts`）
 
@@ -91,6 +93,7 @@
 | 7 | 专注模式隐藏顶栏/侧栏/状态栏/工具条，保留保存状态与退出入口；Esc 恢复且内容不丢 | 通过 |
 | 8 | 注入保存失败后关闭窗口：阻断对话框、初始焦点「重试」、取消关闭后窗口仍打开且未保存草稿仍保留 | 通过 |
 | 9 | 用拖拽柄重排同卷章节，检查目录顺序持久化（新顺序来自返回的 work tree） | 通过 |
+| 10 | 新建并保存两章（5 字 + 3 字）→ 删除当前 3 字章 → 全书 8→5、今日新增 +8→+5、本章与编辑内容回退到剩余 5 字章 | 通过 |
 
 **测试钩子：** `failNextSave()`、`failNextExport()`、`setNextExportPath(path)` 仅在 `process.env.STARDRAFT_E2E === '1'` 时挂到 `globalThis.__stardraftTest`。导出 E2E 用 `setNextExportPath` 替代系统保存对话框，因此真实系统对话框的人工路径仍需验收。E2E 测试数据在测试结束后删除。
 

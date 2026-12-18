@@ -637,6 +637,8 @@ export function WorkspacePage({
         return
       }
       await syncAfterTree(result.data)
+      const todayResult = await window.stardraft.stats.getToday()
+      if (todayResult.ok) useAppStore.getState().setToday(todayResult.data)
     })
   }
 

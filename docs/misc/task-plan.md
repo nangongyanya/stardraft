@@ -224,7 +224,7 @@
 | [docs/v0.1/design.md](../v0.1/design.md) | 已评审通过 | 2026-12-18 Rimon 于对话中确认通过 |
 | [docs/v0.1/tech.md](../v0.1/tech.md) | 已评审通过 | 2026-12-18 Rimon 于对话中确认通过；数据模型、IPC 契约、依赖锁定、测试与验证方案 |
 | [docs/v0.1/test-cases.md](../v0.1/test-cases.md) | 已生成 | BDD 场景、TDD 测试矩阵与未自动化清单 |
-| [docs/v0.1/test-report.md](../v0.1/test-report.md) | 自动化通过，人工待验 | Vitest 70/70、E2E 9/9、行覆盖率 98.09%、构建与 NSIS 生成成功 |
+| [docs/v0.1/test-report.md](../v0.1/test-report.md) | 自动化通过，人工待验 | Vitest 72/72、E2E 10/10、行覆盖率 98.12%、构建与 NSIS 生成成功 |
 | 实现与测试 | 基本完成 | 应用已实现；剩余自动化缺口与人工验收项见 test-cases §四 / test-report §四 |
 | 安装包验收 | 部分完成 | 安装包已生成，解包版可启动并创建数据库；NSIS 实际安装/卸载/重装未执行，Windows 10 未验证 |
 

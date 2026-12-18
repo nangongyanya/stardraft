@@ -328,7 +328,7 @@ CREATE TABLE settings (
 - `chapters.content_json` 只存 §4.5 规定的 ProseMirror JSON 文本；`word_count` 是同一事务内计算并缓存的权威字数。
 - `works.updated_at` 只在标题/元信息/结构变化或正文/章节标题成功修改时更新；`workspace:markChapterOpened` **不**更新它。`updated_at` 是作品列表排序依据。
 - `work_state` 每部作品一行，记录上次所在章节；删除章节时 `ON DELETE SET NULL`，读取时校验并回退到第一章。
-- `daily_stats` 是**全局**按本地日期的净增表（不按作品拆分，无外键）；删除作品/章节不会改动它。
+- `daily_stats` 是**全局**按本地日期的净增表（不按作品拆分，无外键）；删除章节/卷/作品时，在同一事务内从删除当日的 `words_delta` 中扣除被删章节的正文字数。
 - 无 `deleted_at`；v0.1 的删除为物理级联删除（v0.2 才引入软删除）。
 
 ### 4.3 事务与不变量
@@ -342,7 +342,7 @@ CREATE TABLE settings (
 | 章节必须属于存在的卷；卷属于存在的作品 | 外键 + 服务查询 |
 | 被拖拽的数组必须是当前同级的完整排列 | `volumesService.reorder` / `chaptersService.reorder`；不匹配返回 `CONFLICT` 并回滚 |
 | 保存正文、标题、字数、时间、每日净增必须原子 | `chaptersService.saveDraft`（一个事务） |
-| 删除作品/卷/章必须级联并清理 `work_state` | 外键 `ON DELETE CASCADE` / `SET NULL` + `PRAGMA foreign_keys=ON` |
+| 删除作品/卷/章必须级联、清理 `work_state`，并从删除当日的今日新增中扣除被删章节字数 | 外键 `ON DELETE CASCADE` / `SET NULL` + `PRAGMA foreign_keys=ON`；三个 delete 服务在同一事务内读取/汇总 `word_count` 后 upsert 负 delta |
 | 计数词数只由主进程根据内容重算，不信任渲染层传入的字数 | `saveDraft` 以 core 的字数函数重新计算 |
 | 重复保存相同内容不产生净增、不刷新时间 | `saveDraft` 比较既有 title 与规范化 content，`changed=false` 时直接返回 |
 
@@ -350,8 +350,8 @@ CREATE TABLE settings (
 
 - `createWork`：insert `works` → insert `volumes`（sort 0，标题「第一卷」）→ insert `chapters`（sort 0，标题「新章节」，空文档，word_count 0）→ insert `work_state`（last=新章）→ 提交。
 - `saveDraft`：读取旧行 → 校验/规范化 → 计算新字数与 delta → 若 `changed=false` 原样返回 → update `chapters` → update `works.updated_at` → 若 `delta ≠ 0` upsert `daily_stats` → 提交 → 返回最新统计。
-- `deleteChapter` / `deleteVolume`：先按当前状态拿树（用于后续选章），做级联删除并更新 `works.updated_at`；`work_state` 由外键置空。渲染层再按“目录顺序的下一章，否则上一章，否则空态”选新当前章并调用 `markChapterOpened`。
-- `deleteWork`：删除 `works` 行，其他全部级联；不删除 `daily_stats`。
+- `deleteChapter` / `deleteVolume`：删除前读取被删章节的 `word_count`（删除卷则汇总卷内全部章节）；做级联删除并更新 `works.updated_at`，同一事务内从删除当日的 `daily_stats.words_delta` 扣除该字数（0 不写入；允许负值）；`work_state` 由外键置空。渲染层再按“目录顺序的下一章，否则上一章，否则空态”选新当前章并调用 `markChapterOpened`，随后用 `stats:getToday` 刷新今日新增。
+- `deleteWork`：先读取该作品全部章节的 `word_count` 之和；删除 `works` 行（其他全部级联）并在同一事务内从删除当日的 `daily_stats` 扣除该字数；不回溯此前日期。
 
 ### 4.4 迁移
 
@@ -403,7 +403,7 @@ export function countDoc(doc: PmDoc): number {
 - `delta = newWordCount − oldStoredWordCount`；在 `saveDraft` 成功提交的同一事务内，如果 `delta !== 0`，执行
   `INSERT INTO daily_stats(day, words_delta, updated_at) VALUES (?, ?, ?) ON CONFLICT(day) DO UPDATE SET words_delta = words_delta + excluded.words_delta, updated_at = excluded.updated_at`。
 - `day` 为保存提交时系统本地时区的 `YYYY-MM-DD`（`core/local-day.ts` 用 `getFullYear/getMonth/getDate` 格式化，不使用 UTC 日期）；`now` 可由服务注入以便测试跨 0 点。
-- 删除作品/卷/章、改名、改元信息、改目标、重复保存相同内容：不更新 `daily_stats`。
+- 删除章节/卷/作品：在同一事务内从删除当日的 `daily_stats` 扣除被删章节的 `word_count`（卷/作品则汇总其中全部章节）；空章节（0 字）不写入；允许负值，不回溯此前日期。改名、改元信息、改目标、重复保存相同内容：不更新 `daily_stats`。
 - 返回给界面的今日数据来自同一次操作后的 `daily_stats` 查询；跨 0 点后的首次保存自然写入新日期并返回新日期值。`stats:getToday` 用当前日期读取，无记录视为 0。
 - 删除正文导致负 delta 时照样写入；不要 clamp 数据，仅渲染进度时用 `max(0, today)`。
 
@@ -620,7 +620,7 @@ type ExportOutcome = { canceled: true } | { canceled: false; path: string };
 - 删除章节/卷/作品都必须由对应确认对话框触发（design §6.4/§7.3）。确认前先 `await flush()`；保存失败则中止删除并显示保存错误条。
 - **删除章节：** 记录删除前扁平化章节顺序与当前章；调用 `chapters:delete` 得新 `WorkTree`。若当前章仍在 → 保持；若不在 → 在新树中取原顺序里当前章之后的第一个剩余章节，否则之前的第一个，否则空态。选中后走 §6.2 的加载（无需再次 flush，删除前已清空修改）；再 `markChapterOpened`。
 - **删除卷：** 同上按删除前章序选择当前章；若删除的卷不含当前章 → 当前章保持。最后一卷由 UI 禁用 + 主进程 `CONFLICT` 双重保护。
-- **删除作品（仅作品列表）：** `works:delete` 成功后从列表移除并刷新 `works:list`；若当前列表为空显示空态。今日统计不变。
+- **删除作品（仅作品列表）：** `works:delete` 成功后按被删章节字数从今日新增扣除，从列表移除并刷新 `works:list` 与 `stats:getToday`；若当前列表为空显示空态。
 - **删除后的编辑器：** 必须立即清空/加载新章节内容，不能保留被删内容或让旧响应写回。所有删除后的刷新以主进程返回的 `WorkTree` 为唯一依据。
 
 ### 6.4 主题、排版与设置的落地
@@ -714,7 +714,7 @@ type ExportOutcome = { canceled: true } | { canceled: false; path: string };
 - **US-03：** 多段中文/中英混排输入、加粗/斜体、撤销/重做、纯文本粘贴（含 HTML 来源）、专注模式进入/退出、工具栏激活态；空格/换行不增加字数，标点计入。
 - **US-04：** 停止输入后 1.5s 内保存；防抖期间切换章节/失焦/关闭窗口的 flush；保存失败（`failNextSave`）不丢编辑态、不切换、关闭弹阻断框；重试恢复；放弃关闭；强制结束后的已提交内容存在；保存原子性。
 - **US-05：** 六个排版值改变立即生效与重启保留、恢复默认、主题切换与跟随系统（至少单元 + 手动）、缩进不写入正文。
-- **US-06：** 字数样例（中文/英文/数字/标点/空白/全角空格/零宽字符/加粗斜体）、章卷全书汇总、目标与每日目标进度、超过 100% 的展示、今日净增正负与删除不回退、跨午夜（服务注入 now 的集成测试；E2E 可用测试钩子或仅集成层验证）。
+- **US-06：** 字数样例（中文/英文/数字/标点/空白/全角空格/零宽字符/加粗斜体）、章卷全书汇总、目标与每日目标进度、超过 100% 的展示、今日净增正负、删除章节/卷/作品扣除今日新增（含空章与跨日删除）、跨午夜（服务注入 now 的集成测试；E2E 用测试钩子验证）。
 - **US-07：** 全书/指定卷/指定章节导出；卷标题开关；原标题/编号两种标题；空章节；导出前保存失败中止；成功态路径/打开文件夹；写失败/取消；导出不改数据；UTF-8/行尾/空行断言。
 - **US-08：** 数据目录显示/复制/打开（成功/失败注入）、窗口状态恢复与越界回退、重复启动聚焦已有实例、卸载重装数据保留（手动/安装包验收）。
 

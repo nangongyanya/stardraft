@@ -4,6 +4,7 @@ import { createWork, deleteWork, listWorks, updateWork } from '../../src/main/se
 import { saveDraft } from '../../src/main/services/chapters'
 import { createTestDatabase, localTime, type TestDatabase } from './helpers'
 import { getWorkTree } from '../../src/main/db/repositories'
+import { getTodayStats } from '../../src/main/services/stats'
 
 const input = workInputSchema.parse({
   title: '长夜行',
@@ -75,12 +76,26 @@ describe('works service', () => {
     expect(listWorks(testDb.db)[0]?.title).toBe('改名之后')
   })
 
-  it('permanently deletes a work and cascades volumes, chapters and state', () => {
+  it('permanently deletes a work, cascades its tree, and subtracts its words from today', () => {
+    const savedAt = localTime(2026, 11, 18, 10)
+    const deletedAt = localTime(2026, 11, 18, 11)
     const work = createWork(testDb.db, input, localTime(2026, 11, 18, 9))
-    deleteWork(testDb.db, work.work.id)
+    saveDraft(
+      testDb.db,
+      {
+        chapterId: work.activeChapterId!,
+        title: '新章节',
+        content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '正文' }] }] },
+      },
+      savedAt,
+    )
+    expect(getTodayStats(testDb.db, deletedAt).words).toBe(2)
+
+    deleteWork(testDb.db, work.work.id, deletedAt)
 
     expect(listWorks(testDb.db)).toEqual([])
     expect(getWorkTree(testDb.db, work.work.id)).toBeNull()
+    expect(getTodayStats(testDb.db, deletedAt).words).toBe(0)
   })
 
   it('creates fresh ids for two works with the same title', () => {
@@ -94,6 +109,6 @@ describe('works service', () => {
   it('rejects updating or deleting an unknown work', () => {
     const missing = '00000000-0000-4000-8000-000000000000'
     expect(() => updateWork(testDb.db, missing, input, Date.now())).toThrowError(/不存在/)
-    expect(() => deleteWork(testDb.db, missing)).toThrowError(/不存在/)
+    expect(() => deleteWork(testDb.db, missing, Date.now())).toThrowError(/不存在/)
   })
 })

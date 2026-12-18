@@ -37,7 +37,7 @@ v0.1 已完成实现与 Stage 4 自动化验证；人工验收与 Stage 5 发布
 | [v0.1/design.md](./v0.1/design.md) | 已评审通过 | Stage 2：交互与界面设计、设计令牌与状态规范；Rimon 于 2026-12-18 确认 |
 | [v0.1/tech.md](./v0.1/tech.md) | 已评审通过 | Stage 3：技术方案（依赖锁定、数据模型、IPC 契约、测试与验证）；Rimon 于 2026-12-18 确认 |
 | [v0.1/test-cases.md](./v0.1/test-cases.md) | 已生成 | Stage 4：BDD 场景 + TDD 测试桩矩阵 + 未自动化清单 |
-| [v0.1/test-report.md](./v0.1/test-report.md) | 自动化通过，人工待验收 | Stage 4：Vitest 70/70、E2E 9/9、行覆盖率 98.09%、构建/NSIS 打包与解包启动冒烟 |
+| [v0.1/test-report.md](./v0.1/test-report.md) | 自动化通过，人工待验收 | Stage 4：Vitest 72/72、E2E 10/10、行覆盖率 98.12%、构建/NSIS 打包与解包启动冒烟 |
 | v0.1/release-note.md | 未创建 | Stage 5：用户侧发布说明 |
 | v0.1/release-plan.md | 未创建 | Stage 5：发布与回滚计划 |
 
@@ -77,4 +77,4 @@ stardraft/
 └─ package.json                      # v0.1 依赖与脚本
 ```
 
-> **当前阶段：** v0.1 Stage 4 自动化门控通过——应用已实现；Vitest 70/70、E2E 9/9、覆盖率 98.09%、构建与 NSIS 安装包生成成功；人工验收项与剩余缺口见 [test-report.md](./v0.1/test-report.md) §四。下一步完成人工验收，再生成 Stage 5 发布文档并决定是否内部发布。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.1 Stage 4 自动化门控通过——应用已实现；Vitest 72/72、E2E 10/10、覆盖率 98.12%、构建与 NSIS 安装包生成成功；人工验收项与剩余缺口见 [test-report.md](./v0.1/test-report.md) §四。下一步完成人工验收，再生成 Stage 5 发布文档并决定是否内部发布。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

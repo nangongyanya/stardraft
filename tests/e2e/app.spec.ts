@@ -436,3 +436,40 @@ test('reorders sibling chapters with the drag handle and persists the new order'
   await expect.poll(() => names.allTextContents()).toEqual(['乙章', '新章节', '甲章'])
   await expect(window.locator('.workspace-action-error')).toHaveCount(0)
 })
+
+test('deleting a chapter subtracts its saved words from the book and today totals', async ({
+  window,
+}) => {
+  await createWork(window, '删除字数')
+  await window.getByRole('textbox', { name: '章节标题' }).fill('第一章')
+  const editor = window.locator('.stardraft-prosemirror')
+  await editor.click()
+  await window.keyboard.type('一二三四五')
+  await waitForSaved(window)
+  await expect(window.locator('.status-today')).toContainText('今日新增 +5 字')
+  await expect(window.locator('.status-right')).toContainText('全书 5 字')
+
+  await window.getByRole('button', { name: '新建章节：第一卷' }).click()
+  const inlineInput = window.locator('.sidebar .inline-edit-input')
+  await expect(inlineInput).toBeVisible()
+  await inlineInput.press('Enter')
+  await expect(window.getByRole('button', { name: '新章节', exact: true })).toBeVisible()
+  await editor.click()
+  await window.keyboard.type('六七八')
+  await waitForSaved(window)
+  await expect(window.locator('.status-today')).toContainText('今日新增 +8 字')
+  await expect(window.locator('.status-right')).toContainText('全书 8 字')
+  await expect(window.locator('.status-left')).toContainText('本章 3 字')
+
+  await window.locator('.outline-chapter-row.chapter-active .row-icon-button').click()
+  await window.getByRole('menuitem', { name: '删除章节' }).click()
+  const alert = window.getByRole('alertdialog')
+  await alert.getByRole('button', { name: '删除章节' }).click()
+  await expect(alert).toBeHidden()
+
+  await expect(window.locator('.status-right')).toContainText('全书 5 字')
+  await expect(window.locator('.status-today')).toContainText('今日新增 +5 字')
+  await expect(window.locator('.status-left')).toContainText('本章 5 字')
+  await expect(window.getByRole('textbox', { name: '章节标题' })).toHaveValue('第一章')
+  await expect(editor).toContainText('一二三四五')
+})

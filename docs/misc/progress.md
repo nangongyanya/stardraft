@@ -12,7 +12,7 @@
 | 项 | 状态 |
 |---|---|
 | 当前阶段 | v0.1 Stage 4（测试与实现）：应用实现完成，自动化门控通过；待人工验收与 Stage 5 发布文档 |
-| 整体进度 | 实现与自动化验证已完成：Vitest 70/70、E2E 9/9、行覆盖率 98.09%、构建与 NSIS 安装包生成成功；人工验收尚未完成 |
+| 整体进度 | 实现与自动化验证已完成：Vitest 72/72、E2E 10/10、行覆盖率 98.12%、构建与 NSIS 安装包生成成功；人工验收尚未完成 |
 | 下一个里程碑 | 完成 Windows 11/Windows 10、IME、安装/卸载/重装等人工验收 → 生成 release-note / release-plan → 决定是否发布 v0.1 内部试用 |
 | 当前版本 | v0.1（Stage 4 自动化通过，未发布） |
 | 下一次投入 | 按 [test-cases.md](../v0.1/test-cases.md) §四 与 [test-report.md](../v0.1/test-report.md) §四执行人工验收并补缺口 |
@@ -36,7 +36,7 @@
 | Stage 0：Electron 探针窗口 | 2026-12-18 | 经用户授权使用更宽执行权限后，Electron 45.8.2 成功创建 BrowserWindow、加载 data URL、读取 DOM 并退出（exit 0）；Mojo IPC 沙箱限制已绕过 |
 | 工程规范模板实例化 | 2026-12-18 | RUNBOOKS、DATABASE、CONTRIBUTING、DESIGN、DOC_STANDARDS、TEST_STANDARDS 已适配本项目并取代全部 `.template.md`；INDEX/AGENTS 导航已更新 |
 | v0.1 应用实现 | 2026-12-18 | 主进程（窗口/单实例/关闭握手/安全策略/日志）、数据库 schema 与 Drizzle 迁移、repositories/services/IPC、preload 白名单 API、React 渲染层（作品列表、工作台、TipTap 编辑器、自动保存、设置、导出、目录拖拽、专注模式）已实现；`src/renderer/src/styles/tokens.css` 落地 |
-| Stage 4 测试与验证 | 2026-12-18 | [test-cases.md](../v0.1/test-cases.md) 与 [test-report.md](../v0.1/test-report.md) 已生成；Vitest 10 文件 70/70 通过，行覆盖率 98.09%；Playwright Electron 9/9 通过；`electron-vite build` 与 NSIS 打包成功；解包版启动冒烟通过 |
+| Stage 4 测试与验证 | 2026-12-18 | [test-cases.md](../v0.1/test-cases.md) 与 [test-report.md](../v0.1/test-report.md) 已生成；Vitest 10 文件 72/72 通过，行覆盖率 98.12%；Playwright Electron 10/10 通过；`electron-vite build` 与 NSIS 打包成功；解包版启动冒烟通过 |
 
 ---
 

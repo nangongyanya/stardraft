@@ -85,6 +85,7 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
       }
       setDeleteTarget(null)
       await refreshWorks()
+      await useAppStore.getState().refreshToday()
     } catch {
       setDeleteTarget(null)
       setActionError('删除作品失败，请重试。')

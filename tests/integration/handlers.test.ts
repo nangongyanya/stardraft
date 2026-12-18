@@ -183,6 +183,7 @@ describe('IPC dispatch: complete user flow', () => {
 
     unwrap<null>(await dispatchInvoke(deps, IPC_CHANNELS.worksDelete, { workId }))
     expect(unwrap<WorkSummary[]>(await dispatchInvoke(deps, IPC_CHANNELS.worksList, undefined))).toEqual([])
+    expect(unwrap<TodayStats>(await dispatchInvoke(deps, IPC_CHANNELS.statsGetToday, undefined)).words).toBe(0)
   })
 
   it('returns VALIDATION_FAILED with field errors and does not mutate data on bad payloads', async () => {

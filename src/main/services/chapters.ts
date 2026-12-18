@@ -20,7 +20,7 @@ import {
   type Db,
 } from '../db/repositories'
 import { AppError, asPersistence, conflict, notFound } from '../errors'
-import { getTodayStats } from './stats'
+import { addDailyWordsDelta, getTodayStats } from './stats'
 
 function readTreeOrThrow(db: Db, workId: string): WorkTree {
   const tree = getWorkTree(db, workId)
@@ -94,7 +94,11 @@ export function deleteChapter(db: Db, chapterId: string, nowMs: number): WorkTre
   const workId = asPersistence(() =>
     db.transaction((tx) => {
       const chapter = tx
-        .select({ id: schema.chapters.id, volumeId: schema.chapters.volumeId })
+        .select({
+          id: schema.chapters.id,
+          volumeId: schema.chapters.volumeId,
+          wordCount: schema.chapters.wordCount,
+        })
         .from(schema.chapters)
         .where(eq(schema.chapters.id, chapterId))
         .get()
@@ -108,6 +112,7 @@ export function deleteChapter(db: Db, chapterId: string, nowMs: number): WorkTre
       if (volume === undefined) throw notFound('章节所属的卷不存在。')
 
       tx.delete(schema.chapters).where(eq(schema.chapters.id, chapterId)).run()
+      addDailyWordsDelta(tx, -chapter.wordCount, nowMs)
       tx.update(schema.works)
         .set({ updatedAt: nowMs })
         .where(eq(schema.works.id, volume.workId))

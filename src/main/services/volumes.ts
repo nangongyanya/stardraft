@@ -5,6 +5,7 @@ import { DEFAULT_VOLUME_TITLE } from '@shared/defaults'
 import * as schema from '../db/schema'
 import { getWorkTree, type Db } from '../db/repositories'
 import { asPersistence, conflict, notFound } from '../errors'
+import { addDailyWordsDelta } from './stats'
 
 function readTreeOrThrow(db: Db, workId: string): WorkTree {
   const tree = getWorkTree(db, workId)
@@ -85,7 +86,14 @@ export function deleteVolume(db: Db, volumeId: string, nowMs: number): WorkTree 
         throw conflict('作品至少需要一个卷，不能删除最后一个卷。')
       }
 
+      const wordRow = tx
+        .select({ total: sql<number>`coalesce(sum(${schema.chapters.wordCount}), 0)` })
+        .from(schema.chapters)
+        .where(eq(schema.chapters.volumeId, volumeId))
+        .get()
+
       tx.delete(schema.volumes).where(eq(schema.volumes.id, volumeId)).run()
+      addDailyWordsDelta(tx, -(wordRow?.total ?? 0), nowMs)
       tx.update(schema.works).set({ updatedAt: nowMs }).where(eq(schema.works.id, volume.workId)).run()
       return volume.workId
     }),
