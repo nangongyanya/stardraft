@@ -10,5 +10,6 @@ playwright-report/
 *.tsbuildinfo
 *.log
 .e2e-data-*/
+.dev-data/
 .DS_Store
 Thumbs.db

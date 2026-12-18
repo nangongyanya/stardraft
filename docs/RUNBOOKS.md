@@ -37,7 +37,7 @@ pnpm test
 1. `pnpm install` 按 `pnpm-lock.yaml` 安装依赖。`pnpm-workspace.yaml` 固定了 `nodeLinker: hoisted`，并通过 `allowBuilds` 放行 `esbuild`、`electron-winstaller` 的构建脚本。
 2. 根 `postinstall` 运行 `node node_modules/electron/install.js`，把 Electron 45.8.2 运行时下载到 `node_modules/electron/dist/`。如果 Electron 运行时已存在，脚本直接退出。
 3. 不需要初始化数据库：首次启动应用时，主进程会在 userData 目录创建 `library.db` 并执行 Drizzle 迁移。
-4. 不需要配置环境变量。`STARDRAFT_USER_DATA_DIR` 只供测试/自动化使用，不是用户功能。
+4. 不需要配置环境变量。开发启动会自动用项目内 `.dev-data/` 作为 Electron 的 userData（已 gitignore，可由 `STARDRAFT_USER_DATA_DIR` 覆盖）；打包应用默认使用 `%APPDATA%\Stardraft`。`STARDRAFT_USER_DATA_DIR` 不是面向用户的功能。
 
 **首次安装自检：**
 
@@ -56,7 +56,7 @@ Test-Path node_modules\better-sqlite3\prebuilds\win32-x64.node
 
 | 场景 | 命令 | 说明 |
 |---|---|---|
-| 启动开发环境 | `pnpm dev` | `scripts/dev.mjs` 调用 electron-vite 启动 Vite 渲染 dev server 与 Electron 主进程；Windows build ≥ 26200 会提示并启用 Electron 沙箱兼容开关，见 §六 |
+| 启动开发环境 | `pnpm dev` | `scripts/dev.mjs` 调用 electron-vite 启动 Vite 渲染 dev server 与 Electron 主进程；Windows build ≥ 26200 会提示并启用 Electron 沙箱兼容开关；开发数据写入项目内 `.dev-data/`，见 §六 |
 | 构建（不打包） | `pnpm build` | 产出 `out/main`、`out/preload`、`out/renderer` |
 | 生成 schema 迁移 | `pnpm db:generate` | 修改 `src/main/db/schema.ts` 后运行；生成的 SQL 在 `drizzle/`，需提交评审 |
 | 监听单元测试 | `pnpm test:watch` | Vitest watch 模式 |
@@ -130,6 +130,7 @@ Write-Output $backup
 | Electron 下载/安装报 `EPERM ... AppData\Local\electron` | 当前执行环境不允许写默认下载缓存 | 把 Electron 下载缓存指向可写目录（例如设置 `$env:LOCALAPPDATA` 到工作区下的缓存目录）后重试 `node node_modules/electron/install.js`；或配置可用的 Electron 镜像/代理。不要改用其他 Electron 版本绕过 |
 | 启动 Electron 报 `FATAL: mojo platform_channel.cc Check failed: 拒绝访问 (0x5)` | 受限沙箱不允许 Electron 图形进程使用其 Mojo IPC 通道，不是应用代码崩溃 | 在正常 Windows 桌面运行，或由用户确认后在更宽的执行权限下运行 Electron/E2E。Node 层加载与测试不受此影响 |
 | `pnpm dev` 在 Electron 启动后立刻退出，退出码 `2147483651`（`0x80000003`）；日志可能只有 crashpad `not connected` | Windows 11 26200/26300 上，工作区受限 ACL 与 Electron 45 的沙箱子进程不兼容（sandboxed GPU/utility 在应用脚本运行前退出）；`--disable-gpu-sandbox` 不足以绕过 | 使用项目 `pnpm dev`（`scripts/dev.mjs` 会在这些 Windows build 上向 electron-vite 传 `--noSandbox`）；这只影响开发启动，生产 `BrowserWindow` 的 `sandbox: true` 不修改。打包产物复制到正常 ACL 的位置后无需此开关可启动；不要把 `--no-sandbox` 写进正常发布路径 |
+| 加了沙箱兼容开关后，`pnpm dev` 仍退出 `4294930435`（`0xFFFF7003`），或日志出现 `Stardraft could not prepare its data directory ... EPERM mkdir ... AppData` | Electron 主进程无法在此终端环境创建 `%APPDATA%\Stardraft`；随后启动即原生退出 | 使用项目 `pnpm dev`：`scripts/dev.mjs` 默认把 `STARDRAFT_USER_DATA_DIR` 设为项目内 `.dev-data/`，从根上不依赖 AppData。若你手动绕过包装脚本直接运行 electron-vite，请自行设置 `STARDRAFT_USER_DATA_DIR` 指向可写目录 |
 | `better-sqlite3` 原生模块加载失败 | 依赖安装不完整、版本/运行时与锁定基线不符，或被错误地按 Electron ABI 重建 | 确认 Node 24.22.3 与 better-sqlite3 13.2.0；确认 `node_modules/better-sqlite3/prebuilds/win32-x64.node` 存在；**不要**运行 electron-rebuild / install-app-deps。若升级了大版本，先记录决策并验证预编译策略 |
 | `pnpm` 命令找不到 | 当前会话没有把 Node 目录加入 `PATH` | 使用运行时的完整路径调用，或把 Node 24 的 bin 目录加入当前 PowerShell 会话的 `PATH`；确认 `packageManager` 仍为 pnpm 11.28.5 |
 | 测试/E2E 与正在运行的应用争用数据或单实例 | 使用了同一 userData，或上次测试残留实例 | 测试使用独立的临时 `STARDRAFT_USER_DATA_DIR` 并确保进程退出；E2E 单 worker 顺序运行；先关闭手动启动的应用实例再跑 E2E |

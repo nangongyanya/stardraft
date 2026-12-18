@@ -26,7 +26,7 @@
 - 本运行器的默认 `%APPDATA%`/`%TEMP%` 对 Electron 子进程的锁文件和缓存写入被拒绝。E2E 使用 `STARDRAFT_USER_DATA_DIR` 指向项目内可写的隔离目录；`%APPDATA%\Stardraft` 默认路径在本沙箱中未能实测。
 - 启动时在 `requestSingleInstanceLock()` 之前设置 `userData`，避免 Chromium 使用不可写默认 profile 提前崩溃；修复后解包产物与开发构建均正常启动。
 - 初次安装时，`pnpm` 的前置依赖状态检查因本运行器无 TTY 报 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` 警告（未删除 `node_modules`，脚本仍以 0 退出）；最终门控使用等价的底层 CLI 执行。`pnpm dist:win` 的嵌套 `pnpm` 在本 PATH 下找不到，因此打包直接运行 `electron-builder` CLI；在普通带 pnpm 的终端中脚本应可用，但本条未在该环境记作验证通过。用户之后重新执行 `pnpm install` 成功。
-- **Windows 11 26200/26300 的 Electron 开发启动兼容性：** 在 `E:\workspace` 的受限工作区 ACL 下，Electron 45 的无额外参数启动会在应用脚本执行前以 `2147483651 / 0x80000003` 退出；加 `--disable-gpu-sandbox` 仍崩溃，只有不再启用 Chromium 沙箱才能启动。`scripts/dev.mjs` 因此在 Windows build ≥ 26200 时为 electron-vite 传 `--noSandbox`（只影响开发启动；浏览器窗口的 `sandbox: true` 设置未改）。加该兼容开关后 `pnpm dev` 成功显示「星尘手稿」窗口并记录 `Library database opened`。把 `release/win-unpacked` 复制到 `%TEMP%` 的正常 ACL 目录后，Playwright 不带 `--no-sandbox` 也能成功启动，说明主要问题是工作区 ACL/环境兼容性而非应用逻辑；实际安装路径仍需人工验收。
+- **Windows 11 26200/26300 的 Electron 开发启动兼容性：** 在 `E:\workspace` 的受限工作区 ACL 下，Electron 45 的无额外参数启动会在应用脚本执行前以 `2147483651 / 0x80000003` 退出；加 `--disable-gpu-sandbox` 仍崩溃，只有不再启用 Chromium 沙箱才能启动。`scripts/dev.mjs` 因此在 Windows build ≥ 26200 时为 electron-vite 传 `--noSandbox`（只影响开发启动；浏览器窗口的 `sandbox: true` 设置未改）。加上该开关后，又发现本终端环境的 Electron 主进程无法创建 `%APPDATA%\Roaming\Stardraft`（`EPERM`）并以 `4294930435 / 0xFFFF7003` 退出；因此开发包装脚本默认把 `STARDRAFT_USER_DATA_DIR` 设为项目内被 gitignore 的 `.dev-data/`（显式环境变量优先）。修正后，在未预先设置 `STARDRAFT_USER_DATA_DIR` 的情况下运行 `pnpm dev` 成功显示「星尘手稿」窗口并记录 `Library database opened`。把 `release/win-unpacked` 复制到 `%TEMP%` 的正常 ACL 目录后，Playwright 不带 `--no-sandbox` 也能成功启动，说明该问题属于工作区/终端环境兼容性而非应用逻辑；实际安装路径仍需人工验收。
 
 ---
 
@@ -43,7 +43,7 @@
 | E2E | `node node_modules/@playwright/test/cli.js test` | 9 / 9 通过（19.6 s，1 worker） |
 | Windows 安装包 | `node node_modules/electron-builder/cli.js --win nsis --x64`（`CSC_IDENTITY_AUTO_DISCOVERY=false`） | 退出 0；产物见 §五 |
 | 打包产物启动冒烟 | Playwright `executablePath=release/win-unpacked/Stardraft.exe`，隔离 userData | 显示「我的作品」空态；`library.db` 已创建 |
-| 开发启动冒烟 | `pnpm dev`（经 `scripts/dev.mjs`；本机 build 10.0.26300 自动启用 `--noSandbox`；harness 设置 `STARDRAFT_USER_DATA_DIR`） | 主窗口标题「星尘手稿」；日志 `Library database opened`；开发服务器 `http://localhost:5173/` |
+| 开发启动冒烟 | `pnpm dev`（经 `scripts/dev.mjs`；本机 build 10.0.26300 自动启用 `--noSandbox`，开发数据默认写 `.dev-data/`，未手工设置环境变量） | 主窗口标题「星尘手稿」；日志 `Library database opened`；开发服务器 `http://localhost:5173/` |
 
 > 修复 `baseUrl` 弃用提示后，Node/Web 两侧 `tsconfig` 均移除了 `baseUrl`，路径映射改为相对路径（`./src/...`）。最终类型检查无该报错。
 
