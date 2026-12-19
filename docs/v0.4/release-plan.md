@@ -22,11 +22,11 @@ v0.4 的自动化门控与项目所有者人工验收均已通过，可内部发
 
 | 产物 | 路径 | 大小 | SHA-256 |
 |---|---|---:|---|
-| NSIS 安装包（未签名） | `release/Stardraft-0.4.0-setup.exe` | 139,581,725 字节（约 133.1 MiB） | `3E590310D26AFA7DAC9C70126C0FABD06CDACB86B223DF64A7F20DAD1D830FD6` |
+| NSIS 安装包（未签名） | `release/Stardraft-0.4.0-setup.exe` | 139,581,688 字节（约 133.1 MiB） | `09256C345F8601F11209254D46B20169EBC5191F0F0563F71EF2EA981E2E931E` |
 | NSIS blockmap | `release/Stardraft-0.4.0-setup.exe.blockmap` | — | — |
 | 解包产物 | `release/win-unpacked/Stardraft.exe` | — | — |
 
-`release/` 不纳入 Git。指纹对应 2026-12-19 修复横向标签后重新构建的安装包；若再次构建，必须重新计算并更新本表。仅内部试用，未签名、无自动更新。
+`release/` 不纳入 Git。指纹对应 2026-12-19 修复横向标签并保留工作区实体类型文案「规则」后重新构建的安装包；若再次构建，必须重新计算并更新本表。仅内部试用，未签名、无自动更新。
 
 ## 三、发布前检查
 

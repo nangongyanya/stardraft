@@ -27,7 +27,7 @@
 | `pnpm test:coverage` | 通过；行覆盖 **92.95%**（1926/2072），语句 89.20%，函数 94.29%，分支 75.80%；`settingLibrary.ts` 行覆盖 95.29% |
 | `pnpm test:e2e` | **22/22 passed**（既有 v0.1–v0.3 21 个 + 新 `tests/e2e/v04.spec.ts` 1 个端到端流程） |
 | `pnpm build` | 通过；main / preload / renderer 生产构建成功 |
-| `pnpm dist:win` | 通过；生成 `release/Stardraft-0.4.0-setup.exe`（未签名，139,581,725 bytes，SHA-256 `3E590310D26AFA7DAC9C70126C0FABD06CDACB86B223DF64A7F20DAD1D830FD6`） |
+| `pnpm dist:win` | 通过；生成 `release/Stardraft-0.4.0-setup.exe`（未签名，139,581,688 bytes，SHA-256 `09256C345F8601F11209254D46B20169EBC5191F0F0563F71EF2EA981E2E931E`） |
 | `STARDRAFT_PERF=1 pnpm exec vitest run tests/integration/v04-perf.test.ts` | 通过，全部反馈 ≤500ms（见 §三） |
 
 **新增自动化：**
@@ -63,5 +63,5 @@
 ## 五、人工验收与结论
 
 - 自动化门控（typecheck/lint/test/coverage/E2E/build/NSIS 构建/性能）通过；人工验收前已修复并重新构建横向分区标签问题（见 §四之一）。
-- 2026-12-19：项目所有者在对话中确认「人工验收通过」。据此记录 v0.4 / 0.4.0 为**已验收、内部试用就绪**（未对外公开发布）；最新已验收版本为 v0.4 / 0.4.0。
+- 2026-12-19：项目所有者在对话中确认「人工验收通过」。据此记录 v0.4 / 0.4.0 为**已验收、内部试用就绪**（未对外公开发布）；最新已验收版本为 v0.4 / 0.4.0。关闭前工作区中已有的实体类型文案调整（`世界观规则` → `规则`）已保留并通过 typecheck/lint；重新构建安装包并更新本报告与 release-plan 的指纹。
 - Stage 5 产物：[release-note.md](./release-note.md)、[release-plan.md](./release-plan.md) 已生成；安装包指纹与限制记录在 release-plan。自动化解包启动探测的原始结果保留在 §四，未改写为通过；人工验收是本次关闭依据，异常若复现应先定位/修复。
