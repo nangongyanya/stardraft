@@ -56,8 +56,8 @@
 | 产物 | 状态 |
 |---|---|
 | `prd.md` | 已确认（2026-12-19，Rimon） |
-| `design.md` | Stage 2 初稿已提交，待项目所有者评审 |
-| `tech.md` | 未开始（design 评审后） |
+| `design.md` | 已评审通过（2026-12-19，Rimon） |
+| `tech.md` | Stage 3 初稿已提交，待项目所有者评审 |
 | `test-cases.md` / `test-report.md` | 未开始 |
 | `release-note.md` / `release-plan.md` | 未开始 |
 
