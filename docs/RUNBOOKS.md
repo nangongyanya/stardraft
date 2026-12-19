@@ -5,7 +5,7 @@
 **版本：** v0.4
 **更新：** 2026-12-19
 
-> 当前状态：v0.1、v0.2 与 v0.3 均已完成人工验收与 Stage 5 文档，可内部试用（v0.3 见 `docs/v0.3/test-report.md`、`release-note.md`、`release-plan.md`）。最新已验收版本仍为 v0.3 / 0.3.0，未对外公开发布，安装包未签名、无自动更新。v0.4 / 0.4.0 已实现并通过自动化门控（见 [test-report](./v0.4/test-report.md)），`pnpm dist:win` 生成 `release/Stardraft-0.4.0-setup.exe`；人工验收待项目所有者执行，打包产物启动冒烟尚未取得通过证据，不标记内部试用就绪。未实际执行通过的验证不得记为通过。
+> 当前状态：v0.1、v0.2、v0.3 与 v0.4 均已完成自动化与项目所有者人工验收，并生成 Stage 5 文档，可内部试用（v0.4 见 [test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md)、[release-plan](./v0.4/release-plan.md)）。**最新已验收版本 v0.4 / 0.4.0**，未对外公开发布，安装包未签名、无自动更新。自动化解包启动探测未取得通过证据，原始记录保留于 v0.4 test-report；人工验收为关闭依据。当前没有进行中的开发版本。未实际执行通过的验证不得记为通过。
 
 ---
 

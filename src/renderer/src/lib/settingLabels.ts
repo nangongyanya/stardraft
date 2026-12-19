@@ -14,7 +14,7 @@ export const SETTING_TYPE_META: Record<SettingEntityType, { label: string; Icon:
   location: { label: '地点', Icon: MapPin },
   faction: { label: '势力', Icon: Landmark },
   item: { label: '物品', Icon: Gem },
-  world_rule: { label: '世界观规则', Icon: Globe },
+  world_rule: { label: '规则', Icon: Globe },
 }
 
 export function settingTypeLabel(type: SettingEntityType): string {

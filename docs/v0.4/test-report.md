@@ -5,7 +5,7 @@
 **版本：** v0.4  
 **更新：** 2026-12-19  
 **阶段：** Stage 4 — 测试  
-**状态：** 自动化门控通过；0.4.0 安装包已构建；人工验收待项目所有者执行
+**状态：** 自动化门控与项目所有者人工验收均通过；内部试用就绪
 
 **输入：** [PRD](./prd.md) · [design](./design.md) · [tech](./tech.md) · [test-cases](./test-cases.md)
 
@@ -50,7 +50,7 @@
 
 ## 四、高风险/未自动化事项
 
-1. **打包产物启动冒烟未得到通过证据。** `release/Stardraft-0.4.0-setup.exe` 安装包已生成；本环境用隔离 `STARDRAFT_USER_DATA_DIR` 启动 `release/win-unpacked/Stardraft.exe` 时进程立即以 0 退出，未创建窗口/日志，不能记为冒烟通过。原因尚未定位；人工验收前请在干净 Windows 用户环境直接运行安装包或 `release/win-unpacked/Stardraft.exe` 并确认能打开窗口；若失败，先修复再验收，不声称 0.4.0 已就绪。
+1. **打包产物启动探测与环境差异。** `release/Stardraft-0.4.0-setup.exe` 安装包已生成；本环境用隔离 `STARDRAFT_USER_DATA_DIR` 启动 `release/win-unpacked/Stardraft.exe` 时进程立即以 0 退出，未创建窗口/日志，未产出可记录为通过的自动化冒烟证据。项目所有者于 2026-12-19 已按人工验收流程确认「人工验收通过」，交付确认以该人工验收为准；若试用环境出现启动问题，保留安装包/源码提交并附版本与日志反馈，先定位再继续发放。
 2. 关闭窗口时的设定未保存提示、隐私模式下拉框键盘行为、中文 IME 组合 Enter、原生通知/拖拽跨会议等仅部分由代码或服务测试覆盖；人工验收按 PRD §七检查。
 3. 作品软删/恢复的设定读取在服务层用 NOT_FOUND/UI 隐藏表达；未单独做浏览器级回收站 E2E，既有回收站回归通过且服务生命周期测试覆盖。
 4. 性能是在本机临时合成数据上实测，不代表所有硬件；未覆盖 5000 章节/超大详细描述等超出 v0.4 基线的极端数据。
@@ -60,7 +60,8 @@
 
 - 2026-12-19：反馈「设定实体 / 人物关系 / 时间线三个分区标签纵向排列、占页面高度」。原因是新增的分区容器复用了应用设置对话框已有的 `.settings-tabs` 类（原类含 `flex-direction: column`）；已将其重命名为独立 `.setting-library-tabs`，显式 `flex-direction: row`，并新增 E2E 断言三个分区的 `getBoundingClientRect().top` 在同一行（差值 <2px）。修复后 `pnpm typecheck`、`pnpm lint`、`pnpm build` 与 `pnpm exec playwright test tests/e2e/v04.spec.ts` 均通过；并重新运行 `pnpm dist:win` 更新 0.4.0 安装包。全量 Vitest/旧 E2E 本轮未重跑（修复仅为样式类名 + 添加测试）。
 
-## 五、变更与结论
+## 五、人工验收与结论
 
-- 自动化门控（typecheck/lint/test/coverage/E2E/build）通过；**包启动冒烟未通过证据，人工验收未执行**。不能将本版标记为已验收或内部试用就绪。
-- 项目所有者可按 [PRD §七](./prd.md) 进行人工验收并提供结果；如通过再按 v0.3 流程生成 release-note/release-plan，且应记录安装包启动结果。若安装在当前环境复现早期退出，保留 `release/Stardraft-0.4.0-setup.exe` 与源码提交以便定位。
+- 自动化门控（typecheck/lint/test/coverage/E2E/build/NSIS 构建/性能）通过；人工验收前已修复并重新构建横向分区标签问题（见 §四之一）。
+- 2026-12-19：项目所有者在对话中确认「人工验收通过」。据此记录 v0.4 / 0.4.0 为**已验收、内部试用就绪**（未对外公开发布）；最新已验收版本为 v0.4 / 0.4.0。
+- Stage 5 产物：[release-note.md](./release-note.md)、[release-plan.md](./release-plan.md) 已生成；安装包指纹与限制记录在 release-plan。自动化解包启动探测的原始结果保留在 §四，未改写为通过；人工验收是本次关闭依据，异常若复现应先定位/修复。

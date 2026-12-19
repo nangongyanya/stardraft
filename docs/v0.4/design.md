@@ -111,7 +111,7 @@ v0.3 的 40px 作品视图栏仍然位于全局顶栏下方。顺序调整为：
 
 - **不新增颜色、字体、圆角、阴影、z-index 令牌。** 继续使用 `--color-bg-*`、`--color-text-*`、`--color-border-*`、`--color-accent-*`、`--color-success-*`、`--color-warning-*`、`--color-danger-*`、既有 shadow 与 6/8/12/16px 圆角。
 - 选中列表项沿用 v0.3 的 `accent-soft` 底 + accent 边/文字；普通列表项悬停 `bg-hover`；面板 `bg-surface/bg-raised`；表单输入 `bg-paper` 与 1px 边框；错误使用 `danger-soft`/`danger`；禁用透明度沿用现有按钮规范。
-- 新图标均来自已安装的 `lucide-react`：视图标签 `Library`；写作速查 `BookOpenText`；五类实体分别为 `UserRound`（人物）、`MapPin`（地点）、`Landmark`（势力）、`Gem`（物品）、`Globe`（世界观规则）；另使用 `Plus`、`X`、`Search`、`GripVertical`、`ChevronDown`、`ChevronUp`、`LoaderCircle`、`Trash2` 等现有图标。图标均配文字或 `aria-label`，不只靠图标颜色表达类型。
+- 新图标均来自已安装的 `lucide-react`：视图标签 `Library`；写作速查 `BookOpenText`；五类实体分别为 `UserRound`（人物）、`MapPin`（地点）、`Landmark`（势力）、`Gem`（物品）、`Globe`（规则）；另使用 `Plus`、`X`、`Search`、`GripVertical`、`ChevronDown`、`ChevronUp`、`LoaderCircle`、`Trash2` 等现有图标。图标均配文字或 `aria-label`，不只靠图标颜色表达类型。
 - 类型在列表、详情与速查中使用同一组图标 + 中文名称；不使用 emoji、头像图片、关系图谱或自绘复杂 SVG。
 
 ### 3.2 尺寸、层级与浮层

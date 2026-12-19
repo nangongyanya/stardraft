@@ -46,7 +46,7 @@
 |---|---|---|
 | `id` | TEXT PK NOT NULL | `crypto.randomUUID()` |
 | `work_id` | TEXT NOT NULL；FK → works(id) ON DELETE CASCADE | 设定只属于当前作品 |
-| `type` | TEXT NOT NULL；CHECK IN (`character`,`location`,`faction`,`item`,`world_rule`) | 人物/地点/势力/物品/世界观规则；UI 映射见 §五 |
+| `type` | TEXT NOT NULL；CHECK IN (`character`,`location`,`faction`,`item`,`world_rule`) | 人物/地点/势力/物品/规则；UI 映射见 §五 |
 | `name` | TEXT NOT NULL；CHECK `length(trim(name)) BETWEEN 1 AND 100` | 应用层去首尾空白后按码点 1–100 校验；允许同作品重名 |
 | `summary` | TEXT NOT NULL DEFAULT `''`；CHECK `length(summary) <= 500` | 摘要；不计字数 |
 | `details` | TEXT NOT NULL DEFAULT `''` | 详细描述；保留换行；不设应用级上限 |
@@ -253,7 +253,7 @@ interface SettingLibraryChapterLookup { entities: SettingEntitySummary[]; timeli
 ```
 
 - 请求 schema 新增：`settingEntityTypeSchema`、`settingEntityAliasesSchema`、`settingEntityTagsSchema`、`settingEntitySummarySchema`、`createSettingEntityRequestSchema`、`updateSettingEntityRequestSchema`、`settingEntityIdRequestSchema`、`listCharacterRelationshipsRequestSchema`、`createCharacterRelationshipRequestSchema`、`updateCharacterRelationshipRequestSchema`、`relationshipIdRequestSchema`、`listTimelineRequestSchema`、`createTimelineEventRequestSchema`、`updateTimelineEventRequestSchema`、`timelineEventIdRequestSchema`、`reorderTimelineEventsRequestSchema`、`listSettingLibraryForChapterRequestSchema`。全部 `.strict()`，枚举/长度按 §4.1；别名标签数组由 schema 限制元素长度/数量，服务去重；update entity 无 `type`。章节 id 列表用 `z.array(idSchema)`（可空 `[]`）。
-- 响应类型映射：`SettingEntityType` 的英文存储值 ↔ UI 文案固定为 `character→人物、location→地点、faction→势力、item→物品、world_rule→世界观规则`；`SettingEntitySummary` 列表不返回 details/chapterIds，详情才有 details/chapterIds；`TimelineEvent` 在所有返回中包含有效 `chapterIds`（按当前有效目录顺序）；`CharacterRelationship` 两端名称从数据库实时 JOIN 读取，不存冗余快照。
+- 响应类型映射：`SettingEntityType` 的英文存储值 ↔ UI 文案固定为 `character→人物、location→地点、faction→势力、item→物品、world_rule→规则`；`SettingEntitySummary` 列表不返回 details/chapterIds，详情才有 details/chapterIds；`TimelineEvent` 在所有返回中包含有效 `chapterIds`（按当前有效目录顺序）；`CharacterRelationship` 两端名称从数据库实时 JOIN 读取，不存冗余快照。
 - `SettingLibraryView` 等组件 props 与 API 类型集中在 `src/shared/api.ts`；不改已发布旧接口字段。`WorkTree`/`ChapterContent` 无需增加设定字段（章节反查走 `listForChapter`/快速速查自取）；`ChapterEditor` 新增 `onToggleSettingLookup` / `settingLookupActive` props。
 - 不新增全局快捷键；`Ctrl+F`/`Ctrl+S` 继续由 `WorkspacePage` 现有 handler 路由。搜索对话框范围与 IPC 不变。
 
