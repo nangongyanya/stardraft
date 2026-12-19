@@ -3,12 +3,18 @@ import type { z } from 'zod'
 import {
   workPackageManifestSchema,
   workPackagePayloadSchema,
+  workPackageV2PayloadSchema,
 } from '@shared/schemas'
 
-export type WorkPackagePayload = z.infer<typeof workPackagePayloadSchema>
+export type WorkPackageV1Payload = z.infer<typeof workPackagePayloadSchema>
+export type WorkPackagePayload = z.infer<typeof workPackageV2PayloadSchema>
+
+export type ParsedWorkPackage =
+  | { version: 1; payload: WorkPackageV1Payload }
+  | { version: 2; payload: WorkPackagePayload }
 
 export const WORK_PACKAGE_FORMAT = 'stardraft-work-package'
-export const WORK_PACKAGE_VERSION = 1
+export const WORK_PACKAGE_VERSION = 2
 export const WORK_PACKAGE_EXTENSION = '.stardraft'
 export const WORK_PACKAGE_MAX_BYTES = 20 * 1024 * 1024
 export const WORK_PACKAGE_MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
@@ -42,7 +48,7 @@ export function buildWorkPackage(
   )
 }
 
-export function parseWorkPackage(bytes: Uint8Array): WorkPackagePayload {
+export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
   if (bytes.length > WORK_PACKAGE_MAX_BYTES) {
     throw new WorkPackageError('作品包文件过大，无法导入。')
   }
@@ -71,14 +77,42 @@ export function parseWorkPackage(bytes: Uint8Array): WorkPackagePayload {
   }
   const manifest = workPackageManifestSchema.safeParse(manifestJson)
   if (!manifest.success) throw new WorkPackageError('无法读取作品包：文件格式或版本不受支持。')
-  const parsed = workPackagePayloadSchema.safeParse(payloadJson)
-  if (!parsed.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
-  if (parsed.data.volumes.length > WORK_PACKAGE_MAX_VOLUMES) {
+
+  let parsed: WorkPackageV1Payload | WorkPackagePayload
+  if (manifest.data.version === 1) {
+    const result = workPackagePayloadSchema.safeParse(payloadJson)
+    if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
+    parsed = result.data
+  } else {
+    const result = workPackageV2PayloadSchema.safeParse(payloadJson)
+    if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
+    const chapterKeys = new Set<string>()
+    for (const volume of result.data.volumes) {
+      for (const chapter of volume.chapters) {
+        if (chapterKeys.has(chapter.key)) {
+          throw new WorkPackageError('无法读取作品包：章节标识重复或无效。')
+        }
+        chapterKeys.add(chapter.key)
+      }
+    }
+    for (const thread of result.data.plotThreads) {
+      if (new Set(thread.chapterKeys).size !== thread.chapterKeys.length) {
+        throw new WorkPackageError('无法读取作品包：情节线关联章节标识重复。')
+      }
+      if (thread.chapterKeys.some((key) => !chapterKeys.has(key))) {
+        throw new WorkPackageError('无法读取作品包：情节线关联了不存在的章节。')
+      }
+    }
+    parsed = result.data
+  }
+
+  if (parsed.volumes.length > WORK_PACKAGE_MAX_VOLUMES) {
     throw new WorkPackageError('作品包的卷数量超出限制，无法导入。')
   }
-  const chapterCount = parsed.data.volumes.reduce((sum, volume) => sum + volume.chapters.length, 0)
+  const chapterCount = parsed.volumes.reduce((sum, volume) => sum + volume.chapters.length, 0)
   if (chapterCount > WORK_PACKAGE_MAX_CHAPTERS) {
     throw new WorkPackageError('作品包的章节数量超出限制，无法导入。')
   }
-  return parsed.data
+  if (manifest.data.version === 1) return { version: 1, payload: parsed as WorkPackageV1Payload }
+  return { version: 2, payload: parsed as WorkPackagePayload }
 }

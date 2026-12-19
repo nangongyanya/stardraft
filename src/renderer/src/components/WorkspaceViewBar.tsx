@@ -1,0 +1,51 @@
+import { LayoutGrid, NotebookPen, PenLine, Search, Waypoints } from 'lucide-react'
+
+export type WorkspaceView = 'write' | 'cards' | 'outline' | 'threads'
+
+interface WorkspaceViewBarProps {
+  view: WorkspaceView
+  disabled: boolean
+  onSelect: (view: WorkspaceView) => void
+  onOpenSearch: () => void
+}
+
+const TABS: Array<{ value: Exclude<WorkspaceView, 'write'>; label: string; Icon: typeof LayoutGrid }> = [
+  { value: 'cards', label: '章节卡片', Icon: LayoutGrid },
+  { value: 'outline', label: '大纲', Icon: NotebookPen },
+  { value: 'threads', label: '情节线与伏笔', Icon: Waypoints },
+]
+
+export function WorkspaceViewBar({ view, disabled, onSelect, onOpenSearch }: WorkspaceViewBarProps) {
+  return (
+    <nav className="workspace-view-bar" aria-label="作品视图">
+      <div className="workspace-view-tabs" role="tablist" aria-label="切换作品视图">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'write'}
+          className={`workspace-view-tab${view === 'write' ? ' workspace-view-tab-active' : ''}`}
+          disabled={disabled}
+          onClick={() => onSelect('write')}
+        >
+          <PenLine size={15} strokeWidth={1.5} aria-hidden="true" /> 写作
+        </button>
+        {TABS.map(({ value, label, Icon }) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={view === value}
+            className={`workspace-view-tab${view === value ? ' workspace-view-tab-active' : ''}`}
+            disabled={disabled}
+            onClick={() => onSelect(value)}
+          >
+            <Icon size={15} strokeWidth={1.5} aria-hidden="true" /> {label}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="btn btn-ghost workspace-search-button" disabled={disabled} onClick={onOpenSearch}>
+        <Search size={15} strokeWidth={1.5} /> 搜索
+      </button>
+    </nav>
+  )
+}

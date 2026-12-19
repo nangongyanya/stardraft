@@ -96,6 +96,10 @@ beforeEach(() => {
       available: true,
     })),
     restoreBackup: vi.fn(async () => undefined),
+    search: {
+      query: vi.fn(async () => ({ phase: 'ready' as const, total: 0, hasMore: false, hits: [] })),
+      rebuild: vi.fn(async () => ({ started: true })),
+    },
     logError: vi.fn(),
   }
 })
@@ -414,5 +418,85 @@ describe('IPC dispatch: v0.2 safety and transfer channels', () => {
       await dispatchInvoke(deps, IPC_CHANNELS.appStartupStatus, undefined),
     )
     expect(startup.dataDir).toBe('C:/data')
+  })
+})
+
+describe('IPC dispatch: v0.3 search and planning channels', () => {
+  it('routes outlines, statuses, plot threads and search through validation and services', async () => {
+    const created = unwrap<WorkTree>(await dispatchInvoke(deps, IPC_CHANNELS.worksCreate, validInput))
+    const workId = created.work.id
+    const volumeId = created.volumes[0]!.id
+    const chapterId = created.activeChapterId!
+
+    const workTree = unwrap<WorkTree>(
+      await dispatchInvoke(deps, IPC_CHANNELS.outlinesSaveWork, { workId, text: '作品大纲' }),
+    )
+    expect(workTree.workOutline).toBe('作品大纲')
+    const chapterTree = unwrap<WorkTree>(
+      await dispatchInvoke(deps, IPC_CHANNELS.outlinesSaveChapter, { chapterId, text: '章节大纲' }),
+    )
+    expect(chapterTree.volumes[0]!.chapters[0]!.outline).toBe('章节大纲')
+    const statusTree = unwrap<WorkTree>(
+      await dispatchInvoke(deps, IPC_CHANNELS.chaptersSetStatus, { chapterId, status: 'completed' }),
+    )
+    expect(statusTree.volumes[0]!.chapters[0]!.status).toBe('completed')
+    const invalidStatus = await dispatchInvoke(deps, IPC_CHANNELS.chaptersSetStatus, {
+      chapterId,
+      status: 'unknown',
+    })
+    expect(invalidStatus).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } })
+
+    const thread = unwrap<{ id: string; type: string; status: string; chapterIds: string[]; chapterCount: number }>(
+      await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsCreate, {
+        workId,
+        name: '失落王冠',
+        type: 'foreshadowing',
+        status: 'planted',
+        notes: '',
+        chapterIds: [chapterId],
+      }),
+    )
+    expect(thread).toMatchObject({ type: 'foreshadowing', status: 'planted', chapterCount: 1 })
+    const list = unwrap<Array<{ id: string }>>(
+      await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsList, { workId, type: 'foreshadowing' }),
+    )
+    expect(list.map((item) => item.id)).toEqual([thread.id])
+    const detail = unwrap<{ id: string; name: string }>(
+      await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsGet, { threadId: thread.id }),
+    )
+    expect(detail.name).toBe('失落王冠')
+    const reverse = unwrap<Array<{ id: string }>>(
+      await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsListForChapter, { chapterId }),
+    )
+    expect(reverse.map((item) => item.id)).toEqual([thread.id])
+    const updated = unwrap<{ status: string; chapterIds: string[] }>(
+      await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsUpdate, {
+        threadId: thread.id,
+        name: '失落王冠的真相',
+        status: 'paid_off',
+        notes: '已回收',
+        chapterIds: [],
+      }),
+    )
+    expect(updated).toMatchObject({ status: 'paid_off', chapterIds: [] })
+    const badPair = await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsCreate, {
+      workId,
+      name: '错误状态',
+      type: 'plot_thread',
+      status: 'planted',
+      notes: '',
+      chapterIds: [],
+    })
+    expect(badPair).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } })
+
+    unwrap<unknown>(await dispatchInvoke(deps, IPC_CHANNELS.searchQuery, { query: '雪落', workId, volumeId, offset: 0, limit: 20 }))
+    expect(deps.search.query).toHaveBeenCalledWith({ query: '雪落', workId, volumeId, offset: 0, limit: 20 })
+    const shortQuery = await dispatchInvoke(deps, IPC_CHANNELS.searchQuery, { query: '雪' })
+    expect(shortQuery).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } })
+    unwrap<{ started: boolean }>(await dispatchInvoke(deps, IPC_CHANNELS.searchRebuild, undefined))
+    expect(deps.search.rebuild).toHaveBeenCalledTimes(1)
+
+    unwrap<null>(await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsDelete, { threadId: thread.id }))
+    expect(unwrap<unknown[]>(await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsList, { workId }))).toEqual([])
   })
 })

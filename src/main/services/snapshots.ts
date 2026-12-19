@@ -17,6 +17,7 @@ import {
 } from '../db/repositories'
 import { AppError, asPersistence, notFound, validation } from '../errors'
 import { addDailyWordsDelta, getTodayStats } from './stats'
+import { markChapterSearchDirty } from './search'
 
 export const AUTO_SNAPSHOT_INTERVAL_MS = 10 * 60 * 1000
 export const AUTO_SNAPSHOT_WORD_DELTA = 200
@@ -236,6 +237,7 @@ export function restoreSnapshot(
         .set({ updatedAt: nowMs })
         .where(eq(schema.works.id, volume.workId))
         .run()
+      markChapterSearchDirty(tx, [current.id])
       addDailyWordsDelta(tx, snapshot.wordCount - current.wordCount, nowMs)
       return { chapterId: current.id, workId: volume.workId }
     }),

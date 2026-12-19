@@ -29,6 +29,11 @@ const api: StardraftApi = {
     delete: (chapterId) => invoke('chapters:delete', { chapterId }),
     reorder: (volumeId, orderedChapterIds) =>
       invoke('chapters:reorder', { volumeId, orderedChapterIds }),
+    setStatus: (chapterId, status) => invoke('chapters:setStatus', { chapterId, status }),
+  },
+  outlines: {
+    saveWork: (workId, text) => invoke('outlines:saveWork', { workId, text }),
+    saveChapter: (chapterId, text) => invoke('outlines:saveChapter', { chapterId, text }),
   },
   volumes: {
     create: (workId) => invoke('volumes:create', { workId }),
@@ -78,6 +83,18 @@ const api: StardraftApi = {
     pick: () => invoke('workPackages:pick'),
     commit: (batchId) => invoke('workPackages:commit', { batchId }),
     cancel: (batchId) => invoke('workPackages:cancel', { batchId }),
+  },
+  plotThreads: {
+    list: (request) => invoke('plotThreads:list', request),
+    get: (threadId) => invoke('plotThreads:get', { threadId }),
+    listForChapter: (chapterId) => invoke('plotThreads:listForChapter', { chapterId }),
+    create: (request) => invoke('plotThreads:create', request),
+    update: (request) => invoke('plotThreads:update', request),
+    delete: (threadId) => invoke('plotThreads:delete', { threadId }),
+  },
+  search: {
+    query: (request) => invoke('search:query', request),
+    rebuild: () => invoke('search:rebuild'),
   },
   app: {
     startupStatus: () => invoke('app:startupStatus'),

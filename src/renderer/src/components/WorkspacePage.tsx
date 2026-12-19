@@ -18,8 +18,10 @@ import type {
   ChapterContent,
   ChapterMeta,
   ImportCommitResult,
+  PlotThreadDetail,
   PmDoc,
   SaveDraftResult,
+  SearchHit,
   SnapshotRestoreResult,
   VolumeNode,
   WorkSummary,
@@ -28,6 +30,7 @@ import type {
 import { chapterTitleSchema, volumeTitleSchema } from '@shared/schemas'
 import { countDoc } from '@core/word-count'
 import { dailyProgressPercent, progressPercent } from '@core/progress'
+import { proseMirrorRangeForTextOffset } from '@core/search'
 import { useAppStore } from '../stores/appStore'
 import { SaveController, type SaveSnapshot } from '../lib/saveController'
 import { setCloseHandler } from '../lib/closeBridge'
@@ -46,12 +49,23 @@ import { HistoryDialog } from './HistoryDialog'
 import { RecycleBinDialog } from './RecycleBinDialog'
 import { ImportChaptersDialog } from './ImportChaptersDialog'
 import type { SettingsTab } from './SettingsDialog'
+import { OutlineView, type OutlineViewHandle } from './OutlineView'
+import { ChapterCardsView } from './ChapterCardsView'
+import {
+  PlotThreadsView,
+  type PlotThreadsViewHandle,
+} from './PlotThreadsView'
+import { ChapterCluesPopover } from './ChapterCluesPopover'
+import { WorkspaceViewBar, type WorkspaceView } from './WorkspaceViewBar'
 
 interface WorkspacePageProps {
   workId: string
   autoFocusTitle?: boolean
   onBack: () => void
   onOpenSettings: (tab?: SettingsTab) => void
+  onOpenSearch?: () => void
+  pendingSearchHit?: SearchHit | null
+  onSearchHitHandled?: () => void
 }
 
 type Editing =
@@ -136,6 +150,9 @@ export function WorkspacePage({
   autoFocusTitle = false,
   onBack,
   onOpenSettings,
+  onOpenSearch,
+  pendingSearchHit = null,
+  onSearchHitHandled,
 }: WorkspacePageProps) {
   const settings = useAppStore((state) => state.settings)
   const today = useAppStore((state) => state.today)
@@ -177,6 +194,19 @@ export function WorkspacePage({
   const editorHandleRef = useRef<ChapterEditorHandle | null>(null)
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [dropKey, setDropKey] = useState<string | null>(null)
+  const [view, setView] = useState<WorkspaceView>('write')
+  const viewRef = useRef<WorkspaceView>('write')
+  viewRef.current = view
+  const [threadDetails, setThreadDetails] = useState<PlotThreadDetail[]>([])
+  const [cluesTarget, setCluesTarget] = useState<{ chapterId: string; chapterTitle: string } | null>(null)
+  const [threadsInitialId, setThreadsInitialId] = useState<string | null>(null)
+  const [pendingLeave, setPendingLeave] = useState<WorkspaceView | 'back' | null>(null)
+  const [closeThreadGuard, setCloseThreadGuard] = useState(false)
+  const outlineRef = useRef<OutlineViewHandle | null>(null)
+  const threadsRef = useRef<PlotThreadsViewHandle | null>(null)
+  const searchHandlingRef = useRef<SearchHit | null>(null)
+  const flushCurrentContentRef = useRef<() => Promise<boolean>>(async () => true)
+  const openSearchRef = useRef<() => void>(() => undefined)
 
   function updateEditing(next: Editing): void {
     editingRef.current = next
@@ -186,6 +216,77 @@ export function WorkspacePage({
   function applyTree(next: WorkTree): void {
     treeRef.current = next
     setTree(next)
+  }
+
+  async function refreshThreadDetails(): Promise<void> {
+    try {
+      const listed = await window.stardraft.plotThreads.list({ workId })
+      if (!listed.ok) return
+      const fetched = await Promise.all(listed.data.map((thread) => window.stardraft.plotThreads.get(thread.id)))
+      setThreadDetails(
+        fetched
+          .flatMap((result) => (result.ok ? [result.data] : []))
+          .sort((left, right) => right.updatedAt - left.updatedAt || right.id.localeCompare(left.id)),
+      )
+    } catch {
+      // Counts/lookup are supplementary; a stale count must never block writing.
+    }
+  }
+
+  async function flushCurrentContent(): Promise<boolean> {
+    const currentView = viewRef.current
+    if (currentView === 'outline') {
+      const saved = (await outlineRef.current?.flush()) ?? true
+      if (!saved) setActionError('大纲保存失败，无法继续。请重试后再离开。')
+      return saved
+    }
+    if (currentView === 'threads') {
+      if (threadsRef.current?.hasDirty()) {
+        setActionError('当前条目有未保存的修改，请先保存或取消。')
+        return false
+      }
+      return true
+    }
+    return controller.flush()
+  }
+
+  async function attemptViewChange(next: WorkspaceView, initialThreadId: string | null = null): Promise<boolean> {
+    if (structureLock.current) return false
+    if (viewRef.current === next) return true
+    if (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) {
+      setPendingLeave(next)
+      return false
+    }
+    structureLock.current = true
+    setStructureBusy(true)
+    try {
+      const saved = await flushCurrentContent()
+      if (!saved) return false
+      viewRef.current = next
+      setView(next)
+      setThreadsInitialId(next === 'threads' ? initialThreadId : null)
+      setCluesTarget(null)
+      setFocusMode(false)
+      return true
+    } finally {
+      structureLock.current = false
+      setStructureBusy(false)
+    }
+  }
+
+  function completePendingLeave(): void {
+    const target = pendingLeave
+    setPendingLeave(null)
+    if (target === null) return
+    if (target === 'back') {
+      onBack()
+      return
+    }
+    viewRef.current = target
+    setView(target)
+    setThreadsInitialId(null)
+    setCluesTarget(null)
+    setFocusMode(false)
   }
 
   function applySaveResult(result: SaveDraftResult): void {
@@ -237,7 +338,13 @@ export function WorkspacePage({
       }),
   )
 
-  useEffect(() => registerActiveDraftFlush(() => controller.flush()), [controller])
+  useEffect(() => registerActiveDraftFlush(() => flushCurrentContentRef.current()), [controller])
+
+  useEffect(() => {
+    void refreshThreadDetails()
+    // Refresh clue counts and reverse lookups when entering another work.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workId])
 
   function markOpened(chapterId: string): void {
     void window.stardraft.workspace
@@ -365,9 +472,16 @@ export function WorkspacePage({
 
   useEffect(() => {
     setCloseHandler(async () => {
-      const saved = await controller.flush()
+      const currentView = viewRef.current
+      if (currentView === 'threads' && threadsRef.current?.hasDirty()) {
+        setCloseThreadGuard(true)
+        return
+      }
+      const saved = await flushCurrentContentRef.current()
       if (saved) {
         window.stardraft.app.allowClose()
+      } else if (currentView === 'outline') {
+        window.stardraft.app.cancelClose()
       } else {
         setCloseDialogOpen(true)
       }
@@ -382,12 +496,26 @@ export function WorkspacePage({
     function handleKeyDown(event: KeyboardEvent): void {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        void controller.flush()
+        if (viewRef.current === 'outline') void outlineRef.current?.flush()
+        else if (viewRef.current === 'write') void controller.flush()
+        return
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'f' &&
+        !event.isComposing
+      ) {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return
+        if (focusMode) return
+        event.preventDefault()
+        openSearchRef.current()
         return
       }
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'f') {
         if (event.isComposing) return
         if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return
+        if (viewRef.current !== 'write') return
         event.preventDefault()
         setFocusMode((value) => !value)
         return
@@ -404,14 +532,15 @@ export function WorkspacePage({
 
     window.addEventListener('keydown', handleKeyDown)
     const handleWindowBlur = (): void => {
-      void controller.flush()
+      if (viewRef.current === 'write') void controller.flush()
+      else if (viewRef.current === 'outline') void outlineRef.current?.flush()
     }
     window.addEventListener('blur', handleWindowBlur)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('blur', handleWindowBlur)
     }
-  }, [controller, focusMode])
+  }, [controller, focusMode, view])
 
   useEffect(() => {
     let cancelled = false
@@ -431,12 +560,66 @@ export function WorkspacePage({
     }
   }, [])
 
+  useEffect(() => {
+    if (pendingSearchHit === null || tree === null || loading) return
+    if (searchHandlingRef.current === pendingSearchHit) return
+    const hit = pendingSearchHit
+    searchHandlingRef.current = hit
+
+    async function goToHit(): Promise<void> {
+      try {
+        if (hit.field === 'work_outline') {
+          if (viewRef.current !== 'outline') await attemptViewChange('outline')
+          await new Promise((resolve) => window.setTimeout(resolve, 80))
+          outlineRef.current?.focusText('work_outline', hit.fieldOffset, hit.matchLength)
+          return
+        }
+        const chapterId = hit.chapterId
+        if (chapterId === null) return
+        if (activeIdRef.current !== chapterId) await selectChapter(chapterId)
+        if (activeIdRef.current !== chapterId) {
+          setActionError('无法定位搜索结果：目标章节未能打开。')
+          return
+        }
+        if (hit.field === 'chapter_outline') {
+          if (viewRef.current !== 'outline') await attemptViewChange('outline')
+          await new Promise((resolve) => window.setTimeout(resolve, 80))
+          outlineRef.current?.focusText('chapter_outline', hit.fieldOffset, hit.matchLength)
+          return
+        }
+        if (viewRef.current !== 'write') await attemptViewChange('write')
+        await new Promise((resolve) => window.setTimeout(resolve, 80))
+        if (hit.field === 'chapter_title') {
+          editorHandleRef.current?.selectTitleRange(hit.fieldOffset, hit.matchLength)
+        } else {
+          const content = await window.stardraft.chapters.get(chapterId)
+          if (!content.ok) {
+            setActionError(content.error.message)
+            return
+          }
+          const range = proseMirrorRangeForTextOffset(content.data.content, hit.fieldOffset, hit.matchLength)
+          if (range === null) editorHandleRef.current?.focusBodyStart()
+          else editorHandleRef.current?.selectRange(range.from, range.to)
+        }
+      } catch {
+        setActionError('定位搜索结果失败，请重试。')
+      } finally {
+        if (searchHandlingRef.current === hit) searchHandlingRef.current = null
+        onSearchHitHandled?.()
+      }
+    }
+
+    void goToHit()
+    // The handler is guarded by searchHandlingRef; tree updates during chapter loading must not restart it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSearchHit, tree, loading])
+
   async function withStructure(action: () => Promise<void>): Promise<void> {
     if (structureLock.current) return
     structureLock.current = true
     setStructureBusy(true)
     try {
-      const saved = await controller.flush()
+      const saved = await flushCurrentContent()
       if (!saved) return
       await action()
     } catch (error) {
@@ -452,13 +635,18 @@ export function WorkspacePage({
     if (structureLock.current) return
     structureLock.current = true
     setStructureBusy(true)
-    const saved = await controller.flush()
-    if (!saved) {
+    try {
+      if (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) {
+        setPendingLeave('back')
+        return
+      }
+      const saved = await flushCurrentContent()
+      if (!saved) return
+      onBack()
+    } finally {
       structureLock.current = false
       setStructureBusy(false)
-      return
     }
-    onBack()
   }
 
   async function selectChapter(chapterId: string): Promise<void> {
@@ -466,7 +654,7 @@ export function WorkspacePage({
     structureLock.current = true
     setStructureBusy(true)
     try {
-      const saved = await controller.flush()
+      const saved = await flushCurrentContent()
       if (!saved) return
       const result = await window.stardraft.chapters.get(chapterId)
       if (!result.ok) {
@@ -484,6 +672,47 @@ export function WorkspacePage({
     }
   }
 
+  async function openChapterFromCards(chapterId: string): Promise<void> {
+    if (activeIdRef.current !== chapterId) await selectChapter(chapterId)
+    await attemptViewChange('write')
+  }
+
+  async function openOutlineFromCards(chapterId: string): Promise<void> {
+    if (activeIdRef.current !== chapterId) await selectChapter(chapterId)
+    if (activeIdRef.current !== chapterId) return
+    await attemptViewChange('outline')
+  }
+
+  function openCluesForChapter(chapterId: string): void {
+    const target = treeRef.current?.volumes.flatMap((volume) => volume.chapters).find((item) => item.id === chapterId)
+    if (target === undefined) return
+    setCluesTarget({ chapterId, chapterTitle: target.title })
+  }
+
+  async function manageThreadsFromClues(threadId?: string): Promise<void> {
+    setCluesTarget(null)
+    await attemptViewChange('threads', threadId ?? null)
+  }
+
+  async function changeActiveChapterStatus(nextStatus: ChapterMeta['status']): Promise<void> {
+    const chapterId = activeIdRef.current
+    if (chapterId === null || structureLock.current) return
+    structureLock.current = true
+    setStructureBusy(true)
+    try {
+      const saved = await flushCurrentContent()
+      if (!saved) return
+      const result = await window.stardraft.chapters.setStatus(chapterId, nextStatus)
+      if (result.ok) applyTree(result.data)
+      else setActionError(result.error.message)
+    } catch {
+      setActionError('修改章节状态失败，已恢复原状态。')
+    } finally {
+      structureLock.current = false
+      setStructureBusy(false)
+    }
+  }
+
   function handleTitleChange(value: string): void {
     setTitle(value)
     controller.updateTitle(value)
@@ -491,6 +720,7 @@ export function WorkspacePage({
 
   function handleContentChange(content: PmDoc): void {
     setWordCount(countDoc(content))
+    setChapter((previous) => (previous === null ? previous : { ...previous, content }))
     controller.updateContent(content)
   }
 
@@ -552,6 +782,7 @@ export function WorkspacePage({
       }
       await syncAfterTree(result.data)
       await useAppStore.getState().refreshToday()
+      await refreshThreadDetails()
     } catch {
       setActionError('刷新作品目录失败，请重试。')
     }
@@ -843,6 +1074,13 @@ export function WorkspacePage({
       ? titleValidation.error.issues[0]?.message ?? '请输入章节标题'
       : null
 
+  flushCurrentContentRef.current = flushCurrentContent
+  openSearchRef.current = () => {
+    void withStructure(async () => {
+      onOpenSearch?.()
+    })
+  }
+
   if (loadError !== null) {
     return (
       <div className="boot-screen boot-error" role="alert">
@@ -882,6 +1120,12 @@ export function WorkspacePage({
   const workTarget = currentTree.work.targetWords
   const workPercent = workTarget === null ? 0 : progressPercent(currentTree.work.wordCount, workTarget)
   const saveErrorReason = cleanReason(saveSnapshot.error)
+  const activeChapterMeta =
+    chapter === null
+      ? null
+      : currentTree.volumes.flatMap((volume) => volume.chapters).find((item) => item.id === chapter.id) ?? null
+  const activeClueCount =
+    chapter === null ? 0 : threadDetails.filter((thread) => thread.chapterIds.includes(chapter.id)).length
 
   return (
     <div className={`app-page workspace-page${focusMode ? ' workspace-focus' : ''}`}>
@@ -936,6 +1180,22 @@ export function WorkspacePage({
         </div>
       </header>
 
+      {!focusMode ? (
+        <WorkspaceViewBar
+          view={view}
+          disabled={structureBusy}
+          onSelect={(next) => {
+            if (next === 'threads') setThreadsInitialId(null)
+            void attemptViewChange(next)
+          }}
+          onOpenSearch={() => {
+            void withStructure(async () => {
+              onOpenSearch?.()
+            })
+          }}
+        />
+      ) : null}
+
       {actionError !== null ? (
         <div className={`inline-error error-with-dismiss workspace-action-error${focusMode ? ' focus-hidden' : ''}`} role="alert">
           <TriangleAlert size={16} strokeWidth={1.5} />
@@ -979,7 +1239,8 @@ export function WorkspacePage({
         </div>
       ) : null}
 
-      <div className="workspace-body">
+      <div className={`workspace-body${view !== 'write' ? ' workspace-body-wide' : ''}`}>
+        {view === 'write' ? (
         <aside className={`sidebar${focusMode ? ' focus-hidden' : ''}`} aria-label="目录">
           <div className="sidebar-title-row">
             <span>目录</span>
@@ -1212,51 +1473,88 @@ export function WorkspacePage({
             })}
           </div>
         </aside>
+        ) : null}
 
-        <main className="workspace-main">
-          <div className={`focus-capsule${focusMode ? '' : ' focus-hidden'}`}>
-            <SaveStatusPill snapshot={saveSnapshot} onRetry={() => void controller.flush()} />
-            <button type="button" className="focus-exit-button" onClick={() => setFocusMode(false)}>
-              退出专注 Esc
-            </button>
-          </div>
+        <main className={`workspace-main${view === 'write' ? '' : ' workspace-main-wide'}`}>
+          {view === 'write' ? (
+            <>
+              <div className={`focus-capsule${focusMode ? '' : ' focus-hidden'}`}>
+                <SaveStatusPill snapshot={saveSnapshot} onRetry={() => void controller.flush()} />
+                <button type="button" className="focus-exit-button" onClick={() => setFocusMode(false)}>
+                  退出专注 Esc
+                </button>
+              </div>
 
-          {chapter !== null ? (
-            <ChapterEditor
-              key={`${chapter.id}-${editorRevision}`}
-              chapterId={chapter.id}
-              title={title}
-              initialContent={chapter.content}
-              titleError={titleError}
-              focusMode={focusMode}
+              {chapter !== null ? (
+                <ChapterEditor
+                  key={`${chapter.id}-${editorRevision}`}
+                  chapterId={chapter.id}
+                  title={title}
+                  status={activeChapterMeta?.status ?? 'draft'}
+                  clueCount={activeClueCount}
+                  initialContent={chapter.content}
+                  titleError={titleError}
+                  focusMode={focusMode}
+                  readOnly={structureBusy}
+                  handleRef={editorHandleRef}
+                  onTitleChange={handleTitleChange}
+                  onTitleEnter={handleTitleEnter}
+                  onTitleEscape={handleTitleEscape}
+                  onContentChange={handleContentChange}
+                  onCompositionChange={(composing) => controller.setComposing(composing)}
+                  onOpenHistory={() => void openHistoryForChapter(chapter.id)}
+                  onStatusChange={(next) => void changeActiveChapterStatus(next)}
+                  onOpenOutline={() => void attemptViewChange('outline')}
+                  onOpenClues={() => openCluesForChapter(chapter.id)}
+                  onToggleFocusMode={() => setFocusMode(true)}
+                />
+              ) : (
+                <div className="workspace-empty">
+                  <div className="workspace-empty-icon">
+                    <FileText size={36} strokeWidth={1.25} />
+                  </div>
+                  <h2>这部作品还没有章节</h2>
+                  <p>在左侧卷旁点击 ＋ 新建章节，或直接新建一章。</p>
+                  {currentTree.volumes[0] !== undefined ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={structureBusy}
+                      onClick={() => void createNewChapter(currentTree.volumes[0]!.id)}
+                    >
+                      新建章节
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </>
+          ) : view === 'cards' ? (
+            <ChapterCardsView
+              tree={currentTree}
+              busy={structureBusy}
+              threadDetails={threadDetails}
+              onTreeUpdated={applyTree}
+              onOpenChapter={(chapterId) => void openChapterFromCards(chapterId)}
+              onOpenOutline={(chapterId) => void openOutlineFromCards(chapterId)}
+              onShowClues={openCluesForChapter}
+            />
+          ) : view === 'outline' ? (
+            <OutlineView
+              ref={outlineRef}
+              tree={currentTree}
+              activeChapterId={activeChapterId}
               readOnly={structureBusy}
-              handleRef={editorHandleRef}
-              onTitleChange={handleTitleChange}
-              onTitleEnter={handleTitleEnter}
-              onTitleEscape={handleTitleEscape}
-              onContentChange={handleContentChange}
-              onCompositionChange={(composing) => controller.setComposing(composing)}
-                onOpenHistory={() => void openHistoryForChapter(chapter.id)}
-                onToggleFocusMode={() => setFocusMode(true)}
+              onTreeUpdated={applyTree}
+              onSelectChapter={selectChapter}
             />
           ) : (
-            <div className="workspace-empty">
-              <div className="workspace-empty-icon">
-                <FileText size={36} strokeWidth={1.25} />
-              </div>
-              <h2>这部作品还没有章节</h2>
-              <p>在左侧卷旁点击 ＋ 新建章节，或直接新建一章。</p>
-              {currentTree.volumes[0] !== undefined ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={structureBusy}
-                  onClick={() => void createNewChapter(currentTree.volumes[0]!.id)}
-                >
-                  新建章节
-                </button>
-              ) : null}
-            </div>
+            <PlotThreadsView
+              ref={threadsRef}
+              tree={currentTree}
+              threads={threadDetails}
+              initialThreadId={threadsInitialId}
+              onThreadsChanged={refreshThreadDetails}
+            />
           )}
         </main>
       </div>
@@ -1377,6 +1675,42 @@ export function WorkspacePage({
             </p>
           </>
         ) : null}
+      </ConfirmDialog>
+
+      {cluesTarget !== null ? (
+        <ChapterCluesPopover
+          chapterId={cluesTarget.chapterId}
+          chapterTitle={cluesTarget.chapterTitle}
+          threads={threadDetails}
+          onClose={() => setCluesTarget(null)}
+          onManage={(threadId) => void manageThreadsFromClues(threadId)}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={pendingLeave !== null}
+        title="放弃未保存的修改？"
+        confirmLabel="放弃修改"
+        onConfirm={completePendingLeave}
+        onCancel={() => setPendingLeave(null)}
+      >
+        <p>当前条目的修改尚未保存。离开后这些修改不会写入，且无法恢复。</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={closeThreadGuard}
+        title="放弃未保存的修改并关闭？"
+        confirmLabel="放弃并关闭"
+        onConfirm={() => {
+          setCloseThreadGuard(false)
+          window.stardraft.app.allowClose()
+        }}
+        onCancel={() => {
+          setCloseThreadGuard(false)
+          window.stardraft.app.cancelClose()
+        }}
+      >
+        <p>当前条目的修改尚未保存。关闭窗口后修改不会写入，且无法恢复。</p>
       </ConfirmDialog>
 
       <CloseFailureDialog

@@ -3,6 +3,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type {
   ChapterMeta,
   ChapterContent,
+  ChapterStatus,
   PmDoc,
   VolumeNode,
   WorkSummary,
@@ -46,6 +47,8 @@ function toChapterMeta(row: ChapterRow): ChapterMeta {
     id: row.id,
     title: row.title,
     wordCount: row.wordCount,
+    status: row.status as ChapterStatus,
+    outline: row.outline,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -112,6 +115,11 @@ export function listChapterRowsForWork(db: Db, volumeIds: string[]): ChapterRow[
 export function getWorkTree(db: Db, workId: string): WorkTree | null {
   const work = getWorkSummary(db, workId)
   if (work === null) return null
+  const outlineRow = db
+    .select({ outline: schema.works.outline })
+    .from(schema.works)
+    .where(and(eq(schema.works.id, workId), isNull(schema.works.deletedAt)))
+    .get()
 
   const volumeRows = listVolumeRows(db, workId)
   const chapterRows = listChapterRowsForWork(
@@ -148,7 +156,7 @@ export function getWorkTree(db: Db, workId: string): WorkTree | null {
       ? savedChapterId
       : (volumes.find((volume) => volume.chapters.length > 0)?.chapters[0]?.id ?? null)
 
-  return { work, volumes, activeChapterId }
+  return { work, volumes, activeChapterId, workOutline: outlineRow?.outline ?? '' }
 }
 
 export function getChapterRow(db: Db, chapterId: string): ChapterRow | null {

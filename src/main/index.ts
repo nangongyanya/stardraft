@@ -62,6 +62,7 @@ import {
   createWorkPackageBatchFromFile,
 } from './services/workPackages'
 import { getSettings } from './services/settings'
+import { SearchIndexService } from './services/search'
 import {
   applyTheme,
   createMainWindow,
@@ -78,6 +79,7 @@ let recoveryNotice: 'unclean-exit' | null = null
 let openingDatabase: Promise<boolean> | null = null
 let restoreInProgress = false
 let backupTimer: NodeJS.Timeout | null = null
+let searchIndex: SearchIndexService | null = null
 let backupRunning = false
 let backupChain: Promise<void> = Promise.resolve()
 let startedCleanly = false
@@ -180,6 +182,17 @@ function stopBackupScheduler(): void {
   }
 }
 
+function attachSearchIndex(handle: DatabaseHandle): void {
+  searchIndex?.dispose()
+  searchIndex = new SearchIndexService(handle.db, handle.sqlite)
+  searchIndex.start()
+}
+
+function disposeSearchIndex(): void {
+  searchIndex?.dispose()
+  searchIndex = null
+}
+
 async function ensureDatabaseReady(): Promise<boolean> {
   if (dbHandle !== null) return true
   if (openingDatabase !== null) return openingDatabase
@@ -196,6 +209,7 @@ async function ensureDatabaseReady(): Promise<boolean> {
         return false
       }
       dbHandle = result.handle
+      attachSearchIndex(result.handle)
       startupFailure = null
       recoveryNotice = result.recoveryNotice
       startedCleanly = true
@@ -424,6 +438,7 @@ async function restoreBackupNow(backupId: string): Promise<void> {
     } catch {
       // Closing SQLite still checkpoints pending WAL pages.
     }
+    disposeSearchIndex()
     handle.close()
     dbHandle = null
     closed = true
@@ -453,6 +468,7 @@ async function restoreBackupNow(backupId: string): Promise<void> {
       }).catch(() => null)
       if (result?.ok) {
         dbHandle = result.handle
+        attachSearchIndex(result.handle)
         startupFailure = null
       } else if (result !== null) {
         startupFailure = result.failure
@@ -483,6 +499,20 @@ function makeDependencies(db: Db): InvokeDependencies {
     pickWorkPackageFile,
     createManualBackup: createManualBackupNow,
     restoreBackup: restoreBackupNow,
+    search: {
+      query: (request) => {
+        if (searchIndex === null) {
+          return Promise.reject(new AppError('SEARCH_FAILED', '搜索索引暂时不可用，请重试重建。'))
+        }
+        return searchIndex.query(request)
+      },
+      rebuild: () => {
+        if (searchIndex === null) {
+          return Promise.reject(new AppError('SEARCH_FAILED', '搜索索引暂时不可用，请重试重建。'))
+        }
+        return searchIndex.rebuild()
+      },
+    },
     logError: (error, channel) => logger.error(`[${channel}]`, error),
   }
 }
@@ -621,6 +651,7 @@ if (!gotTheLock) {
 
   app.on('will-quit', () => {
     stopBackupScheduler()
+    disposeSearchIndex()
     const handle = dbHandle
     dbHandle = null
     try {

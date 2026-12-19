@@ -19,6 +19,8 @@ import {
 } from '../../src/main/services/workPackages'
 import { parseWorkPackage } from '../../src/core/work-package'
 import { getTodayStats } from '../../src/main/services/stats'
+import { saveChapterOutline, saveWorkOutline, setChapterStatus } from '../../src/main/services/outlines'
+import { createPlotThread, getPlotThread, listPlotThreads } from '../../src/main/services/plotThreads'
 import { createTestDatabase, localTime, type TestDatabase } from './helpers'
 
 const input = workInputSchema.parse({
@@ -158,7 +160,10 @@ describe('work package import/export', () => {
     deleteChapter(testDb.db, secondChapterId, localTime(2026, 12, 18, 11))
     const exported = buildWorkPackageForExport(testDb.db, workId, 5000, '0.2.0')
     expect(exported.defaultFileName).toBe('长夜行.stardraft')
-    const payload = parseWorkPackage(exported.data)
+    const parsed = parseWorkPackage(exported.data)
+    expect(parsed.version).toBe(2)
+    if (parsed.version !== 2) throw new Error('expected v2 package')
+    const payload = parsed.payload
     expect(payload.volumes[0]?.chapters.map((chapter) => chapter.title)).toEqual(['雪落'])
 
     const packagePath = join(filesDir, '长夜行.stardraft')
@@ -208,5 +213,57 @@ describe('work package import/export', () => {
     cancelWorkPackageBatch(batch.batchId)
     expect(() => commitWorkPackageImport(testDb.db, batch.batchId, 7000)).toThrowError(/失效/)
     expect(listWorks(testDb.db)).toHaveLength(1)
+  })
+
+  it('carries v0.3 outlines, chapter statuses and linked plot threads in a v2 package', async () => {
+    const { workId, firstChapterId, secondChapterId } = seedForPackage()
+    const t = localTime(2026, 12, 19, 10)
+    saveWorkOutline(testDb.db, workId, '全书主线', t)
+    saveChapterOutline(testDb.db, firstChapterId, '第一章大纲', t + 1)
+    setChapterStatus(testDb.db, secondChapterId, 'needs_revision', t + 2)
+    const thread = createPlotThread(
+      testDb.db,
+      {
+        workId,
+        name: '失落王冠',
+        type: 'plot_thread',
+        status: 'in_progress',
+        notes: '备注保留',
+        chapterIds: [firstChapterId, secondChapterId],
+      },
+      t + 3,
+    )
+    const exported = buildWorkPackageForExport(testDb.db, workId, t + 4, '0.3.0')
+    const parsed = parseWorkPackage(exported.data)
+    if (parsed.version !== 2) throw new Error('expected v2 package')
+    expect(parsed.payload.workOutline).toBe('全书主线')
+    expect(parsed.payload.plotThreads).toHaveLength(1)
+    const path = join(filesDir, 'v2.stardraft')
+    writeFileSync(path, exported.data)
+    const freshDb = createTestDatabase()
+    try {
+      const batch = await createWorkPackageBatchFromFile(path, t + 5)
+      const imported = commitWorkPackageImport(freshDb.db, batch.batchId, t + 6)
+      const tree = getWorkTree(freshDb.db, imported.id)!
+      expect(tree.workOutline).toBe('全书主线')
+      const importedChapters = tree.volumes.flatMap((volume) => volume.chapters)
+      expect(importedChapters.map((chapter) => chapter.title)).toEqual(['雪落', '归人'])
+      expect(importedChapters[0]).toMatchObject({ outline: '第一章大纲', status: 'draft' })
+      expect(importedChapters[1]).toMatchObject({ outline: '', status: 'needs_revision' })
+      const importedThreads = listPlotThreads(freshDb.db, { workId: imported.id })
+      expect(importedThreads).toHaveLength(1)
+      const importedThread = getPlotThread(freshDb.db, importedThreads[0]!.id)
+      expect(importedThread).toMatchObject({
+        name: '失落王冠',
+        type: 'plot_thread',
+        status: 'in_progress',
+        notes: '备注保留',
+      })
+      expect(new Set(importedThread.chapterIds)).toEqual(new Set(importedChapters.map((chapter) => chapter.id)))
+      expect(importedThread.id).not.toBe(thread.id)
+      expect(getTodayStats(freshDb.db, t + 6).words).toBe(0)
+    } finally {
+      freshDb.close()
+    }
   })
 })

@@ -1,0 +1,357 @@
+import { useEffect, useRef, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { LoaderCircle, Search, X } from 'lucide-react'
+import type { SearchField, SearchHit, SearchQueryResult } from '@shared/types'
+import { useAppStore } from '../stores/appStore'
+
+interface SearchDialogProps {
+  open: boolean
+  initialWorkId: string | null
+  onClose: () => void
+  onSelectHit: (hit: SearchHit) => void
+}
+
+const FIELD_LABELS: Record<SearchField, string> = {
+  chapter_title: '章节标题',
+  chapter_body: '正文',
+  chapter_outline: '章节大纲',
+  work_outline: '作品大纲',
+}
+
+export function SearchDialog({ open, initialWorkId, onClose, onSelectHit }: SearchDialogProps) {
+  const works = useAppStore((state) => state.works)
+  const [query, setQuery] = useState('')
+  const [workFilter, setWorkFilter] = useState('')
+  const [volumeFilter, setVolumeFilter] = useState('')
+  const [volumes, setVolumes] = useState<Array<{ id: string; title: string }>>([])
+  const [phase, setPhase] = useState<'idle' | 'searching' | 'ready' | 'building' | 'error'>('idle')
+  const [hits, setHits] = useState<SearchHit[]>([])
+  const [total, setTotal] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [progress, setProgress] = useState({ processed: 0, total: 0 })
+  const [error, setError] = useState<string | null>(null)
+  const [retryVersion, setRetryVersion] = useState(0)
+  const [compositionVersion, setCompositionVersion] = useState(0)
+  const composing = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const requestToken = useRef(0)
+  const retryTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setQuery('')
+    setWorkFilter(initialWorkId ?? '')
+    setVolumeFilter('')
+    setPhase('idle')
+    setHits([])
+    setTotal(0)
+    setHasMore(false)
+    setError(null)
+    requestToken.current += 1
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
+    return () => window.clearTimeout(timer)
+  }, [open, initialWorkId])
+
+  useEffect(() => {
+    if (!open || workFilter === '') {
+      setVolumes([])
+      return
+    }
+    let cancelled = false
+    void window.stardraft.workspace.get(workFilter).then((result) => {
+      if (cancelled) return
+      if (result.ok) setVolumes(result.data.volumes.map((volume) => ({ id: volume.id, title: volume.title })))
+      else setVolumes([])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, workFilter])
+
+  useEffect(() => {
+    if (!open) return
+    if (retryTimer.current !== null) {
+      window.clearTimeout(retryTimer.current)
+      retryTimer.current = null
+    }
+    const trimmed = query.trim()
+    if (Array.from(trimmed).length < 2 || composing.current) {
+      if (!composing.current) {
+        setPhase('idle')
+        setHits([])
+        setTotal(0)
+        setHasMore(false)
+      }
+      return
+    }
+    const token = ++requestToken.current
+    const workId = workFilter
+    const volumeId = volumeFilter
+    setHits([])
+    setTotal(0)
+    setHasMore(false)
+    setError(null)
+    setPhase('searching')
+
+    const run = async (offset: number, append: boolean): Promise<void> => {
+      if (requestToken.current !== token) return
+      let result: Awaited<ReturnType<typeof window.stardraft.search.query>>
+      try {
+        result = await window.stardraft.search.query({
+          query: trimmed,
+          ...(workId === '' ? {} : { workId }),
+          ...(volumeId === '' ? {} : { volumeId }),
+          offset,
+          limit: 50,
+        })
+      } catch {
+        if (requestToken.current !== token) return
+        setPhase('error')
+        setError('搜索暂时不可用，请重试。')
+        return
+      }
+      if (requestToken.current !== token) return
+      if (!result.ok) {
+        setPhase('error')
+        setError(result.error.message)
+        return
+      }
+      const data: SearchQueryResult = result.data
+      if (data.phase === 'building') {
+        setPhase('building')
+        setProgress({ processed: data.processed, total: data.total })
+        retryTimer.current = window.setTimeout(() => void run(offset, append), 350)
+        return
+      }
+      setPhase('ready')
+      setProgress({ processed: 0, total: 0 })
+      setHits((previous) => (append ? [...previous, ...data.hits] : data.hits))
+      setTotal(data.total)
+      setHasMore(data.hasMore)
+    }
+
+    const timer = window.setTimeout(() => void run(0, false), 250)
+    return () => {
+      window.clearTimeout(timer)
+      if (retryTimer.current !== null) {
+        window.clearTimeout(retryTimer.current)
+        retryTimer.current = null
+      }
+    }
+  }, [open, query, workFilter, volumeFilter, retryVersion, compositionVersion])
+
+  useEffect(() => {
+    if (!open) return
+    return () => {
+      requestToken.current += 1
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const handler = (event: KeyboardEvent): void => {
+      if (event.key === 'Enter' && !event.isComposing && document.activeElement === inputRef.current) {
+        event.preventDefault()
+        setRetryVersion((value) => value + 1)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [open])
+
+  function selectHit(hit: SearchHit): void {
+    onSelectHit(hit)
+  }
+
+  async function loadMore(token: number, offset: number): Promise<void> {
+    if (requestToken.current !== token) return
+    setPhase('searching')
+    try {
+      const result = await window.stardraft.search.query({
+        query: trimmed,
+        ...(workFilter === '' ? {} : { workId: workFilter }),
+        ...(volumeFilter === '' ? {} : { volumeId: volumeFilter }),
+        offset,
+        limit: 50,
+      })
+      if (requestToken.current !== token) return
+      if (!result.ok) {
+        setPhase('error')
+        setError(result.error.message)
+        return
+      }
+      if (result.data.phase === 'building') {
+        setPhase('building')
+        setProgress({ processed: result.data.processed, total: result.data.total })
+        retryTimer.current = window.setTimeout(() => void loadMore(token, offset), 350)
+        return
+      }
+      const ready = result.data
+      setPhase('ready')
+      setHits((previous) => [...previous, ...ready.hits])
+      setTotal(ready.total)
+      setHasMore(ready.hasMore)
+    } catch {
+      if (requestToken.current !== token) return
+      setPhase('error')
+      setError('搜索暂时不可用，请重试。')
+    }
+  }
+
+  const trimmed = query.trim()
+  const validQuery = Array.from(trimmed).length >= 2
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="dialog-overlay" />
+        <Dialog.Content
+          className="dialog-content search-dialog"
+          aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            inputRef.current?.focus()
+          }}
+        >
+          <div className="search-header">
+            <Dialog.Title className="dialog-title">搜索作品</Dialog.Title>
+            <Dialog.Close asChild>
+              <button type="button" className="icon-button" aria-label="关闭搜索">
+                <X size={18} strokeWidth={1.5} />
+              </button>
+            </Dialog.Close>
+          </div>
+          <div className="search-input-row">
+            <Search size={18} strokeWidth={1.5} aria-hidden="true" />
+            <input
+              ref={inputRef}
+              aria-label="搜索内容"
+              className="search-input"
+              placeholder="输入至少 2 个字符，搜索正文、标题与大纲"
+              value={query}
+              spellCheck={false}
+              onChange={(event) => setQuery(event.target.value)}
+              onCompositionStart={() => {
+                composing.current = true
+              }}
+              onCompositionEnd={() => {
+                composing.current = false
+                setCompositionVersion((value) => value + 1)
+              }}
+            />
+          </div>
+          <div className="search-filters">
+            <label className="search-filter">
+              <span>作品</span>
+              <select
+                aria-label="筛选作品"
+                value={workFilter}
+                onChange={(event) => {
+                  setWorkFilter(event.target.value)
+                  setVolumeFilter('')
+                }}
+              >
+                <option value="">全部作品</option>
+                {works.map((work) => (
+                  <option key={work.id} value={work.id}>
+                    {work.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="search-filter">
+              <span>卷</span>
+              <select
+                aria-label="筛选卷"
+                value={volumeFilter}
+                disabled={workFilter === ''}
+                onChange={(event) => setVolumeFilter(event.target.value)}
+              >
+                <option value="">全部卷</option>
+                {volumes.map((volume) => (
+                  <option key={volume.id} value={volume.id}>
+                    {volume.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="search-results" aria-live="polite">
+            {!validQuery ? (
+              <p className="search-hint">中文按原文查找，拉丁字母不区分大小写；支持搜索正文、章节标题、章节大纲与作品大纲。</p>
+            ) : null}
+            {phase === 'searching' && hits.length === 0 ? (
+              <p className="search-status">
+                <LoaderCircle size={16} className="spin" aria-hidden="true" /> 正在搜索…
+              </p>
+            ) : null}
+            {phase === 'building' ? (
+              <div className="search-status" role="status">
+                <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                正在建立搜索索引… {progress.processed} / {progress.total}
+              </div>
+            ) : null}
+            {phase === 'error' ? (
+              <div className="search-error" role="alert">
+                <p>{error ?? '搜索暂时不可用。'}</p>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  onClick={() => {
+                    void window.stardraft.search.rebuild().finally(() => {
+                      setRetryVersion((value) => value + 1)
+                    })
+                  }}
+                >
+                  重建索引并重试
+                </button>
+              </div>
+            ) : null}
+            {phase === 'ready' && hits.length === 0 ? <p className="search-empty">没有找到包含「{trimmed}」的内容。</p> : null}
+            {phase === 'ready' && hits.length > 0 ? (
+              <p className="search-total">找到 {total} 处匹配</p>
+            ) : null}
+            {hits.map((hit) => (
+              <button
+                key={hit.id}
+                type="button"
+                className="search-result"
+                onClick={() => selectHit(hit)}
+              >
+                <span className="search-result-meta">
+                  <span className="search-result-source">{FIELD_LABELS[hit.field]}</span>
+                  <span>
+                    {hit.workTitle}
+                    {hit.volumeTitle !== null ? ` / ${hit.volumeTitle}` : ''}
+                    {hit.chapterTitle !== null ? ` / ${hit.chapterTitle}` : ''}
+                  </span>
+                </span>
+                <span className="search-snippet">
+                  {hit.snippet.before}
+                  <mark>{hit.snippet.match}</mark>
+                  {hit.snippet.after}
+                </span>
+              </button>
+            ))}
+            {hasMore && phase !== 'building' ? (
+              <button
+                type="button"
+                className="btn btn-secondary search-more"
+                disabled={phase === 'searching'}
+                onClick={() => void loadMore(requestToken.current, hits.length)}
+              >
+                加载更多
+              </button>
+            ) : null}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}

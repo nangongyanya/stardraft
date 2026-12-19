@@ -168,6 +168,25 @@ export const chaptersReorderRequestSchema = z
   .object({ volumeId: idSchema, orderedChapterIds: idListSchema })
   .strict()
 
+export const chapterStatusSchema = z.enum([
+  'draft',
+  'needs_revision',
+  'completed',
+  'published',
+])
+
+export const chapterStatusUpdateRequestSchema = z
+  .object({ chapterId: idSchema, status: chapterStatusSchema })
+  .strict()
+
+export const workOutlineSaveRequestSchema = z
+  .object({ workId: idSchema, text: z.string() })
+  .strict()
+
+export const chapterOutlineSaveRequestSchema = z
+  .object({ chapterId: idSchema, text: z.string() })
+  .strict()
+
 export const volumeCreateRequestSchema = z.object({ workId: idSchema }).strict()
 export const volumeRenameRequestSchema = z
   .object({ volumeId: idSchema, title: volumeTitleSchema })
@@ -219,10 +238,96 @@ export const textImportCommitRequestSchema = z
 export const batchRequestSchema = z.object({ batchId: z.uuid() }).strict()
 export const workPackageExportRequestSchema = z.object({ workId: idSchema }).strict()
 
+export const plotThreadTypeSchema = z.enum(['plot_thread', 'foreshadowing'])
+export const plotThreadStatusSchema = z.enum([
+  'not_started',
+  'in_progress',
+  'resolved',
+  'not_planted',
+  'planted',
+  'paid_off',
+])
+
+export function isPlotThreadStatusForType(
+  type: z.infer<typeof plotThreadTypeSchema>,
+  status: z.infer<typeof plotThreadStatusSchema>,
+): boolean {
+  return type === 'plot_thread'
+    ? status === 'not_started' || status === 'in_progress' || status === 'resolved'
+    : status === 'not_planted' || status === 'planted' || status === 'paid_off'
+}
+
+export const plotThreadNameSchema = limitedTitle(
+  100,
+  '请输入名称',
+  '名称不能超过 100 个字符',
+)
+
+export const plotThreadListRequestSchema = z
+  .object({
+    workId: idSchema,
+    type: plotThreadTypeSchema.optional(),
+    status: plotThreadStatusSchema.optional(),
+    chapterId: idSchema.optional(),
+  })
+  .strict()
+
+export const plotThreadGetRequestSchema = z.object({ threadId: idSchema }).strict()
+export const plotThreadChapterRequestSchema = z.object({ chapterId: idSchema }).strict()
+
+export const plotThreadCreateRequestSchema = z
+  .object({
+    workId: idSchema,
+    name: plotThreadNameSchema,
+    type: plotThreadTypeSchema,
+    status: plotThreadStatusSchema,
+    notes: z.string(),
+    chapterIds: z.array(idSchema),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!isPlotThreadStatusForType(value.type, value.status)) {
+      ctx.addIssue({ code: 'custom', path: ['status'], message: '状态与类型不匹配' })
+    }
+  })
+
+export const plotThreadUpdateRequestSchema = z
+  .object({
+    threadId: idSchema,
+    name: plotThreadNameSchema,
+    status: plotThreadStatusSchema,
+    notes: z.string(),
+    chapterIds: z.array(idSchema),
+  })
+  .strict()
+
+export const plotThreadDeleteRequestSchema = z.object({ threadId: idSchema }).strict()
+
+export const searchQueryRequestSchema = z
+  .object({
+    query: z.string().superRefine((value, ctx) => {
+      const length = codePointLength(value.trim())
+      if (length < 2) ctx.addIssue({ code: 'custom', message: '至少输入 2 个字符' })
+      else if (length > 100) ctx.addIssue({ code: 'custom', message: '搜索内容最多 100 个字符' })
+    }),
+    workId: idSchema.optional(),
+    volumeId: idSchema.optional(),
+    offset: z.number().int().min(0).optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.volumeId !== undefined && value.workId === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['volumeId'], message: '按卷筛选前请先选择作品' })
+    }
+  })
+
+export const searchRebuildRequestSchema = z.undefined()
+
 export const workPackageManifestSchema = z
   .object({
     format: z.literal('stardraft-work-package'),
-    version: z.literal(1),
+    version: z.union([z.literal(1), z.literal(2)]),
     exportedAt: z.number(),
     appVersion: z.string(),
   })
@@ -243,6 +348,47 @@ export const workPackagePayloadSchema = z
     synopsis: synopsisSchema,
     targetWords: targetWordsSchema,
     volumes: z.array(workPackageVolumeSchema).min(1),
+  })
+  .strict()
+
+export const workPackageV2ChapterSchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    title: chapterTitleSchema,
+    content: pmDocSchema,
+    status: chapterStatusSchema,
+    outline: z.string(),
+  })
+  .strict()
+
+export const workPackageV2VolumeSchema = z
+  .object({ title: volumeTitleSchema, chapters: z.array(workPackageV2ChapterSchema) })
+  .strict()
+
+export const workPackageV2PlotThreadSchema = z
+  .object({
+    name: plotThreadNameSchema,
+    type: plotThreadTypeSchema,
+    status: plotThreadStatusSchema,
+    notes: z.string(),
+    chapterKeys: z.array(z.string().min(1).max(200)),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!isPlotThreadStatusForType(value.type, value.status)) {
+      ctx.addIssue({ code: 'custom', path: ['status'], message: '状态与类型不匹配' })
+    }
+  })
+
+export const workPackageV2PayloadSchema = z
+  .object({
+    title: workTitleSchema,
+    genre: genreSchema,
+    synopsis: synopsisSchema,
+    targetWords: targetWordsSchema,
+    workOutline: z.string(),
+    volumes: z.array(workPackageV2VolumeSchema).min(1),
+    plotThreads: z.array(workPackageV2PlotThreadSchema),
   })
   .strict()
 

@@ -22,6 +22,10 @@ export const IPC_CHANNELS = {
   chaptersRename: 'chapters:rename',
   chaptersDelete: 'chapters:delete',
   chaptersReorder: 'chapters:reorder',
+  chaptersSetStatus: 'chapters:setStatus',
+
+  outlinesSaveWork: 'outlines:saveWork',
+  outlinesSaveChapter: 'outlines:saveChapter',
 
   volumesCreate: 'volumes:create',
   volumesRename: 'volumes:rename',
@@ -56,6 +60,16 @@ export const IPC_CHANNELS = {
   workPackagesPick: 'workPackages:pick',
   workPackagesCommit: 'workPackages:commit',
   workPackagesCancel: 'workPackages:cancel',
+
+  plotThreadsList: 'plotThreads:list',
+  plotThreadsGet: 'plotThreads:get',
+  plotThreadsListForChapter: 'plotThreads:listForChapter',
+  plotThreadsCreate: 'plotThreads:create',
+  plotThreadsUpdate: 'plotThreads:update',
+  plotThreadsDelete: 'plotThreads:delete',
+
+  searchQuery: 'search:query',
+  searchRebuild: 'search:rebuild',
 } as const
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术选型权威文档
 
-**版本：** v0.2  
+**版本：** v0.3
 **更新：** 2026-12-19
 
 ---
@@ -39,7 +39,7 @@
 | 编辑器 | TipTap 3.35.2（ProseMirror） | 正文以 ProseMirror JSON 为唯一存储真源，不以 HTML 或纯文本落库；不并行引入第二套编辑器框架 | 2026-12-18 |
 | 拖拽排序 | `@dnd-kit` 6.3.1（core） | 仅用于章节树、大纲卡片等列表排序；不自行实现通用拖拽 | 2026-12-18 |
 | 图标 | `lucide-react` 1.94.0 | 统一 16/20px 线性图标；不引入图标字体、远程图标或位图图标 | 2026-12-18 |
-| 数据存储 | SQLite 3（better-sqlite3 13.2.0），WAL 模式；FTS5 留待 v0.3 | 数据库只在主进程打开；数据目录为 Electron `userData` 下的 `Stardraft`；渲染进程通过 IPC 访问 | 2026-12-18 |
+| 数据存储 | SQLite 3（better-sqlite3 13.2.0），WAL 模式；FTS5 用于 v0.3 检索 | 数据库只在主进程打开；数据目录为 Electron `userData` 下的 `Stardraft`；渲染进程通过 IPC 访问 | 2026-12-18 |
 | 数据访问与迁移 | Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 | schema 由 TypeScript 定义；迁移 forward-only；写迁移前必须评估备份策略 | 2026-12-18 |
 | 配置与密钥 | 应用设置存 SQLite；密钥经 Electron `safeStorage` 加密后落库 | 不使用 `electron-store`；禁止在配置、日志、源码中出现明文 API Key | 2026-12-18 |
 | 进程通信 | `contextBridge` + 类型化 IPC channel + Zod 校验 | channel 契约集中在 `src/shared/`；preload 只暴露最小业务 API，不把 `ipcRenderer` 原样透传 | 2026-12-18 |
@@ -51,6 +51,7 @@
 | 服务端 | 无自建后端 | v0.1–v0.6 不需要服务器；v0.6 的 AI 与 v0.7 的同步只连接用户配置的外部服务 | 2026-12-18 |
 | AI 接入 | 主进程内调用 OpenAI 兼容 HTTP 接口，流式返回 | 只在 v0.6 引入；用户主动触发；默认不自动生成、不自动改写正文；接口与密钥管理不依赖业务库结构 | 2026-12-18 |
 | 导出/打包（v0.2） | `docx` 9.18.0 + `fflate` 0.8.4 | 仅主进程使用；MIT、纯 JS、不依赖 Office/Pandoc；DOCX 由 `docx` 生成，EPUB 与作品包 ZIP 由 `fflate` 生成/读取；Markdown 序列化与段级 diff 由项目内实现 | 2026-12-19 |
+| 中文全文检索（v0.3） | SQLite FTS5 `tokenize='trigram'` 作为候选索引 + 主进程 Unicode 精确匹配回退；不新增运行依赖 | 2 字词与含标点/空格的查询由回退精确扫描；所有命中都经同一套字面匹配/摘要逻辑。派生索引可重建，持久队列与源数据写入同事务入队 | 2026-12-19 |
 
 ---
 
@@ -58,7 +59,6 @@
 
 | 类别 | TBD 项 | 候选方向 | 选型标准 | 目标里程碑 |
 |------|--------|---------|---------|-----------|
-| 检索 | 中文全文检索分词方案 | SQLite FTS5 trigram + LIKE 兜底 / 分词后建 FTS5（如 jieba）/ 外部搜索引擎 | 离线可用、无额外常驻进程优先；2–4 字中文查询可命中；约 100 万字 / 500 章（单章最高 50,000 字）全量索引与查询耗时可接受 | v0.3 |
 | 同步 | 同步协议与远端存储 | WebDAV / S3 兼容存储 / 自建服务 | 不要求运营服务器优先；冲突可检测且保留双版本；Windows 文件锁与路径行为可靠 | v0.7 |
 | 校验 | 中文错别字检查方案 | 本地词典 / 第三方 API / 只做敏感词 | 离线、误报可控、不阻塞发布；达不到标准则 v0.5 只交付敏感词与基础格式检查 | v0.5 |
 | 发布 | 自动更新托管与 Windows 代码签名 | GitHub Releases / 自建静态服务器 / S3；无签名 / OV 或 EV 证书 | 发布权限可控、下载可达；签名成本与用户信任度平衡 | v1.0 |
@@ -86,6 +86,7 @@
 | 2026-12-18 | better-sqlite3 加载策略（Stage 0 实测） | Node-API 预编译 / 为 Electron 重建 | 13.2.0 自带 win32-x64 Node-API 预编译（`gypfile: false`），在 Node 24.22.3 与 Electron 45.8.2 中均加载成功（SQLite 3.54.1，FTS5 enabled）；不执行 electron-rebuild、不添加 install-app-deps；Vitest 直接用 Node 24 | 项目负责人 |
 | 2026-12-18 | pnpm 链接器（Stage 0 实测） | symlink / hoisted | pnpm 11.28.5 的默认 symlink 布局在本机触发 `ERR_PNPM_SYMLINK_FAILED`（symlinkAllModules 栈溢出）；改用 `nodeLinker: hoisted` 后安装成功；`allowBuilds` 放行 esbuild、electron-winstaller；根 postinstall 下载 Electron 运行时 | 项目负责人 |
 | 2026-12-19 | v0.2 DOCX/EPUB/Markdown 导出选型 | docx / docxtemplater / Pandoc 外部进程；Epub 生成库；Markdown 库 | 采用 `docx@9.18.0`（MIT，Node ≥16）生成 DOCX；`fflate@0.8.4`（MIT，零依赖）生成 EPUB 与作品包 ZIP；不引入 Markdown 解析库与 diff 库（项目内处理段落与段级 LCS）；不使用 Pandoc/Office；见 [v0.2 tech](../v0.2/tech.md) §二 | 项目所有者（v0.2 tech 评审通过，2026-12-19） |
+| 2026-12-19 | v0.3 中文全文检索选型 | SQLite FTS5 trigram + 主进程精确回退 / 分词后建 FTS5 / 外部搜索引擎 | 选择 SQLite FTS5 trigram 候选 + 主进程 Unicode 精确匹配回退；2 字词/含标点查询不能只靠 trigram；**不新增运行依赖、不启动外部服务**；索引为派生数据，使用持久队列 + 可重建状态机，不拖累正文保存；见 [v0.3 tech](../v0.3/tech.md) §二、§四 | 项目所有者（v0.3 tech 评审通过，2026-12-19） |
 
 ---
 
@@ -113,10 +114,10 @@
 
 **前端/界面：** React 19.3.1 + Tailwind CSS 4.3.5（`@tailwindcss/vite` 引入基础 reset；v0.1 组件使用引用 `tokens.css` 的语义类）+ Radix UI 原语 + Zustand 5.1.0；TipTap 3.35.2 为唯一编辑器，`lucide-react` 1.94.0 提供图标。`@dnd-kit` 6.3.1 与 Immer 11.2.15 仍为已锁定依赖，但 v0.1 的目录拖拽实际使用原生 HTML5 Drag and Drop，Zustand 未接 Immer 中间件（实现偏差记录在案，未来若重做拖拽再评估）。
 
-**主进程/数据：** Electron 45.8.2；better-sqlite3 13.2.0（Node-API 预编译，无需重建）+ Drizzle ORM 0.45.4（WAL、synchronous FULL；FTS5 留待 v0.3）；`contextBridge` + 类型化 IPC + Zod 4.6.7；设置存 SQLite（v0.1 无密钥）；electron-log 5.4.4 记录技术日志。
+**主进程/数据：** Electron 45.8.2；better-sqlite3 13.2.0（Node-API 预编译，无需重建）+ Drizzle ORM 0.45.4（WAL、synchronous FULL）；v0.3 起 FTS5 trigram 与主进程精确回退承担全文检索；`contextBridge` + 类型化 IPC + Zod 4.6.7；设置存 SQLite（v0.1 无密钥）；electron-log 5.4.4 记录技术日志。
 
 **业务核心：** 本地优先，无自建后端；写作、搜索、统计离线可用；AI 与同步是 v0.6/v0.7 的可选外部集成。
 
 **部署：** electron-builder 26.18.0 产出 Windows NSIS 安装包；自动更新从 v1.0 开始。
 
-TBD 共 6 项：中文检索分词、同步协议与远端、中文错别字检查、自动更新托管与 Windows 签名、macOS/Linux 发布范围、崩溃与匿名遥测。（DOCX/EPUB/Markdown 选型已于 2026-12-19 解决，见 §4。）
+TBD 共 5 项：同步协议与远端、中文错别字检查、自动更新托管与 Windows 签名、macOS/Linux 发布范围、崩溃与匿名遥测。（中文检索分词与 DOCX/EPUB/Markdown 选型已于 2026-12-19 解决，见 §4。）

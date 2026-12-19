@@ -22,6 +22,7 @@ import {
 import { AppError, asPersistence, conflict, notFound } from '../errors'
 import { maybeCreateAutoSnapshot } from './snapshots'
 import { addDailyWordsDelta, getTodayStats } from './stats'
+import { markChapterSearchDirty } from './search'
 
 function readTreeOrThrow(db: Db, workId: string): WorkTree {
   const tree = getWorkTree(db, workId)
@@ -91,6 +92,7 @@ export function createChapter(db: Db, volumeId: string, nowMs: number): WorkTree
         })
         .run()
 
+      markChapterSearchDirty(tx, [chapterId])
       return volume.workId
     }),
   )
@@ -122,6 +124,7 @@ export function deleteChapter(db: Db, chapterId: string, nowMs: number): WorkTre
       if (chapter === undefined) throw notFound('章节不存在或已被删除。')
 
       tx.update(schema.chapters).set({ deletedAt: nowMs }).where(eq(schema.chapters.id, chapterId)).run()
+      markChapterSearchDirty(tx, [chapterId])
       tx.update(schema.workState)
         .set({ lastChapterId: null })
         .where(
@@ -136,6 +139,7 @@ export function deleteChapter(db: Db, chapterId: string, nowMs: number): WorkTre
         .set({ updatedAt: nowMs })
         .where(eq(schema.works.id, chapter.workId))
         .run()
+      markChapterSearchDirty(tx, [chapterId])
       return chapter.workId
     }),
   )
@@ -338,6 +342,7 @@ export function saveDraft(
             })
             .run()
         }
+        markChapterSearchDirty(tx, [request.chapterId])
       }
 
       return {

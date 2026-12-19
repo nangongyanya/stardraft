@@ -4,6 +4,7 @@ import {
   Feather,
   MoreHorizontal,
   Plus,
+  Search,
   Settings,
   Sparkles,
   Trash2,
@@ -25,6 +26,7 @@ import { formatNumber, formatRelativeTime } from '../lib/format'
 interface LibraryPageProps {
   onOpenWork: (workId: string, options?: { focusTitle?: boolean }) => void
   onOpenSettings: (tab?: SettingsTab) => void
+  onOpenSearch: () => void
 }
 
 type FormState = { mode: 'create' } | { mode: 'edit'; work: WorkSummary } | null
@@ -36,7 +38,7 @@ interface DeleteTarget {
   wordCount: number
 }
 
-export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
+export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: LibraryPageProps) {
   const works = useAppStore((state) => state.works)
   const worksError = useAppStore((state) => state.worksError)
   const refreshWorks = useAppStore((state) => state.refreshWorks)
@@ -175,6 +177,14 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
           <span>星尘手稿</span>
         </div>
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn btn-ghost topbar-action"
+            onClick={onOpenSearch}
+          >
+            <Search size={16} strokeWidth={1.5} />
+            搜索
+          </button>
           <button
             type="button"
             className="btn btn-ghost topbar-action"

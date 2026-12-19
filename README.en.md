@@ -2,9 +2,9 @@
 
 > A local-first Windows desktop writing app for Chinese web-fiction authors.
 
-Stardraft (星尘手稿) is a desktop application for writing long-form Chinese fiction. Works, volumes, chapters, prose, settings, and chapter history stay in a local SQLite database; there is no account and no network dependency. Release v0.2, “Lose Nothing,” adds snapshots, a recycle bin, backups and restore, multi-format import/export, and startup protection.
+Stardraft (星尘手稿) is a desktop application for writing long-form Chinese fiction. Works, volumes, chapters, prose, settings, and chapter history stay in a local SQLite database; there is no account and no network dependency. Release v0.2, “Lose Nothing,” added snapshots, a recycle bin, backups and restore, multi-format import/export, and startup protection. Version 0.3, “Find and Arrange,” adds full-text search, work/chapter outlines, chapter cards and statuses, and plot threads/foreshadowing.
 
-**Current version:** 0.2.0 (automated and manual acceptance completed; ready for internal trial)
+**Latest accepted version:** 0.2.0 (ready for internal trial). **v0.3.0:** implementation and automated verification passed; awaiting owner manual acceptance and not yet marked accepted.
 
 ## Features
 
@@ -17,8 +17,12 @@ Stardraft (星尘手稿) is a desktop application for writing long-form Chinese 
 - **Local backups and restore**: Automatic backups run after 24 hours when data has changed and keep the latest 10. Manual, pre-migration, and pre-restore backups are never auto-pruned. Restore verifies the backup file and first creates a “before restore” backup. Startup checks database integrity.
 - **Text import**: Batch-import UTF-8 TXT and Markdown files. Preview file names, titles, and word counts; reorder files and choose a target volume. Each file becomes one chapter, committed as a single transaction.
 - **Multi-format export**: TXT, Markdown, DOCX, and EPUB. Choose a volume/chapter range, include volume titles, and configure chapter-title numbering and work information. TXT output remains compatible with v0.1 when work information is off.
-- **Work packages**: Export and import current active content as a `.stardraft` archive. Importing always creates a new work and never overwrites an existing one. Packages exclude snapshots, the recycle bin, backups, settings, and statistics.
+- **Work packages**: Export and import current active content as a `.stardraft` archive. v0.3 packages carry outlines, chapter statuses, plot threads, and chapter links, and still accept v0.2 packages. Importing always creates a new work and never overwrites an existing one. Packages exclude snapshots, the recycle bin, backups, settings, and statistics.
 - **Startup protection**: If the database is corrupt, startup stops and shows the data directory and backup location. An unclean previous exit produces a non-blocking notice.
+- **Full-text search**: Search chapter titles, prose, chapter outlines, and the work outline with literal Chinese matching, work/volume filters, highlighted snippets, and match navigation. v0.3 supports chapters up to 50,000 characters and is verified at a roughly 1,000,000-character / 500-chapter baseline.
+- **Outlines**: Separate work and chapter outlines autosave without affecting word counts, and snapshot restore never replaces them.
+- **Chapter cards and statuses**: View title, word count, status, and outline summary by volume; reorder siblings by drag and keep the tree and export order in sync; filter Draft / Needs revision / Completed / Published.
+- **Plot threads and foreshadowing**: Per-work items with type, status, notes, and many-chapter links, with reverse lookup from chapters. Recycle-bin and backup behavior preserves the new data.
 
 ## Data and privacy
 

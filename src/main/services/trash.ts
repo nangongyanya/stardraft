@@ -9,6 +9,7 @@ import * as schema from '../db/schema'
 import type { Db } from '../db/repositories'
 import { asPersistence, conflict, notFound } from '../errors'
 import { addDailyWordsDelta, getTodayStats } from './stats'
+import { markChapterSearchDirty, markVolumeSearchDirty, markWorkSearchDirty } from './search'
 
 type ItemRow = {
   id: string
@@ -192,6 +193,7 @@ function restoreChapter(db: Db, chapterId: string, nowMs: number): { workId: str
       const amount = chapter.wordCount
       if (amount !== 0) addDailyWordsDelta(tx, amount, nowMs)
       tx.update(schema.works).set({ updatedAt: nowMs }).where(eq(schema.works.id, volume.workId)).run()
+      markChapterSearchDirty(tx, [chapterId])
       return { workId: volume.workId, total: amount }
     }),
   )
@@ -233,6 +235,7 @@ function restoreVolume(db: Db, volumeId: string, nowMs: number): { workId: strin
       const amount = includedChapters.reduce((sum, row) => sum + row.wordCount, 0)
       if (amount !== 0) addDailyWordsDelta(tx, amount, nowMs)
       tx.update(schema.works).set({ updatedAt: nowMs }).where(eq(schema.works.id, volume.workId)).run()
+      markVolumeSearchDirty(tx, volumeId)
       return { workId: volume.workId, total: amount }
     }),
   )
@@ -265,6 +268,7 @@ function restoreWork(db: Db, workId: string, nowMs: number): { workId: string; t
         .run()
       const amount = rows.reduce((sum, row) => sum + row.wordCount, 0)
       if (amount !== 0) addDailyWordsDelta(tx, amount, nowMs)
+      markWorkSearchDirty(tx, workId)
       return { workId, total: amount }
     }),
   )

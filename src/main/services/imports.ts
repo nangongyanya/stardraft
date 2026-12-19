@@ -21,6 +21,7 @@ import * as schema from '../db/schema'
 import { getWorkTree, type Db } from '../db/repositories'
 import { asPersistence, conflict, notFound, validation } from '../errors'
 import { addDailyWordsDelta, getTodayStats } from './stats'
+import { markChapterSearchDirty } from './search'
 
 interface PendingTextFile {
   preview: ImportFilePreview
@@ -189,6 +190,7 @@ export function commitTextImport(
         .where(eq(schema.works.id, volume.workId))
         .run()
       if (totalWords !== 0) addDailyWordsDelta(tx, totalWords, nowMs)
+      markChapterSearchDirty(tx, importedChapterIds)
       return { workId: volume.workId, importedChapterIds }
     }),
   )

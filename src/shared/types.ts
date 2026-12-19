@@ -47,10 +47,14 @@ export interface WorkSummary {
   updatedAt: number
 }
 
+export type ChapterStatus = 'draft' | 'needs_revision' | 'completed' | 'published'
+
 export interface ChapterMeta {
   id: string
   title: string
   wordCount: number
+  status: ChapterStatus
+  outline: string
   createdAt: number
   updatedAt: number
 }
@@ -66,6 +70,7 @@ export interface WorkTree {
   work: WorkSummary
   volumes: VolumeNode[]
   activeChapterId: string | null
+  workOutline: string
 }
 
 export type PmMark = { type: 'bold' | 'italic' }
@@ -218,6 +223,88 @@ export type WorkPackagePickResult =
   | { canceled: true }
   | { canceled: false; batchId: string; preview: WorkPackagePreview }
 
+export type PlotThreadType = 'plot_thread' | 'foreshadowing'
+
+export type PlotThreadStatus =
+  | 'not_started'
+  | 'in_progress'
+  | 'resolved'
+  | 'not_planted'
+  | 'planted'
+  | 'paid_off'
+
+export interface PlotThreadSummary {
+  id: string
+  workId: string
+  name: string
+  type: PlotThreadType
+  status: PlotThreadStatus
+  chapterCount: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface PlotThreadDetail extends PlotThreadSummary {
+  notes: string
+  chapterIds: string[]
+}
+
+export interface PlotThreadListRequest {
+  workId: string
+  type?: PlotThreadType
+  status?: PlotThreadStatus
+  chapterId?: string
+}
+
+export interface PlotThreadCreateRequest {
+  workId: string
+  name: string
+  type: PlotThreadType
+  status: PlotThreadStatus
+  notes: string
+  chapterIds: string[]
+}
+
+export interface PlotThreadUpdateRequest {
+  threadId: string
+  name: string
+  status: PlotThreadStatus
+  notes: string
+  chapterIds: string[]
+}
+
+export type SearchField = 'chapter_title' | 'chapter_body' | 'chapter_outline' | 'work_outline'
+
+export interface SearchHit {
+  id: string
+  workId: string
+  workTitle: string
+  volumeId: string | null
+  volumeTitle: string | null
+  chapterId: string | null
+  chapterTitle: string | null
+  field: SearchField
+  fieldOffset: number
+  matchLength: number
+  snippet: { before: string; match: string; after: string }
+}
+
+export interface SearchQueryRequest {
+  query: string
+  workId?: string
+  volumeId?: string
+  offset?: number
+  limit?: number
+}
+
+export type SearchQueryResult =
+  | { phase: 'ready'; total: number; hasMore: boolean; hits: SearchHit[] }
+  | { phase: 'building'; processed: number; total: number }
+
+export interface SearchRebuildResult {
+  started: boolean
+}
+
 export type StartupErrorCode =
   | 'INTEGRITY_FAILED'
   | 'PRE_MIGRATION_BACKUP_FAILED'
@@ -252,6 +339,7 @@ export type ErrorCode =
   | 'EXPORT_FAILED'
   | 'IO_FAILED'
   | 'STARTUP_FAILED'
+  | 'SEARCH_FAILED'
   | 'INTERNAL_ERROR'
 
 export interface AppErrorPayload {

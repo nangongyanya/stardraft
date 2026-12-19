@@ -15,6 +15,20 @@
       "when": 1797654823804,
       "tag": "0001_mushy_the_hand",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797669298245,
+      "tag": "0002_v03_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797669313803,
+      "tag": "0003_search_fts",
+      "breakpoints": true
     }
   ]
 }

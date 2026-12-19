@@ -1,0 +1,356 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
+import type { WorkTree } from '@shared/types'
+import { formatNumber } from '../lib/format'
+
+export interface OutlineViewHandle {
+  flush: () => Promise<boolean>
+  hasUnsaved: () => boolean
+  focusText: (field: 'work_outline' | 'chapter_outline', offset: number, length: number) => void
+}
+
+interface OutlineViewProps {
+  tree: WorkTree
+  activeChapterId: string | null
+  readOnly: boolean
+  onTreeUpdated: (tree: WorkTree) => void
+  onSelectChapter: (chapterId: string) => Promise<void>
+}
+
+type SaveState = { status: 'idle' | 'saving' | 'saved' | 'error'; message: string | null }
+
+function stateLabel(status: SaveState['status'], dirty: boolean): string {
+  if (status === 'error') return '保存失败'
+  if (status === 'saving') return '保存中…'
+  if (dirty) return '未保存'
+  if (status === 'saved') return '已保存'
+  return '尚无修改'
+}
+
+export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(function OutlineView(
+  { tree, activeChapterId, readOnly, onTreeUpdated, onSelectChapter },
+  ref,
+) {
+  const chapters = tree.volumes.flatMap((volume) =>
+    volume.chapters.map((chapter) => ({ ...chapter, volumeTitle: volume.title })),
+  )
+  const currentChapter = chapters.find((chapter) => chapter.id === activeChapterId) ?? null
+  const initialChapterOutline = currentChapter?.outline ?? ''
+
+  const [workDraft, setWorkDraftState] = useState(tree.workOutline)
+  const [workSaved, setWorkSavedState] = useState(tree.workOutline)
+  const [workStatus, setWorkStatus] = useState<SaveState>({ status: 'idle', message: null })
+  const [chapterDraft, setChapterDraftState] = useState(initialChapterOutline)
+  const [chapterSaved, setChapterSavedState] = useState(initialChapterOutline)
+  const [chapterStatus, setChapterStatus] = useState<SaveState>({ status: 'idle', message: null })
+  const workDraftRef = useRef(workDraft)
+  const workSavedRef = useRef(workSaved)
+  const chapterDraftRef = useRef(chapterDraft)
+  const chapterSavedRef = useRef(chapterSaved)
+  const workSavingRef = useRef<Promise<boolean> | null>(null)
+  const chapterSavingRef = useRef<Promise<boolean> | null>(null)
+  const workTimer = useRef<number | null>(null)
+  const workMaxTimer = useRef<number | null>(null)
+  const chapterTimer = useRef<number | null>(null)
+  const chapterMaxTimer = useRef<number | null>(null)
+  const workInputRef = useRef<HTMLTextAreaElement>(null)
+  const chapterInputRef = useRef<HTMLTextAreaElement>(null)
+  const activeChapterRef = useRef(activeChapterId)
+  activeChapterRef.current = activeChapterId
+
+  function setWorkDraft(value: string): void {
+    workDraftRef.current = value
+    setWorkDraftState(value)
+  }
+
+  function setChapterDraft(value: string): void {
+    chapterDraftRef.current = value
+    setChapterDraftState(value)
+  }
+
+  function clearWorkTimers(): void {
+    if (workTimer.current !== null) window.clearTimeout(workTimer.current)
+    if (workMaxTimer.current !== null) window.clearTimeout(workMaxTimer.current)
+    workTimer.current = null
+    workMaxTimer.current = null
+  }
+
+  function clearChapterTimers(): void {
+    if (chapterTimer.current !== null) window.clearTimeout(chapterTimer.current)
+    if (chapterMaxTimer.current !== null) window.clearTimeout(chapterMaxTimer.current)
+    chapterTimer.current = null
+    chapterMaxTimer.current = null
+  }
+
+  function armWorkSave(): void {
+    if (workTimer.current !== null) window.clearTimeout(workTimer.current)
+    workTimer.current = window.setTimeout(() => {
+      workTimer.current = null
+      void saveWork()
+    }, 800)
+    if (workMaxTimer.current === null) {
+      workMaxTimer.current = window.setTimeout(() => {
+        workMaxTimer.current = null
+        void saveWork()
+      }, 5000)
+    }
+  }
+
+  function armChapterSave(): void {
+    if (chapterTimer.current !== null) window.clearTimeout(chapterTimer.current)
+    chapterTimer.current = window.setTimeout(() => {
+      chapterTimer.current = null
+      void saveChapter()
+    }, 800)
+    if (chapterMaxTimer.current === null) {
+      chapterMaxTimer.current = window.setTimeout(() => {
+        chapterMaxTimer.current = null
+        void saveChapter()
+      }, 5000)
+    }
+  }
+
+  function saveWork(): Promise<boolean> {
+    if (workSavingRef.current !== null) return workSavingRef.current
+    clearWorkTimers()
+    const sent = workDraftRef.current
+    setWorkStatus({ status: 'saving', message: null })
+    const request = window.stardraft.outlines
+      .saveWork(tree.work.id, sent)
+      .then((result) => {
+        if (!result.ok) {
+          setWorkStatus({ status: 'error', message: result.error.message })
+          return false
+        }
+        workSavedRef.current = sent
+        setWorkSavedState(sent)
+        onTreeUpdated(result.data)
+        if (workDraftRef.current === sent) {
+          setWorkStatus({ status: 'saved', message: null })
+        } else {
+          setWorkStatus({ status: 'idle', message: null })
+          armWorkSave()
+        }
+        return true
+      })
+      .catch(() => {
+        setWorkStatus({ status: 'error', message: '保存失败，请重试。' })
+        return false
+      })
+      .finally(() => {
+        workSavingRef.current = null
+      })
+    workSavingRef.current = request
+    return request
+  }
+
+  function saveChapter(): Promise<boolean> {
+    if (chapterSavingRef.current !== null) return chapterSavingRef.current
+    const chapterId = activeChapterRef.current
+    if (chapterId === null) return Promise.resolve(true)
+    clearChapterTimers()
+    const sent = chapterDraftRef.current
+    setChapterStatus({ status: 'saving', message: null })
+    const request = window.stardraft.outlines
+      .saveChapter(chapterId, sent)
+      .then((result) => {
+        if (!result.ok) {
+          setChapterStatus({ status: 'error', message: result.error.message })
+          return false
+        }
+        if (activeChapterRef.current !== chapterId) return true
+        chapterSavedRef.current = sent
+        setChapterSavedState(sent)
+        onTreeUpdated(result.data)
+        if (chapterDraftRef.current === sent) {
+          setChapterStatus({ status: 'saved', message: null })
+        } else {
+          setChapterStatus({ status: 'idle', message: null })
+          armChapterSave()
+        }
+        return true
+      })
+      .catch(() => {
+        setChapterStatus({ status: 'error', message: '保存失败，请重试。' })
+        return false
+      })
+      .finally(() => {
+        chapterSavingRef.current = null
+      })
+    chapterSavingRef.current = request
+    return request
+  }
+
+  async function flushWork(): Promise<boolean> {
+    clearWorkTimers()
+    for (;;) {
+      if (workSavingRef.current !== null) {
+        const ok = await workSavingRef.current
+        if (!ok) return false
+      } else if (workDraftRef.current !== workSavedRef.current) {
+        const ok = await saveWork()
+        if (!ok) return false
+      } else {
+        return true
+      }
+      if (workDraftRef.current === workSavedRef.current && workSavingRef.current === null) return true
+    }
+  }
+
+  async function flushChapter(): Promise<boolean> {
+    clearChapterTimers()
+    for (;;) {
+      if (chapterSavingRef.current !== null) {
+        const ok = await chapterSavingRef.current
+        if (!ok) return false
+      } else if (chapterDraftRef.current !== chapterSavedRef.current) {
+        const ok = await saveChapter()
+        if (!ok) return false
+      } else {
+        return true
+      }
+      if (chapterDraftRef.current === chapterSavedRef.current && chapterSavingRef.current === null) return true
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    flush: async () => {
+      const workOk = await flushWork()
+      if (!workOk) return false
+      return flushChapter()
+    },
+    hasUnsaved: () =>
+      workDraftRef.current !== workSavedRef.current || chapterDraftRef.current !== chapterSavedRef.current,
+    focusText: (field, offset, length) => {
+      const target = field === 'work_outline' ? workInputRef.current : chapterInputRef.current
+      if (target === null) return
+      target.focus()
+      target.setSelectionRange(offset, offset + length)
+      target.scrollIntoView({ block: 'center' })
+    },
+  }))
+
+  useEffect(() => {
+    const outline = chapters.find((chapter) => chapter.id === activeChapterId)?.outline ?? ''
+    clearChapterTimers()
+    chapterSavingRef.current = null
+    chapterDraftRef.current = outline
+    chapterSavedRef.current = outline
+    setChapterDraftState(outline)
+    setChapterSavedState(outline)
+    setChapterStatus({ status: 'idle', message: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeChapterId])
+
+  useEffect(
+    () => () => {
+      clearWorkTimers()
+      clearChapterTimers()
+    },
+    [],
+  )
+
+  async function chooseChapter(chapterId: string): Promise<void> {
+    if (chapterId === activeChapterId) return
+    const workOk = await flushWork()
+    if (!workOk) return
+    const chapterOk = await flushChapter()
+    if (!chapterOk) return
+    onSelectChapter(chapterId)
+  }
+
+  function statusLine(state: SaveState, dirty: boolean, onRetry: () => void): ReactNode {
+    return (
+      <div className={`outline-save-status outline-save-${state.status}`} role="status">
+        <span>{state.status === 'error' && state.message ? `保存失败：${state.message}` : stateLabel(state.status, dirty)}</span>
+        {state.status === 'error' ? (
+          <button type="button" className="btn btn-secondary btn-small" onClick={onRetry}>
+            重试
+          </button>
+        ) : null}
+      </div>
+    )
+  }
+
+  const workDirty = workDraft !== workSaved
+  const chapterDirty = chapterDraft !== chapterSaved
+
+  return (
+    <div className="outline-view">
+      <section className="outline-panel" aria-label="作品大纲">
+        <div className="outline-panel-header">
+          <div>
+            <h2>作品大纲</h2>
+            <p className="outline-panel-hint">整部作品的故事主线与设定；不会计入正文字数。</p>
+          </div>
+          {statusLine(workStatus, workDirty, () => void saveWork())}
+        </div>
+        <textarea
+          ref={workInputRef}
+          className="outline-textarea"
+          aria-label="作品大纲"
+          placeholder="写下作品的核心设定、主线与走向……"
+          value={workDraft}
+          readOnly={readOnly}
+          spellCheck={false}
+          onChange={(event) => {
+            setWorkDraft(event.target.value)
+            setWorkStatus({ status: 'idle', message: null })
+            armWorkSave()
+          }}
+        />
+        <p className="outline-count">{formatNumber(Array.from(workDraft).length)} 字符</p>
+      </section>
+
+      <section className="outline-panel" aria-label="章节大纲">
+        <div className="outline-panel-header">
+          <div>
+            <h2>章节大纲</h2>
+            <p className="outline-panel-hint">只记录本章的安排，不会改变正文字数或快照。</p>
+          </div>
+          {activeChapterId !== null ? statusLine(chapterStatus, chapterDirty, () => void saveChapter()) : null}
+        </div>
+        <label className="outline-chapter-select">
+          <span>当前章节</span>
+          <select
+            aria-label="选择大纲章节"
+            value={activeChapterId ?? ''}
+            disabled={readOnly || chapters.length === 0}
+            onChange={(event) => void chooseChapter(event.target.value)}
+          >
+            {chapters.length === 0 ? <option value="">暂无可选章节</option> : null}
+            {tree.volumes.map((volume) => (
+              <optgroup key={volume.id} label={volume.title}>
+                {volume.chapters.map((chapter) => (
+                  <option key={chapter.id} value={chapter.id}>
+                    {chapter.title}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        {currentChapter === null ? (
+          <p className="outline-empty">当前作品没有章节。先在「写作」里新建章节，再记录章节大纲。</p>
+        ) : (
+          <>
+            <textarea
+              ref={chapterInputRef}
+              className="outline-textarea outline-textarea-chapter"
+              aria-label="章节大纲"
+              placeholder="这一章要发生什么、留下哪些线索？"
+              value={chapterDraft}
+              readOnly={readOnly}
+              spellCheck={false}
+              onChange={(event) => {
+                setChapterDraft(event.target.value)
+                setChapterStatus({ status: 'idle', message: null })
+                armChapterSave()
+              }}
+            />
+            <p className="outline-count">{formatNumber(Array.from(chapterDraft).length)} 字符 · {currentChapter.volumeTitle}</p>
+          </>
+        )}
+      </section>
+    </div>
+  )
+})

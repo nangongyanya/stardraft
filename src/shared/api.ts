@@ -1,18 +1,27 @@
 import type {
   BackupSummary,
   BootstrapData,
+  ChapterStatus,
   ChapterContent,
   ExportOutcome,
   ExportRequest,
   ImportCommitRequest,
   ImportCommitResult,
   ImportPickResult,
+  PlotThreadCreateRequest,
+  PlotThreadDetail,
+  PlotThreadListRequest,
+  PlotThreadSummary,
+  PlotThreadUpdateRequest,
   Result,
   SaveDraftRequest,
   SaveDraftResult,
   SnapshotDetail,
   SnapshotMeta,
   SnapshotRestoreResult,
+  SearchQueryRequest,
+  SearchQueryResult,
+  SearchRebuildResult,
   StartupStatus,
   Theme,
   TodayStats,
@@ -45,6 +54,11 @@ export interface StardraftApi {
     rename(chapterId: string, title: string): Promise<Result<WorkTree>>
     delete(chapterId: string): Promise<Result<WorkTree>>
     reorder(volumeId: string, orderedChapterIds: string[]): Promise<Result<WorkTree>>
+    setStatus(chapterId: string, status: ChapterStatus): Promise<Result<WorkTree>>
+  }
+  outlines: {
+    saveWork(workId: string, text: string): Promise<Result<WorkTree>>
+    saveChapter(chapterId: string, text: string): Promise<Result<WorkTree>>
   }
   volumes: {
     create(workId: string): Promise<Result<WorkTree>>
@@ -91,6 +105,18 @@ export interface StardraftApi {
     pick(): Promise<Result<WorkPackagePickResult>>
     commit(batchId: string): Promise<Result<WorkSummary>>
     cancel(batchId: string): Promise<Result<null>>
+  }
+  plotThreads: {
+    list(request: PlotThreadListRequest): Promise<Result<PlotThreadSummary[]>>
+    get(threadId: string): Promise<Result<PlotThreadDetail>>
+    listForChapter(chapterId: string): Promise<Result<PlotThreadSummary[]>>
+    create(request: PlotThreadCreateRequest): Promise<Result<PlotThreadDetail>>
+    update(request: PlotThreadUpdateRequest): Promise<Result<PlotThreadDetail>>
+    delete(threadId: string): Promise<Result<null>>
+  }
+  search: {
+    query(request: SearchQueryRequest): Promise<Result<SearchQueryResult>>
+    rebuild(): Promise<Result<SearchRebuildResult>>
   }
   app: {
     startupStatus(): Promise<Result<StartupStatus>>

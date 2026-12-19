@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 export const works = sqliteTable(
   'works',
@@ -12,6 +12,7 @@ export const works = sqliteTable(
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
     deletedAt: integer('deleted_at'),
+    outline: text('outline').notNull().default(''),
   },
   (table) => [
     index('idx_works_updated_at').on(table.updatedAt),
@@ -56,6 +57,8 @@ export const chapters = sqliteTable(
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
     deletedAt: integer('deleted_at'),
+    status: text('status').notNull().default('draft'),
+    outline: text('outline').notNull().default(''),
   },
   (table) => [
     index('idx_chapters_volume_order').on(table.volumeId, table.sortOrder),
@@ -64,6 +67,76 @@ export const chapters = sqliteTable(
     check('chapters_content_valid_json', sql`json_valid(${table.contentJson})`),
     check('chapters_word_count_non_negative', sql`${table.wordCount} >= 0`),
     check('chapters_sort_non_negative', sql`${table.sortOrder} >= 0`),
+    check(
+      'chapters_status_valid',
+      sql`${table.status} IN ('draft', 'needs_revision', 'completed', 'published')`,
+    ),
+  ],
+)
+
+export const plotThreads = sqliteTable(
+  'plot_threads',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    type: text('type').notNull(),
+    status: text('status').notNull(),
+    notes: text('notes').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_plot_threads_work_updated').on(table.workId, table.updatedAt),
+    index('idx_plot_threads_work_type_status').on(table.workId, table.type, table.status),
+    check('plot_threads_name_not_blank', sql`length(trim(${table.name})) > 0`),
+    check(
+      'plot_threads_type_status_valid',
+      sql`(${table.type} = 'plot_thread' AND ${table.status} IN ('not_started', 'in_progress', 'resolved')) OR (${table.type} = 'foreshadowing' AND ${table.status} IN ('not_planted', 'planted', 'paid_off'))`,
+    ),
+  ],
+)
+
+export const plotThreadChapters = sqliteTable(
+  'plot_thread_chapters',
+  {
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => plotThreads.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id')
+      .notNull()
+      .references(() => chapters.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.threadId, table.chapterId] }),
+    index('idx_plot_thread_chapters_chapter').on(table.chapterId),
+  ],
+)
+
+export const searchIndexMeta = sqliteTable(
+  'search_index_meta',
+  {
+    id: integer('id').primaryKey().notNull(),
+    version: integer('version').notNull(),
+    rebuiltAt: integer('rebuilt_at').notNull(),
+  },
+  (table) => [check('search_index_meta_single_row', sql`${table.id} = 1`)],
+)
+
+export const searchIndexQueue = sqliteTable(
+  'search_index_queue',
+  {
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityType, table.entityId] }),
+    check(
+      'search_index_queue_entity_type_valid',
+      sql`${table.entityType} IN ('chapter', 'work_outline')`,
+    ),
   ],
 )
 
@@ -124,3 +197,5 @@ export type WorkStateRow = typeof workState.$inferSelect
 export type DailyStatsRow = typeof dailyStats.$inferSelect
 export type SettingsRow = typeof settings.$inferSelect
 export type ChapterSnapshotRow = typeof chapterSnapshots.$inferSelect
+export type PlotThreadRow = typeof plotThreads.$inferSelect
+export type PlotThreadChapterRow = typeof plotThreadChapters.$inferSelect

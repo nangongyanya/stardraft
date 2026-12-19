@@ -54,36 +54,63 @@ describe('work package format', () => {
     genre: null,
     synopsis: '',
     targetWords: null,
+    workOutline: '作品大纲',
     volumes: [
       {
         title: '第一卷',
         chapters: [
           {
+            key: 'chapter-snow',
             title: '雪落',
             content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '正文' }] }] },
+            status: 'draft',
+            outline: '章节大纲',
           },
         ],
       },
     ],
+    plotThreads: [],
   }
 
   it('round-trips a package through ZIP', () => {
     const bytes = buildWorkPackage(payload, 123, '0.2.0')
     const entries = Object.keys(unzipSync(bytes))
     expect(entries.sort()).toEqual(['manifest.json', 'work.json'])
-    expect(parseWorkPackage(bytes)).toEqual(payload)
+    expect(parseWorkPackage(bytes)).toEqual({ version: 2, payload })
   })
 
   it('rejects bad archives, missing entries and unsupported versions', () => {
     expect(() => parseWorkPackage(new Uint8Array([1, 2, 3]))).toThrow(WorkPackageError)
     const extra = zipSync({ 'manifest.json': strToU8('{}'), 'work.json': strToU8('{}'), 'x.txt': strToU8('x') })
     expect(() => parseWorkPackage(extra)).toThrow(/结构不符合/)
-    const manifest = { format: 'stardraft-work-package', version: 2, exportedAt: 1, appVersion: 'x' }
+    const manifest = { format: 'stardraft-work-package', version: 3, exportedAt: 1, appVersion: 'x' }
     const unsupported = zipSync({
       'manifest.json': strToU8(JSON.stringify(manifest)),
       'work.json': strToU8(JSON.stringify(payload)),
     })
     expect(() => parseWorkPackage(unsupported)).toThrow(/格式或版本/)
+  })
+
+  it('still parses a v0.2 package manifest and payload as version 1', () => {
+    const v1 = {
+      title: '旧作品',
+      genre: null,
+      synopsis: '',
+      targetWords: null,
+      volumes: [
+        {
+          title: '第一卷',
+          chapters: [{ title: '旧章', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '旧正文' }] }] } }],
+        },
+      ],
+    }
+    const bytes = zipSync({
+      'manifest.json': strToU8(
+        JSON.stringify({ format: 'stardraft-work-package', version: 1, exportedAt: 1, appVersion: '0.2.0' }),
+      ),
+      'work.json': strToU8(JSON.stringify(v1)),
+    })
+    expect(parseWorkPackage(bytes)).toEqual({ version: 1, payload: v1 })
   })
 })
 

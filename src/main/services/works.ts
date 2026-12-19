@@ -16,6 +16,7 @@ import {
 } from '../db/repositories'
 import { asPersistence, notFound } from '../errors'
 import { addDailyWordsDelta } from './stats'
+import { markWorkSearchDirty } from './search'
 
 export function listWorks(db: Db): WorkSummary[] {
   return listWorkSummaries(db)
@@ -67,6 +68,7 @@ export function createWork(db: Db, input: WorkInput, nowMs: number): WorkTree {
       tx.insert(schema.workState)
         .values({ workId, lastChapterId: chapterId })
         .run()
+      markWorkSearchDirty(tx, workId)
     })
   })
 
@@ -135,6 +137,7 @@ export function deleteWork(db: Db, workId: string, nowMs: number): void {
         .set({ deletedAt: nowMs, updatedAt: nowMs })
         .where(eq(schema.works.id, workId))
         .run()
+      markWorkSearchDirty(tx, workId)
       addDailyWordsDelta(tx, -(wordRow?.total ?? 0), nowMs)
     })
   })

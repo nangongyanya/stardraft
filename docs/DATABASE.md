@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 数据模型
 
-**版本：** v0.2  
+**版本：** v0.3
 **更新：** 2026-12-19
 
 ---
@@ -13,7 +13,7 @@
 
 - 改表结构前必读本文（见根 `AGENTS.md` §7：变更表结构须同步更新本文）。
 - 表结构与本文不一致时，以代码里的 schema / 迁移文件为准，并立即回填本文。
-- 当前状态：v0.1 schema 与 v0.2 的 `0001_mushy_the_hand.sql` 已落地为 `src/main/db/schema.ts` 与 `drizzle/` 迁移；v0.2 新增软删除列、`chapter_snapshots` 与索引。集成测试用真实 SQLite 临时库执行迁移并验证约束、级联与事务回滚（见 `tests/integration/` 与 [v0.2 test-report](v0.2/test-report.md)）。
+- 当前状态：v0.1/v0.2 的 `0000_mighty_saracen.sql`、`0001_mushy_the_hand.sql` 与 v0.3 的 `0002_v03_schema.sql`、`0003_search_fts.sql` 已落地为 `src/main/db/schema.ts` 与 `drizzle/` 迁移。v0.3 新增大纲/状态列、`plot_threads`、`plot_thread_chapters`、FTS5 `search_fts`、`search_index_meta`、`search_index_queue`。集成测试用真实 SQLite 临时库执行迁移并验证约束、级联、事务回滚与 v0.2 升级（见 `tests/integration/`、[v0.3 tech](v0.3/tech.md) 与 [v0.3 test-report](v0.3/test-report.md)）。
 
 ---
 
@@ -54,6 +54,11 @@
 | `work_state` | 每部作品上次所在章节 | `workspace:get`、`markChapterOpened` | 章节删除时置 NULL |
 | `daily_stats` | 全局按本地自然日的字数净增 | `statsService`、`saveDraft` | 不按作品拆分、无外键 |
 | `settings` | 应用设置、排版/主题/每日目标、窗口状态 | `settingsService`、窗口管理 | 键值 JSON；v0.1 无密钥 |
+| `plot_threads` | 情节线与伏笔条目 | `plotThreadsService`、情节线与伏笔视图 | 属于一部作品；类型创建后不可改 |
+| `plot_thread_chapters` | 条目与章节的多对多关联 | `plotThreadsService`、章节线索反查、回收站生命周期 | 软删除只隐藏关联；永久删除章节时外键级联清关联，条目保留 |
+| `search_fts` | 派生全文检索索引（FTS5 trigram） | `SearchIndexService` 内部 | 可重建的派生数据，不属于正文真源 |
+| `search_index_meta` | 索引格式版本/最近重建时间 | `SearchIndexService` | 单行；缺失或版本不匹配时触发重建 |
+| `search_index_queue` | 待同步的搜索文档队列 | 各写入服务同事务入队；`SearchIndexService` 消费 | 同一文档多次变更合并成一行 |
 
 ---
 
@@ -77,6 +82,7 @@
 | `created_at` | INTEGER | NOT NULL | UTC 毫秒时间戳 |
 | `updated_at` | INTEGER | NOT NULL | UTC 毫秒；作品列表按它降序；元信息/结构/成功保存时更新，`markChapterOpened` 不更新 |
 | `deleted_at` | INTEGER | NULL | 回收站标记（UTC 毫秒）；NULL 表示有效。回收站中的作品从列表、目录、导出和字数统计中排除 |
+| `outline` | TEXT | NOT NULL DEFAULT `''` | v0.3 作品大纲；自由文本，保留换行；保存时刷新 `updated_at` 并入搜索队列，不计字数 |
 
 **索引：** `idx_works_updated_at (updated_at)`（列表按 `updated_at DESC` 查询，SQLite 可反向扫描该索引）；`idx_works_deleted_at (deleted_at)`。
 
@@ -127,6 +133,8 @@
 | `created_at` | INTEGER | NOT NULL | UTC 毫秒 |
 | `updated_at` | INTEGER | NOT NULL | UTC 毫秒；成功保存或改名时更新 |
 | `deleted_at` | INTEGER | NULL | 回收站标记（UTC 毫秒）；NULL 表示有效。父作品或卷在回收站时，子章节也不参与有效查询 |
+| `status` | TEXT | NOT NULL DEFAULT `'draft'`；CHECK IN (`draft`,`needs_revision`,`completed`,`published`) | v0.3 章节状态；切换不影响字数、今日、顺序、正文、快照或 `updated_at` |
+| `outline` | TEXT | NOT NULL DEFAULT `''` | v0.3 章节大纲；可空多行文本；保存时刷新章节/作品 `updated_at` 并入搜索队列，不计字数 |
 
 **索引：** `idx_chapters_volume_order (volume_id, sort_order)`；`idx_chapters_deleted_at (deleted_at)`。
 
@@ -163,6 +171,8 @@
 **索引：** `idx_chapter_snapshots_chapter_created (chapter_id, created_at)`；`idx_chapter_snapshots_chapter_kind (chapter_id, kind, created_at)`。
 
 **注意事项：** 自动快照在保存内容变化且距最近自动快照满 10 分钟或字数绝对差 ≥200 时创建；首次保存非空正文创建第一份。自动快照失败不撤销已保存正文。恢复快照会在同一事务内先插入当前状态为 `pre_restore` 快照，再更新章节与作品时间、以快照字数减当前字数更新当日统计；恢复前的快照可用于撤销恢复。
+
+v0.3 起，恢复快照仍只改标题/正文/字数/时间，**不改变章节的 `outline` 或 `status`，也不改变情节线关联**。大纲不进入快照。
 
 ---
 
@@ -231,6 +241,71 @@
 | `windowState` | `{x,y,width,height,isMaximized}` | 无（缺失时用默认窗口） | 否；仅主进程使用 |
 
 **注意事项：** v0.1 不存任何密钥（AI 设置从 v0.6 开始）。以后如加入凭据，只允许通过 Electron `safeStorage` 加密存储，且不得在本文或日志中写入真实值。写入采用 upsert，键缺失或值非法时使用默认值并记日志。
+
+---
+
+### `plot_threads` — 情节线与伏笔表
+
+**用途：** 保存属于一部作品的情节线或伏笔条目，包括名称、类型、状态、备注与排序时间。
+
+**被谁使用：** `plotThreadsService`；情节线与伏笔视图、章节线索反查、作品包 v2 导入导出。
+
+**关键字段：**
+
+| 字段 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `id` | TEXT | PK | UUID |
+| `work_id` | TEXT | NOT NULL；FK → `works(id)` ON DELETE CASCADE | 条目只属于一部作品；永久删除作品时级联 |
+| `name` | TEXT | NOT NULL；CHECK `length(trim(name)) > 0` | 应用限制去空白后 1–100 码点；允许重名 |
+| `type` | TEXT | NOT NULL；CHECK IN (`plot_thread`,`foreshadowing`) | 情节线 / 伏笔；更新接口不接受类型修改 |
+| `status` | TEXT | NOT NULL；与 type 组合的 CHECK 约束 | 情节线：`not_started`/`in_progress`/`resolved`；伏笔：`not_planted`/`planted`/`paid_off` |
+| `notes` | TEXT | NOT NULL DEFAULT `''` | 可选多行备注 |
+| `created_at` | INTEGER | NOT NULL | UTC 毫秒 |
+| `updated_at` | INTEGER | NOT NULL | 修改名称/状态/备注/关联时刷新；列表按它降序 |
+
+**索引：** `idx_plot_threads_work_updated (work_id, updated_at)`；`idx_plot_threads_work_type_status (work_id, type, status)`。
+
+### `plot_thread_chapters` — 条目-章节关联表
+
+**用途：** 条目与章节的多对多关联。
+
+| 字段 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `thread_id` | TEXT | NOT NULL；FK → `plot_threads(id)` ON DELETE CASCADE | 条目 |
+| `chapter_id` | TEXT | NOT NULL；FK → `chapters(id)` ON DELETE CASCADE | 有效章节；应用层校验同作品且祖父/自身有效，并去重 |
+| （联合） | — | PRIMARY KEY (`thread_id`, `chapter_id`) | 同章对同条目只一行 |
+
+**索引：** `idx_plot_thread_chapters_chapter (chapter_id)`。
+
+**生命周期：** 列表/反查/计数只 join 有效的作品、卷、章节；章节软删除后隐藏关联，恢复后原行重新可见。永久删除章节由外键清除关联但保留条目；永久删除作品级联条目及关联。
+
+### `search_fts` — 派生全文检索索引（FTS5）
+
+**用途：** 对有效章节的标题、正文、章节大纲及作品大纲做中文字面检索的候选索引。
+
+**结构：** SQLite FTS5 虚拟表；`doc_type`, `work_id`, `volume_id`, `chapter_id` 为 `UNINDEXED` 元数据列，`title`、`body`、`chapter_outline`、`work_outline` 为索引文本列，`tokenize='trigram'`。一章一行（`doc_type='chapter'`）；每部有效作品一行 `doc_type='work_outline'`。
+
+**注意事项：** 是正文/大纲的派生副本，可随时清空重建；不进业务事务的成败。正文列由已保存的 ProseMirror JSON 经 `docToText`（段落以 `\n` 连接）生成；不索引卷名、作品名、回收站/快照或情节线。迁移在 `0003_search_fts.sql`；不是 Drizzle 普通表，不在 schema.ts 中定义。
+
+### `search_index_meta` — 搜索索引状态表
+
+| 字段 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `id` | INTEGER | PK；CHECK `id = 1` | 单行 |
+| `version` | INTEGER | NOT NULL | 索引格式版本；当前 `SEARCH_INDEX_VERSION = 1` |
+| `rebuilt_at` | INTEGER | NOT NULL | 最近成功重建时间（UTC 毫秒） |
+
+**注意事项：** 行缺失或版本不一致表示索引未就绪；`SearchIndexService` 启动后异步分批重建；成功末尾才写回。
+
+### `search_index_queue` — 搜索同步持久队列
+
+| 字段 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `entity_type` | TEXT | NOT NULL；CHECK IN (`chapter`,`work_outline`) | 待同步文档类型 |
+| `entity_id` | TEXT | NOT NULL | 章节 id 或作品 id |
+| （联合） | — | PRIMARY KEY (`entity_type`, `entity_id`) | 重复变更合并一行 |
+
+**注意事项：** 业务写入在同一事务中 `INSERT ... ON CONFLICT DO NOTHING`；`SearchIndexService` 消费时重建 FTS 行并删除队列项。FTS 写失败不回滚正文保存；重建期间新变更继续留在队列，重建结束再 drain。恢复备份/重新打开数据库后重新创建索引服务。
 
 ---
 

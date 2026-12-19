@@ -6,6 +6,7 @@ import * as schema from '../db/schema'
 import { getWorkTree, type Db } from '../db/repositories'
 import { asPersistence, conflict, notFound } from '../errors'
 import { addDailyWordsDelta } from './stats'
+import { markVolumeSearchDirty } from './search'
 
 function readTreeOrThrow(db: Db, workId: string): WorkTree {
   const tree = getWorkTree(db, workId)
@@ -135,6 +136,7 @@ export function deleteVolume(db: Db, volumeId: string, nowMs: number): WorkTree 
       }
 
       tx.update(schema.volumes).set({ deletedAt: nowMs }).where(eq(schema.volumes.id, volumeId)).run()
+      markVolumeSearchDirty(tx, volumeId)
       addDailyWordsDelta(tx, -(wordRow?.total ?? 0), nowMs)
       tx.update(schema.works).set({ updatedAt: nowMs }).where(eq(schema.works.id, volume.workId)).run()
       return volume.workId

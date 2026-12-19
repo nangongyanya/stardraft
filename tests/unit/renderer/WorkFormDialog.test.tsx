@@ -33,6 +33,7 @@ const createdTree: WorkTree = {
   },
   volumes: [],
   activeChapterId: null,
+  workOutline: '',
 }
 
 describe('WorkFormDialog', () => {

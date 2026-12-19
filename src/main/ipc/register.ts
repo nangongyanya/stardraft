@@ -20,6 +20,9 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.chaptersRename,
   IPC_CHANNELS.chaptersDelete,
   IPC_CHANNELS.chaptersReorder,
+  IPC_CHANNELS.chaptersSetStatus,
+  IPC_CHANNELS.outlinesSaveWork,
+  IPC_CHANNELS.outlinesSaveChapter,
   IPC_CHANNELS.volumesCreate,
   IPC_CHANNELS.volumesRename,
   IPC_CHANNELS.volumesDelete,
@@ -48,6 +51,14 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.workPackagesPick,
   IPC_CHANNELS.workPackagesCommit,
   IPC_CHANNELS.workPackagesCancel,
+  IPC_CHANNELS.plotThreadsList,
+  IPC_CHANNELS.plotThreadsGet,
+  IPC_CHANNELS.plotThreadsListForChapter,
+  IPC_CHANNELS.plotThreadsCreate,
+  IPC_CHANNELS.plotThreadsUpdate,
+  IPC_CHANNELS.plotThreadsDelete,
+  IPC_CHANNELS.searchQuery,
+  IPC_CHANNELS.searchRebuild,
 ] as const
 
 const UNAUTHORIZED: Result<never> = failureResult({

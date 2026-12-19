@@ -6,6 +6,9 @@ import type {
   ExportRequest,
   ImportPickResult,
   Result,
+  SearchQueryRequest,
+  SearchQueryResult,
+  SearchRebuildResult,
   StartupStatus,
   Theme,
   WorkPackagePickResult,
@@ -16,7 +19,9 @@ import {
   chapterDeleteRequestSchema,
   chapterGetRequestSchema,
   chapterRenameRequestSchema,
+  chapterOutlineSaveRequestSchema,
   chaptersReorderRequestSchema,
+  chapterStatusUpdateRequestSchema,
   backupRestoreRequestSchema,
   batchRequestSchema,
   emptyRequestSchema,
@@ -28,6 +33,12 @@ import {
   trashItemRequestSchema,
   workPackageExportRequestSchema,
   markChapterOpenedRequestSchema,
+  plotThreadChapterRequestSchema,
+  plotThreadCreateRequestSchema,
+  plotThreadDeleteRequestSchema,
+  plotThreadGetRequestSchema,
+  plotThreadListRequestSchema,
+  plotThreadUpdateRequestSchema,
   saveDraftRequestSchema,
   setDailyGoalRequestSchema,
   setThemeRequestSchema,
@@ -37,9 +48,12 @@ import {
   volumeRenameRequestSchema,
   volumesReorderRequestSchema,
   workIdRequestSchema,
+  workOutlineSaveRequestSchema,
   workInputSchema,
   workUpdateRequestSchema,
   workspaceGetRequestSchema,
+  searchQueryRequestSchema,
+  searchRebuildRequestSchema,
 } from '@shared/schemas'
 import { getWorkTree } from '../db/repositories'
 import type { Db } from '../db/repositories'
@@ -81,6 +95,15 @@ import {
   restoreTrashItem,
 } from '../services/trash'
 import { listBackups } from '../services/backups'
+import { saveChapterOutline, saveWorkOutline, setChapterStatus } from '../services/outlines'
+import {
+  createPlotThread,
+  deletePlotThread,
+  getPlotThread,
+  listPlotThreads,
+  listPlotThreadsForChapter,
+  updatePlotThread,
+} from '../services/plotThreads'
 import {
   createVolume,
   deleteVolume,
@@ -111,6 +134,10 @@ export interface InvokeDependencies {
   pickWorkPackageFile: () => Promise<WorkPackagePickResult>
   createManualBackup: () => Promise<BackupSummary>
   restoreBackup: (backupId: string) => Promise<void>
+  search: {
+    query: (request: SearchQueryRequest) => Promise<SearchQueryResult>
+    rebuild: () => Promise<SearchRebuildResult>
+  }
   logError?: ErrorLogger
 }
 
@@ -190,6 +217,18 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.chaptersReorder: {
       const { volumeId, orderedChapterIds } = parseRequest(chaptersReorderRequestSchema, payload)
       return reorderChapters(deps.db, volumeId, orderedChapterIds, deps.now())
+    }
+    case IPC_CHANNELS.chaptersSetStatus: {
+      const { chapterId, status } = parseRequest(chapterStatusUpdateRequestSchema, payload)
+      return setChapterStatus(deps.db, chapterId, status, deps.now())
+    }
+    case IPC_CHANNELS.outlinesSaveWork: {
+      const { workId, text } = parseRequest(workOutlineSaveRequestSchema, payload)
+      return saveWorkOutline(deps.db, workId, text, deps.now())
+    }
+    case IPC_CHANNELS.outlinesSaveChapter: {
+      const { chapterId, text } = parseRequest(chapterOutlineSaveRequestSchema, payload)
+      return saveChapterOutline(deps.db, chapterId, text, deps.now())
     }
     case IPC_CHANNELS.volumesCreate: {
       const { workId } = parseRequest(volumeCreateRequestSchema, payload)
@@ -315,6 +354,39 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       const { batchId } = parseRequest(batchRequestSchema, payload)
       cancelWorkPackageBatch(batchId)
       return null
+    }
+    case IPC_CHANNELS.plotThreadsList: {
+      const request = parseRequest(plotThreadListRequestSchema, payload)
+      return listPlotThreads(deps.db, request)
+    }
+    case IPC_CHANNELS.plotThreadsGet: {
+      const { threadId } = parseRequest(plotThreadGetRequestSchema, payload)
+      return getPlotThread(deps.db, threadId)
+    }
+    case IPC_CHANNELS.plotThreadsListForChapter: {
+      const { chapterId } = parseRequest(plotThreadChapterRequestSchema, payload)
+      return listPlotThreadsForChapter(deps.db, chapterId)
+    }
+    case IPC_CHANNELS.plotThreadsCreate: {
+      const request = parseRequest(plotThreadCreateRequestSchema, payload)
+      return createPlotThread(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.plotThreadsUpdate: {
+      const request = parseRequest(plotThreadUpdateRequestSchema, payload)
+      return updatePlotThread(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.plotThreadsDelete: {
+      const { threadId } = parseRequest(plotThreadDeleteRequestSchema, payload)
+      deletePlotThread(deps.db, threadId)
+      return null
+    }
+    case IPC_CHANNELS.searchQuery: {
+      const request = parseRequest(searchQueryRequestSchema, payload)
+      return deps.search.query(request)
+    }
+    case IPC_CHANNELS.searchRebuild: {
+      parseRequest(searchRebuildRequestSchema, payload)
+      return deps.search.rebuild()
     }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)

@@ -2,18 +2,23 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
-import { Bold, History, Italic, Maximize2 } from 'lucide-react'
-import type { PmDoc } from '@shared/types'
+import { Bold, BookOpen, History, Italic, Maximize2, Waypoints } from 'lucide-react'
+import type { ChapterStatus, PmDoc } from '@shared/types'
+import { CHAPTER_STATUS_OPTIONS } from '../lib/statusLabels'
 
 export interface ChapterEditorHandle {
   focusTitle: () => void
+  selectTitleRange: (offset: number, length: number) => void
   focusBodyStart: () => void
   focusBodyEnd: () => void
+  selectRange: (from: number, to: number) => void
 }
 
 interface ChapterEditorProps {
   chapterId: string
   title: string
+  status: ChapterStatus
+  clueCount: number
   initialContent: PmDoc
   titleError: string | null
   focusMode: boolean
@@ -25,12 +30,17 @@ interface ChapterEditorProps {
   onContentChange: (content: PmDoc) => void
   onCompositionChange: (composing: boolean) => void
   onOpenHistory: () => void
+  onStatusChange: (status: ChapterStatus) => void
+  onOpenOutline: () => void
+  onOpenClues: () => void
   onToggleFocusMode: () => void
 }
 
 export function ChapterEditor({
   chapterId,
   title,
+  status,
+  clueCount,
   initialContent,
   titleError,
   focusMode,
@@ -42,6 +52,9 @@ export function ChapterEditor({
   onContentChange,
   onCompositionChange,
   onOpenHistory,
+  onStatusChange,
+  onOpenOutline,
+  onOpenClues,
   onToggleFocusMode,
 }: ChapterEditorProps) {
   const titleRef = useRef<HTMLInputElement>(null)
@@ -106,11 +119,18 @@ export function ChapterEditor({
         titleRef.current?.focus()
         titleRef.current?.select()
       },
+      selectTitleRange: (offset, length) => {
+        titleRef.current?.focus()
+        titleRef.current?.setSelectionRange(offset, offset + length)
+      },
       focusBodyStart: () => {
         editor?.commands.focus('start')
       },
       focusBodyEnd: () => {
         editor?.commands.focus('end')
+      },
+      selectRange: (from, to) => {
+        editor?.chain().focus().setTextSelection({ from, to }).scrollIntoView().run()
       },
     }
     return () => {
@@ -160,6 +180,20 @@ export function ChapterEditor({
             <Italic size={17} strokeWidth={1.75} />
           </button>
           <span className="toolbar-divider" aria-hidden="true" />
+          <select
+            className={`toolbar-status-select chapter-status-${status}`}
+            aria-label="章节状态"
+            title="设置章节状态"
+            value={status}
+            disabled={readOnly}
+            onChange={(event) => onStatusChange(event.target.value as ChapterStatus)}
+          >
+            {CHAPTER_STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
           <span className="toolbar-spacer" />
           <button
             type="button"
@@ -169,6 +203,24 @@ export function ChapterEditor({
           >
             <History size={15} strokeWidth={1.5} />
             历史
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost toolbar-focus-button"
+            disabled={readOnly}
+            onClick={onOpenOutline}
+          >
+            <BookOpen size={15} strokeWidth={1.5} />
+            本章大纲
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost toolbar-focus-button"
+            disabled={readOnly}
+            onClick={onOpenClues}
+          >
+            <Waypoints size={15} strokeWidth={1.5} />
+            线索 {clueCount}
           </button>
           <button
             type="button"
