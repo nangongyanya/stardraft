@@ -27,16 +27,17 @@
 
 ## 版本交付文档
 
-v0.1 与 v0.2 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.2 / 0.2.0。v0.3「查与排」的 PRD 已确认，[v0.3 design 初稿](./v0.3/design.md) 待项目所有者评审；评审通过前不进入 tech、依赖安装或业务实现。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1 与 v0.2 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.2 / 0.2.0。v0.3「查与排」的 PRD 与 design 已确认，[v0.3 tech 初稿](./v0.3/tech.md) 待项目所有者评审；评审通过前不写 v0.3 业务代码、不生成迁移。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v0.3 — 查与排（Stage 2：design 待评审）
+### v0.3 — 查与排（Stage 3：tech 待评审）
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
 | [v0.3/prd.md](./v0.3/prd.md) | 已确认 | Stage 1：中文全文检索、作品/章节大纲、章节卡片、章节状态、情节线与伏笔；2026-12-19 Rimon 确认「v0.3 PRD 通过」，并确认单章最长 50,000 字、性能基准 100 万字 / 500 章 |
-| [v0.3/design.md](./v0.3/design.md) | 初稿，待评审 | Stage 2：作品视图栏、搜索、两栏大纲、章节卡片/状态、情节线与伏笔及保存保护；待项目所有者评审 §四–§十二 |
+| [v0.3/design.md](./v0.3/design.md) | 已评审通过 | Stage 2：作品视图栏、搜索、两栏大纲、章节卡片/状态、情节线与伏笔及保存保护；2026-12-19 Rimon 确认通过 |
+| [v0.3/tech.md](./v0.3/tech.md) | 初稿，待评审 | Stage 3：FTS5 trigram + 精确回退、schema/迁移、可重放索引队列、IPC 与测试计划；待项目所有者评审 §二–§六 |
 
-> PRD 已确认；design 初稿评审通过前，不进入 v0.3 tech、依赖安装或业务编码；v0.2 保持已验收内部试用状态。
+> PRD、design 已确认；tech 初稿评审通过前，不进入 v0.3 迁移、测试设计或业务编码；v0.2 保持已验收内部试用状态。
 
 ### v0.2 — 不丢（人工验收通过，内部试用就绪）
 
@@ -105,7 +106,8 @@ stardraft/
 │  ├─ v0.2/release-note.md           # v0.2 内部试用版发布说明
 │  ├─ v0.2/release-plan.md           # v0.2 发布与回滚计划
 │  ├─ v0.3/prd.md                    # v0.3 产品需求（已确认）
-│  ├─ v0.3/design.md                 # v0.3 交互与界面设计（初稿，待评审）
+│  ├─ v0.3/design.md                 # v0.3 交互与界面设计（已评审通过）
+│  ├─ v0.3/tech.md                   # v0.3 技术方案（初稿，待评审）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.2 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -113,4 +115,4 @@ stardraft/
 └─ package.json                      # v0.2 依赖与脚本
 ```
 
-> **当前阶段：** v0.2 已验收并完成 Stage 5 文档，当前最新已验收版本 `0.2.0`，可内部试用；未对外公开发布。v0.3「查与排」PRD 已确认（单章最长 50,000 字、100 万字 / 500 章基准），[design 初稿](./v0.3/design.md) 待项目所有者评审，通过前不进入后续阶段。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.2 已验收并完成 Stage 5 文档，当前最新已验收版本 `0.2.0`，可内部试用；未对外公开发布。v0.3「查与排」PRD 与 design 已确认（单章最长 50,000 字、100 万字 / 500 章基准），[tech 初稿](./v0.3/tech.md) 待项目所有者评审，通过前不进入后续阶段。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

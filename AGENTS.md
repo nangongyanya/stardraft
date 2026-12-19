@@ -14,13 +14,13 @@ Read in this order before making changes:
 1. `docs/INDEX.md` — documentation map.
 2. `docs/misc/progress.md` — **current stage, open gate, next action**. Never assume a stage is unlocked if progress says otherwise.
 3. `docs/misc/task-plan.md` — version scope, acceptance, gates, cost rules (§3, §5, §6 are mandatory reading).
-4. `docs/v0.3/prd.md` — confirmed active v0.3 product requirements (owner approved 2026-12-19; single-chapter ceiling 50,000 characters, 1,000,000-character / 500-chapter benchmark). `docs/v0.3/design.md` — draft awaiting owner review (Stage 2). No v0.3 technical plan exists yet.
+4. `docs/v0.3/prd.md` — confirmed active v0.3 product requirements (owner approved 2026-12-19; single-chapter ceiling 50,000 characters, 1,000,000-character / 500-chapter benchmark). `docs/v0.3/design.md` — approved 2026-12-19. `docs/v0.3/tech.md` — draft awaiting owner review (Stage 3).
 5. `docs/v0.2/prd.md`, `docs/v0.2/design.md`, `docs/v0.2/tech.md` — closed v0.2 baseline that v0.3 must preserve; evidence in `docs/v0.2/test-report.md`, `test-cases.md`, `release-note.md` and `release-plan.md`.
 6. `docs/v0.1/prd.md`, `docs/v0.1/design.md`, `docs/v0.1/tech.md` — closed v0.1 product and implementation baseline.
 7. `docs/ARCHITECTURE.md` and `docs/specs/TECH_STACK.md` — system boundaries and technology decisions.
 8. Supporting standards, when the task touches them: `docs/specs/DESIGN.md` (visual tokens and component rules), `docs/DATABASE.md` (tables), `docs/RUNBOOKS.md` (commands and release), `docs/specs/CONTRIBUTING.md`, `docs/specs/DOC_STANDARDS.md`, `docs/specs/TEST_STANDARDS.md`.
 
-The active version is **v0.3** only. v0.1 and v0.2 are closed as internal trials (manual acceptance confirmed by the owner on 2026-12-19); v0.2 / 0.2.0 remains the latest accepted, internally tested build. Do not start v0.4–v1.0, pre-build their tables/APIs, or implement their features. v0.3 is in Stage 2: its PRD was confirmed by the owner on 2026-12-19; `docs/v0.3/design.md` is a draft awaiting owner review. No v0.3 tech, dependency, migration or business code is allowed until the design and later gates are passed.
+The active version is **v0.3** only. v0.1 and v0.2 are closed as internal trials (manual acceptance confirmed by the owner on 2026-12-19); v0.2 / 0.2.0 remains the latest accepted, internally tested build. Do not start v0.4–v1.0, pre-build their tables/APIs, or implement their features. v0.3 is in Stage 3: its PRD and design were confirmed by the owner on 2026-12-19; `docs/v0.3/tech.md` is a draft awaiting owner review. No v0.3 dependencies, migrations, tests or business code are allowed until the tech and later gates are passed.
 
 ## 2. Authoritative Documents
 
@@ -30,9 +30,9 @@ The active version is **v0.3** only. v0.1 and v0.2 are closed as internal trials
 | Current stage / gate / next action | `docs/misc/progress.md` |
 | Version scope, acceptance, gates, cost rules | `docs/misc/task-plan.md` |
 | Product requirements (active v0.3) | `docs/v0.3/prd.md` — confirmed by the owner on 2026-12-19 |
-| Interaction design (active v0.3) | `docs/v0.3/design.md` — draft awaiting owner review (Stage 2); read `docs/v0.2/design.md` for the closed baseline |
+| Interaction design (active v0.3) | `docs/v0.3/design.md` — approved by the owner on 2026-12-19 |
 | Closed v0.2 requirements / interaction / technical baseline | `docs/v0.2/prd.md`, `docs/v0.2/design.md`, `docs/v0.2/tech.md` |
-| v0.3 technical plan | Not started; Stage 2 only. `docs/v0.2/tech.md` is the closed v0.2 baseline |
+| v0.3 technical plan | `docs/v0.3/tech.md` — draft awaiting owner review (Stage 3). `docs/v0.2/tech.md` is the closed v0.2 baseline |
 | Closed v0.1 requirements / interaction / technical baseline | `docs/v0.1/prd.md`, `docs/v0.1/design.md`, `docs/v0.1/tech.md` |
 | System boundaries, modules, glossary | `docs/ARCHITECTURE.md` |
 | Technology choices, pinned versions, decision log, banned dependencies | `docs/specs/TECH_STACK.md` |
@@ -56,11 +56,11 @@ Recorded approvals (2026-12-18): v0.1 scope, PRD, interaction design and technic
 
 **v0.2 ("不丢") is closed as an internal trial.** It passed automated gates (Vitest 114/114, 94.56% line coverage, E2E 18/18, 0.2.0 NSIS packaging and packaged-app smoke) and manual acceptance on 2026-12-19; Stage 5 `release-note.md` and `release-plan.md` are complete. v0.2 / 0.2.0 remains the latest accepted build, ready for internal trial and not publicly released.
 
-**Active version: v0.3 ("查与排"), Stage 2 interaction design — PRD confirmed; design draft awaiting owner review.**
+**Active version: v0.3 ("查与排"), Stage 3 technical plan — PRD and design approved; tech draft awaiting owner review.**
 
-- On 2026-12-19 the owner chose to start v0.3 and first draft a PRD. The owner then confirmed `docs/v0.3/prd.md` ("v0.3 PRD 通过") with two approved changes: single-chapter maximum 50,000 characters (up from 20,000) and performance baseline 1,000,000 characters / 500 chapters.
-- `docs/v0.3/design.md` is the Stage 2 draft: workspace view bar plus search, outline, chapter-card/status and plotline/foreshadowing views, save protection and acceptance mapping. It is awaiting owner review.
-- Next work: the project owner reviews `docs/v0.3/design.md` (especially §4–§12). Only after design approval proceed to `tech.md`; no v0.3 dependencies, migrations, tests or business code before those gates.
+- On 2026-12-19 the owner chose to start v0.3 and first draft a PRD. The owner then confirmed `docs/v0.3/prd.md` ("v0.3 PRD 通过") with two approved changes: single-chapter maximum 50,000 characters (up from 20,000) and performance baseline 1,000,000 characters / 500 chapters. The owner subsequently confirmed `docs/v0.3/design.md` ("v0.3 design 通过").
+- `docs/v0.3/tech.md` is the Stage 3 draft: SQLite FTS5 trigram candidate search plus exact fallback, schema/migration plan, replayable search-index queue and rebuild state machine, outline/status/plot-thread services, work package v2, IPC contracts and test/performance gates. It is awaiting owner review.
+- Next work: the project owner reviews `docs/v0.3/tech.md` (especially §2 search choice, §3 schema/migration, §4 search index queue/recovery, §5 IPC and §6 tests). Only after tech approval may the project generate test-cases, migrations and code; no v0.3 business code or migrations before that gate.
 - Preserve v0.2 data safety and behavior; any future v0.3 schema work requires the approved migration/pre-migration-backup gates. Do not treat automated tests as manual acceptance, and do not claim a gate passed without recorded evidence.
 
 Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API prebuilds (no per-runtime rebuild; Vitest runs directly on Node 24), and pnpm needs `nodeLinker: hoisted` with `allowBuilds` for esbuild and electron-winstaller. Electron userData must be set before the single-instance lock/profile initialisation; the E2E runner uses a workspace-local profile because its default AppData is restricted.
@@ -92,7 +92,7 @@ Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API
 - **Type safety.** TypeScript strict; `as any`, `@ts-ignore`, `@ts-expect-error` are forbidden. Do not suppress lint warnings to get a green gate.
 - **Pinned dependencies.** TypeScript is pinned to 5.9.3 for typescript-eslint compatibility. Do not upgrade Electron, React, TipTap, SQLite or TypeScript without a new decision record in TECH_STACK. Use pnpm only; never npm/yarn.
 - **Native module.** better-sqlite3 13.2.0 ships Node-API prebuilds (`gypfile: false`) and needs no electron-rebuild or ABI switching. Do not add `electron-builder install-app-deps` or a second native-driver shim. Keep the native prebuild out of the JS bundle and verify it works in packaged Electron. Vitest runs directly on Node 24.
-- **No future features.** v0.2 PRD/tech define the accepted additions and are implemented. For v0.3, only `docs/v0.3/prd.md` (confirmed) and `docs/v0.3/design.md` (draft, awaiting review) are allowed until its design and tech gates pass; do not implement search, outlines, cards, statuses, plotlines or foreshadowing yet. Settings library, AI, sync, tabs, auto-update and v0.4+ features remain out of scope. New ideas go to the task-plan candidate pool.
+- **No future features.** v0.2 PRD/tech define the accepted additions and are implemented. For v0.3, `docs/v0.3/prd.md` and `docs/v0.3/design.md` are confirmed; only `docs/v0.3/tech.md` (draft, awaiting review) may be added until the tech gate passes. Do not implement search, outlines, cards, statuses, plotlines or foreshadowing yet. Settings library, AI, sync, tabs, auto-update and v0.4+ features remain out of scope. New ideas go to the task-plan candidate pool.
 
 ## 6. Verification Expectations
 
