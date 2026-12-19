@@ -3652,12 +3652,13 @@ button:focus-visible,
   gap: 12px;
   margin-bottom: 12px;
 }
-.settings-tabs {
+.setting-library-tabs {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 4px;
 }
-.settings-tab {
+.setting-library-tab {
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -3666,7 +3667,7 @@ button:focus-visible,
   cursor: pointer;
   font-size: 13px;
 }
-.settings-tab-active {
+.setting-library-tab-active {
   color: var(--color-accent);
   background: var(--color-bg-active);
   border-bottom-color: var(--color-accent);

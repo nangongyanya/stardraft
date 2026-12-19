@@ -27,7 +27,7 @@
 | `pnpm test:coverage` | 通过；行覆盖 **92.95%**（1926/2072），语句 89.20%，函数 94.29%，分支 75.80%；`settingLibrary.ts` 行覆盖 95.29% |
 | `pnpm test:e2e` | **22/22 passed**（既有 v0.1–v0.3 21 个 + 新 `tests/e2e/v04.spec.ts` 1 个端到端流程） |
 | `pnpm build` | 通过；main / preload / renderer 生产构建成功 |
-| `pnpm dist:win` | 通过；生成 `release/Stardraft-0.4.0-setup.exe`（未签名，139,581,662 bytes，SHA-256 `DC9911FE2C0D911C221BE454F01B11193E6A724BDD352F095EB9BB6A6611F0F8`） |
+| `pnpm dist:win` | 通过；生成 `release/Stardraft-0.4.0-setup.exe`（未签名，139,581,725 bytes，SHA-256 `3E590310D26AFA7DAC9C70126C0FABD06CDACB86B223DF64A7F20DAD1D830FD6`） |
 | `STARDRAFT_PERF=1 pnpm exec vitest run tests/integration/v04-perf.test.ts` | 通过，全部反馈 ≤500ms（见 §三） |
 
 **新增自动化：**
@@ -55,6 +55,10 @@
 3. 作品软删/恢复的设定读取在服务层用 NOT_FOUND/UI 隐藏表达；未单独做浏览器级回收站 E2E，既有回收站回归通过且服务生命周期测试覆盖。
 4. 性能是在本机临时合成数据上实测，不代表所有硬件；未覆盖 5000 章节/超大详细描述等超出 v0.4 基线的极端数据。
 5. 未进行真实多用户/并发访问测试（单机本地数据库、单进程写入设计）。
+
+## 四之一、人工验收反馈修复
+
+- 2026-12-19：反馈「设定实体 / 人物关系 / 时间线三个分区标签纵向排列、占页面高度」。原因是新增的分区容器复用了应用设置对话框已有的 `.settings-tabs` 类（原类含 `flex-direction: column`）；已将其重命名为独立 `.setting-library-tabs`，显式 `flex-direction: row`，并新增 E2E 断言三个分区的 `getBoundingClientRect().top` 在同一行（差值 <2px）。修复后 `pnpm typecheck`、`pnpm lint`、`pnpm build` 与 `pnpm exec playwright test tests/e2e/v04.spec.ts` 均通过；并重新运行 `pnpm dist:win` 更新 0.4.0 安装包。全量 Vitest/旧 E2E 本轮未重跑（修复仅为样式类名 + 添加测试）。
 
 ## 五、变更与结论
 

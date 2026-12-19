@@ -1160,13 +1160,13 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
           <p>整理人物、地点与世界观，并让它们与章节保持联系。</p>
         </div>
         <div className="settings-toolbar">
-          <div className="settings-tabs" role="tablist" aria-label="设定分区">
+          <div className="setting-library-tabs" role="tablist" aria-label="设定分区">
             {([
               ['entities', '设定实体'],
               ['relationships', '人物关系'],
               ['timeline', '时间线'],
             ] as const).map(([value, label]) => (
-              <button key={value} type="button" role="tab" aria-selected={section === value} className={`settings-tab${section === value ? ' settings-tab-active' : ''}`} disabled={saving} onClick={() => runOrGuard({ kind: 'section', section: value })}>
+              <button key={value} type="button" role="tab" aria-selected={section === value} className={`setting-library-tab${section === value ? ' setting-library-tab-active' : ''}`} disabled={saving} onClick={() => runOrGuard({ kind: 'section', section: value })}>
                 {label}
               </button>
             ))}

@@ -20,6 +20,12 @@ test('creates settings, relationships and timeline, reorders, and checks writing
   await window.getByRole('tab', { name: '设定', exact: true }).click()
   await expect(window.getByRole('heading', { name: '设定', exact: true })).toBeVisible()
   const toolbar = window.locator('.settings-toolbar')
+  const settingTabBoxes = await window
+    .locator('.setting-library-tabs')
+    .getByRole('tab')
+    .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().top))
+  expect(settingTabBoxes).toHaveLength(3)
+  expect(Math.max(...settingTabBoxes) - Math.min(...settingTabBoxes)).toBeLessThan(2)
 
   await toolbar.getByRole('button', { name: '新建实体' }).click()
   await window.getByRole('radio', { name: '人物' }).click()
