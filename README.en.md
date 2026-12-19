@@ -93,15 +93,10 @@ src/
 Detailed documentation lives in `docs/`:
 
 - [Documentation index](./docs/INDEX.md)
-- [Gitee project introduction copy](./docs/GITEE_PROJECT_INTRO.md) (Chinese)
 - [Roadmap and development gates](./docs/misc/task-plan.md)
 - [Tech stack](./docs/specs/TECH_STACK.md)
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Database design](./docs/DATABASE.md)
-- [v0.2 release notes](./docs/v0.2/release-note.md)
-- [v0.2 test report](./docs/v0.2/test-report.md)
-- [v0.2 test cases](./docs/v0.2/test-cases.md)
-- [v0.2 technical plan](./docs/v0.2/tech.md)
 
 ## Contributing
 

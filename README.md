@@ -93,15 +93,10 @@ src/
 详细文档位于 `docs/`：
 
 - [文档索引](./docs/INDEX.md)
-- [Gitee 项目介绍文案](./docs/GITEE_PROJECT_INTRO.md)
 - [版本规划与开发门控](./docs/misc/task-plan.md)
 - [技术栈](./docs/specs/TECH_STACK.md)
 - [架构设计](./docs/ARCHITECTURE.md)
 - [数据库设计](./docs/DATABASE.md)
-- [v0.2 发布说明](./docs/v0.2/release-note.md)
-- [v0.2 测试报告](./docs/v0.2/test-report.md)
-- [v0.2 测试用例](./docs/v0.2/test-cases.md)
-- [v0.2 技术方案](./docs/v0.2/tech.md)
 
 ## 贡献
 
