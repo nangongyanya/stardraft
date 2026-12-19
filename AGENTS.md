@@ -14,13 +14,13 @@ Read in this order before making changes:
 1. `docs/INDEX.md` — documentation map.
 2. `docs/misc/progress.md` — **current stage, open gate, next action**. Never assume a stage is unlocked if progress says otherwise.
 3. `docs/misc/task-plan.md` — version scope, acceptance, gates, cost rules (§3, §5, §6 are mandatory reading).
-4. `docs/v0.4/prd.md`, `design.md`, `tech.md` — confirmed/approved 2026-12-19. `docs/v0.4/test-report.md`, `release-note.md`, `release-plan.md` — v0.4 automated gates and owner manual acceptance passed 2026-12-19; v0.4 / 0.4.0 is the latest accepted, internal-trial-ready build. Closed baselines: v0.3 and earlier under `docs/v0.1`–`docs/v0.3`.
+ 4. `docs/v0.5/prd.md` — **active v0.5 "素材与检查" product requirements, confirmed by the owner on 2026-12-19**. `docs/v0.5/design.md` — **approved by the owner on 2026-12-19**. `docs/v0.5/tech.md` — **confirmed by the owner on 2026-12-19; Stage 4 implementation is complete with automated and performance verification, owner manual acceptance pending**. Evidence is in `docs/v0.5/test-report.md`; `test-cases.md` is updated to executed. Closed baseline: `docs/v0.4/prd.md`, `design.md`, `tech.md`, `test-cases.md`, `test-report.md`, `release-note.md` and `release-plan.md` — v0.4 gates and owner manual acceptance passed 2026-12-19; v0.4 / 0.4.0 is the latest accepted, internal-trial-ready build. Earlier closed baselines are under `docs/v0.1`–`docs/v0.3`.
 5. `docs/v0.2/prd.md`, `docs/v0.2/design.md`, `docs/v0.2/tech.md` — closed v0.2 baseline that v0.3 must preserve; evidence in `docs/v0.2/test-report.md`, `test-cases.md`, `release-note.md` and `release-plan.md`.
 6. `docs/v0.1/prd.md`, `docs/v0.1/design.md`, `docs/v0.1/tech.md` — closed v0.1 product and implementation baseline.
 7. `docs/ARCHITECTURE.md` and `docs/specs/TECH_STACK.md` — system boundaries and technology decisions.
 8. Supporting standards, when the task touches them: `docs/specs/DESIGN.md` (visual tokens and component rules), `docs/DATABASE.md` (tables), `docs/RUNBOOKS.md` (commands and release), `docs/specs/CONTRIBUTING.md`, `docs/specs/DOC_STANDARDS.md`, `docs/specs/TEST_STANDARDS.md`.
 
-**No active development version. v0.4 ("设定") is closed as an internal trial; v0.4 / 0.4.0 is the latest accepted build (2026-12-19).** Do not start v0.5–v1.0 or pre-build their tables/APIs until the owner explicitly starts a next version with its own PRD gate.
+**v0.5 ("素材与检查") is the active version at Stage 4: PRD, design and technical plan are confirmed; implementation, migration, tests, performance benchmarks and unsigned NSIS packaging are verified. Project-owner manual acceptance and packaged-app startup smoke are the pending gates.** At the owner's request, `release/Stardraft-0.5.0-setup.exe` was built before manual acceptance; do not start Stage 5 release notes or claim internal-trial readiness until acceptance is recorded. v0.4 ("设定") is closed as an internal trial; v0.4 / 0.4.0 is the latest accepted build (2026-12-19). Do not start v0.6–v1.0 or pre-build their tables/APIs.
 
 ## 2. Authoritative Documents
 
@@ -29,11 +29,14 @@ Read in this order before making changes:
 | Navigation | `docs/INDEX.md` |
 | Current stage / gate / next action | `docs/misc/progress.md` |
 | Version scope, acceptance, gates, cost rules | `docs/misc/task-plan.md` |
-| Product requirements (closed v0.4) | `docs/v0.4/prd.md` — confirmed by the owner on 2026-12-19 |
+| Product requirements (active v0.5, confirmed) | `docs/v0.5/prd.md` — confirmed by the owner on 2026-12-19 |
+| Interaction design (active v0.5, approved) | `docs/v0.5/design.md` — approved by the owner on 2026-12-19 |
+| Technical plan (active v0.5) | `docs/v0.5/tech.md` — confirmed 2026-12-19 |
 | Interaction design (closed v0.4) | `docs/v0.4/design.md` — approved by the owner on 2026-12-19 |
 | v0.4 technical plan | `docs/v0.4/tech.md` — approved by the owner on 2026-12-19 |
 | v0.4 tests, release note and plan | `docs/v0.4/test-cases.md`, `test-report.md`, `release-note.md`, `release-plan.md` — automated gates and owner manual acceptance passed; internal-trial ready |
 | Closed v0.4 baseline | `docs/v0.4/prd.md`, `design.md`, `tech.md`, `test-cases.md`, `test-report.md`, `release-note.md`, `release-plan.md` |
+| Product requirements (closed v0.4) | `docs/v0.4/prd.md` — confirmed by the owner on 2026-12-19 |
 | Closed v0.3 baseline | `docs/v0.3/prd.md`, `docs/v0.3/design.md`, `docs/v0.3/tech.md`, `docs/v0.3/test-report.md`, `docs/v0.3/release-note.md`, `docs/v0.3/release-plan.md` |
 | Interaction design (closed v0.3) | `docs/v0.3/design.md` — approved by the owner on 2026-12-19 |
 | Closed v0.2 requirements / interaction / technical baseline | `docs/v0.2/prd.md`, `docs/v0.2/design.md`, `docs/v0.2/tech.md` |
@@ -47,7 +50,7 @@ Read in this order before making changes:
 | Setup, commands, packaging, release and troubleshooting | `docs/RUNBOOKS.md` |
 | Branch, commit, code and PR conventions | `docs/specs/CONTRIBUTING.md` |
 | Document types, naming, gates and maintenance rules | `docs/specs/DOC_STANDARDS.md` |
-| Test layers, coverage gates, BDD/TDD and isolation | `docs/specs/TEST_STANDARDS.md` plus the latest approved version tech.md (v0.4 §七 approved; v0.3 closed baseline) |
+| Test layers, coverage gates, BDD/TDD and isolation | `docs/specs/TEST_STANDARDS.md` plus latest approved tech.md (v0.5 §八; v0.4 §七 closed baseline) |
 | Version scope, gates and cost rules | `docs/misc/task-plan.md` §3/§5/§6 |
 
 Precedence for product behavior: **PRD > design > tech**. For visual tokens and cross-version component rules, `docs/specs/DESIGN.md` plus the approved version design are authoritative. For implementation details inside the approved scope, tech is authoritative. For dependencies, TECH_STACK is authoritative. If two documents conflict, stop and report the conflict rather than silently choosing one.
@@ -70,13 +73,19 @@ Recorded approvals (2026-12-18): v0.1 scope, PRD, interaction design and technic
 - After v0.3 closure the owner started v0.4 ("设定"); its gates and manual acceptance passed, and it is now closed. Internal v0.3/v0.4 trial distribution/feedback may still happen at the owner's discretion.
 - Preserve v0.2/v0.3 data safety and behavior. Do not treat automated tests as manual acceptance, and do not claim a gate passed without recorded evidence. `release/` stays untracked.
 
-**Closed version: v0.4 ("设定") — accepted and internal-trial ready (2026-12-19). No active version.**
+**Closed version: v0.4 ("设定") — accepted and internal-trial ready (2026-12-19).**
 
 - On 2026-12-19, after accepting v0.3, the owner chose "启动 v0.4，先写 PRD 草稿". The owner confirmed `docs/v0.4/prd.md` ("v0.4 PRD 通过") with no changes: five fixed entity types, character relationships, per-work manually ordered timeline, chapter links and reverse lookup, and a writing-side setting quick-lookup panel.
 - The owner confirmed `docs/v0.4/design.md` ("v0.4 design 通过") and `docs/v0.4/tech.md` ("v0.4 tech 通过") on 2026-12-19; implementation followed the approved plan: migration 0004, settingLibrary services/IPC, undirected canonical relationships, manual timeline, chapter-link lifecycle, work package v3, settings view and 300px writing quick lookup.
 - `docs/v0.4/test-report.md`: typecheck/lint passed, Vitest 141 passed + 2 conditional skips, line coverage 92.95%, E2E 22/22, build and unsigned NSIS 0.4.0 build passed, v0.4 performance ≤81.4ms. The owner confirmed manual acceptance ("人工验收通过") on 2026-12-19. The automated packaged-startup probe did not produce passing evidence (isolated launch exited 0 before creating a window/log); its raw record is retained, and the owner manual acceptance is the closure basis. If a trial machine hits a startup problem, keep the installer/source commit and gather logs before continuing distribution.
 - `docs/v0.4/release-note.md` and `release-plan.md` are complete; v0.4 / 0.4.0 is closed as internal-trial ready and not publicly released. The installer is `release/Stardraft-0.4.0-setup.exe` (unsigned; SHA-256 in release-plan). The owner fixed and rebuilt the horizontal settings-tabs issue before acceptance.
-- No next version is active. Next work is internal-trial distribution/feedback at the owner's discretion; do not start v0.5 design, implementation or docs without a new explicit owner decision.
+- Internal v0.4 trial distribution/feedback may still happen at the owner's discretion. The owner has separately started v0.5; its current Stage 4 status is recorded below.
+
+**Active version: v0.5 ("素材与检查") — Stage 1–3 confirmed; Stage 4 implementation and automated/performance verification complete; owner manual acceptance pending.**
+
+- On 2026-12-19 the owner said "开始v0.5的开发". `docs/v0.5/prd.md` is the Stage 1 PRD: a global material library with cursor insertion, offline Chinese name generator, new-work genre templates, local pre-publish checks with a custom lexicon, a global writing-statistics panel, and daily-goal history. The owner confirmed it with "v0.5 PRD 通过".
+- The owner confirmed `docs/v0.5/design.md` with "v0.5 design 通过" on 2026-12-19: the "创作中心" dialog with material library/name generator/writing statistics tabs, writing-toolbar material insertion, new-work template preview, pre-publish-check and custom-lexicon dialog, daily-goal guidance, states and focus behavior.
+- `docs/v0.5/tech.md` was confirmed by the owner with "v0.5 tech 通过". Stage 4 implemented four new tables plus migration 0005, materials/preflight/writing-stats/goal-history services, pure TS Aho-Corasick/statistics/name/template algorithms, typed IPC/preload contracts, renderer insertion/polling/close guards, and test/performance gates. `docs/v0.5/test-report.md` records Vitest 183 passed + 6 conditional skips (189/189 with `STARDRAFT_PERF=1`), 91.25% line coverage, E2E 28/28, and passing v0.5 benchmarks. After the owner asked why release lacked a v0.5 installer, `pnpm dist:win` produced unsigned `release/Stardraft-0.5.0-setup.exe` (139,615,295 bytes). Manual acceptance and packaged-app startup smoke remain pending; do not treat automated or packaging evidence as manual approval.
 
 Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API prebuilds (no per-runtime rebuild; Vitest runs directly on Node 24), and pnpm needs `nodeLinker: hoisted` with `allowBuilds` for esbuild and electron-winstaller. Electron userData must be set before the single-instance lock/profile initialisation; the E2E runner uses a workspace-local profile because its default AppData is restricted.
 
@@ -95,7 +104,7 @@ Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API
 | Contribution, commit, PR, doc or test standards | `docs/specs/CONTRIBUTING.md`, `DOC_STANDARDS.md`, `TEST_STANDARDS.md` |
 | Status reporting / restoring context | `docs/misc/progress.md` |
 
-## 5. Engineering Guardrails (v0.1 baseline; v0.2 and v0.3 approved additions implemented)
+## 5. Engineering Guardrails (v0.1 baseline; v0.2–v0.4 approved additions implemented)
 
 - **Single data writer.** Electron main is the only process that opens SQLite, writes files or calls the OS. The renderer has no Node integration and reaches data only through the typed preload API.
 - **Renderer security.** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`; deny navigation/new windows/permissions; no remote resources. Do not weaken the production CSP to make a feature work.
@@ -103,11 +112,11 @@ Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API
 - **Typed IPC only.** Every invoke returns `Result<T>`; validate with the shared Zod schema in main; check the sender is the main window; preload exposes only named business methods, never raw `ipcRenderer`.
 - **SQLite safety.** WAL, `foreign_keys = ON`, `synchronous = FULL`; multi-step writes in one transaction. Schema changes happen only via Drizzle-generated forward migrations. Do not pre-create tables for unreleased features without an approved tech.md.
 - **Autosave invariants.** Follow tech.md §6.1: 800 ms debounce, 5 s max wait, explicit flush before switch/rename/delete/reorder/export/close, failed saves stay dirty and block destructive transitions, 800 ms debounce/pure-DOM handling for IME composition. The close handshake in tech.md §3.5 is mandatory.
-- **Single sources of truth.** Word count, daily net increase and progress percentages live once in `src/core/`. The definitions are fixed by each approved version PRD §2 and tech.md; v0.2 and v0.3 are implemented and accepted, and any change requires the relevant later gates.
+- **Single sources of truth.** Word count, daily net increase and progress percentages live once in `src/core/`. The definitions are fixed by each approved version PRD §2 and tech.md; v0.2–v0.4 are implemented and accepted, and any change requires the relevant later gates.
 - **Type safety.** TypeScript strict; `as any`, `@ts-ignore`, `@ts-expect-error` are forbidden. Do not suppress lint warnings to get a green gate.
 - **Pinned dependencies.** TypeScript is pinned to 5.9.3 for typescript-eslint compatibility. Do not upgrade Electron, React, TipTap, SQLite or TypeScript without a new decision record in TECH_STACK. Use pnpm only; never npm/yarn.
 - **Native module.** better-sqlite3 13.2.0 ships Node-API prebuilds (`gypfile: false`) and needs no electron-rebuild or ABI switching. Do not add `electron-builder install-app-deps` or a second native-driver shim. Keep the native prebuild out of the JS bundle and verify it works in packaged Electron. Vitest runs directly on Node 24.
-- **No future features.** v0.4 is closed and accepted; no next version is active. Do not start v0.5–v1.0, AI, sync, tabs or auto-update. New ideas go to the task-plan candidate pool and require an explicit new-version start decision.
+- **No future features.** v0.5 is active at the Stage 4 manual-acceptance gate: its approved material library, name generator, templates, local pre-publish checks, custom lexicon, writing statistics and daily-goal history are implemented and automated-tested. Do not start v0.6–v1.0, AI, sync, tabs, auto-update or pre-build future tables/APIs. New ideas go to the task-plan candidate pool.
 
 ## 6. Verification Expectations
 

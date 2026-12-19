@@ -7,13 +7,16 @@ import {
   windowStateSchema,
 } from '@shared/schemas'
 import { DEFAULT_SETTINGS, DEFAULT_TYPOGRAPHY } from '@shared/defaults'
+import { localDayKey } from '@core/local-day'
 import * as schema from '../db/schema'
 import type { Db } from '../db/repositories'
+import { asPersistence } from '../errors'
 
 export const SETTING_KEYS = {
   theme: 'theme',
   typography: 'typography',
   dailyGoal: 'dailyGoal',
+  dailyGoalHistoryStartDay: 'dailyGoalHistoryStartDay',
   windowState: 'windowState',
 } as const
 
@@ -74,8 +77,87 @@ export function setTypography(
 }
 
 export function setDailyGoal(db: Db, dailyGoal: number | null, nowMs: number): number | null {
-  upsert(db, SETTING_KEYS.dailyGoal, dailyGoal, nowMs)
-  return dailyGoal
+  return asPersistence(() =>
+    db.transaction((tx) => {
+      ensureDailyGoalHistoryInTransaction(tx, nowMs)
+      const day = localDayKey(nowMs)
+      tx.insert(schema.settings)
+        .values({
+          key: SETTING_KEYS.dailyGoal,
+          valueJson: JSON.stringify(dailyGoal),
+          updatedAt: nowMs,
+        })
+        .onConflictDoUpdate({
+          target: schema.settings.key,
+          set: { valueJson: JSON.stringify(dailyGoal), updatedAt: nowMs },
+        })
+        .run()
+      tx.insert(schema.dailyGoalHistory)
+        .values({ day, goal: dailyGoal, updatedAt: nowMs })
+        .onConflictDoUpdate({
+          target: schema.dailyGoalHistory.day,
+          set: { goal: dailyGoal, updatedAt: nowMs },
+        })
+        .run()
+      return dailyGoal
+    }),
+  )
+}
+
+const dayKeyPattern = /^\d{4}-\d{2}-\d{2}$/u
+
+export function getDailyGoalHistoryStartDay(db: Db): string | null {
+  const row = db
+    .select({ valueJson: schema.settings.valueJson })
+    .from(schema.settings)
+    .where(eq(schema.settings.key, SETTING_KEYS.dailyGoalHistoryStartDay))
+    .get()
+  if (row === undefined) return null
+  const parsed = parseJson(row.valueJson)
+  return typeof parsed === 'string' && dayKeyPattern.test(parsed) ? parsed : null
+}
+
+/**
+ * Seed the effective-day daily-goal history exactly once. Called after
+ * migrations and before the renderer bootstraps, or internally by setDailyGoal.
+ */
+export function ensureDailyGoalHistoryInitialized(db: Db, nowMs: number): string {
+  return asPersistence(() =>
+    db.transaction((tx) => ensureDailyGoalHistoryInTransaction(tx, nowMs)),
+  )
+}
+
+function ensureDailyGoalHistoryInTransaction(tx: Db, nowMs: number): string {
+  const existing = getDailyGoalHistoryStartDay(tx)
+  if (existing !== null) return existing
+
+  const day = localDayKey(nowMs)
+  const goalRow = tx
+    .select({ valueJson: schema.settings.valueJson })
+    .from(schema.settings)
+    .where(eq(schema.settings.key, SETTING_KEYS.dailyGoal))
+    .get()
+  const parsedGoal = dailyGoalSchema.safeParse(parseJson(goalRow?.valueJson ?? 'null'))
+  const goal = parsedGoal.success ? parsedGoal.data : null
+  tx.insert(schema.dailyGoalHistory)
+    .values({ day, goal, updatedAt: nowMs })
+    .onConflictDoUpdate({
+      target: schema.dailyGoalHistory.day,
+      set: { goal, updatedAt: nowMs },
+    })
+    .run()
+  tx.insert(schema.settings)
+    .values({
+      key: SETTING_KEYS.dailyGoalHistoryStartDay,
+      valueJson: JSON.stringify(day),
+      updatedAt: nowMs,
+    })
+    .onConflictDoUpdate({
+      target: schema.settings.key,
+      set: { valueJson: JSON.stringify(day), updatedAt: nowMs },
+    })
+    .run()
+  return day
 }
 
 export function getWindowState(db: Db): WindowState | null {

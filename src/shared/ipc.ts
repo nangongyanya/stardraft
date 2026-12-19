@@ -86,6 +86,21 @@ export const IPC_CHANNELS = {
   settingLibraryDeleteTimelineEvent: 'settingLibrary:deleteTimelineEvent',
   settingLibraryReorderTimelineEvents: 'settingLibrary:reorderTimelineEvents',
   settingLibraryListForChapter: 'settingLibrary:listForChapter',
+
+  materialsList: 'materials:list',
+  materialsGet: 'materials:get',
+  materialsCreate: 'materials:create',
+  materialsUpdate: 'materials:update',
+  materialsDelete: 'materials:delete',
+  preflightListCustomTerms: 'preflight:listCustomTerms',
+  preflightAddCustomTerm: 'preflight:addCustomTerm',
+  preflightRemoveCustomTerm: 'preflight:removeCustomTerm',
+  preflightImportCustomTerms: 'preflight:importCustomTerms',
+  preflightStartCheck: 'preflight:startCheck',
+  preflightGetCheck: 'preflight:getCheck',
+  preflightCancelCheck: 'preflight:cancelCheck',
+  statsGetWritingStats: 'stats:getWritingStats',
+  worksCreateFromTemplate: 'works:createFromTemplate',
 } as const
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

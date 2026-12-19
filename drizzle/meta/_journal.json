@@ -36,6 +36,13 @@
       "when": 1797673721440,
       "tag": "0004_v04_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797687077250,
+      "tag": "0005_v05_tools",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v0.4  
+**版本：** v0.5  
 **更新：** 2026-12-19
 
 ---
@@ -27,7 +27,17 @@
 
 ## 版本交付文档
 
-v0.1、v0.2、v0.3 与 v0.4 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v0.4 / 0.4.0。** 当前没有进行中的开发版本；是否启动 v0.5 由项目所有者另行决定。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1、v0.2、v0.3 与 v0.4 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v0.4 / 0.4.0。** v0.5「素材与检查」Stage 4 的实现、自动化测试与性能基准已通过；待项目所有者人工验收。证据见 [test-report](./v0.5/test-report.md)。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+
+### v0.5 — 素材与检查（Stage 4：自动化与性能通过，待人工验收）
+
+| 文档 | 状态 | 说明 |
+|------|------|------|
+| [v0.5/prd.md](./v0.5/prd.md) | 已确认（2026-12-19，Rimon） | Stage 1：素材库与插入、中文起名器、开书模板、本地敏感词/格式发布前检查与自定义词库、写作统计面板、每日目标历史；8 个用户故事、口径、验收与产品取舍已确认 |
+| [v0.5/design.md](./v0.5/design.md) | 已评审通过（2026-12-19，Rimon） | Stage 2：创作中心对话框（素材库/起名器/写作统计）、写作工具栏素材库与插入、新建作品模板预览、发布前检查与自定义词库、每日目标提示及焦点/状态设计 |
+| [v0.5/tech.md](./v0.5/tech.md) | 已确认（2026-12-19，Rimon） | Stage 3：4 张新表与 0005 迁移、素材/词库/统计/目标历史服务、姓名/模板/敏感词/日期算法、IPC/preload 契约、渲染层插入与轮询、测试与性能计划 |
+
+> v0.5 的 PRD/design/tech 已确认；实现、0005 迁移、自动化与性能验证已完成（常规 Vitest 183 passed + 6 条件跳过；`STARDRAFT_PERF=1` 189/189；行覆盖 91.25%；E2E 28/28）。人工验收与安装包尚待执行，详见 [v0.5/test-report.md](./v0.5/test-report.md)。最新已验收版本仍为 v0.4 / 0.4.0。
 
 ### v0.4 — 设定（已验收，内部试用就绪）
 
@@ -136,6 +146,9 @@ stardraft/
 │  ├─ v0.4/test-report.md            # v0.4 自动化证据与人工验收记录
 │  ├─ v0.4/release-note.md           # v0.4 内部试用版发布说明
 │  ├─ v0.4/release-plan.md           # v0.4 发布与回滚计划
+│  ├─ v0.5/prd.md                    # v0.5 产品需求（已确认）
+│  ├─ v0.5/design.md                 # v0.5 交互与界面设计（已评审通过）
+│  ├─ v0.5/tech.md                   # v0.5 技术方案（已确认）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.4 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -143,4 +156,4 @@ stardraft/
 └─ package.json                      # v0.4 依赖与脚本（版本 0.4.0）
 ```
 
-> **当前阶段：** 无进行中的开发阶段。v0.4「设定」已完成自动化门控与项目所有者人工验收（[test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md)、[release-plan](./v0.4/release-plan.md)）；**最新已验收版本为 v0.4 / 0.4.0（内部试用就绪，未对外发布）**。是否启动 v0.5 由项目所有者另行决定。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.5「素材与检查」Stage 4 — PRD/design/tech 已确认；实现、0005 迁移、自动化与性能验证已完成，未签名 NSIS 安装包 `release/Stardraft-0.5.0-setup.exe` 已生成；待项目所有者人工验收与打包产物启动验证，Stage 5 发布文档未开始。最新已验收版本仍为 v0.4 / 0.4.0（内部试用就绪，未对外发布）。详见 [test-report](./v0.5/test-report.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

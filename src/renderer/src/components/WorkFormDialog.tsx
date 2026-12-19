@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import type { WorkSummary, WorkTree } from '@shared/types'
 import { codePointLength, workInputSchema, zodFieldErrors } from '@shared/schemas'
+import { WORK_TEMPLATES, getWorkTemplate, type WorkTemplateId } from '@core/work-templates'
 
 interface WorkFormDialogProps {
   open: boolean
@@ -30,6 +31,7 @@ export function WorkFormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [templateId, setTemplateId] = useState<WorkTemplateId | null>(null)
   const titleRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -41,6 +43,7 @@ export function WorkFormDialog({
     setErrors({})
     setFormError(null)
     setSubmitting(false)
+    setTemplateId(null)
   }, [open, mode, work])
 
   function focusFirstError(fieldErrors: Record<string, string>): void {
@@ -97,7 +100,10 @@ export function WorkFormDialog({
     setSubmitting(true)
     try {
       if (mode === 'create') {
-        const result = await window.stardraft.works.create(parsed.data)
+        const result =
+          templateId === null
+            ? await window.stardraft.works.create(parsed.data)
+            : await window.stardraft.works.createFromTemplate(parsed.data, templateId)
         if (!result.ok) {
           showFailure(result.error)
           return
@@ -120,6 +126,7 @@ export function WorkFormDialog({
 
   const synopsisLength = codePointLength(synopsis.trim())
   const canClose = !submitting
+  const selectedTemplate = templateId === null ? undefined : getWorkTemplate(templateId)
 
   return (
     <Dialog.Root
@@ -131,7 +138,7 @@ export function WorkFormDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content
-          className="dialog-content dialog-medium"
+          className={`dialog-content dialog-medium${mode === 'create' ? ' work-form-dialog' : ''}`}
           onInteractOutside={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
@@ -254,7 +261,7 @@ export function WorkFormDialog({
                 />
                 <span className="input-suffix">字</span>
               </div>
-              {errors.targetWords !== undefined ? (
+            {errors.targetWords !== undefined ? (
                 <p id="work-target-error" className="field-error" role="alert">
                   {errors.targetWords}
                 </p>
@@ -264,6 +271,55 @@ export function WorkFormDialog({
                 </p>
               )}
             </div>
+
+            {mode === 'create' ? (
+              <section className="template-picker" aria-labelledby="template-picker-title">
+                <div>
+                  <h3 id="template-picker-title" className="field-label">开书模板（可选）</h3>
+                  <p className="field-help">选一个题材骨架起步；创建后所有内容都可以修改或删除。</p>
+                </div>
+                <div className="template-options" role="radiogroup" aria-label="开书模板">
+                  <button type="button" role="radio" aria-checked={templateId === null} className={`template-option${templateId === null ? ' is-selected' : ''}`} onClick={() => setTemplateId(null)}>
+                    <strong>空白作品{templateId === null ? <Check size={14} /> : null}</strong>
+                    <span>从现有的一卷一章开始。</span>
+                  </button>
+                  {WORK_TEMPLATES.map((template) => (
+                    <button key={template.id} type="button" role="radio" aria-checked={templateId === template.id} className={`template-option${templateId === template.id ? ' is-selected' : ''}`} onClick={() => setTemplateId(template.id)}>
+                      <strong>{template.name}{templateId === template.id ? <Check size={14} /> : null}</strong>
+                      <span>{template.tagline}</span>
+                    </button>
+                  ))}
+                </div>
+                {selectedTemplate !== undefined ? (
+                  <div className="template-preview" aria-label="模板预览">
+                    <p className="template-preview-summary">{selectedTemplate.volumes.length} 卷 · {selectedTemplate.volumes.reduce((sum, volume) => sum + volume.chapters.length, 0)} 章 · 1 份作品大纲 · {selectedTemplate.settingSeeds.length} 个设定条目</p>
+                    <div className="template-preview-grid">
+                      <div>
+                        <h4>卷章骨架</h4>
+                        <div className="template-preview-scroll">
+                          {selectedTemplate.volumes.map((volume) => (
+                            <div key={volume.title}>
+                              <strong>{volume.title}</strong>
+                              <ul>{volume.chapters.map((chapter) => <li key={chapter.title}>{chapter.title}</li>)}</ul>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <h4>作品大纲</h4>
+                        <div className="template-preview-scroll template-outline-preview">{selectedTemplate.workOutline}</div>
+                      </div>
+                      <div>
+                        <h4>设定条目</h4>
+                        <div className="template-preview-scroll">
+                          <ul>{selectedTemplate.settingSeeds.map((seed) => <li key={seed.name}>{seed.name}</li>)}</ul>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
 
             {formError !== null ? (
               <div id={ERROR_ID} className="inline-error" role="alert">

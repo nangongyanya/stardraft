@@ -9,6 +9,8 @@ import type {
   CreateCharacterRelationshipRequest,
   CreateSettingEntityRequest,
   CreateTimelineEventRequest,
+  CustomTerm,
+  CustomTermAddResult,
   ImportCommitRequest,
   ImportCommitResult,
   ImportPickResult,
@@ -17,6 +19,12 @@ import type {
   PlotThreadListRequest,
   PlotThreadSummary,
   PlotThreadUpdateRequest,
+  LexiconImportResult,
+  Material,
+  MaterialInput,
+  MaterialListRequest,
+  MaterialListResult,
+  PreflightJobState,
   Result,
   SaveDraftRequest,
   SaveDraftResult,
@@ -42,8 +50,10 @@ import type {
   UpdateTimelineEventRequest,
   WorkInput,
   WorkPackagePickResult,
+  WorkTemplateId,
   WorkSummary,
   WorkTree,
+  WritingStatsView,
 } from './types'
 
 export interface StardraftApi {
@@ -51,6 +61,7 @@ export interface StardraftApi {
   works: {
     list(): Promise<Result<WorkSummary[]>>
     create(input: WorkInput): Promise<Result<WorkTree>>
+    createFromTemplate(input: WorkInput, templateId: WorkTemplateId): Promise<Result<WorkTree>>
     update(workId: string, input: WorkInput): Promise<Result<WorkSummary>>
     delete(workId: string): Promise<Result<null>>
   }
@@ -84,6 +95,7 @@ export interface StardraftApi {
   }
   stats: {
     getToday(): Promise<Result<TodayStats>>
+    getWritingStats(anchorDay: string | null): Promise<Result<WritingStatsView>>
   }
   snapshots: {
     list(chapterId: string): Promise<Result<SnapshotMeta[]>>
@@ -145,6 +157,22 @@ export interface StardraftApi {
     deleteTimelineEvent(eventId: string): Promise<Result<null>>
     reorderTimelineEvents(workId: string, orderedEventIds: string[]): Promise<Result<TimelineEvent[]>>
     listForChapter(chapterId: string): Promise<Result<SettingLibraryChapterLookup>>
+  }
+  materials: {
+    list(request?: MaterialListRequest): Promise<Result<MaterialListResult>>
+    get(id: string): Promise<Result<Material>>
+    create(input: MaterialInput): Promise<Result<Material>>
+    update(id: string, input: MaterialInput): Promise<Result<Material>>
+    delete(id: string): Promise<Result<null>>
+  }
+  preflight: {
+    listCustomTerms(): Promise<Result<CustomTerm[]>>
+    addCustomTerm(term: string): Promise<Result<CustomTermAddResult>>
+    removeCustomTerm(termKey: string): Promise<Result<{ removed: boolean }>>
+    importCustomTerms(): Promise<Result<LexiconImportResult>>
+    startCheck(workId: string): Promise<Result<{ jobId: string; totalChapters: number }>>
+    getCheck(jobId: string): Promise<Result<PreflightJobState>>
+    cancelCheck(jobId: string): Promise<Result<{ cancelled: boolean }>>
   }
   app: {
     startupStatus(): Promise<Result<StartupStatus>>

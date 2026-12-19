@@ -61,8 +61,12 @@ import {
   buildWorkPackageForExport,
   createWorkPackageBatchFromFile,
 } from './services/workPackages'
-import { getSettings } from './services/settings'
+import {
+  ensureDailyGoalHistoryInitialized,
+  getSettings,
+} from './services/settings'
 import { SearchIndexService } from './services/search'
+import { cancelAllPreflightChecks } from './services/preflight'
 import {
   applyTheme,
   createMainWindow,
@@ -90,6 +94,7 @@ const testState = {
   nextExportPath: null as string | null,
   nextImportPaths: null as string[] | null,
   nextWorkPackageImportPath: null as string | null,
+  nextLexiconImportPath: null as string | null,
   failNextBackup: false,
 }
 
@@ -206,6 +211,18 @@ async function ensureDatabaseReady(): Promise<boolean> {
       if (!result.ok) {
         startupFailure = result.failure
         logger.error('Library database could not be opened', result.failure)
+        return false
+      }
+      try {
+        ensureDailyGoalHistoryInitialized(result.handle.db, Date.now())
+      } catch (error) {
+        result.handle.close()
+        startupFailure = {
+          code: 'DB_OPEN_FAILED',
+          title: '无法初始化写作统计',
+          message: '无法初始化每日目标记录。请检查数据目录权限或磁盘空间后重试。',
+        }
+        logger.error('Daily goal history initialization failed', error)
         return false
       }
       dbHandle = result.handle
@@ -408,6 +425,36 @@ async function pickWorkPackageFile(): Promise<WorkPackagePickResult> {
   return { canceled: false, batchId: batch.batchId, preview: batch.preview }
 }
 
+async function pickCustomLexiconFile(): Promise<
+  { canceled: true } | { canceled: false; path: string }
+> {
+  let path: string | undefined
+  if (isE2E && testState.nextLexiconImportPath !== null) {
+    path = testState.nextLexiconImportPath
+    testState.nextLexiconImportPath = null
+  } else {
+    let result: Awaited<ReturnType<typeof dialog.showOpenDialog>>
+    const options: OpenDialogOptions = {
+      title: '导入自定义敏感词库',
+      properties: ['openFile'],
+      filters: [{ name: 'UTF-8 文本词库', extensions: ['txt'] }],
+    }
+    try {
+      const owner = mainWindow
+      result =
+        owner !== null && !owner.isDestroyed()
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+    } catch (error) {
+      throw new AppError('IO_FAILED', '无法打开文件选择对话框，请重试。', { cause: error })
+    }
+    if (result.canceled || result.filePaths.length === 0) return { canceled: true }
+    path = result.filePaths[0]
+  }
+  if (path === undefined) return { canceled: true }
+  return { canceled: false, path }
+}
+
 async function restoreBackupNow(backupId: string): Promise<void> {
   if (restoreInProgress) throw new AppError('CONFLICT', '正在恢复备份，请稍候。')
   const handle = dbHandle
@@ -439,6 +486,7 @@ async function restoreBackupNow(backupId: string): Promise<void> {
       // Closing SQLite still checkpoints pending WAL pages.
     }
     disposeSearchIndex()
+    cancelAllPreflightChecks()
     handle.close()
     dbHandle = null
     closed = true
@@ -467,9 +515,20 @@ async function restoreBackupNow(backupId: string): Promise<void> {
         nowMs: Date.now(),
       }).catch(() => null)
       if (result?.ok) {
-        dbHandle = result.handle
-        attachSearchIndex(result.handle)
-        startupFailure = null
+        try {
+          ensureDailyGoalHistoryInitialized(result.handle.db, Date.now())
+          dbHandle = result.handle
+          attachSearchIndex(result.handle)
+          startupFailure = null
+        } catch (error) {
+          result.handle.close()
+          startupFailure = {
+            code: 'DB_OPEN_FAILED',
+            title: '无法初始化写作统计',
+            message: '无法初始化每日目标记录。请检查数据目录权限或磁盘空间后重试。',
+          }
+          logger.error('Daily goal history initialization after restore failed', error)
+        }
       } else if (result !== null) {
         startupFailure = result.failure
       }
@@ -497,6 +556,7 @@ function makeDependencies(db: Db): InvokeDependencies {
     getRecoveryNotice: () => recoveryNotice,
     pickTextImportFiles,
     pickWorkPackageFile,
+    pickCustomLexiconFile,
     createManualBackup: createManualBackupNow,
     restoreBackup: restoreBackupNow,
     search: {
@@ -629,6 +689,9 @@ if (!gotTheLock) {
       },
       setNextWorkPackageImportPath: (targetPath: string | null) => {
         testState.nextWorkPackageImportPath = targetPath
+      },
+      setNextLexiconImportPath: (targetPath: string | null) => {
+        testState.nextLexiconImportPath = targetPath
       },
       failNextBackup: () => {
         testState.failNextBackup = true

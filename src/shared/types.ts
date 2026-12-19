@@ -407,6 +407,165 @@ export interface UpdateTimelineEventRequest {
   chapterIds: string[]
 }
 
+export interface MaterialInput {
+  title: string
+  body: string
+  tags: string[]
+  source: string
+}
+
+export type WorkTemplateId = 'eastern-fantasy' | 'urban-mystery' | 'western-fantasy'
+
+export interface MaterialSummary {
+  id: string
+  title: string
+  excerpt: string
+  tags: string[]
+  source: string
+  updatedAt: number
+}
+
+export interface Material extends MaterialSummary {
+  body: string
+  createdAt: number
+}
+
+export interface MaterialListRequest {
+  query?: string
+  tag?: string | null
+}
+
+export interface MaterialListResult {
+  items: MaterialSummary[]
+  total: number
+  tags: string[]
+}
+
+export interface CustomTerm {
+  termKey: string
+  term: string
+  createdAt: number
+}
+
+export interface CustomTermAddResult {
+  outcome: 'added' | 'duplicate'
+  term: CustomTerm
+}
+
+export type LexiconImportResult =
+  | { canceled: true }
+  | { canceled: false; added: number; duplicates: number; skippedTooLong: number }
+
+export interface PreflightSnippet {
+  before: string
+  match: string
+  after: string
+}
+
+export type PreflightIssue =
+  | {
+      type: 'sensitive'
+      chapterId: string
+      chapterTitle: string
+      volumeTitle: string
+      term: string
+      offset: number
+      length: number
+      snippet: PreflightSnippet
+      from: number | null
+      to: number | null
+    }
+  | {
+      type: 'punctuation'
+      chapterId: string
+      chapterTitle: string
+      volumeTitle: string
+      rule: 'duplicate-punctuation' | 'halfwidth-punctuation'
+      offset: number
+      length: number
+      snippet: PreflightSnippet
+      from: number | null
+      to: number | null
+    }
+  | {
+      type: 'empty_chapter'
+      chapterId: string
+      chapterTitle: string
+      volumeTitle: string
+    }
+  | {
+      type: 'duplicate_title'
+      chapterId: string
+      chapterTitle: string
+      volumeTitle: string
+      otherChapterTitles: string[]
+      groupTitle: string
+    }
+
+export interface PreflightCounts {
+  sensitive: number
+  emptyChapter: number
+  duplicateTitle: number
+  punctuation: number
+}
+
+export interface PreflightReport {
+  workId: string
+  checkedAt: number
+  totalChapters: number
+  counts: PreflightCounts
+  issues: PreflightIssue[]
+}
+
+export type PreflightJobState =
+  | { status: 'running'; scanned: number; totalChapters: number }
+  | { status: 'completed'; scanned: number; totalChapters: number; report: PreflightReport }
+  | { status: 'cancelled'; scanned: number; totalChapters: number }
+  | { status: 'failed'; scanned: number; totalChapters: number; message: string }
+
+export type WritingGoalStatus = 'unrecorded' | 'unset' | 'set'
+
+export interface WritingStatsDay {
+  day: string
+  delta: number
+  goalStatus: WritingGoalStatus
+  goal: number | null
+  achieved: boolean | null
+  isToday: boolean
+  isFuture: boolean
+}
+
+export interface WritingStatsPeriodSummary {
+  startDay: string
+  endDay: string
+  net: number
+  elapsedDays: number
+  averagePerDay: number
+  goalDays: number
+  achievedDays: number
+}
+
+export interface WritingStatsView {
+  today: string
+  overview: {
+    todayDelta: number
+    currentWeekNet: number
+    currentMonthNet: number
+    streakDays: number
+    countingFromYesterday: boolean
+  }
+  calendar: {
+    year: number
+    month: number
+    days: WritingStatsDay[]
+  }
+  selected: {
+    day: WritingStatsDay
+    week: WritingStatsPeriodSummary
+    month: WritingStatsPeriodSummary
+  }
+}
+
 export type StartupErrorCode =
   | 'INTEGRITY_FAILED'
   | 'PRE_MIGRATION_BACKUP_FAILED'

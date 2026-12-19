@@ -66,6 +66,16 @@ import {
   workspaceGetRequestSchema,
   searchQueryRequestSchema,
   searchRebuildRequestSchema,
+  materialInputSchema,
+  materialIdRequestSchema,
+  materialUpdateRequestSchema,
+  materialsListRequestSchema,
+  addCustomTermRequestSchema,
+  removeCustomTermRequestSchema,
+  preflightStartCheckRequestSchema,
+  preflightJobIdRequestSchema,
+  writingStatsRequestSchema,
+  createWorkFromTemplateRequestSchema,
 } from '@shared/schemas'
 import { getWorkTree } from '../db/repositories'
 import type { Db } from '../db/repositories'
@@ -86,6 +96,23 @@ import {
   setTypography,
 } from '../services/settings'
 import { getTodayStats } from '../services/stats'
+import { getWritingStats } from '../services/writingStats'
+import {
+  createMaterial,
+  deleteMaterial,
+  getMaterial,
+  listMaterials,
+  updateMaterial,
+} from '../services/materials'
+import {
+  addCustomTerm,
+  cancelPreflightCheck,
+  getPreflightCheck,
+  importCustomTermsFromFile,
+  listCustomTerms,
+  removeCustomTerm,
+  startPreflightCheck,
+} from '../services/preflight'
 import {
   cancelTextImportBatch,
   commitTextImport,
@@ -139,7 +166,13 @@ import {
   renameVolume,
   reorderVolumes,
 } from '../services/volumes'
-import { createWork, deleteWork, listWorks, updateWork } from '../services/works'
+import {
+  createWork,
+  createWorkFromTemplate,
+  deleteWork,
+  listWorks,
+  updateWork,
+} from '../services/works'
 import {
   failureFromError,
   ok,
@@ -161,6 +194,7 @@ export interface InvokeDependencies {
   getRecoveryNotice: () => 'unclean-exit' | null
   pickTextImportFiles: () => Promise<ImportPickResult>
   pickWorkPackageFile: () => Promise<WorkPackagePickResult>
+  pickCustomLexiconFile?: () => Promise<{ canceled: true } | { canceled: false; path: string }>
   createManualBackup: () => Promise<BackupSummary>
   restoreBackup: (backupId: string) => Promise<void>
   search: {
@@ -202,6 +236,10 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.worksCreate: {
       const input = parseRequest(workInputSchema, payload)
       return createWork(deps.db, input, deps.now())
+    }
+    case IPC_CHANNELS.worksCreateFromTemplate: {
+      const { input, templateId } = parseRequest(createWorkFromTemplateRequestSchema, payload)
+      return createWorkFromTemplate(deps.db, input, templateId, deps.now())
     }
     case IPC_CHANNELS.worksUpdate: {
       const { workId, input } = parseRequest(workUpdateRequestSchema, payload)
@@ -294,6 +332,10 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.statsGetToday:
       parseRequest(emptyRequestSchema, payload)
       return getTodayStats(deps.db, deps.now())
+    case IPC_CHANNELS.statsGetWritingStats: {
+      const { anchorDay } = parseRequest(writingStatsRequestSchema, payload)
+      return getWritingStats(deps.db, anchorDay ?? null, deps.now())
+    }
     case IPC_CHANNELS.snapshotsList: {
       const { chapterId } = parseRequest(snapshotChapterRequestSchema, payload)
       return listSnapshots(deps.db, chapterId)
@@ -479,6 +521,59 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.settingLibraryListForChapter: {
       const { chapterId } = parseRequest(settingLibraryChapterRequestSchema, payload)
       return listSettingLibraryForChapter(deps.db, chapterId)
+    }
+    case IPC_CHANNELS.materialsList: {
+      const request = parseRequest(materialsListRequestSchema, payload)
+      return listMaterials(deps.db, request)
+    }
+    case IPC_CHANNELS.materialsGet: {
+      const { id } = parseRequest(materialIdRequestSchema, payload)
+      return getMaterial(deps.db, id)
+    }
+    case IPC_CHANNELS.materialsCreate: {
+      const input = parseRequest(materialInputSchema, payload)
+      return createMaterial(deps.db, input, deps.now())
+    }
+    case IPC_CHANNELS.materialsUpdate: {
+      const { id, input } = parseRequest(materialUpdateRequestSchema, payload)
+      return updateMaterial(deps.db, id, input, deps.now())
+    }
+    case IPC_CHANNELS.materialsDelete: {
+      const { id } = parseRequest(materialIdRequestSchema, payload)
+      deleteMaterial(deps.db, id)
+      return null
+    }
+    case IPC_CHANNELS.preflightListCustomTerms:
+      parseRequest(emptyRequestSchema, payload)
+      return listCustomTerms(deps.db)
+    case IPC_CHANNELS.preflightAddCustomTerm: {
+      const { term } = parseRequest(addCustomTermRequestSchema, payload)
+      return addCustomTerm(deps.db, term, deps.now())
+    }
+    case IPC_CHANNELS.preflightRemoveCustomTerm: {
+      const { termKey } = parseRequest(removeCustomTermRequestSchema, payload)
+      return removeCustomTerm(deps.db, termKey)
+    }
+    case IPC_CHANNELS.preflightImportCustomTerms: {
+      parseRequest(emptyRequestSchema, payload)
+      if (deps.pickCustomLexiconFile === undefined) {
+        throw new AppError('INTERNAL_ERROR', '无法打开词库文件选择器，请重试。')
+      }
+      const picked = await deps.pickCustomLexiconFile()
+      if (picked.canceled) return picked
+      return importCustomTermsFromFile(deps.db, picked.path, deps.now())
+    }
+    case IPC_CHANNELS.preflightStartCheck: {
+      const { workId } = parseRequest(preflightStartCheckRequestSchema, payload)
+      return startPreflightCheck(deps.db, workId, deps.now())
+    }
+    case IPC_CHANNELS.preflightGetCheck: {
+      const { jobId } = parseRequest(preflightJobIdRequestSchema, payload)
+      return getPreflightCheck(jobId)
+    }
+    case IPC_CHANNELS.preflightCancelCheck: {
+      const { jobId } = parseRequest(preflightJobIdRequestSchema, payload)
+      return cancelPreflightCheck(jobId)
     }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)

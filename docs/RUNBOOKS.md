@@ -2,10 +2,10 @@
 
 > 星尘手稿（Stardraft）· 开发与发布操作手册
 
-**版本：** v0.4
+**版本：** v0.5
 **更新：** 2026-12-19
 
-> 当前状态：v0.1、v0.2、v0.3 与 v0.4 均已完成自动化与项目所有者人工验收，并生成 Stage 5 文档，可内部试用（v0.4 见 [test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md)、[release-plan](./v0.4/release-plan.md)）。**最新已验收版本 v0.4 / 0.4.0**，未对外公开发布，安装包未签名、无自动更新。自动化解包启动探测未取得通过证据，原始记录保留于 v0.4 test-report；人工验收为关闭依据。当前没有进行中的开发版本。未实际执行通过的验证不得记为通过。
+> 当前状态：v0.1、v0.2、v0.3 与 v0.4 均已完成自动化与项目所有者人工验收，并生成 Stage 5 文档，可内部试用（v0.4 见 [test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md)、[release-plan](./v0.4/release-plan.md)）。**最新已验收版本 v0.4 / 0.4.0**，未对外公开发布，安装包未签名、无自动更新。自动化解包启动探测未取得通过证据，原始记录保留于 v0.4 test-report；人工验收为关闭依据。v0.5「素材与检查」已启动，[PRD](./v0.5/prd.md) 与 [design](./v0.5/design.md) 已确认，当前处于 Stage 3：[tech 草稿](./v0.5/tech.md) 待项目所有者评审；迁移和业务代码尚未开始。未实际执行通过的验证不得记为通过。
 
 ---
 

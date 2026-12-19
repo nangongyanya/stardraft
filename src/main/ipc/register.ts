@@ -74,6 +74,20 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.settingLibraryDeleteTimelineEvent,
   IPC_CHANNELS.settingLibraryReorderTimelineEvents,
   IPC_CHANNELS.settingLibraryListForChapter,
+  IPC_CHANNELS.worksCreateFromTemplate,
+  IPC_CHANNELS.materialsList,
+  IPC_CHANNELS.materialsGet,
+  IPC_CHANNELS.materialsCreate,
+  IPC_CHANNELS.materialsUpdate,
+  IPC_CHANNELS.materialsDelete,
+  IPC_CHANNELS.preflightListCustomTerms,
+  IPC_CHANNELS.preflightAddCustomTerm,
+  IPC_CHANNELS.preflightRemoveCustomTerm,
+  IPC_CHANNELS.preflightImportCustomTerms,
+  IPC_CHANNELS.preflightStartCheck,
+  IPC_CHANNELS.preflightGetCheck,
+  IPC_CHANNELS.preflightCancelCheck,
+  IPC_CHANNELS.statsGetWritingStats,
 ] as const
 
 const UNAUTHORIZED: Result<never> = failureResult({

@@ -239,6 +239,31 @@ test('creates, renames and deletes volumes and chapters from the outline', async
   await expect(window.locator('.sidebar').getByText('第一卷', { exact: true })).toBeVisible()
 })
 
+test('renames existing volumes and chapters from their action menus', async ({ window }) => {
+  await createWork(window, '卷章重命名')
+  const inlineInput = window.locator('.sidebar .inline-edit-input')
+
+  await window.getByRole('button', { name: '卷操作：第一卷' }).click()
+  await window.getByRole('menuitem', { name: '重命名' }).click()
+  await expect(inlineInput).toBeVisible()
+  await expect(inlineInput).toHaveValue('第一卷')
+  await inlineInput.fill('上卷')
+  await inlineInput.press('Enter')
+  await expect(window.getByRole('button', { name: '卷操作：上卷' })).toBeVisible()
+  await expect(window.getByRole('button', { name: '新建章节：上卷' })).toBeVisible()
+  await expect(window.locator('.sidebar').getByText('上卷', { exact: true })).toBeVisible()
+
+  await window.getByRole('button', { name: '章节操作：新章节' }).click()
+  await window.getByRole('menuitem', { name: '重命名' }).click()
+  await expect(inlineInput).toBeVisible()
+  await expect(inlineInput).toHaveValue('新章节')
+  await inlineInput.fill('序章 煤灰')
+  await inlineInput.press('Enter')
+  await expect(window.getByRole('button', { name: '序章 煤灰', exact: true })).toBeVisible()
+  await expect(window.getByRole('button', { name: '章节操作：序章 煤灰' })).toBeVisible()
+  await expect(window.getByRole('textbox', { name: '章节标题' })).toHaveValue('序章 煤灰')
+})
+
 test('exports the selected range as TXT and shows an inline export failure', async ({
   window,
   app,

@@ -344,6 +344,67 @@ export const settings = sqliteTable(
   (table) => [check('settings_value_valid_json', sql`json_valid(${table.valueJson})`)],
 )
 
+export const materials = sqliteTable(
+  'materials',
+  {
+    id: text('id').primaryKey().notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    source: text('source').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_materials_updated_at').on(table.updatedAt, table.id),
+    check('materials_title_length', sql`length(trim(${table.title})) BETWEEN 1 AND 100`),
+    check('materials_body_length', sql`length(trim(${table.body})) BETWEEN 1 AND 5000`),
+    check('materials_source_length', sql`length(${table.source}) <= 200`),
+  ],
+)
+
+export const materialTags = sqliteTable(
+  'material_tags',
+  {
+    materialId: text('material_id')
+      .notNull()
+      .references(() => materials.id, { onDelete: 'cascade' }),
+    tag: text('tag').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.materialId, table.tag] }),
+    index('idx_material_tags_tag').on(table.tag, table.materialId),
+    check('material_tags_tag_length', sql`length(trim(${table.tag})) BETWEEN 1 AND 20`),
+    check('material_tags_sort_non_negative', sql`${table.sortOrder} >= 0`),
+  ],
+)
+
+export const customSensitiveTerms = sqliteTable(
+  'custom_sensitive_terms',
+  {
+    termKey: text('term_key').primaryKey().notNull(),
+    term: text('term').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    check('custom_sensitive_terms_term_length', sql`length(trim(${table.term})) BETWEEN 1 AND 32`),
+    check('custom_sensitive_terms_term_single_line', sql`instr(${table.term}, char(10)) = 0 AND instr(${table.term}, char(13)) = 0`),
+  ],
+)
+
+export const dailyGoalHistory = sqliteTable(
+  'daily_goal_history',
+  {
+    day: text('day').primaryKey().notNull(),
+    goal: integer('goal'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    check('daily_goal_history_goal_positive', sql`${table.goal} IS NULL OR ${table.goal} > 0`),
+    check('daily_goal_history_day_format', sql`${table.day} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`),
+  ],
+)
+
 export type WorkRow = typeof works.$inferSelect
 export type VolumeRow = typeof volumes.$inferSelect
 export type ChapterRow = typeof chapters.$inferSelect
@@ -356,3 +417,7 @@ export type PlotThreadChapterRow = typeof plotThreadChapters.$inferSelect
 export type SettingEntityRow = typeof settingEntities.$inferSelect
 export type CharacterRelationshipRow = typeof characterRelationships.$inferSelect
 export type TimelineEventRow = typeof timelineEvents.$inferSelect
+export type MaterialRow = typeof materials.$inferSelect
+export type MaterialTagRow = typeof materialTags.$inferSelect
+export type CustomSensitiveTermRow = typeof customSensitiveTerms.$inferSelect
+export type DailyGoalHistoryRow = typeof dailyGoalHistory.$inferSelect

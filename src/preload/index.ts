@@ -13,6 +13,8 @@ const api: StardraftApi = {
   works: {
     list: () => invoke('works:list'),
     create: (input) => invoke('works:create', input),
+    createFromTemplate: (input, templateId) =>
+      invoke('works:createFromTemplate', { input, templateId }),
     update: (workId, input) => invoke('works:update', { workId, input }),
     delete: (workId) => invoke('works:delete', { workId }),
   },
@@ -49,6 +51,7 @@ const api: StardraftApi = {
   },
   stats: {
     getToday: () => invoke('stats:getToday'),
+    getWritingStats: (anchorDay) => invoke('stats:getWritingStats', { anchorDay }),
   },
   snapshots: {
     list: (chapterId) => invoke('snapshots:list', { chapterId }),
@@ -114,6 +117,22 @@ const api: StardraftApi = {
     reorderTimelineEvents: (workId, orderedEventIds) =>
       invoke('settingLibrary:reorderTimelineEvents', { workId, orderedEventIds }),
     listForChapter: (chapterId) => invoke('settingLibrary:listForChapter', { chapterId }),
+  },
+  materials: {
+    list: (request = {}) => invoke('materials:list', request),
+    get: (id) => invoke('materials:get', { id }),
+    create: (input) => invoke('materials:create', input),
+    update: (id, input) => invoke('materials:update', { id, input }),
+    delete: (id) => invoke('materials:delete', { id }),
+  },
+  preflight: {
+    listCustomTerms: () => invoke('preflight:listCustomTerms'),
+    addCustomTerm: (term) => invoke('preflight:addCustomTerm', { term }),
+    removeCustomTerm: (termKey) => invoke('preflight:removeCustomTerm', { termKey }),
+    importCustomTerms: () => invoke('preflight:importCustomTerms'),
+    startCheck: (workId) => invoke('preflight:startCheck', { workId }),
+    getCheck: (jobId) => invoke('preflight:getCheck', { jobId }),
+    cancelCheck: (jobId) => invoke('preflight:cancelCheck', { jobId }),
   },
   app: {
     startupStatus: () => invoke('app:startupStatus'),

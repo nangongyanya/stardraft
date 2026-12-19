@@ -1,4 +1,4 @@
-import { LayoutGrid, Library, NotebookPen, PenLine, Search, Waypoints } from 'lucide-react'
+import { LayoutGrid, Library, ListChecks, NotebookPen, PenLine, Search, Waypoints } from 'lucide-react'
 
 export type WorkspaceView = 'write' | 'cards' | 'outline' | 'threads' | 'settings'
 
@@ -7,6 +7,7 @@ interface WorkspaceViewBarProps {
   disabled: boolean
   onSelect: (view: WorkspaceView) => void
   onOpenSearch: () => void
+  onOpenPreflight: () => void
 }
 
 const TABS: Array<{ value: Exclude<WorkspaceView, 'write'>; label: string; Icon: typeof LayoutGrid }> = [
@@ -16,7 +17,7 @@ const TABS: Array<{ value: Exclude<WorkspaceView, 'write'>; label: string; Icon:
   { value: 'settings', label: '设定', Icon: Library },
 ]
 
-export function WorkspaceViewBar({ view, disabled, onSelect, onOpenSearch }: WorkspaceViewBarProps) {
+export function WorkspaceViewBar({ view, disabled, onSelect, onOpenSearch, onOpenPreflight }: WorkspaceViewBarProps) {
   return (
     <nav className="workspace-view-bar" aria-label="作品视图">
       <div className="workspace-view-tabs" role="tablist" aria-label="切换作品视图">
@@ -44,9 +45,14 @@ export function WorkspaceViewBar({ view, disabled, onSelect, onOpenSearch }: Wor
           </button>
         ))}
       </div>
-      <button type="button" className="btn btn-ghost workspace-search-button" disabled={disabled} onClick={onOpenSearch}>
-        <Search size={15} strokeWidth={1.5} /> 搜索
-      </button>
+      <div className="workspace-view-actions">
+        <button type="button" className="btn btn-ghost workspace-preflight-button" disabled={disabled} onClick={onOpenPreflight}>
+          <ListChecks size={15} strokeWidth={1.5} /> 发布前检查
+        </button>
+        <button type="button" className="btn btn-ghost workspace-search-button" disabled={disabled} onClick={onOpenSearch}>
+          <Search size={15} strokeWidth={1.5} /> 搜索
+        </button>
+      </div>
     </nav>
   )
 }

@@ -432,7 +432,7 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
                       </p>
                     ) : (
                       <p id="setting-daily-goal-help" className="field-help">
-                        输入合法后按 Enter 或移出输入框即可保存。
+                        输入合法后按 Enter 或移出输入框即可保存。修改只影响今天和以后；过去的每日目标与达标情况不会改变。
                       </p>
                     )}
                   </div>

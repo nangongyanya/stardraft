@@ -347,3 +347,16 @@ v0.3 起，恢复快照仍只改标题/正文/字数/时间，**不改变章节�
 | `timeline_event_chapters` | PK `(event_id, chapter_id)`；两 FK 均 ON DELETE CASCADE；索引 `chapter_id` 支持反查 |
 
 **写入/删除语义：** 实体、关系、时间线事件直接删除（不进回收站），事务内校验/写入，多表替换原子回滚；删除实体级联别名/标签/关系/章节关联，永久删除作品级联全部。`listSettingLibraryForChapter` 返回有效实体摘要（类型固定序→名称→id）与按 `sort_order` 的有效事件。作品包 v3 携带以上实体（含别名/标签/章节 key）、关系（两实体 key）与时间线事件（数组顺序即 sort_order）；v1/v2 旧包保持可导入。代码：`src/main/services/settingLibrary.ts`、`src/main/db/schema.ts`、`drizzle/0004_v04_settings.sql`。
+
+## 八、v0.5 素材与检查表（`0005_v05_tools.sql`）
+
+迁移只建表、索引与 CHECK，不修改 v0.1–v0.4 的既有表或数据。四张表均随 SQLite 备份/恢复自动包含；素材和自定义词不进入回收站，也不写作品包。
+
+| 表 | 主键/字段 | 约束与索引 | 写入/生命周期 |
+|---|---|---|---|
+| `materials` | `id` PK、`title`、`body`、`source`（默认空串）、`created_at`、`updated_at` | `title` trim 1–100；`body` trim 1–5000；`source` ≤200；索引 `idx_materials_updated_at(updated_at, id)` | 全局跨作品，`materialsService` 增改事务写；硬删除级联标签；与作品/章节无外键，不写 `daily_stats` |
+| `material_tags` | PK `(material_id, tag)`、`sort_order` | `material_id` 外键 `materials.id ON DELETE CASCADE`；`tag` trim 1–20；`sort_order` ≥0；索引 `(tag, material_id)` | 更新素材时事务内删旧标签并按 draft 顺序重插；标签筛选依据此表 |
+| `custom_sensitive_terms` | `term_key` PK、`term`、`created_at` | `term` trim 1–32、无换行；`term_key` 为折叠/规范化的唯一 key | `preflightService` 逐条添加/移除或 TXT 导入；UPSERT/ON CONFLICT DO NOTHING 统计重复；为全局词库，检查只读 |
+| `daily_goal_history` | `day` PK、`goal`（可空）、`updated_at` | `goal` 为 null 或 >0；`day` 为 `YYYY-MM-DD`；每日至多一行 | `settingsService.setDailyGoal` 单事务 upsert 当天生效值；历史行不因后续修改回写；升级首次由启动时 `ensureDailyGoalHistoryInitialized` seed |
+
+`settings` 新增内部标记 `dailyGoalHistoryStartDay`（JSON 字符串日期），**不加入** `SettingsDto`；标记缺失时启动初始化把迁移完成当天现有目标写入 `daily_goal_history` 并以该日为起点。早于起点的日期没有可回写历史，统计视图目标状态为 `unrecorded`；起点当天无目标为 `unset`，设置目标后为 `set`。目标历史与当前 `settings.dailyGoal` 同事务写入。代码：`src/main/db/schema.ts`、`src/main/services/{materials,preflight,writingStats,settings}.ts`、`drizzle/0005_v05_tools.sql`。

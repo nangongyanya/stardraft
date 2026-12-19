@@ -1,0 +1,1694 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "92a57a11-2439-4183-970b-f6cced603090",
+  "prevId": "0da64683-91d8-489f-b404-f3fb466ca463",
+  "tables": {
+    "chapter_snapshots": {
+      "name": "chapter_snapshots",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chapter_id": {
+          "name": "chapter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "content_json": {
+          "name": "content_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "word_count": {
+          "name": "word_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_chapter_snapshots_chapter_created": {
+          "name": "idx_chapter_snapshots_chapter_created",
+          "columns": [
+            "chapter_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "idx_chapter_snapshots_chapter_kind": {
+          "name": "idx_chapter_snapshots_chapter_kind",
+          "columns": [
+            "chapter_id",
+            "kind",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chapter_snapshots_chapter_id_chapters_id_fk": {
+          "name": "chapter_snapshots_chapter_id_chapters_id_fk",
+          "tableFrom": "chapter_snapshots",
+          "tableTo": "chapters",
+          "columnsFrom": [
+            "chapter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "chapter_snapshots_kind_valid": {
+          "name": "chapter_snapshots_kind_valid",
+          "value": "\"chapter_snapshots\".\"kind\" IN ('auto', 'manual', 'pre_restore')"
+        },
+        "chapter_snapshots_content_valid_json": {
+          "name": "chapter_snapshots_content_valid_json",
+          "value": "json_valid(\"chapter_snapshots\".\"content_json\")"
+        },
+        "chapter_snapshots_word_count_non_negative": {
+          "name": "chapter_snapshots_word_count_non_negative",
+          "value": "\"chapter_snapshots\".\"word_count\" >= 0"
+        }
+      }
+    },
+    "chapters": {
+      "name": "chapters",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "volume_id": {
+          "name": "volume_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "content_json": {
+          "name": "content_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "word_count": {
+          "name": "word_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'draft'"
+        },
+        "outline": {
+          "name": "outline",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "idx_chapters_volume_order": {
+          "name": "idx_chapters_volume_order",
+          "columns": [
+            "volume_id",
+            "sort_order"
+          ],
+          "isUnique": false
+        },
+        "idx_chapters_deleted_at": {
+          "name": "idx_chapters_deleted_at",
+          "columns": [
+            "deleted_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chapters_volume_id_volumes_id_fk": {
+          "name": "chapters_volume_id_volumes_id_fk",
+          "tableFrom": "chapters",
+          "tableTo": "volumes",
+          "columnsFrom": [
+            "volume_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "chapters_title_not_blank": {
+          "name": "chapters_title_not_blank",
+          "value": "length(trim(\"chapters\".\"title\")) > 0"
+        },
+        "chapters_content_valid_json": {
+          "name": "chapters_content_valid_json",
+          "value": "json_valid(\"chapters\".\"content_json\")"
+        },
+        "chapters_word_count_non_negative": {
+          "name": "chapters_word_count_non_negative",
+          "value": "\"chapters\".\"word_count\" >= 0"
+        },
+        "chapters_sort_non_negative": {
+          "name": "chapters_sort_non_negative",
+          "value": "\"chapters\".\"sort_order\" >= 0"
+        },
+        "chapters_status_valid": {
+          "name": "chapters_status_valid",
+          "value": "\"chapters\".\"status\" IN ('draft', 'needs_revision', 'completed', 'published')"
+        }
+      }
+    },
+    "character_relationships": {
+      "name": "character_relationships",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "character_low_id": {
+          "name": "character_low_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "character_high_id": {
+          "name": "character_high_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_character_relationships_work_updated": {
+          "name": "idx_character_relationships_work_updated",
+          "columns": [
+            "work_id",
+            "updated_at"
+          ],
+          "isUnique": false
+        },
+        "idx_character_relationships_low": {
+          "name": "idx_character_relationships_low",
+          "columns": [
+            "character_low_id"
+          ],
+          "isUnique": false
+        },
+        "idx_character_relationships_high": {
+          "name": "idx_character_relationships_high",
+          "columns": [
+            "character_high_id"
+          ],
+          "isUnique": false
+        },
+        "uq_character_relationships_pair_name": {
+          "name": "uq_character_relationships_pair_name",
+          "columns": [
+            "work_id",
+            "character_low_id",
+            "character_high_id",
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "character_relationships_work_id_works_id_fk": {
+          "name": "character_relationships_work_id_works_id_fk",
+          "tableFrom": "character_relationships",
+          "tableTo": "works",
+          "columnsFrom": [
+            "work_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "character_relationships_character_low_id_setting_entities_id_fk": {
+          "name": "character_relationships_character_low_id_setting_entities_id_fk",
+          "tableFrom": "character_relationships",
+          "tableTo": "setting_entities",
+          "columnsFrom": [
+            "character_low_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "character_relationships_character_high_id_setting_entities_id_fk": {
+          "name": "character_relationships_character_high_id_setting_entities_id_fk",
+          "tableFrom": "character_relationships",
+          "tableTo": "setting_entities",
+          "columnsFrom": [
+            "character_high_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "character_relationships_distinct_pair": {
+          "name": "character_relationships_distinct_pair",
+          "value": "\"character_relationships\".\"character_low_id\" <> \"character_relationships\".\"character_high_id\""
+        },
+        "character_relationships_name_length": {
+          "name": "character_relationships_name_length",
+          "value": "length(trim(\"character_relationships\".\"name\")) BETWEEN 1 AND 100"
+        }
+      }
+    },
+    "custom_sensitive_terms": {
+      "name": "custom_sensitive_terms",
+      "columns": {
+        "term_key": {
+          "name": "term_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "term": {
+          "name": "term",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "custom_sensitive_terms_term_length": {
+          "name": "custom_sensitive_terms_term_length",
+          "value": "length(trim(\"custom_sensitive_terms\".\"term\")) BETWEEN 1 AND 32"
+        },
+        "custom_sensitive_terms_term_single_line": {
+          "name": "custom_sensitive_terms_term_single_line",
+          "value": "instr(\"custom_sensitive_terms\".\"term\", char(10)) = 0 AND instr(\"custom_sensitive_terms\".\"term\", char(13)) = 0"
+        }
+      }
+    },
+    "daily_goal_history": {
+      "name": "daily_goal_history",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "goal": {
+          "name": "goal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "daily_goal_history_goal_positive": {
+          "name": "daily_goal_history_goal_positive",
+          "value": "\"daily_goal_history\".\"goal\" IS NULL OR \"daily_goal_history\".\"goal\" > 0"
+        },
+        "daily_goal_history_day_format": {
+          "name": "daily_goal_history_day_format",
+          "value": "\"daily_goal_history\".\"day\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        }
+      }
+    },
+    "daily_stats": {
+      "name": "daily_stats",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "words_delta": {
+          "name": "words_delta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "material_tags": {
+      "name": "material_tags",
+      "columns": {
+        "material_id": {
+          "name": "material_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_material_tags_tag": {
+          "name": "idx_material_tags_tag",
+          "columns": [
+            "tag",
+            "material_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "material_tags_material_id_materials_id_fk": {
+          "name": "material_tags_material_id_materials_id_fk",
+          "tableFrom": "material_tags",
+          "tableTo": "materials",
+          "columnsFrom": [
+            "material_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "material_tags_material_id_tag_pk": {
+          "columns": [
+            "material_id",
+            "tag"
+          ],
+          "name": "material_tags_material_id_tag_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "material_tags_tag_length": {
+          "name": "material_tags_tag_length",
+          "value": "length(trim(\"material_tags\".\"tag\")) BETWEEN 1 AND 20"
+        },
+        "material_tags_sort_non_negative": {
+          "name": "material_tags_sort_non_negative",
+          "value": "\"material_tags\".\"sort_order\" >= 0"
+        }
+      }
+    },
+    "materials": {
+      "name": "materials",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_materials_updated_at": {
+          "name": "idx_materials_updated_at",
+          "columns": [
+            "updated_at",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "materials_title_length": {
+          "name": "materials_title_length",
+          "value": "length(trim(\"materials\".\"title\")) BETWEEN 1 AND 100"
+        },
+        "materials_body_length": {
+          "name": "materials_body_length",
+          "value": "length(trim(\"materials\".\"body\")) BETWEEN 1 AND 5000"
+        },
+        "materials_source_length": {
+          "name": "materials_source_length",
+          "value": "length(\"materials\".\"source\") <= 200"
+        }
+      }
+    },
+    "plot_thread_chapters": {
+      "name": "plot_thread_chapters",
+      "columns": {
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chapter_id": {
+          "name": "chapter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_plot_thread_chapters_chapter": {
+          "name": "idx_plot_thread_chapters_chapter",
+          "columns": [
+            "chapter_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "plot_thread_chapters_thread_id_plot_threads_id_fk": {
+          "name": "plot_thread_chapters_thread_id_plot_threads_id_fk",
+          "tableFrom": "plot_thread_chapters",
+          "tableTo": "plot_threads",
+          "columnsFrom": [
+            "thread_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "plot_thread_chapters_chapter_id_chapters_id_fk": {
+          "name": "plot_thread_chapters_chapter_id_chapters_id_fk",
+          "tableFrom": "plot_thread_chapters",
+          "tableTo": "chapters",
+          "columnsFrom": [
+            "chapter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "plot_thread_chapters_thread_id_chapter_id_pk": {
+          "columns": [
+            "thread_id",
+            "chapter_id"
+          ],
+          "name": "plot_thread_chapters_thread_id_chapter_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "plot_threads": {
+      "name": "plot_threads",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_plot_threads_work_updated": {
+          "name": "idx_plot_threads_work_updated",
+          "columns": [
+            "work_id",
+            "updated_at"
+          ],
+          "isUnique": false
+        },
+        "idx_plot_threads_work_type_status": {
+          "name": "idx_plot_threads_work_type_status",
+          "columns": [
+            "work_id",
+            "type",
+            "status"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "plot_threads_work_id_works_id_fk": {
+          "name": "plot_threads_work_id_works_id_fk",
+          "tableFrom": "plot_threads",
+          "tableTo": "works",
+          "columnsFrom": [
+            "work_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "plot_threads_name_not_blank": {
+          "name": "plot_threads_name_not_blank",
+          "value": "length(trim(\"plot_threads\".\"name\")) > 0"
+        },
+        "plot_threads_type_status_valid": {
+          "name": "plot_threads_type_status_valid",
+          "value": "(\"plot_threads\".\"type\" = 'plot_thread' AND \"plot_threads\".\"status\" IN ('not_started', 'in_progress', 'resolved')) OR (\"plot_threads\".\"type\" = 'foreshadowing' AND \"plot_threads\".\"status\" IN ('not_planted', 'planted', 'paid_off'))"
+        }
+      }
+    },
+    "search_index_meta": {
+      "name": "search_index_meta",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rebuilt_at": {
+          "name": "rebuilt_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "search_index_meta_single_row": {
+          "name": "search_index_meta_single_row",
+          "value": "\"search_index_meta\".\"id\" = 1"
+        }
+      }
+    },
+    "search_index_queue": {
+      "name": "search_index_queue",
+      "columns": {
+        "entity_type": {
+          "name": "entity_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "search_index_queue_entity_type_entity_id_pk": {
+          "columns": [
+            "entity_type",
+            "entity_id"
+          ],
+          "name": "search_index_queue_entity_type_entity_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "search_index_queue_entity_type_valid": {
+          "name": "search_index_queue_entity_type_valid",
+          "value": "\"search_index_queue\".\"entity_type\" IN ('chapter', 'work_outline')"
+        }
+      }
+    },
+    "setting_entities": {
+      "name": "setting_entities",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "details": {
+          "name": "details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_setting_entities_work_updated": {
+          "name": "idx_setting_entities_work_updated",
+          "columns": [
+            "work_id",
+            "updated_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "setting_entities_work_id_works_id_fk": {
+          "name": "setting_entities_work_id_works_id_fk",
+          "tableFrom": "setting_entities",
+          "tableTo": "works",
+          "columnsFrom": [
+            "work_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "setting_entities_type_valid": {
+          "name": "setting_entities_type_valid",
+          "value": "\"setting_entities\".\"type\" IN ('character', 'location', 'faction', 'item', 'world_rule')"
+        },
+        "setting_entities_name_length": {
+          "name": "setting_entities_name_length",
+          "value": "length(trim(\"setting_entities\".\"name\")) BETWEEN 1 AND 100"
+        },
+        "setting_entities_summary_length": {
+          "name": "setting_entities_summary_length",
+          "value": "length(\"setting_entities\".\"summary\") <= 500"
+        }
+      }
+    },
+    "setting_entity_aliases": {
+      "name": "setting_entity_aliases",
+      "columns": {
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_setting_entity_aliases_order": {
+          "name": "idx_setting_entity_aliases_order",
+          "columns": [
+            "entity_id",
+            "sort_order"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "setting_entity_aliases_entity_id_setting_entities_id_fk": {
+          "name": "setting_entity_aliases_entity_id_setting_entities_id_fk",
+          "tableFrom": "setting_entity_aliases",
+          "tableTo": "setting_entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "setting_entity_aliases_entity_id_alias_pk": {
+          "columns": [
+            "entity_id",
+            "alias"
+          ],
+          "name": "setting_entity_aliases_entity_id_alias_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "setting_entity_aliases_name_length": {
+          "name": "setting_entity_aliases_name_length",
+          "value": "length(trim(\"setting_entity_aliases\".\"alias\")) BETWEEN 1 AND 100"
+        },
+        "setting_entity_aliases_sort_non_negative": {
+          "name": "setting_entity_aliases_sort_non_negative",
+          "value": "\"setting_entity_aliases\".\"sort_order\" >= 0"
+        }
+      }
+    },
+    "setting_entity_chapters": {
+      "name": "setting_entity_chapters",
+      "columns": {
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chapter_id": {
+          "name": "chapter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_setting_entity_chapters_chapter": {
+          "name": "idx_setting_entity_chapters_chapter",
+          "columns": [
+            "chapter_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "setting_entity_chapters_entity_id_setting_entities_id_fk": {
+          "name": "setting_entity_chapters_entity_id_setting_entities_id_fk",
+          "tableFrom": "setting_entity_chapters",
+          "tableTo": "setting_entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "setting_entity_chapters_chapter_id_chapters_id_fk": {
+          "name": "setting_entity_chapters_chapter_id_chapters_id_fk",
+          "tableFrom": "setting_entity_chapters",
+          "tableTo": "chapters",
+          "columnsFrom": [
+            "chapter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "setting_entity_chapters_entity_id_chapter_id_pk": {
+          "columns": [
+            "entity_id",
+            "chapter_id"
+          ],
+          "name": "setting_entity_chapters_entity_id_chapter_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "setting_entity_tags": {
+      "name": "setting_entity_tags",
+      "columns": {
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_setting_entity_tags_order": {
+          "name": "idx_setting_entity_tags_order",
+          "columns": [
+            "entity_id",
+            "sort_order"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "setting_entity_tags_entity_id_setting_entities_id_fk": {
+          "name": "setting_entity_tags_entity_id_setting_entities_id_fk",
+          "tableFrom": "setting_entity_tags",
+          "tableTo": "setting_entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "setting_entity_tags_entity_id_tag_pk": {
+          "columns": [
+            "entity_id",
+            "tag"
+          ],
+          "name": "setting_entity_tags_entity_id_tag_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "setting_entity_tags_length": {
+          "name": "setting_entity_tags_length",
+          "value": "length(trim(\"setting_entity_tags\".\"tag\")) BETWEEN 1 AND 20"
+        },
+        "setting_entity_tags_sort_non_negative": {
+          "name": "setting_entity_tags_sort_non_negative",
+          "value": "\"setting_entity_tags\".\"sort_order\" >= 0"
+        }
+      }
+    },
+    "settings": {
+      "name": "settings",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value_json": {
+          "name": "value_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "settings_value_valid_json": {
+          "name": "settings_value_valid_json",
+          "value": "json_valid(\"settings\".\"value_json\")"
+        }
+      }
+    },
+    "timeline_event_chapters": {
+      "name": "timeline_event_chapters",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chapter_id": {
+          "name": "chapter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_timeline_event_chapters_chapter": {
+          "name": "idx_timeline_event_chapters_chapter",
+          "columns": [
+            "chapter_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "timeline_event_chapters_event_id_timeline_events_id_fk": {
+          "name": "timeline_event_chapters_event_id_timeline_events_id_fk",
+          "tableFrom": "timeline_event_chapters",
+          "tableTo": "timeline_events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "timeline_event_chapters_chapter_id_chapters_id_fk": {
+          "name": "timeline_event_chapters_chapter_id_chapters_id_fk",
+          "tableFrom": "timeline_event_chapters",
+          "tableTo": "chapters",
+          "columnsFrom": [
+            "chapter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "timeline_event_chapters_event_id_chapter_id_pk": {
+          "columns": [
+            "event_id",
+            "chapter_id"
+          ],
+          "name": "timeline_event_chapters_event_id_chapter_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "timeline_events": {
+      "name": "timeline_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "time_label": {
+          "name": "time_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_timeline_events_work_order": {
+          "name": "idx_timeline_events_work_order",
+          "columns": [
+            "work_id",
+            "sort_order",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "timeline_events_work_id_works_id_fk": {
+          "name": "timeline_events_work_id_works_id_fk",
+          "tableFrom": "timeline_events",
+          "tableTo": "works",
+          "columnsFrom": [
+            "work_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "timeline_events_title_length": {
+          "name": "timeline_events_title_length",
+          "value": "length(trim(\"timeline_events\".\"title\")) BETWEEN 1 AND 100"
+        },
+        "timeline_events_time_label_length": {
+          "name": "timeline_events_time_label_length",
+          "value": "length(\"timeline_events\".\"time_label\") <= 50"
+        },
+        "timeline_events_sort_non_negative": {
+          "name": "timeline_events_sort_non_negative",
+          "value": "\"timeline_events\".\"sort_order\" >= 0"
+        }
+      }
+    },
+    "volumes": {
+      "name": "volumes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_volumes_work_order": {
+          "name": "idx_volumes_work_order",
+          "columns": [
+            "work_id",
+            "sort_order"
+          ],
+          "isUnique": false
+        },
+        "idx_volumes_deleted_at": {
+          "name": "idx_volumes_deleted_at",
+          "columns": [
+            "deleted_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "volumes_work_id_works_id_fk": {
+          "name": "volumes_work_id_works_id_fk",
+          "tableFrom": "volumes",
+          "tableTo": "works",
+          "columnsFrom": [
+            "work_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "volumes_title_not_blank": {
+          "name": "volumes_title_not_blank",
+          "value": "length(trim(\"volumes\".\"title\")) > 0"
+        },
+        "volumes_sort_non_negative": {
+          "name": "volumes_sort_non_negative",
+          "value": "\"volumes\".\"sort_order\" >= 0"
+        }
+      }
+    },
+    "work_state": {
+      "name": "work_state",
+      "columns": {
+        "work_id": {
+          "name": "work_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_chapter_id": {
+          "name": "last_chapter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "work_state_work_id_works_id_fk": {
+          "name": "work_state_work_id_works_id_fk",
+          "tableFrom": "work_state",
+          "tableTo": "works",
+          "columnsFrom": [
+            "work_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "work_state_last_chapter_id_chapters_id_fk": {
+          "name": "work_state_last_chapter_id_chapters_id_fk",
+          "tableFrom": "work_state",
+          "tableTo": "chapters",
+          "columnsFrom": [
+            "last_chapter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "works": {
+      "name": "works",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "genre": {
+          "name": "genre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "synopsis": {
+          "name": "synopsis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "target_words": {
+          "name": "target_words",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outline": {
+          "name": "outline",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "idx_works_updated_at": {
+          "name": "idx_works_updated_at",
+          "columns": [
+            "updated_at"
+          ],
+          "isUnique": false
+        },
+        "idx_works_deleted_at": {
+          "name": "idx_works_deleted_at",
+          "columns": [
+            "deleted_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "works_title_not_blank": {
+          "name": "works_title_not_blank",
+          "value": "length(trim(\"works\".\"title\")) > 0"
+        },
+        "works_target_positive": {
+          "name": "works_target_positive",
+          "value": "\"works\".\"target_words\" IS NULL OR \"works\".\"target_words\" > 0"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

@@ -57,6 +57,7 @@ export async function callTestHook(
     | 'setNextExportPath'
     | 'setNextImportPaths'
     | 'setNextWorkPackageImportPath'
+    | 'setNextLexiconImportPath'
     | 'failNextBackup',
   argument?: string | string[] | null,
 ): Promise<void> {

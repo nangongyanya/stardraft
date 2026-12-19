@@ -485,6 +485,104 @@ export const reorderTimelineEventsRequestSchema = z
   })
   .strict()
 
+const materialTitleSchema = z
+  .string()
+  .transform((value) => value.trim())
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '请输入素材标题' })
+    else if (length > 100) ctx.addIssue({ code: 'custom', message: '标题不能超过 100 个字符' })
+  })
+
+const materialBodySchema = z
+  .string()
+  .transform((value) => value.trim())
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '请输入素材正文' })
+    else if (length > 5000) ctx.addIssue({ code: 'custom', message: '正文不能超过 5,000 个字符' })
+  })
+
+const materialTagSchema = z
+  .string()
+  .transform((value) => value.trim())
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '标签不能为空' })
+    else if (length > 20) ctx.addIssue({ code: 'custom', message: '标签不能超过 20 个字符' })
+  })
+
+const materialTagsSchema = z
+  .array(materialTagSchema)
+  .transform((tags) => Array.from(new Set(tags)))
+  .superRefine((value, ctx) => {
+    if (value.length > 10) ctx.addIssue({ code: 'custom', message: '最多添加 10 个标签' })
+  })
+
+const materialSourceSchema = z
+  .string()
+  .transform((value) => value.trim())
+  .superRefine((value, ctx) => {
+    if (codePointLength(value) > 200) {
+      ctx.addIssue({ code: 'custom', message: '来源不能超过 200 个字符' })
+    }
+    if (/[\r\n]/.test(value)) ctx.addIssue({ code: 'custom', message: '来源不能包含换行' })
+  })
+
+export const materialInputSchema = z
+  .object({
+    title: materialTitleSchema,
+    body: materialBodySchema,
+    tags: materialTagsSchema,
+    source: materialSourceSchema,
+  })
+  .strict()
+
+export const materialIdRequestSchema = z.object({ id: idSchema }).strict()
+export const materialUpdateRequestSchema = z
+  .object({ id: idSchema, input: materialInputSchema })
+  .strict()
+export const materialsListRequestSchema = z
+  .object({
+    query: z.string().max(200).optional(),
+    tag: z.string().max(20).nullable().optional(),
+  })
+  .strict()
+
+export const customTermInputSchema = z
+  .string()
+  .transform((value) => value.trim())
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '请输入词条' })
+    else if (length > 32) ctx.addIssue({ code: 'custom', message: '词条不能超过 32 个字符' })
+    if (/[\r\n]/.test(value)) ctx.addIssue({ code: 'custom', message: '词条不能包含换行' })
+  })
+
+export const addCustomTermRequestSchema = z.object({ term: customTermInputSchema }).strict()
+export const removeCustomTermRequestSchema = z.object({ termKey: z.string().min(1).max(200) }).strict()
+export const preflightStartCheckRequestSchema = z.object({ workId: idSchema }).strict()
+export const preflightJobIdRequestSchema = z.object({ jobId: idSchema }).strict()
+
+export const writingStatsRequestSchema = z
+  .object({
+    anchorDay: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/u, '日期格式无效')
+      .nullable()
+      .optional(),
+  })
+  .strict()
+
+export const workTemplateIdSchema = z.enum([
+  'eastern-fantasy',
+  'urban-mystery',
+  'western-fantasy',
+])
+export const createWorkFromTemplateRequestSchema = z
+  .object({ input: workInputSchema, templateId: workTemplateIdSchema })
+  .strict()
+
 export const workPackageManifestSchema = z
   .object({
     format: z.literal('stardraft-work-package'),

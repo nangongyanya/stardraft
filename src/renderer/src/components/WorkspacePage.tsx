@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   ArrowLeft,
   Download,
   FileText,
   GripVertical,
+  Library,
   LoaderCircle,
   MoreHorizontal,
   Plus,
@@ -19,6 +20,7 @@ import type {
   ChapterMeta,
   ImportCommitResult,
   PlotThreadDetail,
+  PreflightIssue,
   PmDoc,
   SaveDraftResult,
   SearchHit,
@@ -59,6 +61,11 @@ import { ChapterCluesPopover } from './ChapterCluesPopover'
 import { WorkspaceViewBar, type WorkspaceView } from './WorkspaceViewBar'
 import { SettingLibraryView, type SettingLibraryViewHandle } from './SettingLibraryView'
 import { SettingQuickLookup } from './SettingQuickLookup'
+import {
+  CreativeCenterDialog,
+  type CreativeCenterTab,
+} from './CreativeCenterDialog'
+import { PreflightDialog } from './PreflightDialog'
 
 interface WorkspacePageProps {
   workId: string
@@ -190,6 +197,7 @@ export function WorkspacePage({
   const editingRef = useRef<Editing>(null)
   const [editError, setEditError] = useState<string | null>(null)
   const editInputRef = useRef<HTMLInputElement>(null)
+  const renameMenuOpenedRef = useRef(false)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
   const [closeBusy, setCloseBusy] = useState(false)
   const pendingTitleFocus = useRef(autoFocusTitle)
@@ -208,9 +216,88 @@ export function WorkspacePage({
   const threadsRef = useRef<PlotThreadsViewHandle | null>(null)
   const settingsRef = useRef<SettingLibraryViewHandle | null>(null)
   const [quickLookupOpen, setQuickLookupOpen] = useState(false)
+  const [creatorCenter, setCreatorCenter] = useState<{
+    open: boolean
+    tab: CreativeCenterTab
+  }>({ open: false, tab: 'materials' })
+  const materialDirtyRef = useRef(false)
+  const materialInsertTargetRef = useRef<{
+    chapterId: string
+    range: { from: number; to: number }
+  } | null>(null)
+  const [closeMaterialGuard, setCloseMaterialGuard] = useState(false)
+  const [preflightOpen, setPreflightOpen] = useState(false)
+  const pendingPreflightSelectionRef = useRef<{
+    chapterId: string
+    from: number
+    to: number
+  } | null>(null)
   const searchHandlingRef = useRef<SearchHit | null>(null)
   const flushCurrentContentRef = useRef<() => Promise<boolean>>(async () => true)
   const openSearchRef = useRef<() => void>(() => undefined)
+  const handleMaterialDirty = useCallback((dirty: boolean) => {
+    materialDirtyRef.current = dirty
+  }, [])
+
+  function openCreativeCenter(tab: CreativeCenterTab = 'materials'): void {
+    if (viewRef.current === 'write' && chapter !== null) {
+      const range = editorHandleRef.current?.captureBodySelection() ?? null
+      materialInsertTargetRef.current =
+        range === null ? null : { chapterId: chapter.id, range }
+    } else {
+      materialInsertTargetRef.current = null
+    }
+    setCreatorCenter({ open: true, tab })
+  }
+
+  function closeCreativeCenter(): void {
+    setCreatorCenter((previous) => ({ ...previous, open: false }))
+    materialInsertTargetRef.current = null
+  }
+
+  function handleInsertMaterial(body: string): { ok: true } | { ok: false; error: string } {
+    const target = materialInsertTargetRef.current
+    if (target === null || chapter === null || target.chapterId !== chapter.id) {
+      return { ok: false, error: '当前章节或光标位置已变化，请关闭素材库后重新打开并插入。' }
+    }
+    const result = editorHandleRef.current?.insertMaterialText(target.range, body)
+    if (result === undefined || !result.ok) {
+      return result ?? { ok: false, error: '当前没有可插入的正文编辑器。' }
+    }
+    materialInsertTargetRef.current = null
+    setActionNotice('已插入素材，可在正文中按 Ctrl+Z 撤销')
+    return { ok: true }
+  }
+
+  async function handleOpenPreflight(): Promise<void> {
+    if (viewRef.current === 'write') {
+      const saved = await controller.flush()
+      if (!saved) return
+    }
+    setPreflightOpen(true)
+  }
+
+  function handleOpenPreflightLocation(issue: PreflightIssue): void {
+    setPreflightOpen(false)
+    if (issue.type === 'empty_chapter' || issue.type === 'duplicate_title') {
+      if (issue.chapterId !== chapter?.id) void selectChapter(issue.chapterId)
+      return
+    }
+    if (issue.from === null || issue.to === null) {
+      if (issue.chapterId !== chapter?.id) void selectChapter(issue.chapterId)
+      return
+    }
+    if (issue.chapterId === chapter?.id) {
+      editorHandleRef.current?.selectRange(issue.from, issue.to)
+    } else {
+      pendingPreflightSelectionRef.current = {
+        chapterId: issue.chapterId,
+        from: issue.from,
+        to: issue.to,
+      }
+      void selectChapter(issue.chapterId)
+    }
+  }
 
   function updateEditing(next: Editing): void {
     editingRef.current = next
@@ -492,6 +579,10 @@ export function WorkspacePage({
 
   useEffect(() => {
     setCloseHandler(async () => {
+      if (materialDirtyRef.current) {
+        setCloseMaterialGuard(true)
+        return
+      }
       const currentView = viewRef.current
       if (
         (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
@@ -1117,6 +1208,18 @@ export function WorkspacePage({
     setQuickLookupOpen(false)
   }, [chapter?.id])
 
+  useEffect(() => {
+    const pending = pendingPreflightSelectionRef.current
+    if (pending === null || chapter === null || pending.chapterId !== chapter.id) return
+    pendingPreflightSelectionRef.current = null
+    const timer = window.setTimeout(() => {
+      editorHandleRef.current?.selectRange(pending.from, pending.to)
+    }, 0)
+    return () => window.clearTimeout(timer)
+    // Selecting a chapter is the trigger; the editor handle is populated by the new editor instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter?.id, editorRevision])
+
   if (loadError !== null) {
     return (
       <div className="boot-screen boot-error" role="alert">
@@ -1184,6 +1287,15 @@ export function WorkspacePage({
           <SaveStatusPill snapshot={saveSnapshot} onRetry={() => void controller.flush()} />
           <button
             type="button"
+            className="btn btn-ghost topbar-action"
+            aria-label="创作中心"
+            onClick={() => openCreativeCenter('materials')}
+          >
+            <Library size={16} strokeWidth={1.5} />
+            创作中心
+          </button>
+          <button
+            type="button"
             className="btn btn-ghost typography-button"
             onClick={() => onOpenSettings('typography')}
           >
@@ -1225,6 +1337,7 @@ export function WorkspacePage({
             void attemptViewChange(next)
           }}
           onOpenSearch={() => openSearchRef.current()}
+          onOpenPreflight={() => void handleOpenPreflight()}
         />
       ) : null}
 
@@ -1379,7 +1492,16 @@ export function WorkspacePage({
                         </button>
                       </DropdownMenu.Trigger>
                       <DropdownMenu.Portal>
-                        <DropdownMenu.Content className="menu-content" sideOffset={4} align="start">
+                        <DropdownMenu.Content
+                          className="menu-content"
+                          sideOffset={4}
+                          align="start"
+                          onCloseAutoFocus={(event) => {
+                            if (!renameMenuOpenedRef.current) return
+                            renameMenuOpenedRef.current = false
+                            event.preventDefault()
+                          }}
+                        >
                           <DropdownMenu.Item
                             className="menu-item"
                             disabled={structureBusy}
@@ -1389,7 +1511,10 @@ export function WorkspacePage({
                           </DropdownMenu.Item>
                           <DropdownMenu.Item
                             className="menu-item"
-                            onSelect={() => startEditingVolume(volume)}
+                            onSelect={() => {
+                              renameMenuOpenedRef.current = true
+                              startEditingVolume(volume)
+                            }}
                           >
                             重命名
                           </DropdownMenu.Item>
@@ -1484,10 +1609,22 @@ export function WorkspacePage({
                             </button>
                           </DropdownMenu.Trigger>
                           <DropdownMenu.Portal>
-                            <DropdownMenu.Content className="menu-content" sideOffset={4} align="start">
+                            <DropdownMenu.Content
+                              className="menu-content"
+                              sideOffset={4}
+                              align="start"
+                              onCloseAutoFocus={(event) => {
+                                if (!renameMenuOpenedRef.current) return
+                                renameMenuOpenedRef.current = false
+                                event.preventDefault()
+                              }}
+                            >
                               <DropdownMenu.Item
                                 className="menu-item"
-                                onSelect={() => startEditingChapter(chapterMeta)}
+                                onSelect={() => {
+                                  renameMenuOpenedRef.current = true
+                                  startEditingChapter(chapterMeta)
+                                }}
                               >
                                 重命名
                               </DropdownMenu.Item>
@@ -1549,6 +1686,7 @@ export function WorkspacePage({
                   onStatusChange={(next) => void changeActiveChapterStatus(next)}
                   onOpenOutline={() => void attemptViewChange('outline')}
                   onOpenClues={() => openCluesForChapter(chapter.id)}
+                  onOpenMaterialLibrary={() => openCreativeCenter('materials')}
                   onToggleSettingLookup={() => setQuickLookupOpen((value) => !value)}
                   settingLookupActive={quickLookupOpen}
                   onToggleFocusMode={() => { setQuickLookupOpen(false); setFocusMode(true) }}
@@ -1745,6 +1883,37 @@ export function WorkspacePage({
       </ConfirmDialog>
 
       <ConfirmDialog
+        open={closeMaterialGuard}
+        title="放弃未保存的素材修改并关闭？"
+        confirmLabel="放弃并关闭"
+        onCancel={() => {
+          setCloseMaterialGuard(false)
+          window.stardraft.app.cancelClose()
+        }}
+        onConfirm={() => {
+          setCloseMaterialGuard(false)
+          materialDirtyRef.current = false
+          closeCreativeCenter()
+          const currentView = viewRef.current
+          if (
+            (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
+            (currentView === 'settings' && settingsRef.current?.hasDirty())
+          ) {
+            setCloseThreadGuard(true)
+            return
+          }
+          void (async () => {
+            const saved = await flushCurrentContentRef.current()
+            if (saved) window.stardraft.app.allowClose()
+            else if (currentView === 'outline') window.stardraft.app.cancelClose()
+            else setCloseDialogOpen(true)
+          })()
+        }}
+      >
+        <p>素材库中正在编辑的素材尚未保存。关闭后这次修改将丢失；当前章节正文仍会按原有保存流程处理。</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
         open={closeThreadGuard}
         title="放弃未保存的修改并关闭？"
         confirmLabel="放弃并关闭"
@@ -1767,6 +1936,22 @@ export function WorkspacePage({
         onRetry={() => void retryCloseSave()}
         onCancel={cancelClose}
         onDiscard={discardAndClose}
+      />
+      <CreativeCenterDialog
+        open={creatorCenter.open}
+        initialTab={creatorCenter.tab}
+        onClose={closeCreativeCenter}
+        insertionEnabled={view === 'write' && chapter !== null}
+        insertionLabel={chapter?.title ?? ''}
+        onInsertMaterial={handleInsertMaterial}
+        onDirtyChange={handleMaterialDirty}
+      />
+      <PreflightDialog
+        open={preflightOpen}
+        workId={workId}
+        workTitle={currentTree.work.title}
+        onClose={() => setPreflightOpen(false)}
+        onOpenLocation={handleOpenPreflightLocation}
       />
     </div>
   )

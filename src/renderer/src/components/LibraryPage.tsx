@@ -1,7 +1,8 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   Feather,
+  Library,
   MoreHorizontal,
   Plus,
   Search,
@@ -19,9 +20,11 @@ import type { SettingsTab } from './SettingsDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ExportDialog } from './ExportDialog'
 import { WorkFormDialog } from './WorkFormDialog'
+import { CreativeCenterDialog } from './CreativeCenterDialog'
 import { RecycleBinDialog } from './RecycleBinDialog'
 import { WorkPackageImportDialog } from './WorkPackageImportDialog'
 import { formatNumber, formatRelativeTime } from '../lib/format'
+import { setCloseHandler } from '../lib/closeBridge'
 
 interface LibraryPageProps {
   onOpenWork: (workId: string, options?: { focusTitle?: boolean }) => void
@@ -57,6 +60,23 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
     preview: WorkPackagePreview
   } | null>(null)
   const [packageBusy, setPackageBusy] = useState(false)
+  const [creatorOpen, setCreatorOpen] = useState(false)
+  const creatorDirtyRef = useRef(false)
+  const [closeCreatorGuard, setCloseCreatorGuard] = useState(false)
+  const handleCreatorDirty = useCallback((dirty: boolean) => {
+    creatorDirtyRef.current = dirty
+  }, [])
+
+  useEffect(() => {
+    setCloseHandler(() => {
+      if (creatorDirtyRef.current) {
+        setCloseCreatorGuard(true)
+        return
+      }
+      window.stardraft.app.allowClose()
+    })
+    return () => setCloseHandler(null)
+  }, [])
 
   function openCreate(): void {
     setActionError(null)
@@ -177,6 +197,15 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
           <span>星尘手稿</span>
         </div>
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn btn-ghost topbar-action"
+            aria-label="创作中心"
+            onClick={() => setCreatorOpen(true)}
+          >
+            <Library size={16} strokeWidth={1.5} />
+            创作中心
+          </button>
           <button
             type="button"
             className="btn btn-ghost topbar-action"
@@ -448,6 +477,28 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
           await useAppStore.getState().refreshToday()
         }}
       />
+      <CreativeCenterDialog
+        open={creatorOpen}
+        onClose={() => setCreatorOpen(false)}
+        onDirtyChange={handleCreatorDirty}
+      />
+      <ConfirmDialog
+        open={closeCreatorGuard}
+        title="放弃未保存的素材修改并关闭？"
+        confirmLabel="放弃并关闭"
+        onCancel={() => {
+          setCloseCreatorGuard(false)
+          window.stardraft.app.cancelClose()
+        }}
+        onConfirm={() => {
+          setCloseCreatorGuard(false)
+          creatorDirtyRef.current = false
+          setCreatorOpen(false)
+          window.stardraft.app.allowClose()
+        }}
+      >
+        <p>创作中心里正在编辑的素材尚未保存。关闭后这次修改将丢失。</p>
+      </ConfirmDialog>
     </div>
   )
 }

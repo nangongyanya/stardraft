@@ -2,8 +2,9 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
-import { Bold, BookOpen, BookOpenText, History, Italic, Maximize2, Waypoints } from 'lucide-react'
+import { Bold, BookMarked, BookOpen, BookOpenText, History, Italic, Maximize2, Waypoints } from 'lucide-react'
 import type { ChapterStatus, PmDoc } from '@shared/types'
+import { plainTextToParagraphs } from '@core/material-insert'
 import { CHAPTER_STATUS_OPTIONS } from '../lib/statusLabels'
 
 export interface ChapterEditorHandle {
@@ -12,6 +13,11 @@ export interface ChapterEditorHandle {
   focusBodyStart: () => void
   focusBodyEnd: () => void
   selectRange: (from: number, to: number) => void
+  captureBodySelection: () => { from: number; to: number } | null
+  insertMaterialText: (
+    range: { from: number; to: number },
+    text: string,
+  ) => { ok: true } | { ok: false; error: string }
 }
 
 interface ChapterEditorProps {
@@ -34,6 +40,7 @@ interface ChapterEditorProps {
   onOpenOutline: () => void
   onOpenClues: () => void
   onToggleSettingLookup?: () => void
+  onOpenMaterialLibrary?: () => void
   settingLookupActive?: boolean
   onToggleFocusMode: () => void
 }
@@ -58,6 +65,7 @@ export function ChapterEditor({
   onOpenOutline,
   onOpenClues,
   onToggleSettingLookup,
+  onOpenMaterialLibrary,
   settingLookupActive = false,
   onToggleFocusMode,
 }: ChapterEditorProps) {
@@ -135,6 +143,24 @@ export function ChapterEditor({
       },
       selectRange: (from, to) => {
         editor?.chain().focus().setTextSelection({ from, to }).scrollIntoView().run()
+      },
+      captureBodySelection: () => {
+        if (editor === null) return null
+        const selection = editor.state.selection
+        return { from: selection.from, to: selection.to }
+      },
+      insertMaterialText: (range, text) => {
+        if (editor === null) return { ok: false, error: '当前没有可插入的正文编辑器。' }
+        if (range.from < 0 || range.to < range.from || range.to > editor.state.doc.content.size) {
+          return { ok: false, error: '原先的光标位置已失效，请重新打开素材库后重试。' }
+        }
+        const inserted = editor
+          .chain()
+          .focus()
+          .insertContentAt(range, plainTextToParagraphs(text), { updateSelection: true })
+          .run()
+        if (!inserted) return { ok: false, error: '素材插入失败，请重试。' }
+        return { ok: true }
       },
     }
     return () => {
@@ -225,6 +251,16 @@ export function ChapterEditor({
           >
             <Waypoints size={15} strokeWidth={1.5} />
             线索 {clueCount}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost toolbar-focus-button"
+            aria-label="素材库"
+            onClick={onOpenMaterialLibrary}
+            disabled={readOnly}
+          >
+            <BookMarked size={15} strokeWidth={1.5} />
+            素材库
           </button>
           <button
             type="button"

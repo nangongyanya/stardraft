@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术架构文档
 
-**版本：** v0.4
+**版本：** v0.5
 **更新：** 2026-12-19
 
 ---
@@ -15,7 +15,7 @@
 - 架构变更与本文更新同一次提交。
 - 本文描述 v0.1 起的目标架构；逐版本的数据结构、IPC 契约与界面细节写在对应版本的 `docs/{version}/tech.md` 中。
 
-**当前仓库状态：** v0.1、v0.2、v0.3 与 v0.4 均已实现并通过项目所有者人工验收与 Stage 5 发布文档；**最新已验收版本为 v0.4 / 0.4.0（内部试用就绪，未对外公开发布）**。v0.4 自动化门控通过（typecheck/lint、Vitest 141 + 2 条件跳过、行覆盖 92.95%、E2E 22/22、build/NSIS 构建、v0.4 性能基准）；[test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md) 与 [release-plan](./v0.4/release-plan.md) 已记录；自动化解包启动探测未取得通过证据、原始结果保留，人工验收为关闭依据。v0.4 新增 `settingLibrary` 主进程服务、preload API、6 张普通表与 `0004` 迁移、作品包 v3、设定视图与 300px 写作速查侧栏。当前没有进行中的开发版本。
+**当前仓库状态：** v0.1、v0.2、v0.3 与 v0.4 均已实现并通过项目所有者人工验收与 Stage 5 发布文档；**最新已验收版本为 v0.4 / 0.4.0（内部试用就绪，未对外公开发布）**。v0.4 自动化门控通过（typecheck/lint、Vitest 141 + 2 条件跳过、行覆盖 92.95%、E2E 22/22、build/NSIS 构建、v0.4 性能基准）；[test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md) 与 [release-plan](./v0.4/release-plan.md) 已记录；自动化解包启动探测未取得通过证据、原始结果保留，人工验收为关闭依据。v0.4 新增 `settingLibrary` 主进程服务、preload API、6 张普通表与 `0004` 迁移、作品包 v3、设定视图与 300px 写作速查侧栏。v0.5「素材与检查」已启动，[PRD](./v0.5/prd.md) 与 [design](./v0.5/design.md) 已确认，当前处于 Stage 3：[tech 草稿](./v0.5/tech.md) 待项目所有者评审；数据库迁移、业务代码均未开始。
 
 ---
 
@@ -167,7 +167,7 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | 快照、回收站、备份、导入导出 | 已实现，v0.2 已验收（内部试用就绪） | 章节快照与差异/恢复、软删除回收站、本地备份与校验恢复、启动完整性/异常退出提示、TXT/Markdown/DOCX/EPUB 导出、TXT/Markdown 导入、`.stardraft` 作品包；见 [v0.2 测试报告](./v0.2/test-report.md) |
 | 全文检索、大纲、情节线 | v0.3 已验收（内部试用就绪） | 新增 `core/search`、`main/services/{search,outlines,plotThreads}` 与 renderer `WorkspaceViewBar/SearchDialog/OutlineView/ChapterCardsView/PlotThreadsView/ChapterCluesPopover`；schema 0002/0003 与 `DATABASE.md` 已更新；见 [v0.3 test-report](./v0.3/test-report.md) 与 [release-plan](./v0.3/release-plan.md) |
 | 设定库与关联 | v0.4：已验收关闭（内部试用就绪） | `settingLibrary` 服务/IPC、6 张普通表、作品包 v3、SettingLibraryView、SettingQuickLookup、写作侧栏速查；见 [test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md) |
-| 素材、模板、发布前检查与统计 | 预留 | v0.5 |
+| 素材、模板、发布前检查与统计 | v0.5 Stage 4：实现及自动化/性能验证通过，待人工验收 | `src/core/{writing-stats,preflight,builtin-sensitive-words,name-generator,name-data,work-templates,material-insert}.ts`；主进程 `services/{materials,preflight,writingStats,workTemplates}.ts`；集成 `CreativeCenterDialog`、`PreflightDialog`、`WorkFormDialog` 模板选择与 `ChapterEditor` 素材插入；`drizzle/0005_v05_tools.sql`；证据见 [test-report](./v0.5/test-report.md) |
 | AI 辅助 | 预留 | v0.6 |
 | 同步 | 预留 | v0.7 |
 | 发布、自动更新与平台适配 | 预留 | v1.0 |
@@ -182,7 +182,7 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | v0.2 | 数据安全与迁移：快照、回收站、备份、导入导出 | 人工验收通过，内部试用就绪（未对外发布） |
 | v0.3 | 可查可排：全文检索、大纲与章节卡片、情节线与伏笔 | 已验收 · 内部试用就绪（未对外发布） |
 | v0.4 | 设定库：人物、地点、势力、物品、时间线与章节关联 | 已验收关闭（内部试用就绪）；自动化门控通过，人工验收通过；自动化解包启动探测原始记录保留 |
-| v0.5 | 素材与质量：素材库、起名、模板、发布前检查、统计 | 未开始 |
+| v0.5 | 素材与质量：素材库、起名、模板、发布前检查、统计 | Stage 4：实现、自动化与性能验证通过；待人工验收，未打包 |
 | v0.6 | AI 辅助：续写、扩写、缩写、润色、起名、大纲生成 | 未开始 |
 | v0.7 | 同步：多设备同步与冲突保留 | 未开始 |
 | v1.0 | 发布：稳定性、性能、更新与安装包 | 未开始 |
@@ -214,5 +214,11 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | 回收站 | Trash | 软删除的作品、卷或章集合 |
 | 备份 | Backup | 数据库或作品包的时间点副本，用于灾难恢复 |
 | 素材 | Snippet | 可复用的灵感、描写、金句等片段 |
+| 素材库 | Material Library | 跨作品的全局可复用文字素材集合，带标题、正文、来源与标签；不归属单部作品，可插入当前章节 |
+| 起名器 | Name Generator | 使用随包内置静态姓名数据与本地随机源离线生成候选姓名，不写入正文或设定 |
+| 开书模板 | Work Template | 仅在新建作品时使用的内置卷章/大纲/设定骨架，创建后与普通作品数据相同、可编辑 |
+| 发布前检查 | Pre-publish Check | 手动触发的只读本地检查，覆盖内置与自定义敏感词、空章节、重复标题和异常标点，可定位结果 |
+| 自定义敏感词 | Custom Sensitive Term | 用户维护的全局词条，按规范化字面匹配并即时参与后续检查，不进入回收站 |
+| 写作统计 | Writing Stats | 跨作品按本地自然日汇总的净增与目标达成视图，不依赖小时级输入速度 |
+| 每日目标历史 | Daily Goal History | 以生效日快照记录每日目标，修改只影响当天及未来，升级前日期为未记录 |
 | AI 生成 | AI Generation | 用户主动触发的单次模型输出及其历史记录 |
-| 发布前检查 | Pre-publish Check | 对敏感词、格式与内容的本地检查 |

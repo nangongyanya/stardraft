@@ -18,6 +18,8 @@ import { asPersistence, notFound } from '../errors'
 import { addDailyWordsDelta } from './stats'
 import { markWorkSearchDirty } from './search'
 
+export { createWorkFromTemplate } from './workTemplates'
+
 export function listWorks(db: Db): WorkSummary[] {
   return listWorkSummaries(db)
 }
