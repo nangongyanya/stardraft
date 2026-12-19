@@ -5,6 +5,7 @@ import { failureResult } from './envelope'
 
 const INVOKE_CHANNELS = [
   IPC_CHANNELS.appBootstrap,
+  IPC_CHANNELS.appStartupStatus,
   IPC_CHANNELS.appOpenDataDir,
   IPC_CHANNELS.appCopyDataDirPath,
   IPC_CHANNELS.worksList,
@@ -27,8 +28,26 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.settingsSetTypography,
   IPC_CHANNELS.settingsSetDailyGoal,
   IPC_CHANNELS.statsGetToday,
-  IPC_CHANNELS.exportTxt,
+  IPC_CHANNELS.snapshotsList,
+  IPC_CHANNELS.snapshotsGet,
+  IPC_CHANNELS.snapshotsCreateManual,
+  IPC_CHANNELS.snapshotsRestore,
+  IPC_CHANNELS.trashList,
+  IPC_CHANNELS.trashRestore,
+  IPC_CHANNELS.trashDeleteForever,
+  IPC_CHANNELS.trashEmpty,
+  IPC_CHANNELS.backupsList,
+  IPC_CHANNELS.backupsCreateManual,
+  IPC_CHANNELS.backupsRestore,
+  IPC_CHANNELS.exportRun,
   IPC_CHANNELS.exportRevealLast,
+  IPC_CHANNELS.importsPick,
+  IPC_CHANNELS.importsCommit,
+  IPC_CHANNELS.importsCancel,
+  IPC_CHANNELS.workPackagesExport,
+  IPC_CHANNELS.workPackagesPick,
+  IPC_CHANNELS.workPackagesCommit,
+  IPC_CHANNELS.workPackagesCancel,
 ] as const
 
 const UNAUTHORIZED: Result<never> = failureResult({

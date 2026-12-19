@@ -9,6 +9,22 @@ export interface Fixtures {
   window: Page
 }
 
+export async function launchStardraft(dataDir: string): Promise<ElectronApplication> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) env[key] = value
+  }
+  delete env.ELECTRON_RUN_AS_NODE
+  env.STARDRAFT_USER_DATA_DIR = dataDir
+  env.STARDRAFT_E2E = '1'
+  return electron.launch({
+    args: ['.', '--no-sandbox', '--disable-gpu'],
+    cwd: process.cwd(),
+    env,
+    timeout: 60_000,
+  })
+}
+
 export const test = base.extend<Fixtures>({
   // Playwright requires the fixture function's first parameter to destructure.
   // eslint-disable-next-line no-empty-pattern
@@ -21,20 +37,7 @@ export const test = base.extend<Fixtures>({
   },
 
   app: async ({ dataDir }, use) => {
-    const env: Record<string, string> = {}
-    for (const [key, value] of Object.entries(process.env)) {
-      if (value !== undefined) env[key] = value
-    }
-    delete env.ELECTRON_RUN_AS_NODE
-    env.STARDRAFT_USER_DATA_DIR = dataDir
-    env.STARDRAFT_E2E = '1'
-
-    const app = await electron.launch({
-      args: ['.', '--no-sandbox', '--disable-gpu'],
-      cwd: process.cwd(),
-      env,
-      timeout: 60_000,
-    })
+    const app = await launchStardraft(dataDir)
     await use(app)
     await app.close().catch(() => undefined)
   },
@@ -48,8 +51,14 @@ export const test = base.extend<Fixtures>({
 
 export async function callTestHook(
   app: ElectronApplication,
-  name: 'failNextSave' | 'failNextExport' | 'setNextExportPath',
-  argument?: string | null,
+  name:
+    | 'failNextSave'
+    | 'failNextExport'
+    | 'setNextExportPath'
+    | 'setNextImportPaths'
+    | 'setNextWorkPackageImportPath'
+    | 'failNextBackup',
+  argument?: string | string[] | null,
 ): Promise<void> {
   await app.evaluate(
     (_electron, payload) => {

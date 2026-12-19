@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { WorkTree } from '@shared/types'
 import { DEFAULT_VOLUME_TITLE } from '@shared/defaults'
 import * as schema from '../db/schema'
@@ -18,13 +18,17 @@ export function createVolume(db: Db, workId: string, nowMs: number): WorkTree {
 
   asPersistence(() => {
     db.transaction((tx) => {
-      const work = tx.select({ id: schema.works.id }).from(schema.works).where(eq(schema.works.id, workId)).get()
+      const work = tx
+        .select({ id: schema.works.id })
+        .from(schema.works)
+        .where(and(eq(schema.works.id, workId), isNull(schema.works.deletedAt)))
+        .get()
       if (work === undefined) throw notFound('作品不存在或已被删除。')
 
       const row = tx
         .select({ maxSortOrder: sql<number>`coalesce(max(${schema.volumes.sortOrder}), -1)` })
         .from(schema.volumes)
-        .where(eq(schema.volumes.workId, workId))
+        .where(and(eq(schema.volumes.workId, workId), isNull(schema.volumes.deletedAt)))
         .get()
 
       tx.insert(schema.volumes)
@@ -51,7 +55,14 @@ export function renameVolume(db: Db, volumeId: string, title: string, nowMs: num
       const volume = tx
         .select({ id: schema.volumes.id, workId: schema.volumes.workId })
         .from(schema.volumes)
-        .where(eq(schema.volumes.id, volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            eq(schema.volumes.id, volumeId),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
         .get()
       if (volume === undefined) throw notFound('卷不存在或已被删除。')
 
@@ -73,14 +84,21 @@ export function deleteVolume(db: Db, volumeId: string, nowMs: number): WorkTree 
       const volume = tx
         .select({ id: schema.volumes.id, workId: schema.volumes.workId })
         .from(schema.volumes)
-        .where(eq(schema.volumes.id, volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            eq(schema.volumes.id, volumeId),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
         .get()
       if (volume === undefined) throw notFound('卷不存在或已被删除。')
 
       const countRow = tx
         .select({ count: sql<number>`count(*)` })
         .from(schema.volumes)
-        .where(eq(schema.volumes.workId, volume.workId))
+        .where(and(eq(schema.volumes.workId, volume.workId), isNull(schema.volumes.deletedAt)))
         .get()
       if ((countRow?.count ?? 0) <= 1) {
         throw conflict('作品至少需要一个卷，不能删除最后一个卷。')
@@ -89,10 +107,34 @@ export function deleteVolume(db: Db, volumeId: string, nowMs: number): WorkTree 
       const wordRow = tx
         .select({ total: sql<number>`coalesce(sum(${schema.chapters.wordCount}), 0)` })
         .from(schema.chapters)
-        .where(eq(schema.chapters.volumeId, volumeId))
+        .where(and(eq(schema.chapters.volumeId, volumeId), isNull(schema.chapters.deletedAt)))
         .get()
 
-      tx.delete(schema.volumes).where(eq(schema.volumes.id, volumeId)).run()
+      const lastState = tx
+        .select({ lastChapterId: schema.workState.lastChapterId })
+        .from(schema.workState)
+        .where(eq(schema.workState.workId, volume.workId))
+        .get()
+      if (lastState?.lastChapterId) {
+        const lastInVolume = tx
+          .select({ id: schema.chapters.id })
+          .from(schema.chapters)
+          .where(
+            and(
+              eq(schema.chapters.id, lastState.lastChapterId),
+              eq(schema.chapters.volumeId, volumeId),
+            ),
+          )
+          .get()
+        if (lastInVolume !== undefined) {
+          tx.update(schema.workState)
+            .set({ lastChapterId: null })
+            .where(eq(schema.workState.workId, volume.workId))
+            .run()
+        }
+      }
+
+      tx.update(schema.volumes).set({ deletedAt: nowMs }).where(eq(schema.volumes.id, volumeId)).run()
       addDailyWordsDelta(tx, -(wordRow?.total ?? 0), nowMs)
       tx.update(schema.works).set({ updatedAt: nowMs }).where(eq(schema.works.id, volume.workId)).run()
       return volume.workId
@@ -110,13 +152,17 @@ export function reorderVolumes(
 ): WorkTree {
   asPersistence(() => {
     db.transaction((tx) => {
-      const work = tx.select({ id: schema.works.id }).from(schema.works).where(eq(schema.works.id, workId)).get()
+      const work = tx
+        .select({ id: schema.works.id })
+        .from(schema.works)
+        .where(and(eq(schema.works.id, workId), isNull(schema.works.deletedAt)))
+        .get()
       if (work === undefined) throw notFound('作品不存在或已被删除。')
 
       const current = tx
         .select({ id: schema.volumes.id })
         .from(schema.volumes)
-        .where(eq(schema.volumes.workId, workId))
+        .where(and(eq(schema.volumes.workId, workId), isNull(schema.volumes.deletedAt)))
         .all()
         .map((row) => row.id)
 

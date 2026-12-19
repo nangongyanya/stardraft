@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { workInputSchema } from '@shared/schemas'
-import type { ExportTxtRequest, PmDoc } from '@shared/types'
+import type { ExportRequest, PmDoc } from '@shared/types'
 import * as schema from '../../src/main/db/schema'
 import { createWork } from '../../src/main/services/works'
 import { createVolume, renameVolume } from '../../src/main/services/volumes'
 import { createChapter, saveDraft } from '../../src/main/services/chapters'
-import { prepareTxtExport, writeTextFileAtomically } from '../../src/main/services/export'
+import { prepareExport, writeTextFileAtomically } from '../../src/main/services/export'
 import { AppError } from '../../src/main/errors'
 import { createTestDatabase, localTime, type TestDatabase } from './helpers'
 
@@ -69,79 +69,124 @@ function seedExport() {
   }
 }
 
-describe('prepareTxtExport', () => {
-  it('orders by the work tree, not by the selection array order', () => {
+describe('prepareExport (TXT)', () => {
+  it('orders by the work tree, not by the selection array order', async () => {
     const { workId, chapterIds } = seedExport()
-    const request: ExportTxtRequest = {
+    const request: ExportRequest = {
       workId,
+      format: 'txt',
       selectedChapterIds: [chapterIds[2]!, chapterIds[0]!, chapterIds[1]!],
       includeVolumeTitles: true,
       titleFormat: 'numbered',
+      includeWorkInfo: false,
     }
 
-    const result = prepareTxtExport(testDb.db, request)
-    expect(result.text).toBe(
+    const result = await prepareExport(testDb.db, request)
+    expect(result.data).toBe(
       '第一卷\n\n第1章 雪落\n\n第一段\n\n第二段\n\n第2章 归人\n\n第二卷\n\n第3章 夜路\n\n尾段\n',
     )
     expect(result.defaultFileName).toBe('长夜_行.txt')
   })
 
-  it('supports a subset without volume titles and the original title format', () => {
+  it('supports a subset without volume titles and the original title format', async () => {
     const { workId, chapterIds } = seedExport()
-    const result = prepareTxtExport(testDb.db, {
+    const result = await prepareExport(testDb.db, {
       workId,
+      format: 'txt',
       selectedChapterIds: [chapterIds[2]!],
       includeVolumeTitles: false,
       titleFormat: 'original',
+      includeWorkInfo: false,
     })
 
-    expect(result.text).toBe('夜路\n\n尾段\n')
+    expect(result.data).toBe('夜路\n\n尾段\n')
     expect(result.defaultFileName).toBe('夜路.txt')
   })
 
-  it('rejects empty selections, chapters from another work, missing works and corrupted content', () => {
+  it('rejects empty selections, chapters from another work, missing works and corrupted content', async () => {
     const { workId, chapterIds } = seedExport()
-    expect(() =>
-      prepareTxtExport(testDb.db, {
+    await expect(
+      prepareExport(testDb.db, {
         workId,
+        format: 'txt',
         selectedChapterIds: [],
         includeVolumeTitles: true,
         titleFormat: 'original',
+        includeWorkInfo: false,
       }),
-    ).toThrowError(/至少选择一章/)
+    ).rejects.toThrowError(/至少选择一章/)
 
     const other = createWork(testDb.db, input, localTime(2026, 11, 18, 11))
-    expect(() =>
-      prepareTxtExport(testDb.db, {
+    await expect(
+      prepareExport(testDb.db, {
         workId,
+        format: 'txt',
         selectedChapterIds: [other.activeChapterId!],
         includeVolumeTitles: true,
         titleFormat: 'original',
+        includeWorkInfo: false,
       }),
-    ).toThrowError(/不属于当前作品/)
+    ).rejects.toThrowError(/不属于当前作品/)
 
-    expect(() =>
-      prepareTxtExport(testDb.db, {
+    await expect(
+      prepareExport(testDb.db, {
         workId: '00000000-0000-4000-8000-000000000000',
+        format: 'txt',
         selectedChapterIds: [chapterIds[0]!],
         includeVolumeTitles: false,
         titleFormat: 'original',
+        includeWorkInfo: false,
       }),
-    ).toThrowError(/不存在/)
+    ).rejects.toThrowError(/不存在/)
 
     testDb.db
       .update(schema.chapters)
       .set({ contentJson: '{"type":"doc","content":[{"type":"heading"}]}' })
       .where(eq(schema.chapters.id, chapterIds[0]!))
       .run()
-    expect(() =>
-      prepareTxtExport(testDb.db, {
+    await expect(
+      prepareExport(testDb.db, {
         workId,
+        format: 'txt',
         selectedChapterIds: [chapterIds[0]!],
         includeVolumeTitles: false,
         titleFormat: 'original',
+        includeWorkInfo: false,
       }),
-    ).toThrowError(/损坏/)
+    ).rejects.toThrowError(/损坏/)
+  })
+})
+
+describe('prepareExport (new formats)', () => {
+  it('dispatches Markdown, DOCX and EPUB with the expected default extension and content', async () => {
+    const { workId, chapterIds } = seedExport()
+    const base = {
+      workId,
+      selectedChapterIds: [chapterIds[0]!, chapterIds[2]!],
+      includeVolumeTitles: true,
+      titleFormat: 'numbered' as const,
+      includeWorkInfo: true,
+    }
+
+    const markdown = await prepareExport(testDb.db, { ...base, format: 'markdown' })
+    expect(markdown.format).toBe('markdown')
+    expect(markdown.defaultFileName).toBe('长夜_行.md')
+    expect(typeof markdown.data).toBe('string')
+    expect(markdown.data as string).toContain('### 第1章 雪落')
+    expect(markdown.data as string).toContain('## 第二卷')
+    expect(markdown.data as string).toContain('### 第2章 夜路')
+
+    const docx = await prepareExport(testDb.db, { ...base, format: 'docx' })
+    expect(docx.format).toBe('docx')
+    expect(docx.defaultFileName).toBe('长夜_行.docx')
+    expect(docx.data).toBeInstanceOf(Uint8Array)
+    expect((docx.data as Uint8Array).byteLength).toBeGreaterThan(1000)
+
+    const epub = await prepareExport(testDb.db, { ...base, format: 'epub' })
+    expect(epub.format).toBe('epub')
+    expect(epub.defaultFileName).toBe('长夜_行.epub')
+    expect(epub.data).toBeInstanceOf(Uint8Array)
+    expect(Array.from((epub.data as Uint8Array).slice(0, 2))).toEqual([0x50, 0x4b])
   })
 })
 

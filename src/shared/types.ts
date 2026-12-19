@@ -21,6 +21,7 @@ export interface AppInfo {
   name: string
   version: string
   dataDir: string
+  backupsDir: string
 }
 
 export interface TodayStats {
@@ -84,6 +85,7 @@ export interface BootstrapData {
   settings: SettingsDto
   works: WorkSummary[]
   today: TodayStats
+  recoveryNotice: 'unclean-exit' | null
 }
 
 export interface SaveDraftRequest {
@@ -102,18 +104,137 @@ export interface SaveDraftResult {
   workWordCount: number
   workUpdatedAt: number
   today: TodayStats
+  autoSnapshot: { created: boolean; warning: string | null }
 }
 
 export type TitleFormat = 'original' | 'numbered'
 
-export interface ExportTxtRequest {
+export type ExportFormat = 'txt' | 'markdown' | 'docx' | 'epub'
+
+export interface ExportRequest {
   workId: string
+  format: ExportFormat
   selectedChapterIds: string[]
   includeVolumeTitles: boolean
   titleFormat: TitleFormat
+  includeWorkInfo: boolean
 }
 
 export type ExportOutcome = { canceled: true } | { canceled: false; path: string }
+
+export type SnapshotKind = 'auto' | 'manual' | 'pre_restore'
+
+export interface SnapshotMeta {
+  id: string
+  chapterId: string
+  kind: SnapshotKind
+  title: string
+  wordCount: number
+  note: string | null
+  createdAt: number
+}
+
+export interface SnapshotDetail extends SnapshotMeta {
+  content: PmDoc
+}
+
+export interface SnapshotRestoreResult {
+  tree: WorkTree
+  chapter: ChapterContent
+  today: TodayStats
+  snapshotId: string
+  preRestoreSnapshotId: string
+}
+
+export type TrashItemType = 'work' | 'volume' | 'chapter'
+
+export interface TrashItem {
+  itemType: TrashItemType
+  itemId: string
+  displayName: string
+  workId: string
+  workTitle: string
+  deletedAt: number
+  wordCount: number
+  chapterCount: number
+  restoreBlockedBy: null | 'work' | 'volume'
+}
+
+export interface TrashRestoreResult {
+  today: TodayStats
+  workId: string
+  itemType: TrashItemType
+}
+
+export type BackupKind = 'auto' | 'manual' | 'pre_migration' | 'pre_restore'
+
+export interface BackupSummary {
+  id: string
+  kind: BackupKind
+  createdAt: number
+  size: number
+  available: boolean
+  unavailableReason?: string
+}
+
+export type ImportFileErrorCode = 'read_failed' | 'encoding' | 'empty' | 'too_large'
+
+export interface ImportFilePreview {
+  clientId: string
+  fileName: string
+  path: string
+  title: string
+  wordCount: number
+  error?: { code: ImportFileErrorCode; message: string }
+}
+
+export type ImportPickResult =
+  | { canceled: true }
+  | { canceled: false; batchId: string; files: ImportFilePreview[] }
+
+export interface ImportCommitRequest {
+  batchId: string
+  volumeId: string
+  orderedClientIds: string[]
+}
+
+export interface ImportCommitResult {
+  tree: WorkTree
+  today: TodayStats
+  importedChapterIds: string[]
+}
+
+export interface WorkPackagePreview {
+  title: string
+  genre: string | null
+  synopsis: string
+  targetWords: number | null
+  volumeCount: number
+  chapterCount: number
+  wordCount: number
+}
+
+export type WorkPackagePickResult =
+  | { canceled: true }
+  | { canceled: false; batchId: string; preview: WorkPackagePreview }
+
+export type StartupErrorCode =
+  | 'INTEGRITY_FAILED'
+  | 'PRE_MIGRATION_BACKUP_FAILED'
+  | 'MIGRATION_FAILED'
+  | 'DB_OPEN_FAILED'
+
+export interface StartupFailure {
+  code: StartupErrorCode
+  title: string
+  message: string
+}
+
+export interface StartupStatus {
+  dataDir: string
+  backupsDir: string
+  failure: StartupFailure | null
+}
 
 export interface WindowState {
   x: number
@@ -130,6 +251,7 @@ export type ErrorCode =
   | 'PERSISTENCE_FAILED'
   | 'EXPORT_FAILED'
   | 'IO_FAILED'
+  | 'STARTUP_FAILED'
   | 'INTERNAL_ERROR'
 
 export interface AppErrorPayload {

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AppInfo, SettingsDto, TodayStats, WorkSummary } from '@shared/types'
+import type { AppInfo, SettingsDto, StartupFailure, TodayStats, WorkSummary } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/defaults'
 
 type AppStatus = 'loading' | 'ready' | 'error'
@@ -12,11 +12,16 @@ export interface AppStore {
   works: WorkSummary[]
   today: TodayStats
   worksError: string | null
+  recoveryNotice: 'unclean-exit' | null
+  startupFailure: StartupFailure | null
+  startupDataDir: string | null
+  startupBackupsDir: string | null
   bootstrap: () => Promise<void>
   refreshWorks: () => Promise<boolean>
   refreshToday: () => Promise<void>
   setSettings: (settings: SettingsDto) => void
   setToday: (today: TodayStats) => void
+  dismissRecoveryNotice: () => void
 }
 
 const initialSettings: SettingsDto = {
@@ -32,9 +37,13 @@ export const useAppStore = create<AppStore>((set) => ({
   works: [],
   today: { day: '', words: 0 },
   worksError: null,
+  recoveryNotice: null,
+  startupFailure: null,
+  startupDataDir: null,
+  startupBackupsDir: null,
 
   async bootstrap() {
-    set({ status: 'loading', errorMessage: null })
+    set({ status: 'loading', errorMessage: null, startupFailure: null })
     try {
       const result = await window.stardraft.bootstrap()
       if (result.ok) {
@@ -46,10 +55,25 @@ export const useAppStore = create<AppStore>((set) => ({
           works: result.data.works,
           today: result.data.today,
           worksError: null,
+          recoveryNotice: result.data.recoveryNotice,
+          startupFailure: null,
+          startupDataDir: result.data.info.dataDir,
+          startupBackupsDir: result.data.info.backupsDir,
         })
         return
       }
-      set({ status: 'error', errorMessage: result.error.message })
+      const status = await window.stardraft.app.startupStatus().catch(() => null)
+      if (status?.ok && status.data.failure !== null) {
+        set({
+          status: 'error',
+          errorMessage: status.data.failure.message,
+          startupFailure: status.data.failure,
+          startupDataDir: status.data.dataDir,
+          startupBackupsDir: status.data.backupsDir,
+        })
+      } else {
+        set({ status: 'error', errorMessage: result.error.message, startupFailure: null })
+      }
     } catch {
       set({ status: 'error', errorMessage: '无法连接应用主进程，请重试。' })
     }
@@ -85,5 +109,9 @@ export const useAppStore = create<AppStore>((set) => ({
 
   setToday(today) {
     set({ today })
+  },
+
+  dismissRecoveryNotice() {
+    set({ recoveryNotice: null })
   },
 }))

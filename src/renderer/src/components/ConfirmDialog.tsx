@@ -9,6 +9,7 @@ interface ConfirmDialogProps {
   cancelLabel?: string
   busy?: boolean
   initialFocus?: 'cancel' | 'confirm'
+  tone?: 'danger' | 'primary'
   onConfirm: () => void
   onCancel: () => void
 }
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   cancelLabel = '取消',
   busy = false,
   initialFocus = 'cancel',
+  tone = 'danger',
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -58,7 +60,7 @@ export function ConfirmDialog({
               <button
                 ref={confirmRef}
                 type="button"
-                className="btn btn-danger"
+                className={tone === 'primary' ? 'btn btn-primary' : 'btn btn-danger'}
                 disabled={busy}
                 onClick={(event) => {
                   event.preventDefault()

@@ -45,11 +45,42 @@ const api: StardraftApi = {
   stats: {
     getToday: () => invoke('stats:getToday'),
   },
+  snapshots: {
+    list: (chapterId) => invoke('snapshots:list', { chapterId }),
+    get: (snapshotId) => invoke('snapshots:get', { snapshotId }),
+    createManual: (chapterId, note) =>
+      invoke('snapshots:createManual', { chapterId, ...(note === undefined ? {} : { note }) }),
+    restore: (snapshotId) => invoke('snapshots:restore', { snapshotId }),
+  },
+  trash: {
+    list: () => invoke('trash:list'),
+    restore: (itemType, itemId) => invoke('trash:restore', { itemType, itemId }),
+    deleteForever: (itemType, itemId) =>
+      invoke('trash:deleteForever', { itemType, itemId }),
+    empty: () => invoke('trash:empty'),
+  },
+  backups: {
+    list: () => invoke('backups:list'),
+    createManual: () => invoke('backups:createManual'),
+    restore: (backupId) => invoke('backups:restore', { backupId }),
+  },
   exports: {
-    exportTxt: (request) => invoke('export:txt', request),
+    run: (request) => invoke('export:run', request),
     revealLast: () => invoke('export:revealLast'),
   },
+  imports: {
+    pickFiles: () => invoke('imports:pick'),
+    commit: (request) => invoke('imports:commit', request),
+    cancel: (batchId) => invoke('imports:cancel', { batchId }),
+  },
+  workPackages: {
+    export: (workId) => invoke('workPackages:export', { workId }),
+    pick: () => invoke('workPackages:pick'),
+    commit: (batchId) => invoke('workPackages:commit', { batchId }),
+    cancel: (batchId) => invoke('workPackages:cancel', { batchId }),
+  },
   app: {
+    startupStatus: () => invoke('app:startupStatus'),
     openDataDir: () => invoke('app:openDataDir'),
     copyDataDirPath: () => invoke('app:copyDataDirPath'),
     allowClose: () => ipcRenderer.send(IPC_CHANNELS.appAllowClose),

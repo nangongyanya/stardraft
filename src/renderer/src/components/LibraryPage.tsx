@@ -1,13 +1,25 @@
 import { useState, type KeyboardEvent } from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { Feather, MoreHorizontal, Plus, Settings, Sparkles, TriangleAlert, X } from 'lucide-react'
-import type { WorkSummary } from '@shared/types'
+import {
+  Feather,
+  MoreHorizontal,
+  Plus,
+  Settings,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  X,
+} from 'lucide-react'
+import type { WorkPackagePreview, WorkSummary } from '@shared/types'
 import { progressPercent } from '@core/progress'
 import { useAppStore } from '../stores/appStore'
 import type { SettingsTab } from './SettingsDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ExportDialog } from './ExportDialog'
 import { WorkFormDialog } from './WorkFormDialog'
+import { RecycleBinDialog } from './RecycleBinDialog'
+import { WorkPackageImportDialog } from './WorkPackageImportDialog'
 import { formatNumber, formatRelativeTime } from '../lib/format'
 
 interface LibraryPageProps {
@@ -21,18 +33,28 @@ interface DeleteTarget {
   work: WorkSummary
   volumeCount: number
   chapterCount: number
+  wordCount: number
 }
 
 export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
   const works = useAppStore((state) => state.works)
   const worksError = useAppStore((state) => state.worksError)
   const refreshWorks = useAppStore((state) => state.refreshWorks)
+  const recoveryNotice = useAppStore((state) => state.recoveryNotice)
+  const dismissRecoveryNotice = useAppStore((state) => state.dismissRecoveryNotice)
 
   const [formState, setFormState] = useState<FormState>(null)
   const [exportWorkId, setExportWorkId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [actionNotice, setActionNotice] = useState<string | null>(null)
+  const [recycleOpen, setRecycleOpen] = useState(false)
+  const [packagePending, setPackagePending] = useState<{
+    batchId: string
+    preview: WorkPackagePreview
+  } | null>(null)
+  const [packageBusy, setPackageBusy] = useState(false)
 
   function openCreate(): void {
     setActionError(null)
@@ -67,7 +89,12 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
         return
       }
       const chapterCount = result.data.volumes.reduce((count, volume) => count + volume.chapters.length, 0)
-      setDeleteTarget({ work, volumeCount: result.data.volumes.length, chapterCount })
+      setDeleteTarget({
+        work,
+        volumeCount: result.data.volumes.length,
+        chapterCount,
+        wordCount: result.data.work.wordCount,
+      })
     } catch {
       setActionError('暂时无法读取作品信息，请重试。')
     }
@@ -86,11 +113,48 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
       setDeleteTarget(null)
       await refreshWorks()
       await useAppStore.getState().refreshToday()
+      setActionNotice('已移入回收站')
     } catch {
       setDeleteTarget(null)
       setActionError('删除作品失败，请重试。')
     } finally {
       setDeleting(false)
+    }
+  }
+
+  async function requestImportPackage(): Promise<void> {
+    if (packageBusy) return
+    setActionError(null)
+    setActionNotice(null)
+    setPackageBusy(true)
+    try {
+      const result = await window.stardraft.workPackages.pick()
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      if (!result.data.canceled) {
+        setPackagePending({ batchId: result.data.batchId, preview: result.data.preview })
+      }
+    } catch {
+      setActionError('无法选择作品包，请重试。')
+    } finally {
+      setPackageBusy(false)
+    }
+  }
+
+  async function requestExportPackage(workId: string): Promise<void> {
+    setActionError(null)
+    setActionNotice(null)
+    try {
+      const result = await window.stardraft.workPackages.export(workId)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      if (!result.data.canceled) setActionNotice(`作品包已导出：${result.data.path}`)
+    } catch {
+      setActionError('导出作品包失败，请重试。')
     }
   }
 
@@ -110,15 +174,40 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
           <Sparkles size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>星尘手稿</span>
         </div>
-        <button
-          type="button"
-          className="btn btn-ghost topbar-action"
-          onClick={() => onOpenSettings('typography')}
-        >
-          <Settings size={16} strokeWidth={1.5} />
-          设置
-        </button>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn btn-ghost topbar-action"
+            onClick={() => setRecycleOpen(true)}
+          >
+            <Trash2 size={16} strokeWidth={1.5} />
+            回收站
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost topbar-action"
+            onClick={() => onOpenSettings('typography')}
+          >
+            <Settings size={16} strokeWidth={1.5} />
+            设置
+          </button>
+        </div>
       </header>
+
+      {recoveryNotice === 'unclean-exit' ? (
+        <div className="recovery-banner" role="status">
+          <TriangleAlert size={16} strokeWidth={1.5} />
+          <span>
+            检测到上次未正常退出。已保留最近自动保存的内容，可回到作品中查看章节历史，或在数据安全中查看备份。
+          </span>
+          <button type="button" className="btn btn-secondary btn-small" onClick={() => onOpenSettings('safety')}>
+            查看备份
+          </button>
+          <button type="button" className="btn btn-ghost btn-small" onClick={dismissRecoveryNotice}>
+            知道了
+          </button>
+        </div>
+      ) : null}
 
       <main className="library-main">
         <div className="library-content">
@@ -130,10 +219,21 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
               ) : null}
             </div>
             {!empty ? (
-              <button type="button" className="btn btn-primary" onClick={openCreate}>
-                <Plus size={16} strokeWidth={1.75} />
-                新建作品
-              </button>
+              <div className="library-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={packageBusy}
+                  onClick={() => void requestImportPackage()}
+                >
+                  <Upload size={16} strokeWidth={1.5} />
+                  导入作品包
+                </button>
+                <button type="button" className="btn btn-primary" onClick={openCreate}>
+                  <Plus size={16} strokeWidth={1.75} />
+                  新建作品
+                </button>
+              </div>
             ) : null}
           </div>
 
@@ -150,6 +250,12 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
                 <X size={15} strokeWidth={1.5} />
               </button>
             </div>
+          ) : null}
+
+          {actionNotice !== null ? (
+            <p className="inline-notice" role="status">
+              {actionNotice}
+            </p>
           ) : null}
 
           {worksError !== null ? (
@@ -169,10 +275,21 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
               </div>
               <h2>还没有作品</h2>
               <p>新建一部作品，从第一章开始。</p>
-              <button type="button" className="btn btn-primary" onClick={openCreate}>
-                <Plus size={16} strokeWidth={1.75} />
-                新建作品
-              </button>
+              <div className="library-actions library-actions-empty">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={packageBusy}
+                  onClick={() => void requestImportPackage()}
+                >
+                  <Upload size={16} strokeWidth={1.5} />
+                  导入作品包
+                </button>
+                <button type="button" className="btn btn-primary" onClick={openCreate}>
+                  <Plus size={16} strokeWidth={1.75} />
+                  新建作品
+                </button>
+              </div>
             </div>
           ) : works.length > 0 ? (
             <div className="work-grid">
@@ -238,7 +355,10 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
                             编辑作品信息
                           </DropdownMenu.Item>
                           <DropdownMenu.Item className="menu-item" onSelect={() => void requestExport(work.id)}>
-                            导出 TXT
+                            导出…
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item className="menu-item" onSelect={() => void requestExportPackage(work.id)}>
+                            导出作品包…
                           </DropdownMenu.Item>
                           <DropdownMenu.Separator className="menu-separator" />
                           <DropdownMenu.Item
@@ -282,8 +402,9 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
       <ConfirmDialog
         open={deleteTarget !== null}
         title="删除作品？"
-        confirmLabel="删除作品"
+        confirmLabel="移入回收站"
         busy={deleting}
+        tone="primary"
         onCancel={() => {
           if (!deleting) setDeleteTarget(null)
         }}
@@ -293,12 +414,30 @@ export function LibraryPage({ onOpenWork, onOpenSettings }: LibraryPageProps) {
           <>
             <p className="confirm-name">{deleteTarget.work.title}</p>
             <p>
-              将同时删除 {deleteTarget.volumeCount} 卷 · {deleteTarget.chapterCount} 章。
+              将同时移入回收站：{deleteTarget.volumeCount} 卷 · {deleteTarget.chapterCount} 章。
             </p>
-            <p>v0.1 没有回收站，删除后不可恢复。</p>
+            <p>可在回收站中恢复；今日新增会扣除这些章节已保存的 {formatNumber(deleteTarget.wordCount)} 字。</p>
           </>
         ) : null}
       </ConfirmDialog>
+
+      <RecycleBinDialog
+        open={recycleOpen}
+        onClose={() => setRecycleOpen(false)}
+        onChanged={async () => {
+          await refreshWorks()
+          await useAppStore.getState().refreshToday()
+        }}
+      />
+      <WorkPackageImportDialog
+        pending={packagePending}
+        onClose={() => setPackagePending(null)}
+        onImported={async (work) => {
+          setActionNotice(`已导入《${work.title}》`)
+          await refreshWorks()
+          await useAppStore.getState().refreshToday()
+        }}
+      />
     </div>
   )
 }

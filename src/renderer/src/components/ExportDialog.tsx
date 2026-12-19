@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { CheckCircle2, FolderOpen, TriangleAlert, X } from 'lucide-react'
-import type { TitleFormat, WorkTree } from '@shared/types'
+import type { ExportFormat, TitleFormat, WorkTree } from '@shared/types'
 import { formatNumber } from '../lib/format'
 
 interface ExportDialogProps {
@@ -45,13 +45,22 @@ function exportErrorMessage(message: string): string {
   return message.startsWith('导出失败') ? message : `导出失败：${message}`
 }
 
+const EXPORT_FORMATS: { value: ExportFormat; label: string; hint: string }[] = [
+  { value: 'txt', label: 'TXT', hint: '纯文本' },
+  { value: 'markdown', label: 'Markdown', hint: '带标题的文本' },
+  { value: 'docx', label: 'DOCX', hint: 'Word 文档' },
+  { value: 'epub', label: 'EPUB', hint: '电子书' },
+]
+
 export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
   const [tree, setTree] = useState<WorkTree | null>(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [format, setFormat] = useState<ExportFormat>('txt')
   const [includeVolumeTitles, setIncludeVolumeTitles] = useState(true)
   const [titleFormat, setTitleFormat] = useState<TitleFormat>('original')
+  const [includeWorkInfo, setIncludeWorkInfo] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [exportedPath, setExportedPath] = useState<string | null>(null)
@@ -70,6 +79,8 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
     setRevealError(null)
     setIncludeVolumeTitles(true)
     setTitleFormat('original')
+    setFormat('txt')
+    setIncludeWorkInfo(false)
     setSelectedIds(new Set())
     setLoading(true)
 
@@ -147,11 +158,13 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
       const selectedInTreeOrder = chapters
         .filter((chapter) => selectedIds.has(chapter.id))
         .map((chapter) => chapter.id)
-      const result = await window.stardraft.exports.exportTxt({
+      const result = await window.stardraft.exports.run({
         workId,
+        format,
         selectedChapterIds: selectedInTreeOrder,
         includeVolumeTitles,
         titleFormat,
+        includeWorkInfo,
       })
       if (!result.ok) {
         setError(exportErrorMessage(result.error.message))
@@ -194,7 +207,7 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
           onInteractOutside={(event) => event.preventDefault()}
         >
           <div className="dialog-header">
-            <Dialog.Title className="dialog-title">导出 TXT</Dialog.Title>
+            <Dialog.Title className="dialog-title">导出</Dialog.Title>
             <button
               type="button"
               className="icon-button"
@@ -208,7 +221,7 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
             </button>
           </div>
           <Dialog.Description className="sr-only">
-            选择要导出的卷与章节，导出为 UTF-8 纯文本。
+            选择导出格式与要导出的卷、章节。
           </Dialog.Description>
 
           {success ? (
@@ -256,7 +269,7 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
             </div>
           ) : tree === null ? null : (
             <>
-              <p className="export-lead">选择要导出的卷与章节，导出为 UTF-8 纯文本。</p>
+              <p className="export-lead">选择导出格式与要导出的卷、章节。</p>
 
               {error !== null ? (
                 <div className="inline-error export-inline-error" role="alert">
@@ -275,6 +288,27 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
                 </div>
               ) : (
                 <div className="export-form">
+                  <section aria-label="导出格式">
+                    <h3 className="export-section-title">导出格式</h3>
+                    <div className="export-format-options" role="radiogroup" aria-label="格式">
+                      {EXPORT_FORMATS.map((item) => (
+                        <label key={item.value} className="export-format-option">
+                          <input
+                            type="radio"
+                            name="export-format"
+                            value={item.value}
+                            checked={format === item.value}
+                            disabled={busy}
+                            onChange={() => setFormat(item.value)}
+                          />
+                          <span>
+                            {item.label}
+                            <small>{item.hint}</small>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </section>
                   <section>
                     <div className="export-section-header">
                       <h3 className="export-section-title">导出范围</h3>
@@ -343,6 +377,19 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
                       <span>
                         包含卷标题
                         <small>在每个卷的章节前输出卷标题</small>
+                      </span>
+                    </label>
+                    <label className="export-checkbox-row">
+                      <input
+                        type="checkbox"
+                        className="checkbox-input"
+                        checked={includeWorkInfo}
+                        disabled={busy}
+                        onChange={(event) => setIncludeWorkInfo(event.target.checked)}
+                      />
+                      <span>
+                        包含作品信息
+                        <small>在正文前加入书名、类型与简介；DOCX/EPUB 始终写入书名等文档元数据</small>
                       </span>
                     </label>
 

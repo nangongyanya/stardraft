@@ -9,14 +9,18 @@ import {
   MoreHorizontal,
   Plus,
   Settings,
+  Trash2,
   TriangleAlert,
+  Upload,
   X,
 } from 'lucide-react'
 import type {
   ChapterContent,
   ChapterMeta,
+  ImportCommitResult,
   PmDoc,
   SaveDraftResult,
+  SnapshotRestoreResult,
   VolumeNode,
   WorkSummary,
   WorkTree,
@@ -27,6 +31,7 @@ import { dailyProgressPercent, progressPercent } from '@core/progress'
 import { useAppStore } from '../stores/appStore'
 import { SaveController, type SaveSnapshot } from '../lib/saveController'
 import { setCloseHandler } from '../lib/closeBridge'
+import { registerActiveDraftFlush } from '../lib/activeDraftFlush'
 import {
   formatClockTime,
   formatNumber,
@@ -37,6 +42,9 @@ import { WorkFormDialog } from './WorkFormDialog'
 import { ExportDialog } from './ExportDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { CloseFailureDialog } from './CloseFailureDialog'
+import { HistoryDialog } from './HistoryDialog'
+import { RecycleBinDialog } from './RecycleBinDialog'
+import { ImportChaptersDialog } from './ImportChaptersDialog'
 import type { SettingsTab } from './SettingsDialog'
 
 interface WorkspacePageProps {
@@ -135,6 +143,7 @@ export function WorkspacePage({
   const [tree, setTree] = useState<WorkTree | null>(null)
   const treeRef = useRef<WorkTree | null>(null)
   const [chapter, setChapter] = useState<ChapterContent | null>(null)
+  const [editorRevision, setEditorRevision] = useState(0)
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null)
   const activeIdRef = useRef<string | null>(null)
   const [title, setTitle] = useState('')
@@ -149,6 +158,14 @@ export function WorkspacePage({
   const [actionError, setActionError] = useState<string | null>(null)
   const [workFormOpen, setWorkFormOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [historyState, setHistoryState] = useState<{
+    chapterId: string
+    title: string
+    content: PmDoc
+  } | null>(null)
+  const [recycleOpen, setRecycleOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [actionNotice, setActionNotice] = useState<string | null>(null)
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget>(null)
   const [editing, setEditingState] = useState<Editing>(null)
   const editingRef = useRef<Editing>(null)
@@ -208,6 +225,7 @@ export function WorkspacePage({
         : previous,
     )
     useAppStore.getState().setToday(result.today)
+    if (result.autoSnapshot.warning !== null) setActionNotice(result.autoSnapshot.warning)
   }
 
   const [controller] = useState(
@@ -218,6 +236,8 @@ export function WorkspacePage({
         onSaved: (result) => applySaveResult(result),
       }),
   )
+
+  useEffect(() => registerActiveDraftFlush(() => controller.flush()), [controller])
 
   function markOpened(chapterId: string): void {
     void window.stardraft.workspace
@@ -490,6 +510,65 @@ export function WorkspacePage({
     await withStructure(async () => {
       setExportOpen(true)
     })
+  }
+
+  async function openHistoryForChapter(targetChapterId: string): Promise<void> {
+    if (activeIdRef.current !== targetChapterId) {
+      await selectChapter(targetChapterId)
+      if (activeIdRef.current !== targetChapterId) return
+    }
+    await withStructure(async () => {
+      const result = await window.stardraft.chapters.get(targetChapterId)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      setHistoryState({
+        chapterId: targetChapterId,
+        title: result.data.title,
+        content: result.data.content,
+      })
+    })
+  }
+
+  async function openRecycle(): Promise<void> {
+    await withStructure(async () => {
+      setRecycleOpen(true)
+    })
+  }
+
+  async function openImport(): Promise<void> {
+    await withStructure(async () => {
+      setImportOpen(true)
+    })
+  }
+
+  async function refreshAfterRecycle(): Promise<void> {
+    try {
+      const result = await window.stardraft.workspace.get(workId)
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      await syncAfterTree(result.data)
+      await useAppStore.getState().refreshToday()
+    } catch {
+      setActionError('刷新作品目录失败，请重试。')
+    }
+  }
+
+  async function applySnapshotRestore(result: SnapshotRestoreResult): Promise<void> {
+    applyTree(result.tree)
+    applyLoadedChapter(result.chapter, false)
+    setEditorRevision((value) => value + 1)
+    useAppStore.getState().setToday(result.today)
+    setActionNotice('已恢复快照，可在历史中找回恢复前版本')
+  }
+
+  async function handleImported(result: ImportCommitResult): Promise<void> {
+    applyTree(result.tree)
+    useAppStore.getState().setToday(result.today)
+    setActionNotice(`已导入 ${result.importedChapterIds.length} 章`)
   }
 
   async function openWorkForm(): Promise<void> {
@@ -835,7 +914,16 @@ export function WorkspacePage({
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => void openExport()}>
             <Download size={15} strokeWidth={1.5} />
-            导出 TXT
+            导出
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="回收站"
+            title="回收站"
+            onClick={() => void openRecycle()}
+          >
+            <Trash2 size={18} strokeWidth={1.5} />
           </button>
           <button
             type="button"
@@ -863,6 +951,20 @@ export function WorkspacePage({
         </div>
       ) : null}
 
+      {actionNotice !== null ? (
+        <div className="inline-notice workspace-notice" role="status">
+          <span>{actionNotice}</span>
+          <button
+            type="button"
+            className="inline-dismiss"
+            aria-label="关闭提示"
+            onClick={() => setActionNotice(null)}
+          >
+            <X size={15} strokeWidth={1.5} />
+          </button>
+        </div>
+      ) : null}
+
       {saveSnapshot.status === 'error' ? (
         <div className={`save-error-bar${focusMode ? ' save-error-bar-focus' : ''}`} role="alert">
           <TriangleAlert size={17} strokeWidth={1.6} />
@@ -881,15 +983,27 @@ export function WorkspacePage({
         <aside className={`sidebar${focusMode ? ' focus-hidden' : ''}`} aria-label="目录">
           <div className="sidebar-title-row">
             <span>目录</span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              disabled={structureBusy}
-              onClick={() => void createNewVolume()}
-            >
-              <Plus size={14} strokeWidth={1.75} />
-              新建卷
-            </button>
+            <div className="sidebar-title-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                title="导入 TXT/Markdown"
+                disabled={structureBusy}
+                onClick={() => void openImport()}
+              >
+                <Upload size={14} strokeWidth={1.5} />
+                导入
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                disabled={structureBusy}
+                onClick={() => void createNewVolume()}
+              >
+                <Plus size={14} strokeWidth={1.75} />
+                新建卷
+              </button>
+            </div>
           </div>
           <div className="outline-list">
             {currentTree.volumes.map((volume) => {
@@ -1076,6 +1190,12 @@ export function WorkspacePage({
                                 重命名
                               </DropdownMenu.Item>
                               <DropdownMenu.Item
+                                className="menu-item"
+                                onSelect={() => void openHistoryForChapter(chapterMeta.id)}
+                              >
+                                历史快照…
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
                                 className="menu-item menu-item-danger"
                                 onSelect={() => requestDeleteChapter(chapterMeta)}
                               >
@@ -1103,7 +1223,7 @@ export function WorkspacePage({
 
           {chapter !== null ? (
             <ChapterEditor
-              key={chapter.id}
+              key={`${chapter.id}-${editorRevision}`}
               chapterId={chapter.id}
               title={title}
               initialContent={chapter.content}
@@ -1116,7 +1236,8 @@ export function WorkspacePage({
               onTitleEscape={handleTitleEscape}
               onContentChange={handleContentChange}
               onCompositionChange={(composing) => controller.setComposing(composing)}
-              onToggleFocusMode={() => setFocusMode(true)}
+                onOpenHistory={() => void openHistoryForChapter(chapter.id)}
+                onToggleFocusMode={() => setFocusMode(true)}
             />
           ) : (
             <div className="workspace-empty">
@@ -1188,6 +1309,33 @@ export function WorkspacePage({
 
       <ExportDialog open={exportOpen} workId={workId} onClose={() => setExportOpen(false)} />
 
+      <HistoryDialog
+        open={historyState !== null}
+        chapterId={historyState?.chapterId ?? null}
+        chapterTitle={historyState?.title ?? ''}
+        currentContent={historyState?.content ?? { type: 'doc', content: [] }}
+        onClose={() => setHistoryState(null)}
+        onRestored={applySnapshotRestore}
+      />
+      <RecycleBinDialog
+        open={recycleOpen}
+        onClose={() => setRecycleOpen(false)}
+        onChanged={refreshAfterRecycle}
+      />
+      <ImportChaptersDialog
+        open={importOpen}
+        volumes={currentTree.volumes.map((volume) => ({ id: volume.id, title: volume.title }))}
+        defaultVolumeId={
+          currentTree.volumes.find((volume) =>
+            volume.chapters.some((item) => item.id === activeChapterId),
+          )?.id ??
+          currentTree.volumes[0]?.id ??
+          null
+        }
+        onClose={() => setImportOpen(false)}
+        onImported={handleImported}
+      />
+
       <ConfirmDialog
         open={confirmTarget !== null}
         title={
@@ -1197,14 +1345,9 @@ export function WorkspacePage({
               ? '删除卷？'
               : '删除'
         }
-        confirmLabel={
-          confirmTarget?.kind === 'chapter'
-            ? '删除章节'
-            : confirmTarget?.kind === 'volume'
-              ? '删除卷'
-              : '删除'
-        }
+        confirmLabel="移入回收站"
         busy={structureBusy}
+        tone="primary"
         onCancel={() => {
           if (!structureBusy) setConfirmTarget(null)
         }}
@@ -1212,8 +1355,12 @@ export function WorkspacePage({
       >
         {confirmTarget?.kind === 'chapter' ? (
           <>
-            <p>删除《{confirmTarget.chapter.title}》后，本章正文将一并删除。</p>
-            <p>v0.1 没有回收站，删除后不可恢复。</p>
+            <p>删除《{confirmTarget.chapter.title}》后，本章会移入回收站，可在回收站中恢复。</p>
+            <p>
+              {confirmTarget.chapter.wordCount === 0
+                ? '删除空章节不会改变今日新增；全书与卷字数会同步重算。'
+                : `今日新增会扣除本章已保存的 ${formatNumber(confirmTarget.chapter.wordCount)} 字；全书与卷字数会同步重算。`}
+            </p>
           </>
         ) : confirmTarget?.kind === 'volume' ? (
           <>
@@ -1221,9 +1368,13 @@ export function WorkspacePage({
             <p>
               {confirmTarget.volume.chapters.length === 0
                 ? '该卷下没有章节。'
-                : `将同时删除该卷下的 ${confirmTarget.volume.chapters.length} 个章节。`}
+                : `将同时移入回收站：该卷下的 ${confirmTarget.volume.chapters.length} 个章节（${formatNumber(confirmTarget.volume.wordCount)} 字）。`}
             </p>
-            <p>v0.1 没有回收站，删除后不可恢复。</p>
+            <p>
+              {confirmTarget.volume.chapters.length === 0
+                ? '没有正文字数需要扣除。'
+                : '今日新增会扣除这些已保存的章节字数；可在回收站中恢复。'}
+            </p>
           </>
         ) : null}
       </ConfirmDialog>

@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Sparkles, TriangleAlert } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { useAppStore } from './stores/appStore'
 import { handleCloseRequested } from './lib/closeBridge'
 import { applyTypographyToDocument } from './lib/typography'
 import { LibraryPage } from './components/LibraryPage'
 import { WorkspacePage } from './components/WorkspacePage'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
+import { StartupErrorScreen } from './components/StartupErrorScreen'
 
 type Page = 'library' | 'workspace'
 
 export function App() {
   const status = useAppStore((state) => state.status)
-  const errorMessage = useAppStore((state) => state.errorMessage)
   const settings = useAppStore((state) => state.settings)
   const bootstrap = useAppStore((state) => state.bootstrap)
 
@@ -65,23 +65,7 @@ export function App() {
   }
 
   if (status === 'error') {
-    return (
-      <div className="boot-screen boot-error" role="alert">
-        <div className="boot-error-icon">
-          <TriangleAlert size={28} strokeWidth={1.5} />
-        </div>
-        <h1>暂时无法打开书库</h1>
-        <p>{errorMessage ?? '请检查数据目录后重试。'}</p>
-        <div className="dialog-actions-centered">
-          <button type="button" className="btn btn-secondary" onClick={() => window.stardraft.app.quit()}>
-            退出
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => void bootstrap()}>
-            重试
-          </button>
-        </div>
-      </div>
-    )
+    return <StartupErrorScreen onRetry={() => void bootstrap()} />
   }
 
   return (

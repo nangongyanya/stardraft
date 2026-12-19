@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 import { expect, type Page } from '@playwright/test'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { callTestHook, closeWindowFromMain, test } from './fixtures'
+import { strFromU8, unzipSync } from 'fflate'
+import { callTestHook, closeWindowFromMain, launchStardraft, test } from './fixtures'
 
 async function createWork(window: Page, title: string): Promise<void> {
   await expect(window.getByRole('heading', { name: '我的作品' })).toBeVisible()
@@ -99,7 +100,7 @@ test('validates work forms, edits metadata, and deletes a work only after confir
   await window.getByRole('button', { name: '作品操作：长夜行·改' }).click()
   await window.getByRole('menuitem', { name: '删除作品' }).click()
   let alert = window.getByRole('alertdialog')
-  await expect(alert).toContainText('v0.1 没有回收站，删除后不可恢复。')
+  await expect(alert).toContainText('可在回收站中恢复')
   await alert.getByRole('button', { name: '取消' }).click()
   await expect(alert).toBeHidden()
   await expect(card).toBeVisible()
@@ -107,7 +108,7 @@ test('validates work forms, edits metadata, and deletes a work only after confir
   await window.getByRole('button', { name: '作品操作：长夜行·改' }).click()
   await window.getByRole('menuitem', { name: '删除作品' }).click()
   alert = window.getByRole('alertdialog')
-  await alert.getByRole('button', { name: '删除作品' }).click()
+  await alert.getByRole('button', { name: '移入回收站' }).click()
   await expect(window.getByRole('heading', { name: '还没有作品' })).toBeVisible()
   await expect(window.getByRole('button', { name: '打开作品：长夜行·改' })).toHaveCount(0)
 })
@@ -207,8 +208,9 @@ test('creates, renames and deletes volumes and chapters from the outline', async
   await window.getByRole('button', { name: '卷操作：番外卷' }).click()
   await window.getByRole('menuitem', { name: '删除卷' }).click()
   let alert = window.getByRole('alertdialog')
-  await expect(alert).toContainText('将同时删除该卷下的 1 个章节。')
-  await alert.getByRole('button', { name: '删除卷' }).click()
+  await expect(alert).toContainText('将同时移入回收站：该卷下的 1 个章节')
+  await expect(alert).toContainText('可在回收站中恢复')
+  await alert.getByRole('button', { name: '移入回收站' }).click()
   await expect(alert).toBeHidden()
   await expect(window.locator('.sidebar').getByText('番外卷', { exact: true })).toHaveCount(0)
   await expect(window.getByRole('button', { name: '番外篇', exact: true })).toHaveCount(0)
@@ -224,8 +226,8 @@ test('creates, renames and deletes volumes and chapters from the outline', async
   await window.getByRole('button', { name: '章节操作：待删章节' }).click()
   await window.getByRole('menuitem', { name: '删除章节' }).click()
   alert = window.getByRole('alertdialog')
-  await expect(alert).toContainText('删除《待删章节》后，本章正文将一并删除。')
-  await alert.getByRole('button', { name: '删除章节' }).click()
+  await expect(alert).toContainText('删除《待删章节》后，本章会移入回收站')
+  await alert.getByRole('button', { name: '移入回收站' }).click()
   await expect(alert).toBeHidden()
   await expect(window.getByRole('button', { name: '待删章节', exact: true })).toHaveCount(0)
 
@@ -261,8 +263,8 @@ test('exports the selected range as TXT and shows an inline export failure', asy
   const exportPath = join(exportsDir, '导出结果.txt')
   await callTestHook(app, 'setNextExportPath', exportPath)
 
-  await window.getByRole('button', { name: '导出 TXT' }).click()
-  let dialog = window.getByRole('dialog', { name: '导出 TXT' })
+  await window.getByRole('button', { name: '导出', exact: true }).click()
+  let dialog = window.getByRole('dialog', { name: '导出', exact: true })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('选择章节：雪落')).toBeChecked()
   await expect(dialog.getByLabel('选择卷：第一卷')).toBeChecked()
@@ -277,8 +279,8 @@ test('exports the selected range as TXT and shows an inline export failure', asy
   await expect(dialog).toBeHidden()
 
   await callTestHook(app, 'failNextExport')
-  await window.getByRole('button', { name: '导出 TXT' }).click()
-  dialog = window.getByRole('dialog', { name: '导出 TXT' })
+  await window.getByRole('button', { name: '导出', exact: true }).click()
+  dialog = window.getByRole('dialog', { name: '导出', exact: true })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: '导出…' }).click()
   await expect(dialog.locator('.export-inline-error')).toContainText(
@@ -464,7 +466,7 @@ test('deleting a chapter subtracts its saved words from the book and today total
   await window.locator('.outline-chapter-row.chapter-active .row-icon-button').click()
   await window.getByRole('menuitem', { name: '删除章节' }).click()
   const alert = window.getByRole('alertdialog')
-  await alert.getByRole('button', { name: '删除章节' }).click()
+  await alert.getByRole('button', { name: '移入回收站' }).click()
   await expect(alert).toBeHidden()
 
   await expect(window.locator('.status-right')).toContainText('全书 5 字')
@@ -472,4 +474,345 @@ test('deleting a chapter subtracts its saved words from the book and today total
   await expect(window.locator('.status-left')).toContainText('本章 5 字')
   await expect(window.getByRole('textbox', { name: '章节标题' })).toHaveValue('第一章')
   await expect(editor).toContainText('一二三四五')
+})
+
+test('creates a manual snapshot, compares it, restores it, and undoes the restore', async ({
+  window,
+}) => {
+  await createWork(window, '快照测试')
+  await window.getByRole('textbox', { name: '章节标题' }).fill('第一章')
+  const editor = window.locator('.stardraft-prosemirror')
+  await editor.click()
+  await window.keyboard.type('一二三四五')
+  await waitForSaved(window)
+  await expect(window.locator('.status-right')).toContainText('全书 5 字')
+
+  await window.getByRole('button', { name: '历史', exact: true }).click()
+  let dialog = window.getByRole('dialog', { name: /历史快照/ })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('.history-item')).toHaveCount(1)
+  await dialog.getByRole('button', { name: '＋ 保存快照' }).click()
+  await dialog.getByLabel('快照备注').fill('初稿')
+  await dialog.getByRole('button', { name: '保存快照', exact: true }).click()
+  await expect(dialog.locator('.history-item')).toHaveCount(2)
+  await expect(dialog.locator('.history-item', { hasText: '初稿' })).toBeVisible()
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  await editor.click()
+  await window.keyboard.press('Control+A')
+  await window.keyboard.type('一二')
+  await waitForSaved(window)
+  await expect(window.locator('.status-right')).toContainText('全书 2 字')
+
+  await window.getByRole('button', { name: '历史', exact: true }).click()
+  dialog = window.getByRole('dialog', { name: /历史快照/ })
+  await expect(dialog).toBeVisible()
+  await dialog.locator('.history-item', { hasText: '初稿' }).click()
+  await expect(dialog.locator('.snapshot-diff-block.is-added')).toContainText('一二三四五')
+  await expect(dialog.locator('.snapshot-diff-block.is-removed')).toContainText('一二')
+  await dialog.getByRole('button', { name: '恢复此快照' }).click()
+  const confirm = window.getByRole('alertdialog', { name: '恢复此快照？' })
+  await expect(confirm).toContainText('当前内容会先保存为「恢复前」快照')
+  await confirm.getByRole('button', { name: '恢复快照' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(editor).toContainText('一二三四五')
+  await expect(window.locator('.status-right')).toContainText('全书 5 字')
+  await expect(window.locator('.status-today')).toContainText('今日新增 +5 字')
+
+  await window.getByRole('button', { name: '历史', exact: true }).click()
+  dialog = window.getByRole('dialog', { name: /历史快照/ })
+  await expect(dialog).toBeVisible()
+  const preRestore = dialog.locator('.history-item', { hasText: '恢复前自动保存' })
+  await expect(preRestore).toBeVisible()
+  await preRestore.click()
+  await dialog.getByRole('button', { name: '恢复此快照' }).click()
+  const undoConfirm = window.getByRole('alertdialog', { name: '恢复此快照？' })
+  await undoConfirm.getByRole('button', { name: '恢复快照' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(editor).toContainText('一二')
+  await expect(window.locator('.status-right')).toContainText('全书 2 字')
+  await expect(window.locator('.status-today')).toContainText('今日新增 +2 字')
+})
+
+test('restores a deleted chapter from the recycle bin and confirms permanent deletion', async ({
+  window,
+}) => {
+  await createWork(window, '回收站测试')
+  await window.getByRole('textbox', { name: '章节标题' }).fill('第一章')
+  const editor = window.locator('.stardraft-prosemirror')
+  await editor.click()
+  await window.keyboard.type('一二三四五')
+  await waitForSaved(window)
+
+  await window.locator('.outline-chapter-row.chapter-active .row-icon-button').click()
+  await window.getByRole('menuitem', { name: '删除章节' }).click()
+  let alert = window.getByRole('alertdialog')
+  await expect(alert).toContainText('本章会移入回收站，可在回收站中恢复')
+  await expect(alert).toContainText('今日新增会扣除本章已保存的 5 字')
+  await alert.getByRole('button', { name: '移入回收站' }).click()
+  await expect(window.locator('.workspace-empty')).toBeVisible()
+  await expect(window.locator('.status-today')).toContainText('今日新增 0 字')
+
+  await window.getByRole('button', { name: '回收站', exact: true }).click()
+  let dialog = window.getByRole('dialog', { name: '回收站' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('.recycle-row')).toHaveCount(1)
+  await dialog.getByRole('button', { name: '恢复：第一章' }).click()
+  await expect(dialog.locator('.recycle-row')).toHaveCount(0)
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(window.getByRole('textbox', { name: '章节标题' })).toHaveValue('第一章')
+  await expect(editor).toContainText('一二三四五')
+  await expect(window.locator('.status-today')).toContainText('今日新增 +5 字')
+
+  await window.locator('.outline-chapter-row.chapter-active .row-icon-button').click()
+  await window.getByRole('menuitem', { name: '删除章节' }).click()
+  alert = window.getByRole('alertdialog')
+  await alert.getByRole('button', { name: '移入回收站' }).click()
+  await expect(alert).toBeHidden()
+  await window.getByRole('button', { name: '回收站', exact: true }).click()
+  dialog = window.getByRole('dialog', { name: '回收站' })
+  await expect(dialog.locator('.recycle-row')).toHaveCount(1)
+  await dialog.getByRole('button', { name: '永久删除：第一章' }).click()
+  alert = window.getByRole('alertdialog', { name: '永久删除《第一章》？' })
+  await expect(alert).toContainText('无法恢复')
+  await alert.getByRole('button', { name: '永久删除' }).click()
+  await expect(dialog.locator('.recycle-empty')).toContainText('回收站是空的')
+  await expect(window.locator('.status-today')).toContainText('今日新增 0 字')
+
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await window.getByRole('button', { name: '新建章节', exact: true }).click()
+  await window.locator('.sidebar .inline-edit-input').press('Enter')
+  await expect(window.locator('.chapter-title-input')).toHaveValue('新章节')
+  await window.locator('.outline-chapter-row.chapter-active .row-icon-button').click()
+  await window.getByRole('menuitem', { name: '删除章节' }).click()
+  alert = window.getByRole('alertdialog')
+  await alert.getByRole('button', { name: '移入回收站' }).click()
+  await expect(alert).toBeHidden()
+  await window.getByRole('button', { name: '回收站', exact: true }).click()
+  dialog = window.getByRole('dialog', { name: '回收站' })
+  await dialog.getByRole('button', { name: '清空回收站' }).click()
+  alert = window.getByRole('alertdialog', { name: '清空回收站？' })
+  await expect(alert).toContainText('此操作不可恢复')
+  await alert.getByRole('button', { name: '清空回收站' }).click()
+  await expect(dialog.locator('.recycle-empty')).toContainText('回收站是空的')
+})
+
+test('imports TXT and Markdown files into chapters in the previewed order', async ({
+  app,
+  window,
+  dataDir,
+}) => {
+  await createWork(window, '导入测试')
+  const title = window.locator('.chapter-title-input')
+  await title.fill('原章节')
+  const editor = window.locator('.stardraft-prosemirror')
+  await editor.click()
+  await window.keyboard.type('原文')
+  await waitForSaved(window)
+
+  const first = join(dataDir, '01-开篇.txt')
+  const second = join(dataDir, '02-后记.md')
+  writeFileSync(first, '一二三四五\n六七八\n', 'utf8')
+  writeFileSync(second, '九十一二', 'utf8')
+  await callTestHook(app, 'setNextImportPaths', [first, second])
+
+  await window.getByRole('button', { name: '导入', exact: true }).click()
+  const dialog = window.getByRole('dialog', { name: '导入章节' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: '选择文件…' }).click()
+  await expect(dialog.locator('.import-file-row')).toHaveCount(2)
+  await expect(dialog).toContainText('01-开篇.txt')
+  await expect(dialog).toContainText('02-后记.md')
+  await dialog.getByRole('button', { name: '上移 02-后记.md' }).click()
+  await expect(dialog.locator('.import-file-row').first()).toContainText('02-后记.md')
+  await dialog.getByRole('button', { name: '导入 2 章' }).click()
+  await expect(dialog).toBeHidden()
+
+  await expect(window.locator('.outline-chapter-name')).toHaveText(['原章节', '02-后记', '01-开篇'])
+  await expect(window.locator('.status-right')).toContainText('全书 14 字')
+  await expect(window.locator('.status-today')).toContainText('今日新增 +14 字')
+})
+
+test('exports Markdown, DOCX and EPUB with chapter headings and work information', async ({
+  app,
+  window,
+  dataDir,
+}) => {
+  await createWork(window, '多格式')
+  await window.getByRole('textbox', { name: '章节标题' }).fill('雪落')
+  const editor = window.locator('.stardraft-prosemirror')
+  await editor.click()
+  await window.keyboard.type('第一段')
+  await window.keyboard.press('Enter')
+  await window.keyboard.type('第二段')
+  await waitForSaved(window)
+
+  const exportsDir = join(dataDir, 'exports')
+  mkdirSync(exportsDir, { recursive: true })
+  for (const format of ['markdown', 'docx', 'epub'] as const) {
+    const path = join(exportsDir, `多格式.${format === 'markdown' ? 'md' : format}`)
+    await callTestHook(app, 'setNextExportPath', path)
+    await window.getByRole('button', { name: '导出', exact: true }).click()
+    const dialog = window.getByRole('dialog', { name: '导出', exact: true })
+    await expect(dialog).toBeVisible()
+    await dialog
+      .getByRole('radio', { name: format === 'markdown' ? /Markdown/ : new RegExp(format, 'i') })
+      .check()
+    await dialog.getByRole('checkbox', { name: /包含作品信息/ }).check()
+    await dialog.getByRole('button', { name: '导出…' }).click()
+    await expect(dialog.getByRole('heading', { name: '导出完成' })).toBeVisible()
+
+    if (format === 'markdown') {
+      const text = readFileSync(path, 'utf8')
+      expect(text).toContain('# 多格式')
+      expect(text).toContain('## 第一卷')
+      expect(text).toContain('### 雪落')
+      expect(text).toContain('第一段\n\n第二段')
+    } else {
+      const archive = unzipSync(new Uint8Array(readFileSync(path)))
+      const keys = Object.keys(archive)
+      if (format === 'docx') {
+        expect(keys).toContain('word/document.xml')
+        const documentXml = strFromU8(archive['word/document.xml']!)
+        expect(documentXml).toContain('多格式')
+        expect(documentXml).toContain('雪落')
+        expect(documentXml).toContain('第一段')
+        expect(strFromU8(archive['docProps/core.xml']!)).toContain('<dc:title>多格式</dc:title>')
+      } else {
+        expect(keys).toContain('OEBPS/content.opf')
+        expect(keys).toContain('OEBPS/nav.xhtml')
+        expect(strFromU8(archive['OEBPS/content.opf']!)).toContain('<dc:title>多格式</dc:title>')
+        expect(strFromU8(archive['OEBPS/nav.xhtml']!)).toContain('雪落')
+      }
+    }
+    await dialog.getByRole('button', { name: '完成' }).click()
+    await expect(dialog).toBeHidden()
+  }
+})
+
+test('exports a work package and imports it as a new work without overwriting the original', async ({
+  app,
+  window,
+  dataDir,
+}) => {
+  await createWork(window, '作品包测试')
+  await window.getByRole('textbox', { name: '章节标题' }).fill('雪落')
+  const editor = window.locator('.stardraft-prosemirror')
+  await editor.click()
+  await window.keyboard.type('正文')
+  await waitForSaved(window)
+  await window.getByRole('button', { name: '作品列表' }).click()
+  await expect(window.getByRole('button', { name: '打开作品：作品包测试' })).toBeVisible()
+
+  const packagePath = join(dataDir, '作品包测试.stardraft')
+  await callTestHook(app, 'setNextExportPath', packagePath)
+  await window.getByRole('button', { name: '作品操作：作品包测试' }).click()
+  await window.getByRole('menuitem', { name: '导出作品包…' }).click()
+  await expect.poll(() => existsSync(packagePath)).toBe(true)
+  await expect(window.getByRole('status').filter({ hasText: '作品包已导出' })).toBeVisible()
+
+  await callTestHook(app, 'setNextWorkPackageImportPath', packagePath)
+  await window.getByRole('button', { name: '导入作品包' }).click()
+  const dialog = window.getByRole('dialog', { name: '导入作品包' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('1 卷 · 1 章 · 2 字')
+  await expect(dialog).toContainText('将作为一部新作品加入')
+  await dialog.getByRole('button', { name: '导入作品' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(window.getByRole('button', { name: '打开作品：作品包测试' })).toHaveCount(2)
+  await expect(window.getByRole('status').filter({ hasText: '已导入《作品包测试》' })).toBeVisible()
+
+  const opened = window.getByRole('button', { name: '打开作品：作品包测试' }).first()
+  await opened.click()
+  await expect(window.getByRole('textbox', { name: '章节标题' })).toHaveValue('雪落')
+  await expect(window.locator('.stardraft-prosemirror')).toContainText('正文')
+})
+
+test('creates a manual backup and restores it over later edits', async ({ window }) => {
+  await createWork(window, '备份测试')
+  await window.getByRole('textbox', { name: '章节标题' }).fill('第一章')
+  const editor = window.locator('.stardraft-prosemirror')
+  await editor.click()
+  await window.keyboard.type('第一版')
+  await waitForSaved(window)
+  await expect(window.locator('.status-right')).toContainText('全书 3 字')
+
+  await window.getByRole('button', { name: '打开设置' }).click()
+  let settings = window.getByRole('dialog', { name: '设置' })
+  await settings.getByRole('tab', { name: '数据安全' }).click()
+  await settings.getByRole('button', { name: '立即备份' }).click()
+  await expect(settings.locator('.inline-notice')).toContainText('备份完成')
+  await expect(settings.locator('.backup-row', { hasText: '手动' })).toHaveCount(1)
+  await settings.getByRole('button', { name: '完成' }).click()
+  await expect(settings).toBeHidden()
+
+  await editor.click()
+  await window.keyboard.press('Control+A')
+  await window.keyboard.type('第二版改')
+  await waitForSaved(window)
+  await expect(window.locator('.status-right')).toContainText('全书 4 字')
+  await expect(window.locator('.status-today')).toContainText('今日新增 +4 字')
+
+  await window.getByRole('button', { name: '打开设置' }).click()
+  settings = window.getByRole('dialog', { name: '设置' })
+  await settings.getByRole('tab', { name: '数据安全' }).click()
+  const manualRow = settings.locator('.backup-row', { hasText: '手动' })
+  await expect(manualRow).toHaveCount(1)
+  await manualRow.getByRole('button', { name: /恢复备份/ }).click()
+  const confirm = window.getByRole('alertdialog', { name: '恢复这份备份？' })
+  await expect(confirm).toContainText('当前数据会先自动备份为「恢复前」备份')
+  await confirm.getByRole('button', { name: '恢复备份' }).click()
+
+  // E2E mode reloads the restored database in-process instead of relaunching.
+  await expect(window.getByRole('heading', { name: '我的作品' })).toBeVisible({ timeout: 15_000 })
+  await window.getByRole('button', { name: '打开作品：备份测试' }).click()
+  await expect(window.getByRole('textbox', { name: '章节标题' })).toHaveValue('第一章')
+  await expect(window.locator('.stardraft-prosemirror')).toContainText('第一版')
+  await expect(window.locator('.status-right')).toContainText('全书 3 字')
+  await expect(window.locator('.status-today')).toContainText('今日新增 +3 字')
+})
+
+test('shows the recovery banner after an unclean exit and opens data safety', async ({
+  dataDir,
+}) => {
+  writeFileSync(join(dataDir, 'run-state.json'), JSON.stringify({ active: true, startedAt: 1 }))
+  const app = await launchStardraft(dataDir)
+  try {
+    const window = await app.firstWindow({ timeout: 30_000 })
+    await window.waitForLoadState('domcontentloaded')
+    await expect(window.getByText(/检测到上次未正常退出/)).toBeVisible()
+    await window.getByRole('button', { name: '查看备份' }).click()
+    const settings = window.getByRole('dialog', { name: '设置' })
+    await expect(settings.getByRole('tab', { name: '数据安全' })).toHaveAttribute('data-state', 'active')
+    await settings.getByRole('button', { name: '完成' }).click()
+    await expect(settings).toBeHidden()
+    await window.getByRole('button', { name: '知道了' }).click()
+    await expect(window.getByText(/检测到上次未正常退出/)).toBeHidden()
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})
+
+test('blocks a corrupt database with the integrity error page and preserves the file', async ({
+  dataDir,
+}) => {
+  const dbPath = join(dataDir, 'library.db')
+  const corrupt = 'this is not a sqlite database'
+  writeFileSync(dbPath, corrupt)
+  const app = await launchStardraft(dataDir)
+  try {
+    const window = await app.firstWindow({ timeout: 30_000 })
+    await window.waitForLoadState('domcontentloaded')
+    await expect(window.getByRole('heading', { name: '无法打开数据' })).toBeVisible()
+    await expect(window.getByText('数据完整性检查未通过。星尘手稿没有继续加载，也没有覆盖你的数据。')).toBeVisible()
+    await expect(window.getByRole('button', { name: '复制数据路径' })).toBeVisible()
+    await expect(window.getByRole('button', { name: '打开数据目录' })).toBeVisible()
+    await expect(window.getByRole('button', { name: '重试检查' })).toBeVisible()
+    expect(readFileSync(dbPath, 'utf8')).toBe(corrupt)
+  } finally {
+    await app.close().catch(() => undefined)
+  }
 })

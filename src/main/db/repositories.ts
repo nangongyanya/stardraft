@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type {
   ChapterMeta,
@@ -19,9 +19,16 @@ const workWordCountSql = sql<number>`coalesce((
   from "chapters"
   inner join "volumes" on "volumes"."id" = "chapters"."volume_id"
   where "volumes"."work_id" = "works"."id"
+    and "volumes"."deleted_at" is null
+    and "chapters"."deleted_at" is null
 ), 0)`
 
-function toWorkSummary(row: WorkRow & { wordCount: number }): WorkSummary {
+function toWorkSummary(
+  row: Pick<
+    WorkRow,
+    'id' | 'title' | 'genre' | 'synopsis' | 'targetWords' | 'createdAt' | 'updatedAt'
+  > & { wordCount: number },
+): WorkSummary {
   return {
     id: row.id,
     title: row.title,
@@ -57,6 +64,7 @@ export function listWorkSummaries(db: Db): WorkSummary[] {
       wordCount: workWordCountSql,
     })
     .from(schema.works)
+    .where(isNull(schema.works.deletedAt))
     .orderBy(desc(schema.works.updatedAt), desc(schema.works.createdAt))
     .all()
 
@@ -76,7 +84,7 @@ export function getWorkSummary(db: Db, workId: string): WorkSummary | null {
       wordCount: workWordCountSql,
     })
     .from(schema.works)
-    .where(eq(schema.works.id, workId))
+    .where(and(eq(schema.works.id, workId), isNull(schema.works.deletedAt)))
     .get()
 
   return row === undefined ? null : toWorkSummary(row)
@@ -86,7 +94,7 @@ export function listVolumeRows(db: Db, workId: string): VolumeRow[] {
   return db
     .select()
     .from(schema.volumes)
-    .where(eq(schema.volumes.workId, workId))
+    .where(and(eq(schema.volumes.workId, workId), isNull(schema.volumes.deletedAt)))
     .orderBy(asc(schema.volumes.sortOrder), asc(schema.volumes.id))
     .all()
 }
@@ -96,7 +104,7 @@ export function listChapterRowsForWork(db: Db, volumeIds: string[]): ChapterRow[
   return db
     .select()
     .from(schema.chapters)
-    .where(inArray(schema.chapters.volumeId, volumeIds))
+    .where(and(inArray(schema.chapters.volumeId, volumeIds), isNull(schema.chapters.deletedAt)))
     .orderBy(asc(schema.chapters.sortOrder), asc(schema.chapters.id))
     .all()
 }
@@ -147,9 +155,22 @@ export function getChapterRow(db: Db, chapterId: string): ChapterRow | null {
   const row = db
     .select()
     .from(schema.chapters)
-    .where(eq(schema.chapters.id, chapterId))
+    .where(and(eq(schema.chapters.id, chapterId), isNull(schema.chapters.deletedAt)))
     .get()
-  return row ?? null
+  if (row === undefined) return null
+  const parent = db
+    .select({ id: schema.volumes.id })
+    .from(schema.volumes)
+    .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+    .where(
+      and(
+        eq(schema.volumes.id, row.volumeId),
+        isNull(schema.volumes.deletedAt),
+        isNull(schema.works.deletedAt),
+      ),
+    )
+    .get()
+  return parent === undefined ? null : row
 }
 
 export function getChapterWorkId(db: Db, chapterId: string): string | null {
@@ -157,7 +178,15 @@ export function getChapterWorkId(db: Db, chapterId: string): string | null {
     .select({ workId: schema.volumes.workId })
     .from(schema.chapters)
     .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
-    .where(eq(schema.chapters.id, chapterId))
+    .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+    .where(
+      and(
+        eq(schema.chapters.id, chapterId),
+        isNull(schema.chapters.deletedAt),
+        isNull(schema.volumes.deletedAt),
+        isNull(schema.works.deletedAt),
+      ),
+    )
     .get()
   return row?.workId ?? null
 }
@@ -186,7 +215,12 @@ export function getVolumeWordCount(db: Db, volumeId: string): number {
   const row = db
     .select({ total: sql<number>`coalesce(sum(${schema.chapters.wordCount}), 0)` })
     .from(schema.chapters)
-    .where(eq(schema.chapters.volumeId, volumeId))
+    .where(
+      and(
+        eq(schema.chapters.volumeId, volumeId),
+        isNull(schema.chapters.deletedAt),
+      ),
+    )
     .get()
   return row?.total ?? 0
 }
@@ -196,7 +230,13 @@ export function getWorkWordCount(db: Db, workId: string): number {
     .select({ total: sql<number>`coalesce(sum(${schema.chapters.wordCount}), 0)` })
     .from(schema.chapters)
     .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
-    .where(eq(schema.volumes.workId, workId))
+    .where(
+      and(
+        eq(schema.volumes.workId, workId),
+        isNull(schema.volumes.deletedAt),
+        isNull(schema.chapters.deletedAt),
+      ),
+    )
     .get()
   return row?.total ?? 0
 }

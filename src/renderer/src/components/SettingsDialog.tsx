@@ -9,8 +9,9 @@ import { useAppStore } from '../stores/appStore'
 import { dailyProgressPercent } from '@core/progress'
 import { FONT_OPTIONS, previewTextStyle } from '../lib/typography'
 import { dailyProgressLabel, formatNumber, formatSignedNumber } from '../lib/format'
+import { DataSafetyPanel } from './DataSafetyPanel'
 
-export type SettingsTab = 'typography' | 'daily' | 'about'
+export type SettingsTab = 'typography' | 'daily' | 'safety' | 'about'
 
 interface SettingsDialogProps {
   open: boolean
@@ -76,6 +77,7 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
   const [goalBusy, setGoalBusy] = useState(false)
   const [dataError, setDataError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [safetyBusy, setSafetyBusy] = useState(false)
   const typographySeq = useRef(0)
   const copyTimer = useRef<number | null>(null)
 
@@ -87,6 +89,7 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
     setGoalError(null)
     setGoalBusy(false)
     setDataError(null)
+    setSafetyBusy(false)
     setCopied(false)
     const currentGoal = useAppStore.getState().settings.dailyGoal
     setGoalInput(currentGoal === null ? '' : String(currentGoal))
@@ -222,7 +225,7 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
     <Dialog.Root
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose()
+        if (!nextOpen && !safetyBusy) onClose()
       }}
     >
       <Dialog.Portal>
@@ -233,12 +236,12 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
         >
           <div className="dialog-header settings-header">
             <Dialog.Title className="dialog-title">设置</Dialog.Title>
-            <button type="button" className="icon-button" aria-label="关闭设置" onClick={onClose}>
+            <button type="button" className="icon-button" aria-label="关闭设置" disabled={safetyBusy} onClick={onClose}>
               <X size={18} strokeWidth={1.5} />
             </button>
           </div>
           <Dialog.Description className="sr-only">
-            修改主题、正文排版、每日目标，并查看数据目录与应用版本。
+            修改主题、正文排版、每日目标，查看备份并管理数据目录。
           </Dialog.Description>
 
           <Tabs.Root
@@ -252,6 +255,9 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
               </Tabs.Trigger>
               <Tabs.Trigger className="tab-trigger" value="daily">
                 每日目标
+              </Tabs.Trigger>
+              <Tabs.Trigger className="tab-trigger" value="safety">
+                数据安全
               </Tabs.Trigger>
               <Tabs.Trigger className="tab-trigger" value="about">
                 数据与关于
@@ -458,6 +464,10 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
                 </section>
               </Tabs.Content>
 
+              <Tabs.Content value="safety" className="tab-panel">
+                <DataSafetyPanel active={open && activeTab === 'safety'} onBusyChange={setSafetyBusy} />
+              </Tabs.Content>
+
               <Tabs.Content value="about" className="tab-panel">
                 <section className="settings-section">
                   <h3 className="settings-section-title">数据目录</h3>
@@ -478,22 +488,22 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
                     </p>
                   ) : null}
                   <p className="settings-note">作品与设置只保存在这台电脑上，不会上传。</p>
-                  <p className="settings-warning">
-                    内部试用版：v0.1 暂无回收站与自动备份，建议定期导出 TXT。
+                  <p className="settings-note">
+                    可在「数据安全」中备份，并用左侧「回收站」找回误删的内容。
                   </p>
                 </section>
 
                 <section className="settings-section about-section">
                   <h3 className="settings-section-title">关于</h3>
                   <p className="about-name">{info?.name ?? '星尘手稿'}</p>
-                  <p className="about-version">{info?.version ?? '0.1.0'}（内部试用）</p>
+                  <p className="about-version">{info?.version ?? '0.2.0'}</p>
                 </section>
               </Tabs.Content>
             </div>
           </Tabs.Root>
 
           <div className="settings-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
+            <button type="button" className="btn btn-secondary" disabled={safetyBusy} onClick={onClose}>
               完成
             </button>
           </div>

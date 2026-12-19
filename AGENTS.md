@@ -16,12 +16,12 @@ Read in this order before making changes:
 3. `docs/misc/task-plan.md` — version scope, acceptance, gates, cost rules (§3, §5, §6 are mandatory reading).
 4. `docs/v0.2/prd.md` — confirmed requirements for the active version.
 5. `docs/v0.2/design.md` — approved interaction design for the active version.
-6. `docs/v0.2/tech.md` — active technical plan draft awaiting owner review.
+6. `docs/v0.2/tech.md` — confirmed active technical plan. Stage 4 implementation is complete, automated gates passed, manual acceptance is pending; read `docs/v0.2/test-report.md` and `docs/v0.2/test-cases.md`.
 7. `docs/v0.1/prd.md`, `docs/v0.1/design.md`, `docs/v0.1/tech.md` — closed v0.1 product and implementation baseline that v0.2 must preserve.
 8. `docs/ARCHITECTURE.md` and `docs/specs/TECH_STACK.md` — system boundaries and technology decisions.
 9. Supporting standards, when the task touches them: `docs/specs/DESIGN.md` (visual tokens and component rules), `docs/DATABASE.md` (tables), `docs/RUNBOOKS.md` (commands and release), `docs/specs/CONTRIBUTING.md`, `docs/specs/DOC_STANDARDS.md`, `docs/specs/TEST_STANDARDS.md`.
 
-The active version is **v0.2** only. v0.1 is closed as an internal trial (manual acceptance confirmed by the owner on 2026-12-19). Do not start v0.3–v1.0, pre-build their tables/APIs, or implement their features. v0.2 is in Stage 3: its PRD and design are confirmed and the technical plan is awaiting owner review; new dependencies, test cases and business code must not start yet.
+The active version is **v0.2** only. v0.1 is closed as an internal trial (manual acceptance confirmed by the owner on 2026-12-19). Do not start v0.3–v1.0, pre-build their tables/APIs, or implement their features. v0.2 is in Stage 4: its PRD, design and technical plan are confirmed; implementation and automated gates have passed (Vitest 114/114, E2E 18/18, line coverage 94.56%, 0.2.0 NSIS package built). Manual acceptance is pending; v0.2 is not marked accepted or released.
 
 ## 2. Authoritative Documents
 
@@ -33,7 +33,7 @@ The active version is **v0.2** only. v0.1 is closed as an internal trial (manual
 | Product requirements (active v0.2) | `docs/v0.2/prd.md` — confirmed by the owner on 2026-12-19 |
 | Interaction design (active v0.2) | `docs/v0.2/design.md` — approved by the owner on 2026-12-19 |
 | Closed v0.1 requirements / interaction / technical baseline | `docs/v0.1/prd.md`, `docs/v0.1/design.md`, `docs/v0.1/tech.md` |
-| v0.2 technical plan | `docs/v0.2/tech.md` — draft awaiting owner review |
+| v0.2 technical plan | `docs/v0.2/tech.md` — confirmed by the owner on 2026-12-19 |
 | System boundaries, modules, glossary | `docs/ARCHITECTURE.md` |
 | Technology choices, pinned versions, decision log, banned dependencies | `docs/specs/TECH_STACK.md` |
 | Visual tokens, app-shell sizes, component and accessibility rules | `docs/specs/DESIGN.md` + approved `docs/v0.1/design.md` |
@@ -41,7 +41,7 @@ The active version is **v0.2** only. v0.1 is closed as an internal trial (manual
 | Setup, commands, packaging, release and troubleshooting | `docs/RUNBOOKS.md` |
 | Branch, commit, code and PR conventions | `docs/specs/CONTRIBUTING.md` |
 | Document types, naming, gates and maintenance rules | `docs/specs/DOC_STANDARDS.md` |
-| Test layers, coverage gates, BDD/TDD and isolation | `docs/specs/TEST_STANDARDS.md` (plus the approved version's tech.md §9 — currently v0.1) |
+| Test layers, coverage gates, BDD/TDD and isolation | `docs/specs/TEST_STANDARDS.md` (plus the approved version's tech.md §9 — currently v0.2) |
 | Version scope, gates and cost rules | `docs/misc/task-plan.md` §3/§5/§6 |
 
 Precedence for product behavior: **PRD > design > tech**. For visual tokens and cross-version component rules, `docs/specs/DESIGN.md` plus the approved version design are authoritative. For implementation details inside the approved scope, tech is authoritative. For dependencies, TECH_STACK is authoritative. If two documents conflict, stop and report the conflict rather than silently choosing one.
@@ -54,12 +54,13 @@ Recorded approvals (2026-12-18): v0.1 scope, PRD, interaction design and technic
 
 **v0.1 is closed as an internal trial.** On 2026-12-19 the owner confirmed manual acceptance. v0.1 evidence: Vitest 72/72 in 10 files, 98.12% line coverage, E2E 10/10, production build and NSIS packaging succeeded. Stage 5 documents exist in `docs/v0.1/release-note.md` and `release-plan.md`. It has not been publicly released; no automatic updates or code signing.
 
-**Active version: v0.2 ("不丢"), Stage 3 technical plan.**
+**Active version: v0.2 ("不丢"), Stage 4 test and implementation — automated gates passed, manual acceptance pending.**
 
-- The owner confirmed `docs/v0.2/prd.md` on 2026-12-19 ("v0.2 PRD 通过") and `docs/v0.2/design.md` the same day ("v0.2 design 通过"). `docs/v0.2/tech.md` is a draft awaiting the owner's review. No test-cases, new dependencies, migrations or business code for v0.2 exist yet.
-- Next work: the owner reviews the v0.2 tech (especially §2 dependency choices, §3 schema/migration and pre-migration backup, §4 restore/snapshot/backup transaction rules, §6 test scope). After approval update TECH_STACK, install the approved dependencies, write `test-cases.md` first, then implement and verify. Only after those gates may v0.2 release be considered.
-- Do not treat PRD/design approval as tech approval. Do not claim a gate passed without the evidence named in the relevant tech.md §9.
-- For any new behavior, write a failing test first once implementation is allowed.
+- The owner confirmed `docs/v0.2/prd.md` ("v0.2 PRD 通过"), `docs/v0.2/design.md` ("v0.2 design 通过") and `docs/v0.2/tech.md` ("v0.2 tech 通过") on 2026-12-19.
+- v0.2 implementation now includes chapter snapshots and diff/restore, recycle bin, local backups and pre-migration protection, integrity/run-state startup protection, TXT/Markdown/DOCX/EPUB export, TXT/Markdown import, and `.stardraft` work packages. `docx@9.18.0` and `fflate@0.8.4` are installed; schema migration `0001_mushy_the_hand.sql` is present; package version is `0.2.0`.
+- Evidence: `docs/v0.2/test-report.md` records Node/Web typecheck, ESLint, Vitest 17 files / 114 tests, 94.56% line coverage, Electron E2E 18/18, production build, NSIS 0.2.0 packaging and packaged-app smoke start. `docs/v0.2/test-cases.md` marks partial coverage and the manual checklist.
+- Next work: the project owner's manual acceptance (real Word/WPS and EPUB readers, real OS dialogs, real relaunch/power-loss recovery, real v0.1 data-directory upgrade, large-work UI) described in `docs/v0.2/test-cases.md` §4 and `docs/v0.2/test-report.md` §4. Do not mark v0.2 accepted, create Stage 5 release conclusions, or publish until the owner confirms.
+- Do not treat automated tests as manual acceptance. Do not claim a gate passed without recorded evidence.
 
 Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API prebuilds (no per-runtime rebuild; Vitest runs directly on Node 24), and pnpm needs `nodeLinker: hoisted` with `allowBuilds` for esbuild and electron-winstaller. Electron userData must be set before the single-instance lock/profile initialisation; the E2E runner uses a workspace-local profile because its default AppData is restricted.
 
@@ -90,7 +91,7 @@ Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API
 - **Type safety.** TypeScript strict; `as any`, `@ts-ignore`, `@ts-expect-error` are forbidden. Do not suppress lint warnings to get a green gate.
 - **Pinned dependencies.** TypeScript is pinned to 5.9.3 for typescript-eslint compatibility. Do not upgrade Electron, React, TipTap, SQLite or TypeScript without a new decision record in TECH_STACK. Use pnpm only; never npm/yarn.
 - **Native module.** better-sqlite3 13.2.0 ships Node-API prebuilds (`gypfile: false`) and needs no electron-rebuild or ABI switching. Do not add `electron-builder install-app-deps` or a second native-driver shim. Keep the native prebuild out of the JS bundle and verify it works in packaged Electron. Vitest runs directly on Node 24.
-- **No future features.** Until v0.2 tech is approved, only the existing v0.1 implementation exists; after approval, v0.2 PRD/tech define the permitted additions. Search, settings library, AI, sync, tabs, auto-update and v0.3+ features remain out of scope. New ideas go to the task-plan candidate pool.
+- **No future features.** v0.2 PRD/tech define the permitted additions and are implemented; Search, settings library, AI, sync, tabs, auto-update and v0.3+ features remain out of scope. New ideas go to the task-plan candidate pool.
 
 ## 6. Verification Expectations
 

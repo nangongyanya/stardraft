@@ -6,6 +6,7 @@ export const IPC_CHANNELS = {
   appCancelClose: 'app:cancelClose',
   appQuit: 'app:quit',
   appCloseRequested: 'app:closeRequested',
+  appStartupStatus: 'app:startupStatus',
 
   worksList: 'works:list',
   worksCreate: 'works:create',
@@ -32,8 +33,29 @@ export const IPC_CHANNELS = {
   settingsSetDailyGoal: 'settings:setDailyGoal',
 
   statsGetToday: 'stats:getToday',
-  exportTxt: 'export:txt',
+  snapshotsList: 'snapshots:list',
+  snapshotsGet: 'snapshots:get',
+  snapshotsCreateManual: 'snapshots:createManual',
+  snapshotsRestore: 'snapshots:restore',
+
+  trashList: 'trash:list',
+  trashRestore: 'trash:restore',
+  trashDeleteForever: 'trash:deleteForever',
+  trashEmpty: 'trash:empty',
+
+  backupsList: 'backups:list',
+  backupsCreateManual: 'backups:createManual',
+  backupsRestore: 'backups:restore',
+
+  exportRun: 'export:run',
   exportRevealLast: 'export:revealLast',
+  importsPick: 'imports:pick',
+  importsCommit: 'imports:commit',
+  importsCancel: 'imports:cancel',
+  workPackagesExport: 'workPackages:export',
+  workPackagesPick: 'workPackages:pick',
+  workPackagesCommit: 'workPackages:commit',
+  workPackagesCancel: 'workPackages:cancel',
 } as const
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

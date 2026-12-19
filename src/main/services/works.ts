@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { WorkInput, WorkSummary, WorkTree } from '@shared/types'
 import {
   DEFAULT_CHAPTER_TITLE,
@@ -86,7 +86,7 @@ export function updateWork(
       const existing = tx
         .select({ id: schema.works.id })
         .from(schema.works)
-        .where(eq(schema.works.id, workId))
+        .where(and(eq(schema.works.id, workId), isNull(schema.works.deletedAt)))
         .get()
       if (existing === undefined) throw notFound('作品不存在或已被删除。')
 
@@ -111,15 +111,30 @@ export function updateWork(
 export function deleteWork(db: Db, workId: string, nowMs: number): void {
   asPersistence(() => {
     db.transaction((tx) => {
+      const work = tx
+        .select({ id: schema.works.id })
+        .from(schema.works)
+        .where(and(eq(schema.works.id, workId), isNull(schema.works.deletedAt)))
+        .get()
+      if (work === undefined) throw notFound('作品不存在或已被删除。')
+
       const wordRow = tx
         .select({ total: sql<number>`coalesce(sum(${schema.chapters.wordCount}), 0)` })
         .from(schema.chapters)
         .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
-        .where(eq(schema.volumes.workId, workId))
+        .where(
+          and(
+            eq(schema.volumes.workId, workId),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.chapters.deletedAt),
+          ),
+        )
         .get()
 
-      const result = tx.delete(schema.works).where(eq(schema.works.id, workId)).run()
-      if (result.changes === 0) throw notFound('作品不存在或已被删除。')
+      tx.update(schema.works)
+        .set({ deletedAt: nowMs, updatedAt: nowMs })
+        .where(eq(schema.works.id, workId))
+        .run()
       addDailyWordsDelta(tx, -(wordRow?.total ?? 0), nowMs)
     })
   })

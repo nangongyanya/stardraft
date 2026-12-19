@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 技术选型权威文档
 
-**版本：** v0.1  
-**更新：** 2026-12-18
+**版本：** v0.2  
+**更新：** 2026-12-19
 
 ---
 
@@ -50,6 +50,7 @@
 | 自动更新 | electron-updater | 只在 v1.0 引入；更新源与签名方案见 §3 | 2026-12-18 |
 | 服务端 | 无自建后端 | v0.1–v0.6 不需要服务器；v0.6 的 AI 与 v0.7 的同步只连接用户配置的外部服务 | 2026-12-18 |
 | AI 接入 | 主进程内调用 OpenAI 兼容 HTTP 接口，流式返回 | 只在 v0.6 引入；用户主动触发；默认不自动生成、不自动改写正文；接口与密钥管理不依赖业务库结构 | 2026-12-18 |
+| 导出/打包（v0.2） | `docx` 9.18.0 + `fflate` 0.8.4 | 仅主进程使用；MIT、纯 JS、不依赖 Office/Pandoc；DOCX 由 `docx` 生成，EPUB 与作品包 ZIP 由 `fflate` 生成/读取；Markdown 序列化与段级 diff 由项目内实现 | 2026-12-19 |
 
 ---
 
@@ -58,7 +59,6 @@
 | 类别 | TBD 项 | 候选方向 | 选型标准 | 目标里程碑 |
 |------|--------|---------|---------|-----------|
 | 检索 | 中文全文检索分词方案 | SQLite FTS5 trigram + LIKE 兜底 / 分词后建 FTS5（如 jieba）/ 外部搜索引擎 | 离线可用、无额外常驻进程优先；2–4 字中文查询可命中；50 万字全量索引与查询耗时可接受 | v0.3 |
-| 导出 | DOCX / EPUB / Markdown 生成与转换库 | `docx` / docxtemplater / Pandoc 外部进程；Epub 生成库；TipTap Markdown 序列化方案 | 不依赖 Office/Pandoc 外部进程优先；中文排版与元数据正确；许可证可商用 | v0.2 |
 | 同步 | 同步协议与远端存储 | WebDAV / S3 兼容存储 / 自建服务 | 不要求运营服务器优先；冲突可检测且保留双版本；Windows 文件锁与路径行为可靠 | v0.7 |
 | 校验 | 中文错别字检查方案 | 本地词典 / 第三方 API / 只做敏感词 | 离线、误报可控、不阻塞发布；达不到标准则 v0.5 只交付敏感词与基础格式检查 | v0.5 |
 | 发布 | 自动更新托管与 Windows 代码签名 | GitHub Releases / 自建静态服务器 / S3；无签名 / OV 或 EV 证书 | 发布权限可控、下载可达；签名成本与用户信任度平衡 | v1.0 |
@@ -85,6 +85,7 @@
 | 2026-12-18 | 图标库 | lucide-react / 手写 SVG / 图标字体 | 选择 lucide-react 1.94.0；理由：统一线性风格、按需引入、无网络字体依赖；尺寸与描边遵循 design | 项目负责人 |
 | 2026-12-18 | better-sqlite3 加载策略（Stage 0 实测） | Node-API 预编译 / 为 Electron 重建 | 13.2.0 自带 win32-x64 Node-API 预编译（`gypfile: false`），在 Node 24.22.3 与 Electron 45.8.2 中均加载成功（SQLite 3.54.1，FTS5 enabled）；不执行 electron-rebuild、不添加 install-app-deps；Vitest 直接用 Node 24 | 项目负责人 |
 | 2026-12-18 | pnpm 链接器（Stage 0 实测） | symlink / hoisted | pnpm 11.28.5 的默认 symlink 布局在本机触发 `ERR_PNPM_SYMLINK_FAILED`（symlinkAllModules 栈溢出）；改用 `nodeLinker: hoisted` 后安装成功；`allowBuilds` 放行 esbuild、electron-winstaller；根 postinstall 下载 Electron 运行时 | 项目负责人 |
+| 2026-12-19 | v0.2 DOCX/EPUB/Markdown 导出选型 | docx / docxtemplater / Pandoc 外部进程；Epub 生成库；Markdown 库 | 采用 `docx@9.18.0`（MIT，Node ≥16）生成 DOCX；`fflate@0.8.4`（MIT，零依赖）生成 EPUB 与作品包 ZIP；不引入 Markdown 解析库与 diff 库（项目内处理段落与段级 LCS）；不使用 Pandoc/Office；见 [v0.2 tech](../v0.2/tech.md) §二 | 项目所有者（v0.2 tech 评审通过，2026-12-19） |
 
 ---
 
@@ -118,4 +119,4 @@
 
 **部署：** electron-builder 26.18.0 产出 Windows NSIS 安装包；自动更新从 v1.0 开始。
 
-TBD 共 7 项：中文检索分词、DOCX/EPUB/Markdown 转换、同步协议与远端、中文错别字检查、自动更新托管与 Windows 签名、macOS/Linux 发布范围、崩溃与匿名遥测。
+TBD 共 6 项：中文检索分词、同步协议与远端、中文错别字检查、自动更新托管与 Windows 签名、macOS/Linux 发布范围、崩溃与匿名遥测。（DOCX/EPUB/Markdown 选型已于 2026-12-19 解决，见 §4。）

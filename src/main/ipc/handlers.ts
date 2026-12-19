@@ -1,10 +1,14 @@
 import type {
   AppInfo,
+  BackupSummary,
   BootstrapData,
   ExportOutcome,
-  ExportTxtRequest,
+  ExportRequest,
+  ImportPickResult,
   Result,
+  StartupStatus,
   Theme,
+  WorkPackagePickResult,
 } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/ipc'
 import {
@@ -13,8 +17,16 @@ import {
   chapterGetRequestSchema,
   chapterRenameRequestSchema,
   chaptersReorderRequestSchema,
+  backupRestoreRequestSchema,
+  batchRequestSchema,
   emptyRequestSchema,
-  exportTxtRequestSchema,
+  exportRequestSchema,
+  snapshotChapterRequestSchema,
+  snapshotManualRequestSchema,
+  snapshotRequestSchema,
+  textImportCommitRequestSchema,
+  trashItemRequestSchema,
+  workPackageExportRequestSchema,
   markChapterOpenedRequestSchema,
   saveDraftRequestSchema,
   setDailyGoalRequestSchema,
@@ -49,6 +61,27 @@ import {
 } from '../services/settings'
 import { getTodayStats } from '../services/stats'
 import {
+  cancelTextImportBatch,
+  commitTextImport,
+} from '../services/imports'
+import {
+  cancelWorkPackageBatch,
+  commitWorkPackageImport,
+} from '../services/workPackages'
+import {
+  createManualSnapshot,
+  getSnapshot,
+  listSnapshots,
+  restoreSnapshot,
+} from '../services/snapshots'
+import {
+  emptyTrash,
+  listTrash,
+  permanentlyDeleteTrashItem,
+  restoreTrashItem,
+} from '../services/trash'
+import { listBackups } from '../services/backups'
+import {
   createVolume,
   deleteVolume,
   renameVolume,
@@ -67,10 +100,17 @@ export interface InvokeDependencies {
   now: () => number
   getAppInfo: () => AppInfo
   applyTheme: (theme: Theme) => void
-  exportWithDialog: (request: ExportTxtRequest) => Promise<ExportOutcome>
+  exportWithDialog: (request: ExportRequest) => Promise<ExportOutcome>
+  workPackageExportWithDialog: (workId: string) => Promise<ExportOutcome>
   revealLast: () => void
   openDataDir: () => Promise<void>
   copyDataDirPath: () => Promise<void>
+  getStartupStatus: () => StartupStatus
+  getRecoveryNotice: () => 'unclean-exit' | null
+  pickTextImportFiles: () => Promise<ImportPickResult>
+  pickWorkPackageFile: () => Promise<WorkPackagePickResult>
+  createManualBackup: () => Promise<BackupSummary>
+  restoreBackup: (backupId: string) => Promise<void>
   logError?: ErrorLogger
 }
 
@@ -85,9 +125,13 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
         settings,
         works: listWorks(deps.db),
         today: getTodayStats(deps.db, deps.now()),
+        recoveryNotice: deps.getRecoveryNotice(),
       }
       return data
     }
+    case IPC_CHANNELS.appStartupStatus:
+      parseRequest(emptyRequestSchema, payload)
+      return deps.getStartupStatus()
     case IPC_CHANNELS.appOpenDataDir:
       parseRequest(emptyRequestSchema, payload)
       await deps.openDataDir()
@@ -182,14 +226,96 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.statsGetToday:
       parseRequest(emptyRequestSchema, payload)
       return getTodayStats(deps.db, deps.now())
-    case IPC_CHANNELS.exportTxt: {
-      const request = parseRequest(exportTxtRequestSchema, payload)
+    case IPC_CHANNELS.snapshotsList: {
+      const { chapterId } = parseRequest(snapshotChapterRequestSchema, payload)
+      return listSnapshots(deps.db, chapterId)
+    }
+    case IPC_CHANNELS.snapshotsGet: {
+      const { snapshotId } = parseRequest(snapshotRequestSchema, payload)
+      return getSnapshot(deps.db, snapshotId)
+    }
+    case IPC_CHANNELS.snapshotsCreateManual: {
+      const { chapterId, note } = parseRequest(snapshotManualRequestSchema, payload)
+      return createManualSnapshot(deps.db, chapterId, note, deps.now())
+    }
+    case IPC_CHANNELS.snapshotsRestore: {
+      const { snapshotId } = parseRequest(snapshotRequestSchema, payload)
+      return restoreSnapshot(deps.db, snapshotId, deps.now())
+    }
+    case IPC_CHANNELS.trashList:
+      parseRequest(emptyRequestSchema, payload)
+      return listTrash(deps.db)
+    case IPC_CHANNELS.trashRestore: {
+      const { itemType, itemId } = parseRequest(trashItemRequestSchema, payload)
+      return restoreTrashItem(deps.db, itemType, itemId, deps.now())
+    }
+    case IPC_CHANNELS.trashDeleteForever: {
+      const { itemType, itemId } = parseRequest(trashItemRequestSchema, payload)
+      permanentlyDeleteTrashItem(deps.db, itemType, itemId)
+      return null
+    }
+    case IPC_CHANNELS.trashEmpty:
+      parseRequest(emptyRequestSchema, payload)
+      emptyTrash(deps.db)
+      return null
+    case IPC_CHANNELS.backupsList: {
+      parseRequest(emptyRequestSchema, payload)
+      const backups = await listBackups(deps.getAppInfo().backupsDir)
+      return backups.map(
+        ({ id, kind, createdAt, size, available, unavailableReason }): BackupSummary => ({
+          id,
+          kind,
+          createdAt,
+          size,
+          available,
+          ...(unavailableReason === undefined ? {} : { unavailableReason }),
+        }),
+      )
+    }
+    case IPC_CHANNELS.backupsCreateManual:
+      parseRequest(emptyRequestSchema, payload)
+      return deps.createManualBackup()
+    case IPC_CHANNELS.backupsRestore: {
+      const { backupId } = parseRequest(backupRestoreRequestSchema, payload)
+      await deps.restoreBackup(backupId)
+      return null
+    }
+    case IPC_CHANNELS.exportRun: {
+      const request = parseRequest(exportRequestSchema, payload)
       return deps.exportWithDialog(request)
     }
     case IPC_CHANNELS.exportRevealLast:
       parseRequest(emptyRequestSchema, payload)
       deps.revealLast()
       return null
+    case IPC_CHANNELS.importsPick:
+      parseRequest(emptyRequestSchema, payload)
+      return deps.pickTextImportFiles()
+    case IPC_CHANNELS.importsCommit: {
+      const request = parseRequest(textImportCommitRequestSchema, payload)
+      return commitTextImport(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.importsCancel: {
+      const { batchId } = parseRequest(batchRequestSchema, payload)
+      cancelTextImportBatch(batchId)
+      return null
+    }
+    case IPC_CHANNELS.workPackagesExport: {
+      const { workId } = parseRequest(workPackageExportRequestSchema, payload)
+      return deps.workPackageExportWithDialog(workId)
+    }
+    case IPC_CHANNELS.workPackagesPick:
+      parseRequest(emptyRequestSchema, payload)
+      return deps.pickWorkPackageFile()
+    case IPC_CHANNELS.workPackagesCommit: {
+      const { batchId } = parseRequest(batchRequestSchema, payload)
+      return commitWorkPackageImport(deps.db, batchId, deps.now())
+    }
+    case IPC_CHANNELS.workPackagesCancel: {
+      const { batchId } = parseRequest(batchRequestSchema, payload)
+      cancelWorkPackageBatch(batchId)
+      return null
+    }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)
   }

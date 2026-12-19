@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { IPC_CHANNELS } from '@shared/ipc'
 import {
   chapterTitleSchema,
@@ -10,14 +13,27 @@ import {
 import type {
   BootstrapData,
   ChapterContent,
+  ImportCommitResult,
+  ImportPickResult,
   SaveDraftResult,
+  SnapshotDetail,
+  SnapshotMeta,
+  SnapshotRestoreResult,
   TodayStats,
+  TrashItem,
+  TrashRestoreResult,
   WorkSummary,
   WorkTree,
+  WorkPackagePickResult,
 } from '@shared/types'
 import { dispatchInvoke, type InvokeDependencies } from '../../src/main/ipc/handlers'
 import { failureFromError, ok, parseRequest } from '../../src/main/ipc/envelope'
 import { AppError } from '../../src/main/errors'
+import { createTextImportBatch } from '../../src/main/services/imports'
+import {
+  buildWorkPackageForExport,
+  createWorkPackageBatchFromFile,
+} from '../../src/main/services/workPackages'
 import { createTestDatabase, localTime, type TestDatabase } from './helpers'
 import type { Result } from '@shared/types'
 
@@ -56,12 +72,30 @@ beforeEach(() => {
   deps = {
     db: testDb.db,
     now: () => now,
-    getAppInfo: vi.fn(() => ({ name: '星尘手稿', version: '0.1.0', dataDir: 'C:/data' })),
+    getAppInfo: vi.fn(() => ({
+      name: '星尘手稿',
+      version: '0.2.0',
+      dataDir: 'C:/data',
+      backupsDir: 'C:/data/backups',
+    })),
     applyTheme: vi.fn(),
     exportWithDialog: vi.fn(async () => ({ canceled: false as const, path: 'C:/draft.txt' })),
+    workPackageExportWithDialog: vi.fn(async () => ({ canceled: false as const, path: 'C:/draft.stardraft' })),
     revealLast: vi.fn(),
     openDataDir: vi.fn(async () => undefined),
     copyDataDirPath: vi.fn(async () => undefined),
+    getStartupStatus: vi.fn(() => ({ dataDir: 'C:/data', backupsDir: 'C:/data/backups', failure: null })),
+    getRecoveryNotice: vi.fn(() => null),
+    pickTextImportFiles: vi.fn(async () => ({ canceled: true as const })),
+    pickWorkPackageFile: vi.fn(async () => ({ canceled: true as const })),
+    createManualBackup: vi.fn(async () => ({
+      id: 'stardraft-manual-1',
+      kind: 'manual' as const,
+      createdAt: now,
+      size: 1,
+      available: true,
+    })),
+    restoreBackup: vi.fn(async () => undefined),
     logError: vi.fn(),
   }
 })
@@ -74,7 +108,7 @@ describe('IPC dispatch: complete user flow', () => {
   it('routes every supported invoke channel through validation and services', async () => {
     const initial = unwrap<BootstrapData>(await dispatchInvoke(deps, IPC_CHANNELS.appBootstrap, undefined))
     expect(initial).toMatchObject({
-      info: { name: '星尘手稿', version: '0.1.0' },
+      info: { name: '星尘手稿', version: '0.2.0' },
       settings: { theme: 'system', dailyGoal: null },
       works: [],
       today: { words: 0 },
@@ -164,19 +198,23 @@ describe('IPC dispatch: complete user flow', () => {
     expect(deps.copyDataDirPath).toHaveBeenCalledTimes(1)
 
     const exportResult = unwrap<{ canceled: boolean; path?: string }>(
-      await dispatchInvoke(deps, IPC_CHANNELS.exportTxt, {
+      await dispatchInvoke(deps, IPC_CHANNELS.exportRun, {
         workId,
+        format: 'txt',
         selectedChapterIds: [chapterId],
         includeVolumeTitles: true,
         titleFormat: 'original',
+        includeWorkInfo: false,
       }),
     )
     expect(exportResult).toEqual({ canceled: false, path: 'C:/draft.txt' })
     expect(deps.exportWithDialog).toHaveBeenCalledWith({
       workId,
+      format: 'txt',
       selectedChapterIds: [chapterId],
       includeVolumeTitles: true,
       titleFormat: 'original',
+      includeWorkInfo: false,
     })
     unwrap<null>(await dispatchInvoke(deps, IPC_CHANNELS.exportRevealLast, undefined))
     expect(deps.revealLast).toHaveBeenCalledTimes(1)
@@ -251,5 +289,130 @@ describe('envelope helpers', () => {
       ok: false,
       error: { code: 'INTERNAL_ERROR', message: '发生了内部错误，请重试。详细信息已写入本地日志。' },
     })
+  })
+})
+
+describe('IPC dispatch: v0.2 safety and transfer channels', () => {
+  it('routes snapshots, trash, backups, imports, work packages, and startup status', async () => {
+    const created = unwrap<WorkTree>(await dispatchInvoke(deps, IPC_CHANNELS.worksCreate, validInput))
+    const workId = created.work.id
+    const volumeId = created.volumes[0]!.id
+    const chapterId = created.activeChapterId!
+
+    const saved = unwrap<SaveDraftResult>(
+      await dispatchInvoke(deps, IPC_CHANNELS.chaptersSaveDraft, {
+        chapterId,
+        title: '新章节',
+        content: doc,
+      }),
+    )
+    expect(saved.autoSnapshot.created).toBe(true)
+    const snapshots = unwrap<SnapshotMeta[]>(
+      await dispatchInvoke(deps, IPC_CHANNELS.snapshotsList, { chapterId }),
+    )
+    expect(snapshots).toHaveLength(1)
+    const manual = unwrap<SnapshotMeta>(
+      await dispatchInvoke(deps, IPC_CHANNELS.snapshotsCreateManual, { chapterId, note: '重要版本' }),
+    )
+    const detail = unwrap<SnapshotDetail>(
+      await dispatchInvoke(deps, IPC_CHANNELS.snapshotsGet, { snapshotId: manual.id }),
+    )
+    expect(detail.content).toEqual(doc)
+    expect(detail.note).toBe('重要版本')
+    const restored = unwrap<SnapshotRestoreResult>(
+      await dispatchInvoke(deps, IPC_CHANNELS.snapshotsRestore, { snapshotId: manual.id }),
+    )
+    expect(restored.chapter.id).toBe(chapterId)
+    expect(restored.today.words).toBe(4)
+
+    unwrap<WorkTree>(await dispatchInvoke(deps, IPC_CHANNELS.chaptersDelete, { chapterId }))
+    const trash = unwrap<TrashItem[]>(await dispatchInvoke(deps, IPC_CHANNELS.trashList, undefined))
+    expect(trash.some((item) => item.itemId === chapterId)).toBe(true)
+    const trashRestored = unwrap<TrashRestoreResult>(
+      await dispatchInvoke(deps, IPC_CHANNELS.trashRestore, { itemType: 'chapter', itemId: chapterId }),
+    )
+    expect(trashRestored.itemType).toBe('chapter')
+    unwrap<WorkTree>(await dispatchInvoke(deps, IPC_CHANNELS.chaptersDelete, { chapterId }))
+    unwrap<null>(
+      await dispatchInvoke(deps, IPC_CHANNELS.trashDeleteForever, {
+        itemType: 'chapter',
+        itemId: chapterId,
+      }),
+    )
+    expect(unwrap<TrashItem[]>(await dispatchInvoke(deps, IPC_CHANNELS.trashList, undefined))).toEqual([])
+
+    const second = unwrap<WorkTree>(
+      await dispatchInvoke(deps, IPC_CHANNELS.worksCreate, { ...validInput, title: '第二部' }),
+    )
+    unwrap<null>(await dispatchInvoke(deps, IPC_CHANNELS.worksDelete, { workId: second.work.id }))
+    unwrap<null>(await dispatchInvoke(deps, IPC_CHANNELS.trashEmpty, undefined))
+    expect(unwrap<TrashItem[]>(await dispatchInvoke(deps, IPC_CHANNELS.trashList, undefined))).toEqual([])
+
+    const info = deps.getAppInfo()
+    deps.getAppInfo = vi.fn(() => ({ ...info, backupsDir: testDb.dir }))
+    expect(unwrap<unknown[]>(await dispatchInvoke(deps, IPC_CHANNELS.backupsList, undefined))).toEqual([])
+    const backup = unwrap<{ id: string; kind: string; createdAt: number; size: number; available: boolean }>(
+      await dispatchInvoke(deps, IPC_CHANNELS.backupsCreateManual, undefined),
+    )
+    expect(backup.kind).toBe('manual')
+    unwrap<null>(
+      await dispatchInvoke(deps, IPC_CHANNELS.backupsRestore, { backupId: backup.id }),
+    )
+    expect(deps.restoreBackup).toHaveBeenCalledWith(backup.id)
+
+    const textPath = join(testDb.dir, '导入.txt')
+    writeFileSync(textPath, '导入正文', 'utf8')
+    const textBatch = await createTextImportBatch([textPath], now)
+    deps.pickTextImportFiles = vi.fn(async () => ({
+      canceled: false as const,
+      batchId: textBatch.batchId,
+      files: textBatch.files,
+    }))
+    const picked = unwrap<ImportPickResult>(await dispatchInvoke(deps, IPC_CHANNELS.importsPick, undefined))
+    expect(picked.canceled).toBe(false)
+    if (picked.canceled) throw new Error('expected a text batch')
+    const committed = unwrap<ImportCommitResult>(
+      await dispatchInvoke(deps, IPC_CHANNELS.importsCommit, {
+        batchId: picked.batchId,
+        volumeId,
+        orderedClientIds: picked.files.map((file) => file.clientId),
+      }),
+    )
+    expect(committed.importedChapterIds).toHaveLength(1)
+    unwrap<null>(
+      await dispatchInvoke(deps, IPC_CHANNELS.importsCancel, { batchId: randomUUID() }),
+    )
+
+    const packageData = buildWorkPackageForExport(testDb.db, workId, now, '0.2.0')
+    const packagePath = join(testDb.dir, '作品包.stardraft')
+    writeFileSync(packagePath, packageData.data)
+    const packageBatch = await createWorkPackageBatchFromFile(packagePath, now)
+    deps.pickWorkPackageFile = vi.fn(async () => ({
+      canceled: false as const,
+      batchId: packageBatch.batchId,
+      preview: packageBatch.preview,
+    }))
+    const packagePicked = unwrap<WorkPackagePickResult>(
+      await dispatchInvoke(deps, IPC_CHANNELS.workPackagesPick, undefined),
+    )
+    expect(packagePicked.canceled).toBe(false)
+    if (packagePicked.canceled) throw new Error('expected a work package')
+    const importedWork = unwrap<WorkSummary>(
+      await dispatchInvoke(deps, IPC_CHANNELS.workPackagesCommit, { batchId: packagePicked.batchId }),
+    )
+    expect(importedWork.title).toBe('长夜行')
+    const exported = unwrap<{ canceled: boolean; path?: string }>(
+      await dispatchInvoke(deps, IPC_CHANNELS.workPackagesExport, { workId }),
+    )
+    expect(exported).toEqual({ canceled: false, path: 'C:/draft.stardraft' })
+    expect(deps.workPackageExportWithDialog).toHaveBeenCalledWith(workId)
+    unwrap<null>(
+      await dispatchInvoke(deps, IPC_CHANNELS.workPackagesCancel, { batchId: randomUUID() }),
+    )
+
+    const startup = unwrap<{ dataDir: string; backupsDir: string }>(
+      await dispatchInvoke(deps, IPC_CHANNELS.appStartupStatus, undefined),
+    )
+    expect(startup.dataDir).toBe('C:/data')
   })
 })

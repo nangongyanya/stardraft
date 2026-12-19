@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
-import { Bold, Italic, Maximize2 } from 'lucide-react'
+import { Bold, History, Italic, Maximize2 } from 'lucide-react'
 import type { PmDoc } from '@shared/types'
 
 export interface ChapterEditorHandle {
@@ -24,6 +24,7 @@ interface ChapterEditorProps {
   onTitleEscape: () => void
   onContentChange: (content: PmDoc) => void
   onCompositionChange: (composing: boolean) => void
+  onOpenHistory: () => void
   onToggleFocusMode: () => void
 }
 
@@ -40,6 +41,7 @@ export function ChapterEditor({
   onTitleEscape,
   onContentChange,
   onCompositionChange,
+  onOpenHistory,
   onToggleFocusMode,
 }: ChapterEditorProps) {
   const titleRef = useRef<HTMLInputElement>(null)
@@ -159,6 +161,15 @@ export function ChapterEditor({
           </button>
           <span className="toolbar-divider" aria-hidden="true" />
           <span className="toolbar-spacer" />
+          <button
+            type="button"
+            className="btn btn-ghost toolbar-focus-button"
+            disabled={readOnly}
+            onClick={onOpenHistory}
+          >
+            <History size={15} strokeWidth={1.5} />
+            历史
+          </button>
           <button
             type="button"
             className="btn btn-ghost toolbar-focus-button"

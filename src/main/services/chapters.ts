@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type {
   ChapterContent,
   SaveDraftRequest,
@@ -20,6 +20,7 @@ import {
   type Db,
 } from '../db/repositories'
 import { AppError, asPersistence, conflict, notFound } from '../errors'
+import { maybeCreateAutoSnapshot } from './snapshots'
 import { addDailyWordsDelta, getTodayStats } from './stats'
 
 function readTreeOrThrow(db: Db, workId: string): WorkTree {
@@ -47,14 +48,21 @@ export function createChapter(db: Db, volumeId: string, nowMs: number): WorkTree
       const volume = tx
         .select({ workId: schema.volumes.workId })
         .from(schema.volumes)
-        .where(eq(schema.volumes.id, volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            eq(schema.volumes.id, volumeId),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
         .get()
       if (volume === undefined) throw notFound('卷不存在或已被删除。')
 
       const maxRow = tx
         .select({ maxSortOrder: sql<number>`coalesce(max(${schema.chapters.sortOrder}), -1)` })
         .from(schema.chapters)
-        .where(eq(schema.chapters.volumeId, volumeId))
+        .where(and(eq(schema.chapters.volumeId, volumeId), isNull(schema.chapters.deletedAt)))
         .get()
 
       tx.insert(schema.chapters)
@@ -96,28 +104,39 @@ export function deleteChapter(db: Db, chapterId: string, nowMs: number): WorkTre
       const chapter = tx
         .select({
           id: schema.chapters.id,
-          volumeId: schema.chapters.volumeId,
           wordCount: schema.chapters.wordCount,
+          workId: schema.volumes.workId,
         })
         .from(schema.chapters)
-        .where(eq(schema.chapters.id, chapterId))
+        .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            eq(schema.chapters.id, chapterId),
+            isNull(schema.chapters.deletedAt),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
         .get()
       if (chapter === undefined) throw notFound('章节不存在或已被删除。')
 
-      const volume = tx
-        .select({ workId: schema.volumes.workId })
-        .from(schema.volumes)
-        .where(eq(schema.volumes.id, chapter.volumeId))
-        .get()
-      if (volume === undefined) throw notFound('章节所属的卷不存在。')
-
-      tx.delete(schema.chapters).where(eq(schema.chapters.id, chapterId)).run()
+      tx.update(schema.chapters).set({ deletedAt: nowMs }).where(eq(schema.chapters.id, chapterId)).run()
+      tx.update(schema.workState)
+        .set({ lastChapterId: null })
+        .where(
+          and(
+            eq(schema.workState.workId, chapter.workId),
+            eq(schema.workState.lastChapterId, chapterId),
+          ),
+        )
+        .run()
       addDailyWordsDelta(tx, -chapter.wordCount, nowMs)
       tx.update(schema.works)
         .set({ updatedAt: nowMs })
-        .where(eq(schema.works.id, volume.workId))
+        .where(eq(schema.works.id, chapter.workId))
         .run()
-      return volume.workId
+      return chapter.workId
     }),
   )
 
@@ -133,18 +152,20 @@ export function renameChapter(
   const workId = asPersistence(() =>
     db.transaction((tx) => {
       const chapter = tx
-        .select({ id: schema.chapters.id, volumeId: schema.chapters.volumeId })
+        .select({ id: schema.chapters.id, workId: schema.volumes.workId })
         .from(schema.chapters)
-        .where(eq(schema.chapters.id, chapterId))
+        .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            eq(schema.chapters.id, chapterId),
+            isNull(schema.chapters.deletedAt),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
         .get()
       if (chapter === undefined) throw notFound('章节不存在或已被删除。')
-
-      const volume = tx
-        .select({ workId: schema.volumes.workId })
-        .from(schema.volumes)
-        .where(eq(schema.volumes.id, chapter.volumeId))
-        .get()
-      if (volume === undefined) throw notFound('章节所属的卷不存在。')
 
       tx.update(schema.chapters)
         .set({ title, updatedAt: nowMs })
@@ -152,9 +173,9 @@ export function renameChapter(
         .run()
       tx.update(schema.works)
         .set({ updatedAt: nowMs })
-        .where(eq(schema.works.id, volume.workId))
+        .where(eq(schema.works.id, chapter.workId))
         .run()
-      return volume.workId
+      return chapter.workId
     }),
   )
 
@@ -172,14 +193,21 @@ export function reorderChapters(
       const volume = tx
         .select({ workId: schema.volumes.workId })
         .from(schema.volumes)
-        .where(eq(schema.volumes.id, volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            eq(schema.volumes.id, volumeId),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
         .get()
       if (volume === undefined) throw notFound('卷不存在或已被删除。')
 
       const current = tx
         .select({ id: schema.chapters.id })
         .from(schema.chapters)
-        .where(eq(schema.chapters.volumeId, volumeId))
+        .where(and(eq(schema.chapters.volumeId, volumeId), isNull(schema.chapters.deletedAt)))
         .all()
         .map((row) => row.id)
 
@@ -216,8 +244,15 @@ export function markChapterOpened(db: Db, workId: string, chapterId: string): vo
         .select({ workId: schema.volumes.workId })
         .from(schema.chapters)
         .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
         .where(
-          and(eq(schema.chapters.id, chapterId), eq(schema.volumes.workId, workId)),
+          and(
+            eq(schema.chapters.id, chapterId),
+            eq(schema.volumes.workId, workId),
+            isNull(schema.chapters.deletedAt),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
         )
         .get()
       if (row === undefined) throw notFound('章节不存在或不属于当前作品。')
@@ -255,7 +290,15 @@ export function saveDraft(
         })
         .from(schema.chapters)
         .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
-        .where(eq(schema.chapters.id, request.chapterId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            eq(schema.chapters.id, request.chapterId),
+            isNull(schema.chapters.deletedAt),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
         .get()
 
       if (existing === undefined) throw notFound('章节不存在或已被删除。')
@@ -317,6 +360,16 @@ export function saveDraft(
     .where(eq(schema.works.id, outcome.workId))
     .get()
 
+  let autoSnapshot: SaveDraftResult['autoSnapshot']
+  try {
+    autoSnapshot = { ...maybeCreateAutoSnapshot(db, request.chapterId, nowMs), warning: null }
+  } catch {
+    autoSnapshot = {
+      created: false,
+      warning: '自动快照创建失败，正文已保存；下次保存时会重试。',
+    }
+  }
+
   return {
     chapterId: request.chapterId,
     title: outcome.title,
@@ -327,5 +380,6 @@ export function saveDraft(
     workWordCount,
     workUpdatedAt: workRow?.updatedAt ?? nowMs,
     today,
+    autoSnapshot,
   }
 }

@@ -1,15 +1,27 @@
 import type {
+  BackupSummary,
   BootstrapData,
   ChapterContent,
   ExportOutcome,
-  ExportTxtRequest,
+  ExportRequest,
+  ImportCommitRequest,
+  ImportCommitResult,
+  ImportPickResult,
   Result,
   SaveDraftRequest,
   SaveDraftResult,
+  SnapshotDetail,
+  SnapshotMeta,
+  SnapshotRestoreResult,
+  StartupStatus,
   Theme,
   TodayStats,
+  TrashItem,
+  TrashItemType,
+  TrashRestoreResult,
   TypographySettings,
   WorkInput,
+  WorkPackagePickResult,
   WorkSummary,
   WorkTree,
 } from './types'
@@ -48,11 +60,40 @@ export interface StardraftApi {
   stats: {
     getToday(): Promise<Result<TodayStats>>
   }
+  snapshots: {
+    list(chapterId: string): Promise<Result<SnapshotMeta[]>>
+    get(snapshotId: string): Promise<Result<SnapshotDetail>>
+    createManual(chapterId: string, note?: string | null): Promise<Result<SnapshotMeta>>
+    restore(snapshotId: string): Promise<Result<SnapshotRestoreResult>>
+  }
+  trash: {
+    list(): Promise<Result<TrashItem[]>>
+    restore(itemType: TrashItemType, itemId: string): Promise<Result<TrashRestoreResult>>
+    deleteForever(itemType: TrashItemType, itemId: string): Promise<Result<null>>
+    empty(): Promise<Result<null>>
+  }
+  backups: {
+    list(): Promise<Result<BackupSummary[]>>
+    createManual(): Promise<Result<BackupSummary>>
+    restore(backupId: string): Promise<Result<null>>
+  }
   exports: {
-    exportTxt(request: ExportTxtRequest): Promise<Result<ExportOutcome>>
+    run(request: ExportRequest): Promise<Result<ExportOutcome>>
     revealLast(): Promise<Result<null>>
   }
+  imports: {
+    pickFiles(): Promise<Result<ImportPickResult>>
+    commit(request: ImportCommitRequest): Promise<Result<ImportCommitResult>>
+    cancel(batchId: string): Promise<Result<null>>
+  }
+  workPackages: {
+    export(workId: string): Promise<Result<ExportOutcome>>
+    pick(): Promise<Result<WorkPackagePickResult>>
+    commit(batchId: string): Promise<Result<WorkSummary>>
+    cancel(batchId: string): Promise<Result<null>>
+  }
   app: {
+    startupStatus(): Promise<Result<StartupStatus>>
     openDataDir(): Promise<Result<null>>
     copyDataDirPath(): Promise<Result<null>>
     allowClose(): void

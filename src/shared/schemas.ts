@@ -183,12 +183,66 @@ export const setTypographyRequestSchema = z
   .strict()
 export const setDailyGoalRequestSchema = z.object({ dailyGoal: dailyGoalSchema }).strict()
 
-export const exportTxtRequestSchema = z
+export const exportRequestSchema = z
   .object({
     workId: idSchema,
+    format: z.enum(['txt', 'markdown', 'docx', 'epub']),
     selectedChapterIds: z.array(idSchema).min(1),
     includeVolumeTitles: z.boolean(),
     titleFormat: z.enum(['original', 'numbered']),
+    includeWorkInfo: z.boolean(),
+  })
+  .strict()
+
+export const snapshotChapterRequestSchema = z.object({ chapterId: idSchema }).strict()
+export const snapshotRequestSchema = z.object({ snapshotId: idSchema }).strict()
+export const snapshotManualRequestSchema = z
+  .object({ chapterId: idSchema, note: z.string().max(100).nullable().optional() })
+  .strict()
+
+export const trashItemRequestSchema = z
+  .object({ itemType: z.enum(['work', 'volume', 'chapter']), itemId: idSchema })
+  .strict()
+
+export const backupRestoreRequestSchema = z
+  .object({ backupId: z.string().min(1).max(200) })
+  .strict()
+
+export const textImportCommitRequestSchema = z
+  .object({
+    batchId: z.uuid(),
+    volumeId: idSchema,
+    orderedClientIds: z.array(z.uuid()).min(1),
+  })
+  .strict()
+
+export const batchRequestSchema = z.object({ batchId: z.uuid() }).strict()
+export const workPackageExportRequestSchema = z.object({ workId: idSchema }).strict()
+
+export const workPackageManifestSchema = z
+  .object({
+    format: z.literal('stardraft-work-package'),
+    version: z.literal(1),
+    exportedAt: z.number(),
+    appVersion: z.string(),
+  })
+  .strict()
+
+export const workPackageChapterSchema = z
+  .object({ title: chapterTitleSchema, content: pmDocSchema })
+  .strict()
+
+export const workPackageVolumeSchema = z
+  .object({ title: volumeTitleSchema, chapters: z.array(workPackageChapterSchema) })
+  .strict()
+
+export const workPackagePayloadSchema = z
+  .object({
+    title: workTitleSchema,
+    genre: genreSchema,
+    synopsis: synopsisSchema,
+    targetWords: targetWordsSchema,
+    volumes: z.array(workPackageVolumeSchema).min(1),
   })
   .strict()
 

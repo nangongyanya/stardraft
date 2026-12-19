@@ -1,16 +1,28 @@
 import { randomUUID } from 'node:crypto'
 import { rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import type { ExportTxtRequest, PmDoc } from '@shared/types'
+import type { ExportFormat, ExportRequest, PmDoc } from '@shared/types'
 import { pmDocSchema } from '@shared/schemas'
-import { buildTxtExport, type TxtExportChapter } from '@core/txt-export'
+import { buildDocxExport } from '@core/docx-export'
+import { buildEpubExport } from '@core/epub-export'
+import { buildMarkdownExport } from '@core/markdown-export'
 import { sanitizeWindowsFilename } from '@core/filename'
+import { buildTxtExportWithInfo } from '@core/txt-export'
+import type { ExportChapter, ExportWorkInfo } from '@core/export-common'
 import { getChapterRow, getWorkTree, type Db } from '../db/repositories'
 import { AppError, notFound, validation } from '../errors'
 
 export interface PreparedExport {
-  text: string
+  data: string | Uint8Array
   defaultFileName: string
+  format: ExportFormat
+}
+
+const EXPORT_EXTENSIONS: Record<ExportFormat, string> = {
+  txt: 'txt',
+  markdown: 'md',
+  docx: 'docx',
+  epub: 'epub',
 }
 
 function readStoredDoc(contentJson: string, chapterTitle: string): PmDoc {
@@ -28,7 +40,11 @@ function readStoredDoc(contentJson: string, chapterTitle: string): PmDoc {
   return result.data
 }
 
-export function prepareTxtExport(db: Db, request: ExportTxtRequest): PreparedExport {
+export async function prepareExport(
+  db: Db,
+  request: ExportRequest,
+  nowMs = Date.now(),
+): Promise<PreparedExport> {
   const tree = getWorkTree(db, request.workId)
   if (tree === null) throw notFound('作品不存在或已被删除。')
 
@@ -43,7 +59,7 @@ export function prepareTxtExport(db: Db, request: ExportTxtRequest): PreparedExp
     }
   }
 
-  const ordered: TxtExportChapter[] = []
+  const ordered: ExportChapter[] = []
   for (const volume of tree.volumes) {
     for (const chapterMeta of volume.chapters) {
       if (!selected.has(chapterMeta.id)) continue
@@ -63,24 +79,49 @@ export function prepareTxtExport(db: Db, request: ExportTxtRequest): PreparedExp
 
   if (ordered.length === 0) throw validation('至少选择一章。')
 
-  const baseName =
-    ordered.length === 1 ? (ordered[0]?.title ?? tree.work.title) : tree.work.title
-  const text = buildTxtExport(ordered, {
+  const workInfo: ExportWorkInfo = {
+    title: tree.work.title,
+    genre: tree.work.genre,
+    synopsis: tree.work.synopsis,
+  }
+  const options = {
     includeVolumeTitles: request.includeVolumeTitles,
     titleFormat: request.titleFormat,
-  })
+    includeWorkInfo: request.includeWorkInfo,
+  }
 
+  let data: string | Uint8Array
+  switch (request.format) {
+    case 'txt':
+      data = buildTxtExportWithInfo(ordered, options, workInfo, request.includeWorkInfo)
+      break
+    case 'markdown':
+      data = buildMarkdownExport(ordered, options, workInfo)
+      break
+    case 'docx':
+      data = await buildDocxExport(ordered, options, workInfo)
+      break
+    case 'epub':
+      data = buildEpubExport(ordered, options, workInfo, nowMs)
+      break
+  }
+
+  const baseName = ordered.length === 1 ? (ordered[0]?.title ?? tree.work.title) : tree.work.title
   return {
-    text,
-    defaultFileName: `${sanitizeWindowsFilename(baseName)}.txt`,
+    data,
+    defaultFileName: `${sanitizeWindowsFilename(baseName)}.${EXPORT_EXTENSIONS[request.format]}`,
+    format: request.format,
   }
 }
 
-export async function writeTextFileAtomically(targetPath: string, text: string): Promise<void> {
+export async function writeFileAtomically(
+  targetPath: string,
+  data: string | Uint8Array,
+): Promise<void> {
   const tempPath = join(dirname(targetPath), `.${basename(targetPath)}.${randomUUID()}.tmp`)
 
   try {
-    await writeFile(tempPath, text, 'utf8')
+    await writeFile(tempPath, data)
     await rename(tempPath, targetPath)
   } catch (error) {
     await rm(tempPath, { force: true }).catch(() => undefined)
@@ -90,4 +131,8 @@ export async function writeTextFileAtomically(targetPath: string, text: string):
       { cause: error },
     )
   }
+}
+
+export async function writeTextFileAtomically(targetPath: string, text: string): Promise<void> {
+  await writeFileAtomically(targetPath, text)
 }

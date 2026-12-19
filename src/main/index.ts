@@ -1,13 +1,34 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, session, shell } from 'electron'
+import { rm } from 'node:fs/promises'
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  Menu,
+  nativeTheme,
+  session,
+  shell,
+  type OpenDialogOptions,
+} from 'electron'
 import { APP_ID, APP_NAME } from '@shared/defaults'
 import { IPC_CHANNELS } from '@shared/ipc'
-import type { AppInfo, ExportOutcome, ExportTxtRequest } from '@shared/types'
+import type {
+  AppInfo,
+  BackupSummary,
+  ExportFormat,
+  ExportOutcome,
+  ExportRequest,
+  ImportPickResult,
+  StartupFailure,
+  StartupStatus,
+  WorkPackagePickResult,
+} from '@shared/types'
 import { CloseCoordinator } from './close-coordinator'
-import { openDatabase, type DatabaseHandle } from './db/client'
+import type { DatabaseHandle } from './db/client'
 import type { Db } from './db/repositories'
 import { AppError } from './errors'
-import { failureResult } from './ipc/envelope'
+import { failureFromError, failureResult, ok } from './ipc/envelope'
 import { dispatchInvoke, type InvokeDependencies } from './ipc/handlers'
 import { registerIpcHandlers } from './ipc/register'
 import { configureLogging, logger } from './logger'
@@ -16,7 +37,30 @@ import {
   resolveDatabaseFile,
   resolveMigrationsFolder,
 } from './paths'
-import { prepareTxtExport, writeTextFileAtomically } from './services/export'
+import {
+  copyBackupToStaging,
+  createBackup,
+  databaseMtime,
+  isAutoBackupDue,
+  listBackups,
+  pruneAutoBackups,
+  removeWalAndShm,
+  swapDatabaseFile,
+  verifyBackupFile,
+} from './services/backups'
+import { prepareExport, writeFileAtomically } from './services/export'
+import { createTextImportBatch } from './services/imports'
+import {
+  getBackupsDir,
+  latestKnownMigrationMillis,
+  markCleanExitSync,
+  openStartupDatabase,
+  schemaVersionOf,
+} from './services/startup'
+import {
+  buildWorkPackageForExport,
+  createWorkPackageBatchFromFile,
+} from './services/workPackages'
 import { getSettings } from './services/settings'
 import {
   applyTheme,
@@ -29,26 +73,22 @@ let coordinator: CloseCoordinator | null = null
 let dbHandle: DatabaseHandle | null = null
 let userDataDir = ''
 let lastExportPath: string | null = null
+let startupFailure: StartupFailure | null = null
+let recoveryNotice: 'unclean-exit' | null = null
+let openingDatabase: Promise<boolean> | null = null
+let restoreInProgress = false
+let backupTimer: NodeJS.Timeout | null = null
+let backupRunning = false
+let backupChain: Promise<void> = Promise.resolve()
+let startedCleanly = false
 const isE2E = process.env.STARDRAFT_E2E === '1'
 const testState = {
   failNextSave: false,
   failNextExport: false,
   nextExportPath: null as string | null,
-}
-
-function tryOpenDatabase(): boolean {
-  if (dbHandle !== null) return true
-  try {
-    dbHandle = openDatabase({
-      filePath: resolveDatabaseFile(userDataDir),
-      migrationsFolder: resolveMigrationsFolder(),
-    })
-    logger.info('Library database opened')
-    return true
-  } catch (error) {
-    logger.error('Library database could not be opened', error)
-    return false
-  }
+  nextImportPaths: null as string[] | null,
+  nextWorkPackageImportPath: null as string | null,
+  failNextBackup: false,
 }
 
 function appInfo(): AppInfo {
@@ -56,7 +96,127 @@ function appInfo(): AppInfo {
     name: APP_NAME,
     version: app.getVersion(),
     dataDir: userDataDir,
+    backupsDir: getBackupsDir(userDataDir),
   }
+}
+
+function getStartupStatus(): StartupStatus {
+  return {
+    dataDir: userDataDir,
+    backupsDir: getBackupsDir(userDataDir),
+    failure: startupFailure,
+  }
+}
+
+function scheduleBackupTask<T>(task: () => Promise<T>): Promise<T> {
+  const run = backupChain.then(task, task)
+  backupChain = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  return run
+}
+
+async function createManualBackupNow(): Promise<BackupSummary> {
+  if (isE2E && testState.failNextBackup) {
+    testState.failNextBackup = false
+    throw new AppError('IO_FAILED', '模拟备份失败：无法写入备份文件。')
+  }
+  const handle = dbHandle
+  if (handle === null) throw new AppError('CONFLICT', '数据库尚未准备好，请稍后重试。')
+  return scheduleBackupTask(() =>
+    createBackup(
+      handle,
+      getBackupsDir(userDataDir),
+      'manual',
+      Date.now(),
+      app.getVersion(),
+      schemaVersionOf(handle),
+    ),
+  )
+}
+
+async function checkAutoBackupDue(): Promise<void> {
+  if (backupRunning || restoreInProgress || dbHandle === null) return
+  backupRunning = true
+  try {
+    const backupsDir = getBackupsDir(userDataDir)
+    const backups = await listBackups(backupsDir)
+    const latestAuto =
+      backups
+        .filter((backup) => backup.kind === 'auto' && backup.available)
+        .sort((left, right) => right.createdAt - left.createdAt)[0]?.createdAt ?? null
+    const newestMtime = await databaseMtime(join(userDataDir, 'library.db'))
+    if (!isAutoBackupDue(latestAuto, Date.now(), newestMtime)) return
+    await scheduleBackupTask(async () => {
+      if (restoreInProgress || dbHandle === null) return
+      await createBackup(
+        dbHandle,
+        backupsDir,
+        'auto',
+        Date.now(),
+        app.getVersion(),
+        schemaVersionOf(dbHandle),
+      )
+    })
+    await pruneAutoBackups(backupsDir)
+  } catch (error) {
+    logger.warn('Automatic backup failed', error)
+  } finally {
+    backupRunning = false
+  }
+}
+
+function startBackupScheduler(): void {
+  if (backupTimer !== null) return
+  void checkAutoBackupDue()
+  backupTimer = setInterval(() => void checkAutoBackupDue(), 30 * 60 * 1000)
+}
+
+function stopBackupScheduler(): void {
+  if (backupTimer !== null) {
+    clearInterval(backupTimer)
+    backupTimer = null
+  }
+}
+
+async function ensureDatabaseReady(): Promise<boolean> {
+  if (dbHandle !== null) return true
+  if (openingDatabase !== null) return openingDatabase
+  const attempt = openStartupDatabase({
+    userDataDir,
+    migrationsFolder: resolveMigrationsFolder(),
+    appVersion: app.getVersion(),
+    nowMs: Date.now(),
+  })
+    .then((result) => {
+      if (!result.ok) {
+        startupFailure = result.failure
+        logger.error('Library database could not be opened', result.failure)
+        return false
+      }
+      dbHandle = result.handle
+      startupFailure = null
+      recoveryNotice = result.recoveryNotice
+      startedCleanly = true
+      logger.info('Library database opened')
+      startBackupScheduler()
+      return true
+    })
+    .catch((error: unknown) => {
+      startupFailure = {
+        code: 'DB_OPEN_FAILED',
+        title: '无法打开数据',
+        message: '无法打开作品库。请检查数据目录权限或磁盘空间后重试。',
+      }
+      logger.error('Library database startup failed', error)
+      return false
+    })
+    .finally(() => {
+      openingDatabase = null
+    })
+  openingDatabase = attempt
+  return attempt
 }
 
 async function openDataDir(): Promise<void> {
@@ -81,29 +241,27 @@ async function copyDataDirPath(): Promise<void> {
   }
 }
 
-async function exportWithDialog(db: Db, request: ExportTxtRequest): Promise<ExportOutcome> {
-  if (isE2E && testState.failNextExport) {
-    testState.failNextExport = false
-    throw new AppError('EXPORT_FAILED', '模拟导出失败：无法写入测试文件。')
-  }
+const EXPORT_FORMATS: Record<
+  ExportFormat,
+  { label: string; extension: string; filterName: string }
+> = {
+  txt: { label: 'TXT', extension: 'txt', filterName: 'TXT 文本' },
+  markdown: { label: 'Markdown', extension: 'md', filterName: 'Markdown' },
+  docx: { label: 'Word 文档', extension: 'docx', filterName: 'Word 文档' },
+  epub: { label: 'EPUB 电子书', extension: 'epub', filterName: 'EPUB 电子书' },
+}
 
-  const prepared = prepareTxtExport(db, request)
-
-  if (isE2E && testState.nextExportPath !== null) {
-    const filePath = testState.nextExportPath
-    testState.nextExportPath = null
-    await writeTextFileAtomically(filePath, prepared.text)
-    lastExportPath = filePath
-    return { canceled: false, path: filePath }
-  }
-
-  const defaultPath = join(app.getPath('documents'), prepared.defaultFileName)
+async function showSaveDialog(
+  title: string,
+  defaultFileName: string,
+  filterName: string,
+  extensions: string[],
+): Promise<string | null> {
   const options = {
-    title: '导出 TXT',
-    defaultPath,
-    filters: [{ name: '文本文件', extensions: ['txt'] }],
+    title,
+    defaultPath: join(app.getPath('documents'), defaultFileName),
+    filters: [{ name: filterName, extensions }],
   }
-
   let result: Awaited<ReturnType<typeof dialog.showSaveDialog>>
   try {
     const owner = mainWindow
@@ -114,20 +272,198 @@ async function exportWithDialog(db: Db, request: ExportTxtRequest): Promise<Expo
   } catch (error) {
     throw new AppError('EXPORT_FAILED', '无法打开保存对话框，请重试。', { cause: error })
   }
+  return result.canceled || !result.filePath ? null : result.filePath
+}
 
-  if (result.canceled || !result.filePath) return { canceled: true }
+function withExtension(filePath: string, extension: string): string {
+  return filePath.toLowerCase().endsWith(`.${extension}`) ? filePath : `${filePath}.${extension}`
+}
 
-  const filePath = result.filePath.toLowerCase().endsWith('.txt')
-    ? result.filePath
-    : `${result.filePath}.txt`
+async function exportWithDialog(db: Db, request: ExportRequest): Promise<ExportOutcome> {
+  if (isE2E && testState.failNextExport) {
+    testState.failNextExport = false
+    throw new AppError('EXPORT_FAILED', '模拟导出失败：无法写入测试文件。')
+  }
+  const prepared = await prepareExport(db, request)
+  const format = EXPORT_FORMATS[request.format]
+  let filePath: string
+  if (isE2E && testState.nextExportPath !== null) {
+    filePath = testState.nextExportPath
+    testState.nextExportPath = null
+  } else {
+    const chosen = await showSaveDialog(
+      `导出 ${format.label}`,
+      prepared.defaultFileName,
+      format.filterName,
+      [format.extension],
+    )
+    if (chosen === null) return { canceled: true }
+    filePath = withExtension(chosen, format.extension)
+  }
+  await writeFileAtomically(filePath, prepared.data)
+  lastExportPath = filePath
+  return { canceled: false, path: filePath }
+}
 
-  await writeTextFileAtomically(filePath, prepared.text)
+async function workPackageExportWithDialog(db: Db, workId: string): Promise<ExportOutcome> {
+  if (isE2E && testState.failNextExport) {
+    testState.failNextExport = false
+    throw new AppError('EXPORT_FAILED', '模拟导出失败：无法写入测试文件。')
+  }
+  const prepared = buildWorkPackageForExport(db, workId, Date.now(), app.getVersion())
+  let filePath: string
+  if (isE2E && testState.nextExportPath !== null) {
+    filePath = testState.nextExportPath
+    testState.nextExportPath = null
+  } else {
+    const chosen = await showSaveDialog(
+      '导出作品包',
+      prepared.defaultFileName,
+      'Stardraft 作品包',
+      ['stardraft'],
+    )
+    if (chosen === null) return { canceled: true }
+    filePath = withExtension(chosen, 'stardraft')
+  }
+  await writeFileAtomically(filePath, prepared.data)
   lastExportPath = filePath
   return { canceled: false, path: filePath }
 }
 
 function revealLastExport(): void {
   if (lastExportPath !== null) shell.showItemInFolder(lastExportPath)
+}
+
+async function pickTextImportFiles(): Promise<ImportPickResult> {
+  let paths: string[]
+  if (isE2E && testState.nextImportPaths !== null) {
+    paths = testState.nextImportPaths
+    testState.nextImportPaths = null
+  } else {
+    let result: Awaited<ReturnType<typeof dialog.showOpenDialog>>
+    const options: OpenDialogOptions = {
+      title: '导入 TXT / Markdown 章节',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: '文本 / Markdown', extensions: ['txt', 'md'] }],
+    }
+    try {
+      const owner = mainWindow
+      result =
+        owner !== null && !owner.isDestroyed()
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+    } catch (error) {
+      throw new AppError('IO_FAILED', '无法打开文件选择对话框，请重试。', { cause: error })
+    }
+    if (result.canceled || result.filePaths.length === 0) return { canceled: true }
+    paths = result.filePaths
+  }
+  if (paths.length === 0) return { canceled: true }
+  const batch = await createTextImportBatch(paths, Date.now())
+  return { canceled: false, batchId: batch.batchId, files: batch.files }
+}
+
+async function pickWorkPackageFile(): Promise<WorkPackagePickResult> {
+  let path: string | undefined
+  if (isE2E && testState.nextWorkPackageImportPath !== null) {
+    path = testState.nextWorkPackageImportPath
+    testState.nextWorkPackageImportPath = null
+  } else {
+    let result: Awaited<ReturnType<typeof dialog.showOpenDialog>>
+    const options: OpenDialogOptions = {
+      title: '导入作品包',
+      properties: ['openFile'],
+      filters: [{ name: 'Stardraft 作品包', extensions: ['stardraft'] }],
+    }
+    try {
+      const owner = mainWindow
+      result =
+        owner !== null && !owner.isDestroyed()
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+    } catch (error) {
+      throw new AppError('IO_FAILED', '无法打开文件选择对话框，请重试。', { cause: error })
+    }
+    if (result.canceled || result.filePaths.length === 0) return { canceled: true }
+    const selected = result.filePaths[0]
+    if (selected === undefined) return { canceled: true }
+    path = selected
+  }
+  if (path === undefined) return { canceled: true }
+  const batch = await createWorkPackageBatchFromFile(path, Date.now())
+  return { canceled: false, batchId: batch.batchId, preview: batch.preview }
+}
+
+async function restoreBackupNow(backupId: string): Promise<void> {
+  if (restoreInProgress) throw new AppError('CONFLICT', '正在恢复备份，请稍候。')
+  const handle = dbHandle
+  if (handle === null) throw new AppError('CONFLICT', '数据库尚未准备好，请稍后重试。')
+  const verified = await verifyBackupFile(
+    getBackupsDir(userDataDir),
+    backupId,
+    latestKnownMigrationMillis(resolveMigrationsFolder()),
+  )
+  const libraryDbPath = resolveDatabaseFile(userDataDir)
+  restoreInProgress = true
+  let stagingPath: string | null = null
+  let closed = false
+  try {
+    await scheduleBackupTask(() =>
+      createBackup(
+        handle,
+        getBackupsDir(userDataDir),
+        'pre_restore',
+        Date.now(),
+        app.getVersion(),
+        schemaVersionOf(handle),
+      ),
+    )
+    stagingPath = await copyBackupToStaging(verified, libraryDbPath)
+    try {
+      handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
+    } catch {
+      // Closing SQLite still checkpoints pending WAL pages.
+    }
+    handle.close()
+    dbHandle = null
+    closed = true
+    await removeWalAndShm(libraryDbPath)
+    await swapDatabaseFile(libraryDbPath, stagingPath)
+    stagingPath = null
+    markCleanExitSync(userDataDir)
+    if (isE2E) {
+      // Playwright cannot reattach to a process spawned by app.relaunch().
+      // Keep the same restored-database path but reload in-process for E2E.
+      restoreInProgress = false
+      if (await ensureDatabaseReady()) mainWindow?.webContents.reload()
+    } else {
+      setImmediate(() => {
+        app.relaunch()
+        app.exit(0)
+      })
+    }
+  } catch (error) {
+    if (stagingPath !== null) await rm(stagingPath, { force: true }).catch(() => undefined)
+    if (closed) {
+      const result = await openStartupDatabase({
+        userDataDir,
+        migrationsFolder: resolveMigrationsFolder(),
+        appVersion: app.getVersion(),
+        nowMs: Date.now(),
+      }).catch(() => null)
+      if (result?.ok) {
+        dbHandle = result.handle
+        startupFailure = null
+      } else if (result !== null) {
+        startupFailure = result.failure
+      }
+    }
+    restoreInProgress = false
+    if (error instanceof AppError) throw error
+    throw new AppError('IO_FAILED', '恢复失败：无法替换当前数据库，请保留数据后重试。', {
+      cause: error,
+    })
+  }
 }
 
 function makeDependencies(db: Db): InvokeDependencies {
@@ -137,21 +473,46 @@ function makeDependencies(db: Db): InvokeDependencies {
     getAppInfo: appInfo,
     applyTheme,
     exportWithDialog: (request) => exportWithDialog(db, request),
+    workPackageExportWithDialog: (workId) => workPackageExportWithDialog(db, workId),
     revealLast: revealLastExport,
     openDataDir,
     copyDataDirPath,
+    getStartupStatus,
+    getRecoveryNotice: () => recoveryNotice,
+    pickTextImportFiles,
+    pickWorkPackageFile,
+    createManualBackup: createManualBackupNow,
+    restoreBackup: restoreBackupNow,
     logError: (error, channel) => logger.error(`[${channel}]`, error),
   }
 }
 
 async function invokeChannel(channel: string, payload: unknown) {
-  if (channel === IPC_CHANNELS.appBootstrap) {
-    tryOpenDatabase()
+  if (restoreInProgress && channel !== IPC_CHANNELS.appStartupStatus) {
+    return failureResult({ code: 'CONFLICT', message: '正在恢复备份，请稍候。' })
   }
+  if (channel === IPC_CHANNELS.appStartupStatus) return ok(getStartupStatus())
+  if (channel === IPC_CHANNELS.appOpenDataDir) {
+    try {
+      await openDataDir()
+      return ok(null)
+    } catch (error) {
+      return failureFromError(error, channel)
+    }
+  }
+  if (channel === IPC_CHANNELS.appCopyDataDirPath) {
+    try {
+      await copyDataDirPath()
+      return ok(null)
+    } catch (error) {
+      return failureFromError(error, channel)
+    }
+  }
+  if (channel === IPC_CHANNELS.appBootstrap) await ensureDatabaseReady()
   if (dbHandle === null) {
     return failureResult({
-      code: 'PERSISTENCE_FAILED',
-      message: '无法打开作品库。请检查数据目录权限或磁盘空间后重试。',
+      code: channel === IPC_CHANNELS.appBootstrap ? 'STARTUP_FAILED' : 'PERSISTENCE_FAILED',
+      message: startupFailure?.message ?? '无法打开作品库。请检查数据目录权限或磁盘空间后重试。',
     })
   }
   if (isE2E && channel === IPC_CHANNELS.chaptersSaveDraft && testState.failNextSave) {
@@ -174,7 +535,7 @@ async function startup(): Promise<void> {
   session.defaultSession.setPermissionCheckHandler(() => false)
   nativeTheme.on('updated', refreshWindowBackground)
 
-  if (tryOpenDatabase() && dbHandle !== null) {
+  if ((await ensureDatabaseReady()) && dbHandle !== null) {
     applyTheme(getSettings(dbHandle.db).theme)
   }
 
@@ -233,6 +594,15 @@ if (!gotTheLock) {
       setNextExportPath: (targetPath: string | null) => {
         testState.nextExportPath = targetPath
       },
+      setNextImportPaths: (paths: string[] | null) => {
+        testState.nextImportPaths = paths
+      },
+      setNextWorkPackageImportPath: (targetPath: string | null) => {
+        testState.nextWorkPackageImportPath = targetPath
+      },
+      failNextBackup: () => {
+        testState.failNextBackup = true
+      },
     }
     ;(globalThis as unknown as { __stardraftTest?: typeof bridge }).__stardraftTest = bridge
   }
@@ -250,6 +620,7 @@ if (!gotTheLock) {
   })
 
   app.on('will-quit', () => {
+    stopBackupScheduler()
     const handle = dbHandle
     dbHandle = null
     try {
@@ -257,6 +628,7 @@ if (!gotTheLock) {
     } catch (error) {
       logger.warn('Library database close failed', error)
     }
+    if (startedCleanly) markCleanExitSync(userDataDir)
   })
 
   app.on('web-contents-created', (_event, contents) => {

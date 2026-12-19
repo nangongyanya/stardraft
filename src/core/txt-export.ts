@@ -1,5 +1,6 @@
 import type { PmDoc, TitleFormat } from '@shared/types'
 import { extractParagraphs } from './document'
+import { formattedChapterTitle, type ExportWorkInfo } from './export-common'
 
 export interface TxtExportChapter {
   id: string
@@ -44,3 +45,22 @@ export function buildTxtExport(chapters: TxtExportChapter[], options: TxtExportO
 
   return blocks.length === 0 ? '' : `${blocks.join('\n\n')}\n`
 }
+
+/** TXT export with the optional book-information block; disabled output matches v0.1. */
+export function buildTxtExportWithInfo(
+  chapters: TxtExportChapter[],
+  options: TxtExportOptions,
+  work: ExportWorkInfo,
+  includeWorkInfo: boolean,
+): string {
+  const body = buildTxtExport(chapters, options)
+  if (!includeWorkInfo) return body
+  const header = [work.title]
+  if (work.genre !== null && work.genre.trim().length > 0) header.push(`类型：${work.genre}`)
+  const synopsis = work.synopsis.trim()
+  if (synopsis.length > 0) header.push(`简介：${synopsis}`)
+  return body.length === 0 ? `${header.join('\n\n')}\n` : `${header.join('\n\n')}\n\n${body}`
+}
+
+// Re-exporting keeps the shared title helper local to the core export modules.
+export { formattedChapterTitle }

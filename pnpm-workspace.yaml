@@ -27,6 +27,7 @@ minimumReleaseAgeExclude:
   - electron@45.8.2
   - playwright-core@1.66.1
   - playwright@1.66.1
+  - docx@9.18.0
 nodeLinker: hoisted
 allowBuilds:
   esbuild: true
