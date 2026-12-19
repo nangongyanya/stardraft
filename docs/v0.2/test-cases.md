@@ -5,7 +5,7 @@
 **版本：** v0.2  
 **更新：** 2026-12-19  
 **阶段：** Stage 4 — 测试与实现  
-**状态：** 用例已实现；自动化结果见 [test-report.md](./test-report.md)。人工验收待项目所有者确认
+**状态：** 用例已实现；自动化结果与人工验收结论见 [test-report.md](./test-report.md)。人工验收于 2026-12-19 由项目所有者确认通过
 
 **依据：** [PRD](./prd.md) · [design](./design.md) · [tech](./tech.md) · [测试规范](../specs/TEST_STANDARDS.md)
 
@@ -74,7 +74,7 @@
 |---|---|---|---|
 | BDD-06-1 | **Given** 选中范围，**When** 分别导出 TXT/Markdown/DOCX/EPUB，**Then** 章节顺序、标题、正文与范围一致 | 单元/集成 + E2E | 通过 |
 | BDD-06-2 | **Given** 卷标题/编号/作品信息开关组合，**Then** 四种格式按规则输出；TXT 关闭作品信息时与 v0.1 兼容 | 单元/集成 | 通过 |
-| BDD-06-3 | **Given** DOCX 或 EPUB，**Then** 拆包验证结构；DOCX 有标题样式/强调/书名属性，EPUB 有 mimetype 首条未压缩、container/opf/nav/XHTML、书名/语言/目录 | 单元/拆包 + 人工阅读器 | 部分通过（人工阅读器待验收） |
+| BDD-06-3 | **Given** DOCX 或 EPUB，**Then** 拆包验证结构；DOCX 有标题样式/强调/书名属性，EPUB 有 mimetype 首条未压缩、container/opf/nav/XHTML、书名/语言/目录 | 单元/拆包 + 人工阅读器 | 通过（自动化拆包 + 人工验收） |
 | BDD-06-4 | **Given** 导出取消、生成失败或写入失败，**Then** 不留半截文件、不改稿件/字数/今日；错误可读 | 集成/故障注入 + E2E | 部分通过 |
 
 ### 导入、作品包与完整性（US-07 / US-08）

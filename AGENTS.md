@@ -16,12 +16,12 @@ Read in this order before making changes:
 3. `docs/misc/task-plan.md` — version scope, acceptance, gates, cost rules (§3, §5, §6 are mandatory reading).
 4. `docs/v0.2/prd.md` — confirmed requirements for the active version.
 5. `docs/v0.2/design.md` — approved interaction design for the active version.
-6. `docs/v0.2/tech.md` — confirmed active technical plan. Stage 4 implementation is complete, automated gates passed, manual acceptance is pending; read `docs/v0.2/test-report.md` and `docs/v0.2/test-cases.md`.
+6. `docs/v0.2/tech.md` — confirmed active technical plan. v0.2 implementation, automated gates, manual acceptance and Stage 5 release documents are complete; read `docs/v0.2/test-report.md`, `docs/v0.2/test-cases.md`, `docs/v0.2/release-note.md` and `docs/v0.2/release-plan.md`.
 7. `docs/v0.1/prd.md`, `docs/v0.1/design.md`, `docs/v0.1/tech.md` — closed v0.1 product and implementation baseline that v0.2 must preserve.
 8. `docs/ARCHITECTURE.md` and `docs/specs/TECH_STACK.md` — system boundaries and technology decisions.
 9. Supporting standards, when the task touches them: `docs/specs/DESIGN.md` (visual tokens and component rules), `docs/DATABASE.md` (tables), `docs/RUNBOOKS.md` (commands and release), `docs/specs/CONTRIBUTING.md`, `docs/specs/DOC_STANDARDS.md`, `docs/specs/TEST_STANDARDS.md`.
 
-The active version is **v0.2** only. v0.1 is closed as an internal trial (manual acceptance confirmed by the owner on 2026-12-19). Do not start v0.3–v1.0, pre-build their tables/APIs, or implement their features. v0.2 is in Stage 4: its PRD, design and technical plan are confirmed; implementation and automated gates have passed (Vitest 114/114, E2E 18/18, line coverage 94.56%, 0.2.0 NSIS package built). Manual acceptance is pending; v0.2 is not marked accepted or released.
+The active version is **v0.2** only. v0.1 and v0.2 are closed as internal trials (manual acceptance confirmed by the owner on 2026-12-19). Do not start v0.3–v1.0, pre-build their tables/APIs, or implement their features. v0.2 completed Stage 4 and Stage 5: PRD, design and technical plan are confirmed; implementation and automated gates passed (Vitest 114/114, E2E 18/18, line coverage 94.56%, 0.2.0 NSIS package built); manual acceptance was confirmed by the owner on 2026-12-19; `release-note.md` and `release-plan.md` are complete. v0.2 / 0.2.0 is ready for internal trial, not publicly released.
 
 ## 2. Authoritative Documents
 
@@ -54,13 +54,13 @@ Recorded approvals (2026-12-18): v0.1 scope, PRD, interaction design and technic
 
 **v0.1 is closed as an internal trial.** On 2026-12-19 the owner confirmed manual acceptance. v0.1 evidence: Vitest 72/72 in 10 files, 98.12% line coverage, E2E 10/10, production build and NSIS packaging succeeded. Stage 5 documents exist in `docs/v0.1/release-note.md` and `release-plan.md`. It has not been publicly released; no automatic updates or code signing.
 
-**Active version: v0.2 ("不丢"), Stage 4 test and implementation — automated gates passed, manual acceptance pending.**
+**Active version: v0.2 ("不丢"), accepted for internal trial — Stage 4 automated gates and manual acceptance passed; Stage 5 release documents complete.**
 
 - The owner confirmed `docs/v0.2/prd.md` ("v0.2 PRD 通过"), `docs/v0.2/design.md` ("v0.2 design 通过") and `docs/v0.2/tech.md` ("v0.2 tech 通过") on 2026-12-19.
 - v0.2 implementation now includes chapter snapshots and diff/restore, recycle bin, local backups and pre-migration protection, integrity/run-state startup protection, TXT/Markdown/DOCX/EPUB export, TXT/Markdown import, and `.stardraft` work packages. `docx@9.18.0` and `fflate@0.8.4` are installed; schema migration `0001_mushy_the_hand.sql` is present; package version is `0.2.0`.
-- Evidence: `docs/v0.2/test-report.md` records Node/Web typecheck, ESLint, Vitest 17 files / 114 tests, 94.56% line coverage, Electron E2E 18/18, production build, NSIS 0.2.0 packaging and packaged-app smoke start. `docs/v0.2/test-cases.md` marks partial coverage and the manual checklist.
-- Next work: the project owner's manual acceptance (real Word/WPS and EPUB readers, real OS dialogs, real relaunch/power-loss recovery, real v0.1 data-directory upgrade, large-work UI) described in `docs/v0.2/test-cases.md` §4 and `docs/v0.2/test-report.md` §4. Do not mark v0.2 accepted, create Stage 5 release conclusions, or publish until the owner confirms.
-- Do not treat automated tests as manual acceptance. Do not claim a gate passed without recorded evidence.
+- Evidence: `docs/v0.2/test-report.md` records Node/Web typecheck, ESLint, Vitest 17 files / 114 tests, 94.56% line coverage, Electron E2E 18/18, production build, NSIS 0.2.0 packaging, packaged-app smoke start, and the owner's 2026-12-19 manual acceptance. `docs/v0.2/test-cases.md` marks partial coverage and the manual checklist; `docs/v0.2/release-plan.md` records the installer SHA-256.
+- Next work: internal distribution feedback by the project owner under `docs/v0.2/release-plan.md`. v0.3+ starts only after a separate owner decision; do not begin it automatically. v0.2 is not publicly released; do not configure public downloads, auto-update, or code signing without explicit instruction.
+- Do not treat automated tests as manual acceptance, and do not claim a gate passed without recorded evidence.
 
 Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API prebuilds (no per-runtime rebuild; Vitest runs directly on Node 24), and pnpm needs `nodeLinker: hoisted` with `allowBuilds` for esbuild and electron-winstaller. Electron userData must be set before the single-instance lock/profile initialisation; the E2E runner uses a workspace-local profile because its default AppData is restricted.
 

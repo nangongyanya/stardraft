@@ -27,9 +27,9 @@
 
 ## 版本交付文档
 
-v0.1 已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。v0.2 PRD、设计、技术方案均已确认，Stage 4 实现与自动化门控通过，等待项目所有者人工验收；未标记已验收或已发布。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1 与 v0.2 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。v0.2 当前版本为 0.2.0，自动化与人工验收均通过，内部试用就绪。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v0.2 — 不丢（Stage 4：自动化通过，人工验收待确认）
+### v0.2 — 不丢（人工验收通过，内部试用就绪）
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
@@ -37,9 +37,11 @@ v0.1 已完成实现、自动化验证、人工验收与 Stage 5 发布文档，
 | [v0.2/design.md](./v0.2/design.md) | 已评审通过 | Stage 2：历史快照、回收站、数据安全、导出、导入、作品包与启动保护的交互设计；2026-12-19 Rimon 确认通过 |
 | [v0.2/tech.md](./v0.2/tech.md) | 已确认 | Stage 3：依赖选型、数据模型与迁移、回收站/快照/备份/导入导出实现方案、IPC 与测试计划；2026-12-19 Rimon 确认通过 |
 | [v0.2/test-cases.md](./v0.2/test-cases.md) | 已生成并更新结果 | Stage 4：BDD 场景、TDD 矩阵与人工验收清单；状态含通过与部分通过，部分缺口见测试报告 §四 |
-| [v0.2/test-report.md](./v0.2/test-report.md) | 自动化通过，人工验收待确认 | Stage 4：Vitest 17 文件 114/114、行覆盖率 94.56%、E2E 18/18、构建、0.2.0 NSIS 打包与打包产物启动冒烟 |
+| [v0.2/test-report.md](./v0.2/test-report.md) | 自动化通过，人工验收通过 | Stage 4：Vitest 17 文件 114/114、行覆盖率 94.56%、E2E 18/18、构建、0.2.0 NSIS 打包与打包产物启动冒烟；2026-12-19 项目所有者确认人工验收通过 |
+| [v0.2/release-note.md](./v0.2/release-note.md) | 已生成 | Stage 5：v0.2 内部试用版发布说明 |
+| [v0.2/release-plan.md](./v0.2/release-plan.md) | 已生成 | Stage 5：v0.2 内部试用发布、数据备份与回滚计划 |
 
-> PRD、design、tech 均已确认；Stage 4 自动化和打包通过。下一步是项目所有者按 `test-cases.md` §四人工验收；通过前不标记已验收、不创建 Stage 5 发布结论。
+> PRD、design、tech 均已确认；Stage 4 自动化、打包与人工验收均通过；Stage 5 文档已完成。v0.2 作为**内部试用版**交付，未对外公开发布，无自动更新。
 
 ### v0.1 — 能写（人工验收通过，内部试用就绪）
 
@@ -63,6 +65,7 @@ v0.1 已完成实现、自动化验证、人工验收与 Stage 5 发布文档，
 |------|------|----------|
 | [项目任务拆解与倒排计划](./misc/task-plan.md) | 版本清单、功能范围与验收、开发门控、成本控制规则 | 按版本开发、评估范围与排期 |
 | [当前进度与后续工作安排](./misc/progress.md) | 整体进度、下一步与风险 | 进度汇报、恢复上下文 |
+| [Gitee 项目介绍](./GITEE_PROJECT_INTRO.md) | 仓库简介、推荐项目介绍与完整介绍文案 | Gitee 仓库设置、项目主页/介绍 |
 
 ---
 
@@ -75,6 +78,7 @@ stardraft/
 │  ├─ ARCHITECTURE.md                # 系统架构与术语表
 │  ├─ DATABASE.md                    # 数据模型
 │  ├─ RUNBOOKS.md                    # 开发/构建/测试/发布手册
+│  ├─ GITEE_PROJECT_INTRO.md         # Gitee 仓库简介与项目介绍文案
 │  ├─ misc/task-plan.md              # 版本清单与开发计划
 │  ├─ misc/progress.md               # 当前进度
 │  ├─ v0.1/prd.md                    # v0.1 产品需求（已确认）
@@ -88,7 +92,9 @@ stardraft/
 │  ├─ v0.2/design.md                 # v0.2 交互设计（已评审通过）
 │  ├─ v0.2/tech.md                   # v0.2 技术方案（已确认）
 │  ├─ v0.2/test-cases.md             # v0.2 用例、矩阵与人工验收清单
-│  ├─ v0.2/test-report.md            # v0.2 自动化证据与待验收缺口
+│  ├─ v0.2/test-report.md            # v0.2 自动化证据与人工验收记录
+│  ├─ v0.2/release-note.md           # v0.2 内部试用版发布说明
+│  ├─ v0.2/release-plan.md           # v0.2 发布与回滚计划
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.2 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -96,4 +102,4 @@ stardraft/
 └─ package.json                      # v0.2 依赖与脚本
 ```
 
-> **当前阶段：** v0.1 已完成自动化门控、人工验收与 Stage 5 文档，可内部试用。v0.2 [PRD](./v0.2/prd.md)、[design](./v0.2/design.md)、[tech](./v0.2/tech.md) 已确认；Stage 4 自动化门控、0.2.0 打包与启动冒烟通过，等待项目所有者按 [测试用例](./v0.2/test-cases.md) §四人工验收；未标记已验收或已发布。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.2 已完成自动化门控、人工验收（2026-12-19 项目所有者确认）与 Stage 5 文档，当前版本 `0.2.0`，可内部试用；未对外公开发布。v0.1 作为上一版内部试用版保留。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
