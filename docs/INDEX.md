@@ -27,15 +27,16 @@
 
 ## 版本交付文档
 
-v0.1 已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。v0.2 已进入需求阶段，PRD 待项目所有者确认。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1 已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。v0.2 PRD 已确认，交互设计待项目所有者评审。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v0.2 — 不丢（Stage 1：PRD 待确认）
+### v0.2 — 不丢（Stage 2：design 待评审）
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
-| [v0.2/prd.md](./v0.2/prd.md) | 待确认 | Stage 1：数据安全与迁移的产品需求初稿；请重点审阅 §二、§三、§九 |
+| [v0.2/prd.md](./v0.2/prd.md) | 已确认 | Stage 1：数据安全与迁移的产品需求；2026-12-19 Rimon 在对话中确认通过 |
+| [v0.2/design.md](./v0.2/design.md) | 待评审 | Stage 2：历史快照、回收站、数据安全、导出、导入、作品包与启动保护的交互设计；请重点审阅 §五–§十、§十三 |
 
-> `design.md`、`tech.md` 尚未生成：按版本门控，须在 PRD 确认后依次完成设计评审与技术评审，再写业务代码。
+> `tech.md` 尚未生成：按版本门控，须先完成 design 评审，再生成并评审技术方案，之后才能写业务代码。
 
 ### v0.1 — 能写（人工验收通过，内部试用就绪）
 
@@ -80,7 +81,8 @@ stardraft/
 │  ├─ v0.1/test-report.md            # 自动化测试证据与人工验收记录
 │  ├─ v0.1/release-note.md           # 内部试用版发布说明
 │  ├─ v0.1/release-plan.md           # 发布与回滚计划
-│  ├─ v0.2/prd.md                    # v0.2 产品需求（待确认）
+│  ├─ v0.2/prd.md                    # v0.2 产品需求（已确认）
+│  ├─ v0.2/design.md                 # v0.2 交互设计（待评审）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.1 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -88,4 +90,4 @@ stardraft/
 └─ package.json                      # v0.1 依赖与脚本
 ```
 
-> **当前阶段：** v0.1 已完成自动化门控、人工验收（2026-12-19 项目所有者确认）与 Stage 5 文档，可内部试用。v0.2 已进入 Stage 1 需求阶段，[PRD](./v0.2/prd.md) 待项目所有者确认；确认前不进入设计/技术和编码。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.1 已完成自动化门控、人工验收（2026-12-19 项目所有者确认）与 Stage 5 文档，可内部试用。v0.2 [PRD](./v0.2/prd.md) 已确认，[design](./v0.2/design.md) 待项目所有者评审；评审通过前不进入技术和编码。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
