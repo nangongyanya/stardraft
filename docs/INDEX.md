@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v0.3  
+**版本：** v0.4  
 **更新：** 2026-12-19
 
 ---
@@ -27,7 +27,15 @@
 
 ## 版本交付文档
 
-v0.1、v0.2 与 v0.3 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.3 / 0.3.0。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1、v0.2 与 v0.3 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.3 / 0.3.0。v0.4「设定」已启动，[PRD 草稿](./v0.4/prd.md) 待项目所有者评审；通过前不进入 design、tech 或实现。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+
+### v0.4 — 设定（Stage 1：PRD 草稿待评审）
+
+| 文档 | 状态 | 说明 |
+|------|------|------|
+| [v0.4/prd.md](./v0.4/prd.md) | 草稿，待评审 | Stage 1：设定实体（人物/地点/势力/物品/世界观规则）、人物关系、时间线、章节关联与反查、写作侧栏速查；待项目所有者确认口径、用户故事与产品取舍 |
+
+> v0.4 目前只有 PRD 草稿；design、tech、测试与实现均未开始。当前最新已验收版本仍为 v0.3 / 0.3.0。
 
 ### v0.3 — 查与排（人工验收通过，内部试用就绪）
 
@@ -41,7 +49,7 @@ v0.1、v0.2 与 v0.3 均已完成实现、自动化验证、人工验收与 Stag
 | [v0.3/release-note.md](./v0.3/release-note.md) | 已生成 | Stage 5：v0.3 内部试用版发布说明 |
 | [v0.3/release-plan.md](./v0.3/release-plan.md) | 已生成 | Stage 5：内部试用发布、升级、数据与回滚计划；含未签名安装包指纹 |
 
-> PRD、design、tech 均已确认；Stage 4 自动化与项目所有者人工验收通过；Stage 5 `release-note.md`、`release-plan.md` 已完成。`release/Stardraft-0.3.0-setup.exe`（未签名）内部试用就绪；未对外公开发布。v0.4 是否启动由项目所有者另行决定。
+> PRD、design、tech 均已确认；Stage 4 自动化与项目所有者人工验收通过；Stage 5 `release-note.md`、`release-plan.md` 已完成。`release/Stardraft-0.3.0-setup.exe`（未签名）内部试用就绪；未对外公开发布。v0.4 已启动，见上方 v0.4 文档。
 
 ### v0.2 — 不丢（人工验收通过，内部试用就绪）
 
@@ -116,6 +124,7 @@ stardraft/
 │  ├─ v0.3/test-report.md            # v0.3 自动化证据与人工验收记录
 │  ├─ v0.3/release-note.md           # v0.3 内部试用版发布说明
 │  ├─ v0.3/release-plan.md           # v0.3 发布与回滚计划
+│  ├─ v0.4/prd.md                    # v0.4 产品需求（草稿，待评审）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.3 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -123,4 +132,4 @@ stardraft/
 └─ package.json                      # v0.3 依赖与脚本
 ```
 
-> **当前阶段：** v0.3「查与排」已通过自动化门控（Vitest 135 pass / 1 skip、行覆盖率 94.69%、E2E 21/21、1M 字/500 章基准 19–24ms）与项目所有者人工验收，Stage 5 [release-note](./v0.3/release-note.md) / [release-plan](./v0.3/release-plan.md) 已完成。当前最新已验收版本 `0.3.0`，内部试用就绪（未签名、未对外发布）。v0.4 未启动，是否启动由项目所有者另行决定。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.4「设定」Stage 1 — [PRD 草稿](./v0.4/prd.md) 已提交，待项目所有者评审（重点 §二口径、§三用户故事与 §九产品取舍）。通过前不进入 design、tech、依赖安装、迁移或业务代码。最新已验收版本仍为 v0.3 / 0.3.0（内部试用就绪，未对外发布）。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
