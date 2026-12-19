@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 技术架构文档
 
-**版本：** v0.1  
-**更新：** 2026-12-18
+**版本：** v0.3
+**更新：** 2026-12-19
 
 ---
 
@@ -15,7 +15,7 @@
 - 架构变更与本文更新同一次提交。
 - 本文描述 v0.1 起的目标架构；逐版本的数据结构、IPC 契约与界面细节写在对应版本的 `docs/{version}/tech.md` 中。
 
-**当前仓库状态：** v0.1 与 v0.2 均已实现 `main / preload / renderer / core / shared` 与 `tests/`，并通过自动化、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外公开发布）。最新已验收版本为 v0.2 / 0.2.0。v0.3「查与排」已按确认的 [PRD](./v0.3/prd.md)（单章上限 50,000 字、基准 100 万字 / 500 章）、[design](./v0.3/design.md) 与 [tech](./v0.3/tech.md) 实现：FTS5 trigram + 主进程精确回退的检索索引、可重放同步队列、作品/章节大纲与章节状态、章节卡片视图、情节线与伏笔、作品包 v2、迁移 0002+0003；自动化门控通过（Vitest 135 pass / 1 skip、E2E 21/21、行覆盖率 94.69%、0.3.0 打包与启动冒烟）。**v0.3 尚待项目所有者人工验收**，未标记为已验收/内部试用就绪，未生成 Stage 5 发布文档；详见 [v0.3 test-report](./v0.3/test-report.md)。
+**当前仓库状态：** v0.1、v0.2 与 v0.3 均已实现 `main / preload / renderer / core / shared` 与 `tests/`，并通过自动化、项目所有者人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外公开发布）。最新已验收版本为 v0.3 / 0.3.0。v0.3「查与排」按确认的 [PRD](./v0.3/prd.md)（单章上限 50,000 字、基准 100 万字 / 500 章）、[design](./v0.3/design.md) 与 [tech](./v0.3/tech.md) 实现：FTS5 trigram + 主进程精确回退的检索索引、可重放同步队列、作品/章节大纲与章节状态、章节卡片视图、情节线与伏笔、作品包 v2、迁移 0002+0003；自动化门控通过（Vitest 135 pass / 1 skip、E2E 21/21、行覆盖率 94.69%、1M 字/500 章查询 19–24ms、0.3.0 打包与启动冒烟），2026-12-19 人工验收通过。详见 [v0.3 test-report](./v0.3/test-report.md)、[release-note](./v0.3/release-note.md) 与 [release-plan](./v0.3/release-plan.md)。v0.4 未启动。
 
 ---
 
@@ -165,7 +165,7 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | 作品 / 卷 / 章管理与编辑 | 已实现，v0.1 已验收 | 作品列表、工作台、目录拖拽、TipTap 正文、设置；人工验收通过 |
 | 自动保存与字数统计 | 已实现（自动化通过） | 800ms/5s 自动保存、失败阻止切换与关闭阻断、章节/卷/全书字数、今日新增、目标进度、TXT 导出 |
 | 快照、回收站、备份、导入导出 | 已实现，v0.2 已验收（内部试用就绪） | 章节快照与差异/恢复、软删除回收站、本地备份与校验恢复、启动完整性/异常退出提示、TXT/Markdown/DOCX/EPUB 导出、TXT/Markdown 导入、`.stardraft` 作品包；见 [v0.2 测试报告](./v0.2/test-report.md) |
-| 全文检索、大纲、情节线 | v0.3 Stage 4：实现与自动化通过，待所有者人工验收 | 新增 `core/search`、`main/services/{search,outlines,plotThreads}` 与 renderer `WorkspaceViewBar/SearchDialog/OutlineView/ChapterCardsView/PlotThreadsView/ChapterCluesPopover`；schema 0002/0003 与 `DATABASE.md` 已更新；见 [v0.3 test-report](./v0.3/test-report.md) |
+| 全文检索、大纲、情节线 | v0.3 已验收（内部试用就绪） | 新增 `core/search`、`main/services/{search,outlines,plotThreads}` 与 renderer `WorkspaceViewBar/SearchDialog/OutlineView/ChapterCardsView/PlotThreadsView/ChapterCluesPopover`；schema 0002/0003 与 `DATABASE.md` 已更新；见 [v0.3 test-report](./v0.3/test-report.md) 与 [release-plan](./v0.3/release-plan.md) |
 | 设定库与关联 | 预留 | v0.4 |
 | 素材、模板、发布前检查与统计 | 预留 | v0.5 |
 | AI 辅助 | 预留 | v0.6 |
@@ -180,7 +180,7 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 |---|---|---|
 | v0.1 | 可写作的最小闭环：作品/卷/章、编辑器、自动保存、字数、TXT 导出 | 人工验收通过，内部试用就绪（未对外发布） |
 | v0.2 | 数据安全与迁移：快照、回收站、备份、导入导出 | 人工验收通过，内部试用就绪（未对外发布） |
-| v0.3 | 可查可排：全文检索、大纲与章节卡片、情节线与伏笔 | Stage 4：已实现，自动化与 0.3.0 打包通过；待项目所有者人工验收 |
+| v0.3 | 可查可排：全文检索、大纲与章节卡片、情节线与伏笔 | 已验收 · 内部试用就绪（未对外发布） |
 | v0.4 | 设定库：人物、地点、势力、物品、时间线与章节关联 | 未开始 |
 | v0.5 | 素材与质量：素材库、起名、模板、发布前检查、统计 | 未开始 |
 | v0.6 | AI 辅助：续写、扩写、缩写、润色、起名、大纲生成 | 未开始 |

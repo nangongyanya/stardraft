@@ -27,19 +27,21 @@
 
 ## 版本交付文档
 
-v0.1 与 v0.2 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.2 / 0.2.0。v0.3「查与排」已完成实现、自动化验证与 0.3.0 打包，[v0.3 test-report](./v0.3/test-report.md) 已生成；**待项目所有者人工验收**，尚未标记已验收或生成 Stage 5 发布文档。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1、v0.2 与 v0.3 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.3 / 0.3.0。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v0.3 — 查与排（Stage 4：实现与自动化验证完成，待项目所有者人工验收）
+### v0.3 — 查与排（人工验收通过，内部试用就绪）
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
 | [v0.3/prd.md](./v0.3/prd.md) | 已确认 | Stage 1：中文全文检索、作品/章节大纲、章节卡片、章节状态、情节线与伏笔；2026-12-19 Rimon 确认「v0.3 PRD 通过」，并确认单章最长 50,000 字、性能基准 100 万字 / 500 章 |
 | [v0.3/design.md](./v0.3/design.md) | 已评审通过 | Stage 2：作品视图栏、搜索、两栏大纲、章节卡片/状态、情节线与伏笔及保存保护；2026-12-19 Rimon 确认通过 |
 | [v0.3/tech.md](./v0.3/tech.md) | 已评审通过 | Stage 3：FTS5 trigram + 精确回退、schema/迁移、可重放索引队列、IPC 与测试计划；2026-12-19 Rimon 确认「v0.3 tech 通过」 |
-| [v0.3/test-cases.md](./v0.3/test-cases.md) | 已生成 | Stage 4：按 6 个用户故事、性能与数据安全拆解的自动化/性能/人工验收用例 |
-| [v0.3/test-report.md](./v0.3/test-report.md) | 自动化通过；待人工验收 | Vitest 135 pass / 1 skip，行覆盖率 94.69%，E2E 21/21，1M 字/500 章查询 19–24ms，0.3.0 NSIS 打包与启动冒烟通过 |
+| [v0.3/test-cases.md](./v0.3/test-cases.md) | 已生成并执行 | Stage 4：按 6 个用户故事、性能与数据安全拆解的自动化/性能/人工验收用例 |
+| [v0.3/test-report.md](./v0.3/test-report.md) | 自动化通过，人工验收通过 | Vitest 135 pass / 1 skip，行覆盖率 94.69%，E2E 21/21，1M 字/500 章查询 19–24ms，0.3.0 NSIS 打包与启动冒烟通过；2026-12-19 项目所有者确认「人工验收通过」 |
+| [v0.3/release-note.md](./v0.3/release-note.md) | 已生成 | Stage 5：v0.3 内部试用版发布说明 |
+| [v0.3/release-plan.md](./v0.3/release-plan.md) | 已生成 | Stage 5：内部试用发布、升级、数据与回滚计划；含未签名安装包指纹 |
 
-> PRD、design、tech 均已确认；Stage 4 实现、自动化验证、构建、打包与冒烟已完成；**项目所有者人工验收通过前，v0.3 不标记为已验收、不生成 release-note/release-plan、不对外发布**。v0.2 仍是最新已验收内部试用版本。
+> PRD、design、tech 均已确认；Stage 4 自动化与项目所有者人工验收通过；Stage 5 `release-note.md`、`release-plan.md` 已完成。`release/Stardraft-0.3.0-setup.exe`（未签名）内部试用就绪；未对外公开发布。v0.4 是否启动由项目所有者另行决定。
 
 ### v0.2 — 不丢（人工验收通过，内部试用就绪）
 
@@ -111,12 +113,14 @@ stardraft/
 │  ├─ v0.3/design.md                 # v0.3 交互与界面设计（已评审通过）
 │  ├─ v0.3/tech.md                   # v0.3 技术方案（已评审通过）
 │  ├─ v0.3/test-cases.md             # v0.3 测试用例与人工验收脚本
-│  ├─ v0.3/test-report.md            # v0.3 自动化结果（待人工验收）
+│  ├─ v0.3/test-report.md            # v0.3 自动化证据与人工验收记录
+│  ├─ v0.3/release-note.md           # v0.3 内部试用版发布说明
+│  ├─ v0.3/release-plan.md           # v0.3 发布与回滚计划
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
-├─ src/                              # v0.2 实现：main / preload / renderer / core / shared
+├─ src/                              # v0.3 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
 ├─ release/                          # 本地打包产物（不提交）：NSIS 安装包与 win-unpacked
-└─ package.json                      # v0.2 依赖与脚本
+└─ package.json                      # v0.3 依赖与脚本
 ```
 
-> **当前阶段：** v0.2 已验收并完成 Stage 5 文档，当前最新已验收版本 `0.2.0`，可内部试用；未对外公开发布。v0.3「查与排」已实现并通过自动化门控（单章最长 50,000 字、100 万字 / 500 章基准），`0.3.0` 安装包已构建（未签名），[test-report](./v0.3/test-report.md) 表明等待**项目所有者人工验收**；通过前不标记已验收、不生成 Stage 5 发布文档。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.3「查与排」已通过自动化门控（Vitest 135 pass / 1 skip、行覆盖率 94.69%、E2E 21/21、1M 字/500 章基准 19–24ms）与项目所有者人工验收，Stage 5 [release-note](./v0.3/release-note.md) / [release-plan](./v0.3/release-plan.md) 已完成。当前最新已验收版本 `0.3.0`，内部试用就绪（未签名、未对外发布）。v0.4 未启动，是否启动由项目所有者另行决定。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
