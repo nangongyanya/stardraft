@@ -5,7 +5,7 @@
 **版本：** v0.1  
 **更新：** 2026-12-18
 
-> 当前状态：v0.1 已实现并通过 Stage 4 自动化门控（详见 `docs/v0.1/test-report.md`）；人工验收与 Stage 5 发布文档尚未完成。未实际执行通过的验证不得在 `test-report.md` 中记为通过。
+> 当前状态：v0.1 已完成自动化门控、人工验收（2026-12-19 项目所有者确认）与 Stage 5 文档，可内部试用（详见 `docs/v0.1/test-report.md`、`release-note.md`、`release-plan.md`）。v0.2 处于 Stage 1 需求阶段，PRD 待确认；确认前不写 v0.2 业务代码。未实际执行通过的验证不得在 `test-report.md` 中记为通过。
 
 ---
 

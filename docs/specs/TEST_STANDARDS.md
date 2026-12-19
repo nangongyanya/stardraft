@@ -129,7 +129,7 @@ pnpm verify
 
 - `pnpm test` 运行全部 Vitest（单元+组件+集成），不启动 Electron 窗口。
 - `pnpm test:e2e` 单独运行 Playwright；先 `pnpm build`。`pnpm verify` = typecheck → lint → test → test:e2e。
-- **测试报告：** `docs/v0.1/test-report.md`，记录日期、环境（OS build/架构、Node、pnpm、Electron）、各层通过数、覆盖率数值、E2E 场景状态、未实现/跳过原因、故障注入结果、人工验收结果与未覆盖高风险项。
+- **测试报告：** 当前版本的 `docs/{version}/test-report.md`（v0.1 见 `docs/v0.1/test-report.md`），记录日期、环境（OS build/架构、Node、pnpm、Electron）、各层通过数、覆盖率数值、E2E 场景状态、未实现/跳过原因、故障注入结果、人工验收结果与未覆盖高风险项。
 - 报告中的失败截图等产物放 `test-results/` 或 `playwright-report/`（不提交）；报告只引用路径。
 
 ---

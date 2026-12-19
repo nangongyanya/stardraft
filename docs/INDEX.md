@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v0.1  
-**更新：** 2026-12-18
+**版本：** v0.2  
+**更新：** 2026-12-19
 
 ---
 
@@ -27,21 +27,29 @@
 
 ## 版本交付文档
 
-v0.1 已完成实现与 Stage 4 自动化验证；人工验收与 Stage 5 发布文档待执行。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1 已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。v0.2 已进入需求阶段，PRD 待项目所有者确认。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v0.1 — 能写（自动化通过，待人工验收）
+### v0.2 — 不丢（Stage 1：PRD 待确认）
+
+| 文档 | 状态 | 说明 |
+|------|------|------|
+| [v0.2/prd.md](./v0.2/prd.md) | 待确认 | Stage 1：数据安全与迁移的产品需求初稿；请重点审阅 §二、§三、§九 |
+
+> `design.md`、`tech.md` 尚未生成：按版本门控，须在 PRD 确认后依次完成设计评审与技术评审，再写业务代码。
+
+### v0.1 — 能写（人工验收通过，内部试用就绪）
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
 | [v0.1/prd.md](./v0.1/prd.md) | 已确认 | Stage 1：产品需求，已由 Rimon 于 2026-12-18 确认 |
 | [v0.1/design.md](./v0.1/design.md) | 已评审通过 | Stage 2：交互与界面设计、设计令牌与状态规范；Rimon 于 2026-12-18 确认 |
 | [v0.1/tech.md](./v0.1/tech.md) | 已评审通过 | Stage 3：技术方案（依赖锁定、数据模型、IPC 契约、测试与验证）；Rimon 于 2026-12-18 确认 |
-| [v0.1/test-cases.md](./v0.1/test-cases.md) | 已生成 | Stage 4：BDD 场景 + TDD 测试桩矩阵 + 未自动化清单 |
-| [v0.1/test-report.md](./v0.1/test-report.md) | 自动化通过，人工待验收 | Stage 4：Vitest 72/72、E2E 10/10、行覆盖率 98.12%、构建/NSIS 打包与解包启动冒烟 |
-| v0.1/release-note.md | 未创建 | Stage 5：用户侧发布说明 |
-| v0.1/release-plan.md | 未创建 | Stage 5：发布与回滚计划 |
+| [v0.1/test-cases.md](./v0.1/test-cases.md) | 已生成 | Stage 4：BDD 场景 + TDD 测试桩矩阵 + 人工验收清单 |
+| [v0.1/test-report.md](./v0.1/test-report.md) | 自动化通过，人工验收通过 | Stage 4：Vitest 72/72、E2E 10/10、行覆盖率 98.12%；2026-12-19 项目所有者确认人工验收通过 |
+| [v0.1/release-note.md](./v0.1/release-note.md) | 已生成 | Stage 5：内部试用版发布说明 |
+| [v0.1/release-plan.md](./v0.1/release-plan.md) | 已生成 | Stage 5：内部试用发布、数据备份与回滚计划 |
 
-> `prd.md`、`design.md`、`tech.md` 均已通过评审；Stage 4 自动化门控通过，但人工验收未完成，v0.1 尚未发布。`release-note.md` / `release-plan.md` 在 Stage 5 创建后再补链接。
+> `prd.md`、`design.md`、`tech.md` 均已通过评审；Stage 4 自动化门控通过；2026-12-19 项目所有者确认人工验收通过；Stage 5 文档已完成。v0.1 作为**内部试用版**交付，未对外公开发布，无自动更新。
 
 ---
 
@@ -69,7 +77,10 @@ stardraft/
 │  ├─ v0.1/design.md                 # v0.1 交互与界面设计（已评审通过）
 │  ├─ v0.1/tech.md                   # v0.1 技术方案（已评审通过）
 │  ├─ v0.1/test-cases.md             # BDD 场景与 TDD 矩阵
-│  ├─ v0.1/test-report.md            # 自动化测试证据与人工待验
+│  ├─ v0.1/test-report.md            # 自动化测试证据与人工验收记录
+│  ├─ v0.1/release-note.md           # 内部试用版发布说明
+│  ├─ v0.1/release-plan.md           # 发布与回滚计划
+│  ├─ v0.2/prd.md                    # v0.2 产品需求（待确认）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.1 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -77,4 +88,4 @@ stardraft/
 └─ package.json                      # v0.1 依赖与脚本
 ```
 
-> **当前阶段：** v0.1 Stage 4 自动化门控通过——应用已实现；Vitest 72/72、E2E 10/10、覆盖率 98.12%、构建与 NSIS 安装包生成成功；人工验收项与剩余缺口见 [test-report.md](./v0.1/test-report.md) §四。下一步完成人工验收，再生成 Stage 5 发布文档并决定是否内部发布。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.1 已完成自动化门控、人工验收（2026-12-19 项目所有者确认）与 Stage 5 文档，可内部试用。v0.2 已进入 Stage 1 需求阶段，[PRD](./v0.2/prd.md) 待项目所有者确认；确认前不进入设计/技术和编码。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

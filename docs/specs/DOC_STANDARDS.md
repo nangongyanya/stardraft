@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 文档写作与维护准则
 
-**版本：** v0.1  
-**更新：** 2026-12-18
+**版本：** v0.2  
+**更新：** 2026-12-19
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## 二、版本文档规则
 
-当前版本为 **v0.1「能写」**，目录 `docs/v0.1/`。流程与成本规则见 [task-plan](../misc/task-plan.md) §五/§六。
+当前版本为 **v0.2「不丢」**，目录 `docs/v0.2/`；v0.1 已验收并作为历史版本保留在 `docs/v0.1/`。流程与成本规则见 [task-plan](../misc/task-plan.md) §五/§六。
 
 ### 版本文档类型
 
@@ -40,16 +40,26 @@
 | `release-plan.md` | Stage 5 — 发布 | 部署步骤、回滚方案、风险核查表 | 人工 review 后发布 |
 | `tech-patch-{desc}.md` | 修复/补丁 | 复杂 bug 或重要实现调整的补丁说明 | 可选；不重写原 tech.md 的历史 |
 
-### v0.1 当前门控状态（2026-12-18）
+### v0.1 关闭状态（2026-12-19）
 
 | 产物 | 状态 |
 |---|---|
 | `prd.md` | 已确认（Rimon 签署） |
 | `design.md` | 已评审通过（Rimon） |
 | `tech.md` | 已评审通过（Rimon）；含 Stage 0 实测修正记录 |
-| `test-cases.md` | 待生成（Stage 4 下一步） |
-| `test-report.md` | 待生成 |
-| `release-note.md` / `release-plan.md` | 待生成（Stage 5） |
+| `test-cases.md` | 已生成（Stage 4） |
+| `test-report.md` | 自动化门控通过；2026-12-19 项目所有者确认人工验收通过 |
+| `release-note.md` / `release-plan.md` | 已生成（Stage 5）；内部试用就绪，未对外公开发布 |
+
+### v0.2 当前门控状态（2026-12-19）
+
+| 产物 | 状态 |
+|---|---|
+| `prd.md` | Stage 1 初稿，待项目所有者确认 |
+| `design.md` | 未开始（PRD 确认后） |
+| `tech.md` | 未开始（design 评审后） |
+| `test-cases.md` / `test-report.md` | 未开始 |
+| `release-note.md` / `release-plan.md` | 未开始 |
 
 - 批准以文件内的确认记录和 `docs/misc/progress.md` 为准；聊天中的批准必须在文档中留痕，不能只存在对话里。
 - Stage 0 的实测修正（pnpm 链接器、better-sqlite3 Node-API 预编译、Vitest 直接在 Node 24 运行）已写入 tech.md/TECH_STACK/AGENTS；修正不得改变 PRD 的用户可见范围。
@@ -66,10 +76,12 @@ docs/
 │   ├── prd.md            # Stage 1 — 已确认
 │   ├── design.md         # Stage 2 — 已评审通过
 │   ├── tech.md           # Stage 3 — 已评审通过
-│   ├── test-cases.md     # Stage 4 — 待生成
-│   ├── test-report.md    # Stage 4 — 待生成
-│   ├── release-note.md   # Stage 5 — 待生成
-│   └── release-plan.md   # Stage 5 — 待生成
+│   ├── test-cases.md     # Stage 4 — 已生成
+│   ├── test-report.md    # Stage 4 — 已通过，含人工验收记录
+│   ├── release-note.md   # Stage 5 — 已生成
+│   └── release-plan.md   # Stage 5 — 已生成
+├── v0.2/
+│   └── prd.md            # Stage 1 — 待确认
 └── ...
 ```
 
