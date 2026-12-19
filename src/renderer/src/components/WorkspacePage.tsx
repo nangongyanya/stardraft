@@ -57,6 +57,8 @@ import {
 } from './PlotThreadsView'
 import { ChapterCluesPopover } from './ChapterCluesPopover'
 import { WorkspaceViewBar, type WorkspaceView } from './WorkspaceViewBar'
+import { SettingLibraryView, type SettingLibraryViewHandle } from './SettingLibraryView'
+import { SettingQuickLookup } from './SettingQuickLookup'
 
 interface WorkspacePageProps {
   workId: string
@@ -200,10 +202,12 @@ export function WorkspacePage({
   const [threadDetails, setThreadDetails] = useState<PlotThreadDetail[]>([])
   const [cluesTarget, setCluesTarget] = useState<{ chapterId: string; chapterTitle: string } | null>(null)
   const [threadsInitialId, setThreadsInitialId] = useState<string | null>(null)
-  const [pendingLeave, setPendingLeave] = useState<WorkspaceView | 'back' | null>(null)
+  const [pendingLeave, setPendingLeave] = useState<WorkspaceView | 'back' | 'search' | null>(null)
   const [closeThreadGuard, setCloseThreadGuard] = useState(false)
   const outlineRef = useRef<OutlineViewHandle | null>(null)
   const threadsRef = useRef<PlotThreadsViewHandle | null>(null)
+  const settingsRef = useRef<SettingLibraryViewHandle | null>(null)
+  const [quickLookupOpen, setQuickLookupOpen] = useState(false)
   const searchHandlingRef = useRef<SearchHit | null>(null)
   const flushCurrentContentRef = useRef<() => Promise<boolean>>(async () => true)
   const openSearchRef = useRef<() => void>(() => undefined)
@@ -247,13 +251,23 @@ export function WorkspacePage({
       }
       return true
     }
+    if (currentView === 'settings') {
+      if (settingsRef.current?.hasDirty()) {
+        setActionError('当前设定有未保存的修改，请先保存或取消。')
+        return false
+      }
+      return true
+    }
     return controller.flush()
   }
 
   async function attemptViewChange(next: WorkspaceView, initialThreadId: string | null = null): Promise<boolean> {
     if (structureLock.current) return false
     if (viewRef.current === next) return true
-    if (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) {
+    if (
+      (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) ||
+      (viewRef.current === 'settings' && settingsRef.current?.hasDirty())
+    ) {
       setPendingLeave(next)
       return false
     }
@@ -266,6 +280,7 @@ export function WorkspacePage({
       setView(next)
       setThreadsInitialId(next === 'threads' ? initialThreadId : null)
       setCluesTarget(null)
+      setQuickLookupOpen(false)
       setFocusMode(false)
       return true
     } finally {
@@ -280,6 +295,11 @@ export function WorkspacePage({
     if (target === null) return
     if (target === 'back') {
       onBack()
+      return
+    }
+    if (target === 'search') {
+      settingsRef.current?.discardCurrent()
+      onOpenSearch?.()
       return
     }
     viewRef.current = target
@@ -473,7 +493,10 @@ export function WorkspacePage({
   useEffect(() => {
     setCloseHandler(async () => {
       const currentView = viewRef.current
-      if (currentView === 'threads' && threadsRef.current?.hasDirty()) {
+      if (
+        (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
+        (currentView === 'settings' && settingsRef.current?.hasDirty())
+      ) {
         setCloseThreadGuard(true)
         return
       }
@@ -498,6 +521,7 @@ export function WorkspacePage({
         event.preventDefault()
         if (viewRef.current === 'outline') void outlineRef.current?.flush()
         else if (viewRef.current === 'write') void controller.flush()
+        else if (viewRef.current === 'settings') void settingsRef.current?.saveCurrent()
         return
       }
       if (
@@ -517,6 +541,7 @@ export function WorkspacePage({
         if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return
         if (viewRef.current !== 'write') return
         event.preventDefault()
+        setQuickLookupOpen(false)
         setFocusMode((value) => !value)
         return
       }
@@ -636,7 +661,10 @@ export function WorkspacePage({
     structureLock.current = true
     setStructureBusy(true)
     try {
-      if (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) {
+      if (
+        (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) ||
+        (viewRef.current === 'settings' && settingsRef.current?.hasDirty())
+      ) {
         setPendingLeave('back')
         return
       }
@@ -1076,10 +1104,18 @@ export function WorkspacePage({
 
   flushCurrentContentRef.current = flushCurrentContent
   openSearchRef.current = () => {
+    if (viewRef.current === 'settings' && settingsRef.current?.hasDirty()) {
+      setPendingLeave('search')
+      return
+    }
     void withStructure(async () => {
       onOpenSearch?.()
     })
   }
+
+  useEffect(() => {
+    setQuickLookupOpen(false)
+  }, [chapter?.id])
 
   if (loadError !== null) {
     return (
@@ -1188,11 +1224,7 @@ export function WorkspacePage({
             if (next === 'threads') setThreadsInitialId(null)
             void attemptViewChange(next)
           }}
-          onOpenSearch={() => {
-            void withStructure(async () => {
-              onOpenSearch?.()
-            })
-          }}
+          onOpenSearch={() => openSearchRef.current()}
         />
       ) : null}
 
@@ -1242,6 +1274,15 @@ export function WorkspacePage({
       <div className={`workspace-body${view !== 'write' ? ' workspace-body-wide' : ''}`}>
         {view === 'write' ? (
         <aside className={`sidebar${focusMode ? ' focus-hidden' : ''}`} aria-label="目录">
+          {quickLookupOpen ? (
+            <SettingQuickLookup
+              workId={workId}
+              chapterId={chapter?.id ?? null}
+              tree={currentTree}
+              onClose={() => setQuickLookupOpen(false)}
+            />
+          ) : (
+          <>
           <div className="sidebar-title-row">
             <span>目录</span>
             <div className="sidebar-title-actions">
@@ -1472,6 +1513,8 @@ export function WorkspacePage({
               )
             })}
           </div>
+          </>
+          )}
         </aside>
         ) : null}
 
@@ -1506,7 +1549,9 @@ export function WorkspacePage({
                   onStatusChange={(next) => void changeActiveChapterStatus(next)}
                   onOpenOutline={() => void attemptViewChange('outline')}
                   onOpenClues={() => openCluesForChapter(chapter.id)}
-                  onToggleFocusMode={() => setFocusMode(true)}
+                  onToggleSettingLookup={() => setQuickLookupOpen((value) => !value)}
+                  settingLookupActive={quickLookupOpen}
+                  onToggleFocusMode={() => { setQuickLookupOpen(false); setFocusMode(true) }}
                 />
               ) : (
                 <div className="workspace-empty">
@@ -1547,7 +1592,7 @@ export function WorkspacePage({
               onTreeUpdated={applyTree}
               onSelectChapter={selectChapter}
             />
-          ) : (
+          ) : view === 'threads' ? (
             <PlotThreadsView
               ref={threadsRef}
               tree={currentTree}
@@ -1555,6 +1600,8 @@ export function WorkspacePage({
               initialThreadId={threadsInitialId}
               onThreadsChanged={refreshThreadDetails}
             />
+          ) : (
+            <SettingLibraryView ref={settingsRef} workId={workId} tree={currentTree} />
           )}
         </main>
       </div>
@@ -1710,7 +1757,7 @@ export function WorkspacePage({
           window.stardraft.app.cancelClose()
         }}
       >
-        <p>当前条目的修改尚未保存。关闭窗口后修改不会写入，且无法恢复。</p>
+        <p>当前表单的修改尚未保存。关闭窗口后修改不会写入，且无法恢复。</p>
       </ConfirmDialog>
 
       <CloseFailureDialog

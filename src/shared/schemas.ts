@@ -324,10 +324,171 @@ export const searchQueryRequestSchema = z
 
 export const searchRebuildRequestSchema = z.undefined()
 
+export const settingEntityTypeSchema = z.enum([
+  'character',
+  'location',
+  'faction',
+  'item',
+  'world_rule',
+])
+
+const settingEntityNameSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '请输入名称' })
+    else if (length > 100) ctx.addIssue({ code: 'custom', message: '名称不能超过 100 个字符' })
+  })
+
+const settingAliasSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '别名不能为空' })
+    else if (length > 100) ctx.addIssue({ code: 'custom', message: '别名不能超过 100 个字符' })
+  })
+
+const settingAliasesSchema = z
+  .array(settingAliasSchema)
+  .superRefine((value, ctx) => {
+    if (new Set(value).size > 20) {
+      ctx.addIssue({ code: 'custom', message: '最多添加 20 个别名' })
+    }
+  })
+
+const settingTagSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '标签不能为空' })
+    else if (length > 20) ctx.addIssue({ code: 'custom', message: '标签不能超过 20 个字符' })
+  })
+
+const settingTagsSchema = z
+  .array(settingTagSchema)
+  .superRefine((value, ctx) => {
+    if (new Set(value).size > 20) {
+      ctx.addIssue({ code: 'custom', message: '最多添加 20 个标签' })
+    }
+  })
+
+const settingSummarySchema = z.string().superRefine((value, ctx) => {
+  if (codePointLength(value) > 500) {
+    ctx.addIssue({ code: 'custom', message: '摘要不能超过 500 个字符' })
+  }
+})
+
+const settingTimelineTitleSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '请输入事件标题' })
+    else if (length > 100) ctx.addIssue({ code: 'custom', message: '事件标题不能超过 100 个字符' })
+  })
+
+const settingTimeLabelSchema = z.string().trim().superRefine((value, ctx) => {
+  if (codePointLength(value) > 50) {
+    ctx.addIssue({ code: 'custom', message: '时间标签不能超过 50 个字符' })
+  }
+})
+
+const settingRelationshipNameSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length === 0) ctx.addIssue({ code: 'custom', message: '请输入关系名称' })
+    else if (length > 100) ctx.addIssue({ code: 'custom', message: '关系名称不能超过 100 个字符' })
+  })
+
+export const createSettingEntityRequestSchema = z
+  .object({
+    workId: idSchema,
+    type: settingEntityTypeSchema,
+    name: settingEntityNameSchema,
+    aliases: settingAliasesSchema,
+    tags: settingTagsSchema,
+    summary: settingSummarySchema,
+    details: z.string(),
+    chapterIds: z.array(idSchema).max(5000),
+  })
+  .strict()
+
+export const updateSettingEntityRequestSchema = z
+  .object({
+    entityId: idSchema,
+    name: settingEntityNameSchema,
+    aliases: settingAliasesSchema,
+    tags: settingTagsSchema,
+    summary: settingSummarySchema,
+    details: z.string(),
+    chapterIds: z.array(idSchema).max(5000),
+  })
+  .strict()
+
+export const settingEntityIdRequestSchema = z.object({ entityId: idSchema }).strict()
+export const settingLibraryWorkRequestSchema = z.object({ workId: idSchema }).strict()
+export const settingLibraryChapterRequestSchema = z.object({ chapterId: idSchema }).strict()
+
+export const createCharacterRelationshipRequestSchema = z
+  .object({
+    workId: idSchema,
+    characterAId: idSchema,
+    characterBId: idSchema,
+    name: settingRelationshipNameSchema,
+    description: z.string(),
+  })
+  .strict()
+
+export const updateCharacterRelationshipRequestSchema = z
+  .object({
+    relationshipId: idSchema,
+    characterAId: idSchema,
+    characterBId: idSchema,
+    name: settingRelationshipNameSchema,
+    description: z.string(),
+  })
+  .strict()
+
+export const relationshipIdRequestSchema = z.object({ relationshipId: idSchema }).strict()
+
+export const createTimelineEventRequestSchema = z
+  .object({
+    workId: idSchema,
+    title: settingTimelineTitleSchema,
+    timeLabel: settingTimeLabelSchema,
+    description: z.string(),
+    chapterIds: z.array(idSchema).max(5000),
+  })
+  .strict()
+
+export const updateTimelineEventRequestSchema = z
+  .object({
+    eventId: idSchema,
+    title: settingTimelineTitleSchema,
+    timeLabel: settingTimeLabelSchema,
+    description: z.string(),
+    chapterIds: z.array(idSchema).max(5000),
+  })
+  .strict()
+
+export const timelineEventIdRequestSchema = z.object({ eventId: idSchema }).strict()
+
+export const reorderTimelineEventsRequestSchema = z
+  .object({
+    workId: idSchema,
+    orderedEventIds: z.array(idSchema),
+  })
+  .strict()
+
 export const workPackageManifestSchema = z
   .object({
     format: z.literal('stardraft-work-package'),
-    version: z.union([z.literal(1), z.literal(2)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     exportedAt: z.number(),
     appVersion: z.string(),
   })
@@ -389,6 +550,54 @@ export const workPackageV2PayloadSchema = z
     workOutline: z.string(),
     volumes: z.array(workPackageV2VolumeSchema).min(1),
     plotThreads: z.array(workPackageV2PlotThreadSchema),
+  })
+  .strict()
+
+const workPackageKeySchema = z.string().min(1).max(200)
+
+export const workPackageV3SettingEntitySchema = z
+  .object({
+    key: workPackageKeySchema,
+    type: settingEntityTypeSchema,
+    name: settingEntityNameSchema,
+    aliases: settingAliasesSchema,
+    tags: settingTagsSchema,
+    summary: settingSummarySchema,
+    details: z.string(),
+    chapterKeys: z.array(workPackageKeySchema),
+  })
+  .strict()
+
+export const workPackageV3CharacterRelationshipSchema = z
+  .object({
+    characterAKey: workPackageKeySchema,
+    characterBKey: workPackageKeySchema,
+    name: settingRelationshipNameSchema,
+    description: z.string(),
+  })
+  .strict()
+
+export const workPackageV3TimelineEventSchema = z
+  .object({
+    title: settingTimelineTitleSchema,
+    timeLabel: settingTimeLabelSchema,
+    description: z.string(),
+    chapterKeys: z.array(workPackageKeySchema),
+  })
+  .strict()
+
+export const workPackageV3PayloadSchema = z
+  .object({
+    title: workTitleSchema,
+    genre: genreSchema,
+    synopsis: synopsisSchema,
+    targetWords: targetWordsSchema,
+    workOutline: z.string(),
+    volumes: z.array(workPackageV2VolumeSchema).min(1),
+    plotThreads: z.array(workPackageV2PlotThreadSchema),
+    settingEntities: z.array(workPackageV3SettingEntitySchema),
+    characterRelationships: z.array(workPackageV3CharacterRelationshipSchema),
+    timelineEvents: z.array(workPackageV3TimelineEventSchema),
   })
   .strict()
 

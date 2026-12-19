@@ -161,8 +161,8 @@ describe('work package import/export', () => {
     const exported = buildWorkPackageForExport(testDb.db, workId, 5000, '0.2.0')
     expect(exported.defaultFileName).toBe('长夜行.stardraft')
     const parsed = parseWorkPackage(exported.data)
-    expect(parsed.version).toBe(2)
-    if (parsed.version !== 2) throw new Error('expected v2 package')
+    expect(parsed.version).toBe(3)
+    if (parsed.version !== 3) throw new Error('expected v3 package')
     const payload = parsed.payload
     expect(payload.volumes[0]?.chapters.map((chapter) => chapter.title)).toEqual(['雪落'])
 
@@ -215,7 +215,7 @@ describe('work package import/export', () => {
     expect(listWorks(testDb.db)).toHaveLength(1)
   })
 
-  it('carries v0.3 outlines, chapter statuses and linked plot threads in a v2 package', async () => {
+  it('carries v0.3 outlines, chapter statuses and linked plot threads in a v3 package', async () => {
     const { workId, firstChapterId, secondChapterId } = seedForPackage()
     const t = localTime(2026, 12, 19, 10)
     saveWorkOutline(testDb.db, workId, '全书主线', t)
@@ -235,7 +235,7 @@ describe('work package import/export', () => {
     )
     const exported = buildWorkPackageForExport(testDb.db, workId, t + 4, '0.3.0')
     const parsed = parseWorkPackage(exported.data)
-    if (parsed.version !== 2) throw new Error('expected v2 package')
+    if (parsed.version !== 3) throw new Error('expected v3 package')
     expect(parsed.payload.workOutline).toBe('全书主线')
     expect(parsed.payload.plotThreads).toHaveLength(1)
     const path = join(filesDir, 'v2.stardraft')

@@ -70,20 +70,23 @@ describe('work package format', () => {
       },
     ],
     plotThreads: [],
+    settingEntities: [],
+    characterRelationships: [],
+    timelineEvents: [],
   }
 
   it('round-trips a package through ZIP', () => {
     const bytes = buildWorkPackage(payload, 123, '0.2.0')
     const entries = Object.keys(unzipSync(bytes))
     expect(entries.sort()).toEqual(['manifest.json', 'work.json'])
-    expect(parseWorkPackage(bytes)).toEqual({ version: 2, payload })
+    expect(parseWorkPackage(bytes)).toEqual({ version: 3, payload })
   })
 
   it('rejects bad archives, missing entries and unsupported versions', () => {
     expect(() => parseWorkPackage(new Uint8Array([1, 2, 3]))).toThrow(WorkPackageError)
     const extra = zipSync({ 'manifest.json': strToU8('{}'), 'work.json': strToU8('{}'), 'x.txt': strToU8('x') })
     expect(() => parseWorkPackage(extra)).toThrow(/结构不符合/)
-    const manifest = { format: 'stardraft-work-package', version: 3, exportedAt: 1, appVersion: 'x' }
+    const manifest = { format: 'stardraft-work-package', version: 4, exportedAt: 1, appVersion: 'x' }
     const unsupported = zipSync({
       'manifest.json': strToU8(JSON.stringify(manifest)),
       'work.json': strToU8(JSON.stringify(payload)),
@@ -111,6 +114,73 @@ describe('work package format', () => {
       'work.json': strToU8(JSON.stringify(v1)),
     })
     expect(parseWorkPackage(bytes)).toEqual({ version: 1, payload: v1 })
+  })
+
+  it('still parses a v0.3 package as version 2', () => {
+    const v2 = { ...payload } as Record<string, unknown>
+    delete v2.settingEntities
+    delete v2.characterRelationships
+    delete v2.timelineEvents
+    const bytes = zipSync({
+      'manifest.json': strToU8(
+        JSON.stringify({ format: 'stardraft-work-package', version: 2, exportedAt: 1, appVersion: '0.3.0' }),
+      ),
+      'work.json': strToU8(JSON.stringify(v2)),
+    })
+    const parsed = parseWorkPackage(bytes)
+    expect(parsed.version).toBe(2)
+    expect(parsed.payload.title).toBe('长夜行')
+  })
+
+  it('carries settings data and rejects invalid references in v3 packages', () => {
+    const withSettings: WorkPackagePayload = {
+      ...payload,
+      settingEntities: [
+        {
+          key: 'entity-a',
+          type: 'character',
+          name: '林昭',
+          aliases: ['长夜行者'],
+          tags: ['主角'],
+          summary: '摘要',
+          details: '详细描述',
+          chapterKeys: ['chapter-snow'],
+        },
+        {
+          key: 'entity-b',
+          type: 'character',
+          name: '沈砚',
+          aliases: [],
+          tags: [],
+          summary: '',
+          details: '',
+          chapterKeys: [],
+        },
+      ],
+      characterRelationships: [
+        { characterAKey: 'entity-a', characterBKey: 'entity-b', name: '师徒', description: '说明' },
+      ],
+      timelineEvents: [
+        { title: '雪落之夜', timeLabel: '十年前', description: '', chapterKeys: ['chapter-snow'] },
+      ],
+    }
+    expect(parseWorkPackage(buildWorkPackage(withSettings, 1, '0.4.0'))).toEqual({
+      version: 3,
+      payload: withSettings,
+    })
+    const invalid = {
+      ...withSettings,
+      characterRelationships: [
+        { characterAKey: 'entity-a', characterBKey: 'missing', name: '师徒', description: '' },
+      ],
+    }
+    const invalidBytes = zipSync({
+      'manifest.json': strToU8(
+        JSON.stringify({ format: 'stardraft-work-package', version: 3, exportedAt: 1, appVersion: '0.4.0' }),
+      ),
+      'work.json': strToU8(JSON.stringify(invalid)),
+    })
+    expect(() => parseWorkPackage(invalidBytes)).toThrow(/不存在的设定实体/)
   })
 })
 

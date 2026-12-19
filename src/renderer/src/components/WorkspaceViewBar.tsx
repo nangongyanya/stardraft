@@ -1,6 +1,6 @@
-import { LayoutGrid, NotebookPen, PenLine, Search, Waypoints } from 'lucide-react'
+import { LayoutGrid, Library, NotebookPen, PenLine, Search, Waypoints } from 'lucide-react'
 
-export type WorkspaceView = 'write' | 'cards' | 'outline' | 'threads'
+export type WorkspaceView = 'write' | 'cards' | 'outline' | 'threads' | 'settings'
 
 interface WorkspaceViewBarProps {
   view: WorkspaceView
@@ -13,6 +13,7 @@ const TABS: Array<{ value: Exclude<WorkspaceView, 'write'>; label: string; Icon:
   { value: 'cards', label: '章节卡片', Icon: LayoutGrid },
   { value: 'outline', label: '大纲', Icon: NotebookPen },
   { value: 'threads', label: '情节线与伏笔', Icon: Waypoints },
+  { value: 'settings', label: '设定', Icon: Library },
 ]
 
 export function WorkspaceViewBar({ view, disabled, onSelect, onOpenSearch }: WorkspaceViewBarProps) {

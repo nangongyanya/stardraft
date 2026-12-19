@@ -305,6 +305,108 @@ export interface SearchRebuildResult {
   started: boolean
 }
 
+export type SettingEntityType = 'character' | 'location' | 'faction' | 'item' | 'world_rule'
+
+export interface SettingEntitySummary {
+  id: string
+  workId: string
+  type: SettingEntityType
+  name: string
+  aliases: string[]
+  tags: string[]
+  summary: string
+  updatedAt: number
+}
+
+export interface SettingEntityDetail extends SettingEntitySummary {
+  details: string
+  chapterIds: string[]
+  createdAt: number
+}
+
+export interface CharacterRelationship {
+  id: string
+  workId: string
+  characterAId: string
+  characterBId: string
+  characterAName: string
+  characterBName: string
+  name: string
+  description: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface TimelineEvent {
+  id: string
+  workId: string
+  title: string
+  timeLabel: string
+  description: string
+  chapterIds: string[]
+  sortOrder: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface SettingLibraryChapterLookup {
+  entities: SettingEntitySummary[]
+  timelineEvents: TimelineEvent[]
+}
+
+export interface CreateSettingEntityRequest {
+  workId: string
+  type: SettingEntityType
+  name: string
+  aliases: string[]
+  tags: string[]
+  summary: string
+  details: string
+  chapterIds: string[]
+}
+
+export interface UpdateSettingEntityRequest {
+  entityId: string
+  name: string
+  aliases: string[]
+  tags: string[]
+  summary: string
+  details: string
+  chapterIds: string[]
+}
+
+export interface CreateCharacterRelationshipRequest {
+  workId: string
+  characterAId: string
+  characterBId: string
+  name: string
+  description: string
+}
+
+export interface UpdateCharacterRelationshipRequest {
+  relationshipId: string
+  characterAId: string
+  characterBId: string
+  name: string
+  description: string
+}
+
+export interface CreateTimelineEventRequest {
+  workId: string
+  title: string
+  timeLabel: string
+  description: string
+  chapterIds: string[]
+}
+
+export interface UpdateTimelineEventRequest {
+  eventId: string
+  title: string
+  timeLabel: string
+  description: string
+  chapterIds: string[]
+}
+
 export type StartupErrorCode =
   | 'INTEGRITY_FAILED'
   | 'PRE_MIGRATION_BACKUP_FAILED'

@@ -49,6 +49,18 @@ import {
   volumesReorderRequestSchema,
   workIdRequestSchema,
   workOutlineSaveRequestSchema,
+  createSettingEntityRequestSchema,
+  updateSettingEntityRequestSchema,
+  settingEntityIdRequestSchema,
+  settingLibraryWorkRequestSchema,
+  settingLibraryChapterRequestSchema,
+  createCharacterRelationshipRequestSchema,
+  updateCharacterRelationshipRequestSchema,
+  relationshipIdRequestSchema,
+  createTimelineEventRequestSchema,
+  updateTimelineEventRequestSchema,
+  timelineEventIdRequestSchema,
+  reorderTimelineEventsRequestSchema,
   workInputSchema,
   workUpdateRequestSchema,
   workspaceGetRequestSchema,
@@ -96,6 +108,23 @@ import {
 } from '../services/trash'
 import { listBackups } from '../services/backups'
 import { saveChapterOutline, saveWorkOutline, setChapterStatus } from '../services/outlines'
+import {
+  createCharacterRelationship,
+  createSettingEntity,
+  createTimelineEvent,
+  deleteCharacterRelationship,
+  deleteSettingEntity,
+  deleteTimelineEvent,
+  getSettingEntity,
+  listCharacterRelationships,
+  listSettingEntities,
+  listSettingLibraryForChapter,
+  listTimelineEvents,
+  reorderTimelineEvents,
+  updateCharacterRelationship,
+  updateSettingEntity,
+  updateTimelineEvent,
+} from '../services/settingLibrary'
 import {
   createPlotThread,
   deletePlotThread,
@@ -387,6 +416,69 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.searchRebuild: {
       parseRequest(searchRebuildRequestSchema, payload)
       return deps.search.rebuild()
+    }
+    case IPC_CHANNELS.settingLibraryListEntities: {
+      const { workId } = parseRequest(settingLibraryWorkRequestSchema, payload)
+      return listSettingEntities(deps.db, workId)
+    }
+    case IPC_CHANNELS.settingLibraryGetEntity: {
+      const { entityId } = parseRequest(settingEntityIdRequestSchema, payload)
+      return getSettingEntity(deps.db, entityId)
+    }
+    case IPC_CHANNELS.settingLibraryCreateEntity: {
+      const request = parseRequest(createSettingEntityRequestSchema, payload)
+      return createSettingEntity(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.settingLibraryUpdateEntity: {
+      const request = parseRequest(updateSettingEntityRequestSchema, payload)
+      return updateSettingEntity(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.settingLibraryDeleteEntity: {
+      const { entityId } = parseRequest(settingEntityIdRequestSchema, payload)
+      deleteSettingEntity(deps.db, entityId)
+      return null
+    }
+    case IPC_CHANNELS.settingLibraryListRelationships: {
+      const { workId } = parseRequest(settingLibraryWorkRequestSchema, payload)
+      return listCharacterRelationships(deps.db, workId)
+    }
+    case IPC_CHANNELS.settingLibraryCreateRelationship: {
+      const request = parseRequest(createCharacterRelationshipRequestSchema, payload)
+      return createCharacterRelationship(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.settingLibraryUpdateRelationship: {
+      const request = parseRequest(updateCharacterRelationshipRequestSchema, payload)
+      return updateCharacterRelationship(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.settingLibraryDeleteRelationship: {
+      const { relationshipId } = parseRequest(relationshipIdRequestSchema, payload)
+      deleteCharacterRelationship(deps.db, relationshipId)
+      return null
+    }
+    case IPC_CHANNELS.settingLibraryListTimeline: {
+      const { workId } = parseRequest(settingLibraryWorkRequestSchema, payload)
+      return listTimelineEvents(deps.db, workId)
+    }
+    case IPC_CHANNELS.settingLibraryCreateTimelineEvent: {
+      const request = parseRequest(createTimelineEventRequestSchema, payload)
+      return createTimelineEvent(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.settingLibraryUpdateTimelineEvent: {
+      const request = parseRequest(updateTimelineEventRequestSchema, payload)
+      return updateTimelineEvent(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.settingLibraryDeleteTimelineEvent: {
+      const { eventId } = parseRequest(timelineEventIdRequestSchema, payload)
+      deleteTimelineEvent(deps.db, eventId)
+      return null
+    }
+    case IPC_CHANNELS.settingLibraryReorderTimelineEvents: {
+      const { workId, orderedEventIds } = parseRequest(reorderTimelineEventsRequestSchema, payload)
+      return reorderTimelineEvents(deps.db, workId, orderedEventIds, deps.now())
+    }
+    case IPC_CHANNELS.settingLibraryListForChapter: {
+      const { chapterId } = parseRequest(settingLibraryChapterRequestSchema, payload)
+      return listSettingLibraryForChapter(deps.db, chapterId)
     }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)

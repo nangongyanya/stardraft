@@ -11,11 +11,11 @@
 
 | 项 | 状态 |
 |---|---|
-| 当前阶段 | v0.4「设定」Stage 3 技术方案：PRD 与 design 均已确认，[v0.4/tech.md](../v0.4/tech.md) 初稿已提交，待项目所有者评审 |
-| 整体进度 | v0.1、v0.2、v0.3 已验收并关闭（v0.3 / 0.3.0 内部试用就绪）；v0.4 PRD/design 已确认，tech 初稿待评审；尚未开始 v0.4 实现、迁移或新依赖 |
-| 下一个里程碑 | 项目所有者评审 v0.4 tech（数据模型/迁移、服务与事务、IPC、作品包 v3、渲染层速查与测试）→ Stage 4 测试设计与实现 |
-| 当前版本 | v0.4（Stage 3，tech 初稿待评审）；最新已验收版本仍为 v0.3 / 0.3.0 |
-| 下一次投入 | 项目所有者评审 [v0.4 tech](../v0.4/tech.md) 并反馈；通过前不写 v0.4 业务代码、不生成 v0.4 迁移 |
+| 当前阶段 | v0.4「设定」Stage 4 测试与人工验收：实现与自动化门控通过，[test-report](../v0.4/test-report.md) 已提交；0.4.0 安装包已构建，人工验收待项目所有者执行 |
+| 整体进度 | v0.1、v0.2、v0.3 已验收并关闭（v0.3 / 0.3.0 内部试用就绪）；v0.4 已实现并通过 typecheck/lint/Vitest/92.95% 行覆盖/E2E 22/22/build 与 NSIS 构建；人工验收未执行，打包产物启动冒烟未拿到通过证据 |
+| 下一个里程碑 | 项目所有者按 v0.4 PRD §七进行 0.4.0 人工验收（并确认打包产物能启动）；通过后再写 release-note/release-plan |
+| 当前版本 | v0.4 / 0.4.0（自动化门控通过，人工验收待执行）；最新已验收版本仍为 v0.3 / 0.3.0 |
+| 下一次投入 | 人工验收 [v0.4 test-report](../v0.4/test-report.md) 与 0.4.0 安装包；若通过记录人工验收进入收尾，若失败先修复不关闭版本 |
 
 ---
 
@@ -59,6 +59,8 @@
 | v0.4 design 初稿 | 2026-12-19 | [v0.4/design.md](../v0.4/design.md) 已生成：设定视图/五类实体/人物关系/时间线/章节选择器/写作侧栏设定速查及保存与焦点保护；待评审 |
 | v0.4 design 确认 | 2026-12-19 | 项目所有者 Rimon 在对话中回复「v0.4 design 通过」；设计范围与交互细节已确认 |
 | v0.4 tech 初稿 | 2026-12-19 | [v0.4/tech.md](../v0.4/tech.md) 已生成：规范化子表/无向关系 canonical pair/时间线、章节关联生命周期、settingLibrary IPC、作品包 v3、渲染层 dirty guard 与 300px 速查侧栏、测试与性能计划；待评审 |
+| v0.4 tech 确认与实现 | 2026-12-19 | Rimon 回复「v0.4 tech 通过」；新增 0004 迁移、settingLibrary 服务/IPC/preload、作品包 v3、SettingLibraryView/SettingQuickLookup、写作侧栏速查、dirty guard；版本 0.4.0 |
+| v0.4 自动化门控 | 2026-12-19 | typecheck/lint 通过；Vitest 141 通过 + 2 条件跳过；行覆盖 92.95%；E2E 22/22；build 与 NSIS 构建通过；v0.4 性能 500 实体/500 关系/500 事件/2000 关联 ≤81.4ms |
 
 ---
 
@@ -68,7 +70,7 @@
 |---|---|---|---|
 | v0.2 内部试用发放与反馈收集 | 项目所有者 | 由所有者决定 | [release-note.md](../v0.2/release-note.md) 与 [release-plan.md](../v0.2/release-plan.md) 已就绪；不自动对外发布 |
 | v0.3 内部试用发放与反馈收集 | 项目所有者 | 由所有者决定 | 可按 [release-plan.md](../v0.3/release-plan.md) 内部发放；未对外发布；有反馈时按实际影响决定补丁或后续版本 |
-| v0.4 Stage 3：tech 评审 | 确认：项目所有者 Rimon；起草：执行者 | 待所有者反馈 | [v0.4/tech.md](../v0.4/tech.md) 初稿；重点确认 schema/迁移、事务/关联生命周期、作品包 v3、IPC/类型、dirty guard 与测试；通过前不写测试/代码或生成迁移 |
+| v0.4 Stage 4：人工验收 | 项目所有者 Rimon；执行者提供证据 | 待所有者验收 | 按 [PRD §七](../v0.4/prd.md) 检查 0.4.0 安装包；[test-report](../v0.4/test-report.md) 记录自动化通过，但打包产物启动冒烟未拿到通过证据；人工验收前不标记已验收 |
 
 ---
 
@@ -76,7 +78,7 @@
 
 | 优先级 | 事项 | 目标版本 | 备注 |
 |---|---|---|---|
-| P0 | 评审并确认 v0.4 tech | v0.4 | 初稿见 [v0.4/tech.md](../v0.4/tech.md)；通过后进入 Stage 4 test-cases 与实现；确认前不开始迁移或代码 |
+| P0 | 人工验收 v0.4 / 0.4.0 并确认安装包可启动 | v0.4 | 自动化见 [test-report](../v0.4/test-report.md)；按 [PRD §七](../v0.4/prd.md) 验收；通过后写 release-note/release-plan 并关闭，不通过则修复 |
 | P1 | 视需要发放 v0.3 内部试用并收集反馈 | v0.3 | 按 [v0.3 release-plan](../v0.3/release-plan.md) 执行；仅在内部渠道分发，不自动对外发布 |
 
 ---
@@ -128,4 +130,4 @@
 - **人工验收：** 2026-12-19 项目所有者（Rimon）在对话中确认「人工验收通过」；详见 [test-report.md](../v0.3/test-report.md) §四。
 - **交付物：** [release-note.md](../v0.3/release-note.md)、[release-plan.md](../v0.3/release-plan.md)、`release/Stardraft-0.3.0-setup.exe`（未签名，内部试用；SHA-256 见 release-plan）。
 - **发布状态：** 内部试用就绪；未对外公开发布，未配置自动更新。
-- **下一步：** v0.4「设定」当前处于 Stage 3，[tech 草稿](../v0.4/tech.md) 待项目所有者评审；确认前不开始 test-cases、迁移、依赖变更或实现。
+- **下一步：** v0.4「设定」已进入 Stage 4 人工验收；[test-report](../v0.4/test-report.md) 显示自动化门控通过，但打包产物启动冒烟尚未取得通过证据。请项目所有者先验证 0.4.0 安装包可启动并按 PRD §七验收；通过前不标记内部试用就绪。

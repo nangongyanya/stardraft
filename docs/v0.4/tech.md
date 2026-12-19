@@ -5,7 +5,7 @@
 **版本：** v0.4  
 **更新：** 2026-12-19  
 **阶段：** Stage 3 — 技术方案  
-**状态：** 草稿，待项目所有者评审
+**状态：** 已确认（2026-12-19，Rimon）
 
 **输入：** [v0.4 PRD](./prd.md) · [v0.4 design](./design.md) · [v0.3 tech](../v0.3/tech.md) · [架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md)
 
@@ -384,14 +384,13 @@ interface SettingLibraryChapterLookup { entities: SettingEntitySummary[]; timeli
 
 ## 评审
 
-**状态：** 草稿，待项目所有者评审。
+**状态：** 已确认 — 2026-12-19 Rimon 在对话中回复「v0.4 tech 通过」。
 
-请重点确认：§三 schema/外键/删除生命周期（尤其 not-in-trash 的实体直接删除与章节关联读时过滤）、§四 canonical 关系/重排/章节校验及性能方案、§4.6 作品包 v3、§五 IPC/类型、§六 dirty guard 与 300px 速查侧栏整合、§七测试和性能门控。
-
-项目所有者在对话中确认后回复「v0.4 tech 通过」，再写 test-cases 并按 TDD 生成迁移/实现；确认前不写业务代码或额外依赖。
+评审范围：§三 schema/外键/删除生命周期、§四 canonical 关系/重排/章节校验及性能方案、§4.6 作品包 v3、§五 IPC/类型、§六 dirty guard 与 300px 速查侧栏整合、§七测试和性能门控。确认后进入 Stage 4 测试设计与实现。
 
 ---
 
 ## 变更记录
 
 - 2026-12-19：初稿。基于已确认的 v0.4 PRD/design 与 v0.3 实现基线整理；待项目所有者评审。
+- 2026-12-19：项目所有者 Rimon 在对话中确认「v0.4 tech 通过」；进入 Stage 4 并开始实现与自动化验证。

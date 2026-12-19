@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
 
 export const works = sqliteTable(
   'works',
@@ -140,6 +148,152 @@ export const searchIndexQueue = sqliteTable(
   ],
 )
 
+export const settingEntities = sqliteTable(
+  'setting_entities',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    name: text('name').notNull(),
+    summary: text('summary').notNull().default(''),
+    details: text('details').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_setting_entities_work_updated').on(table.workId, table.updatedAt),
+    check(
+      'setting_entities_type_valid',
+      sql`${table.type} IN ('character', 'location', 'faction', 'item', 'world_rule')`,
+    ),
+    check('setting_entities_name_length', sql`length(trim(${table.name})) BETWEEN 1 AND 100`),
+    check('setting_entities_summary_length', sql`length(${table.summary}) <= 500`),
+  ],
+)
+
+export const settingEntityAliases = sqliteTable(
+  'setting_entity_aliases',
+  {
+    entityId: text('entity_id')
+      .notNull()
+      .references(() => settingEntities.id, { onDelete: 'cascade' }),
+    alias: text('alias').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityId, table.alias] }),
+    index('idx_setting_entity_aliases_order').on(table.entityId, table.sortOrder),
+    check('setting_entity_aliases_name_length', sql`length(trim(${table.alias})) BETWEEN 1 AND 100`),
+    check('setting_entity_aliases_sort_non_negative', sql`${table.sortOrder} >= 0`),
+  ],
+)
+
+export const settingEntityTags = sqliteTable(
+  'setting_entity_tags',
+  {
+    entityId: text('entity_id')
+      .notNull()
+      .references(() => settingEntities.id, { onDelete: 'cascade' }),
+    tag: text('tag').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityId, table.tag] }),
+    index('idx_setting_entity_tags_order').on(table.entityId, table.sortOrder),
+    check('setting_entity_tags_length', sql`length(trim(${table.tag})) BETWEEN 1 AND 20`),
+    check('setting_entity_tags_sort_non_negative', sql`${table.sortOrder} >= 0`),
+  ],
+)
+
+export const settingEntityChapters = sqliteTable(
+  'setting_entity_chapters',
+  {
+    entityId: text('entity_id')
+      .notNull()
+      .references(() => settingEntities.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id')
+      .notNull()
+      .references(() => chapters.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityId, table.chapterId] }),
+    index('idx_setting_entity_chapters_chapter').on(table.chapterId),
+  ],
+)
+
+export const characterRelationships = sqliteTable(
+  'character_relationships',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    characterLowId: text('character_low_id')
+      .notNull()
+      .references(() => settingEntities.id, { onDelete: 'cascade' }),
+    characterHighId: text('character_high_id')
+      .notNull()
+      .references(() => settingEntities.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_character_relationships_work_updated').on(table.workId, table.updatedAt),
+    index('idx_character_relationships_low').on(table.characterLowId),
+    index('idx_character_relationships_high').on(table.characterHighId),
+    uniqueIndex('uq_character_relationships_pair_name').on(
+      table.workId,
+      table.characterLowId,
+      table.characterHighId,
+      table.name,
+    ),
+    check('character_relationships_distinct_pair', sql`${table.characterLowId} <> ${table.characterHighId}`),
+    check('character_relationships_name_length', sql`length(trim(${table.name})) BETWEEN 1 AND 100`),
+  ],
+)
+
+export const timelineEvents = sqliteTable(
+  'timeline_events',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    timeLabel: text('time_label').notNull().default(''),
+    description: text('description').notNull().default(''),
+    sortOrder: integer('sort_order').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_timeline_events_work_order').on(table.workId, table.sortOrder, table.id),
+    check('timeline_events_title_length', sql`length(trim(${table.title})) BETWEEN 1 AND 100`),
+    check('timeline_events_time_label_length', sql`length(${table.timeLabel}) <= 50`),
+    check('timeline_events_sort_non_negative', sql`${table.sortOrder} >= 0`),
+  ],
+)
+
+export const timelineEventChapters = sqliteTable(
+  'timeline_event_chapters',
+  {
+    eventId: text('event_id')
+      .notNull()
+      .references(() => timelineEvents.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id')
+      .notNull()
+      .references(() => chapters.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.chapterId] }),
+    index('idx_timeline_event_chapters_chapter').on(table.chapterId),
+  ],
+)
+
 export const workState = sqliteTable('work_state', {
   workId: text('work_id')
     .primaryKey()
@@ -199,3 +353,6 @@ export type SettingsRow = typeof settings.$inferSelect
 export type ChapterSnapshotRow = typeof chapterSnapshots.$inferSelect
 export type PlotThreadRow = typeof plotThreads.$inferSelect
 export type PlotThreadChapterRow = typeof plotThreadChapters.$inferSelect
+export type SettingEntityRow = typeof settingEntities.$inferSelect
+export type CharacterRelationshipRow = typeof characterRelationships.$inferSelect
+export type TimelineEventRow = typeof timelineEvents.$inferSelect

@@ -329,3 +329,21 @@ v0.3 起，恢复快照仍只改标题/正文/字数/时间，**不改变章节�
 - 删除或重命名 → 本文同步删除/改名，不保留历史残留条目。
 - 敏感字段（密钥、身份证号等）只记录“存在且加密存储”，**禁止在本文写入真实值**。
 - 任何 schema 改变必须由 drizzle-kit 生成新迁移并评审；本文不单独修改字段含义。
+
+---
+
+## 七、v0.4 设定库表（`0004_v04_settings.sql`）
+
+以下普通表由 drizzle-kit 生成；无 FTS 变更。`work_id` 均 FK `works(id)` ON DELETE CASCADE；章节关联表同时以 `chapter_id` FK `chapters(id)` ON DELETE CASCADE，并以 `entity_id`/`event_id` FK 父表 ON DELETE CASCADE。章节/卷/作品软删除不删关联行，有效读取 JOIN `deleted_at IS NULL`。
+
+| 表 | 列与关键约束 |
+|---|---|
+| `setting_entities` | `id` PK、`work_id`、`type` CHECK IN (`character`,`location`,`faction`,`item`,`world_rule`)、`name` CHECK trim 1–100 码点、`summary` CHECK ≤500、`details`、`created_at`、`updated_at`；索引 `(work_id, updated_at)`；同作品允许重名 |
+| `setting_entity_aliases` | PK `(entity_id, alias)`、`sort_order`；`alias` CHECK trim 1–100；实体级去重/≤20 由服务校验 |
+| `setting_entity_tags` | PK `(entity_id, tag)`、`sort_order`；`tag` CHECK trim 1–20；实体级去重/≤20 由服务校验 |
+| `character_relationships` | `id` PK、`work_id`、`character_low_id`/`character_high_id`（FK `setting_entities.id` ON DELETE CASCADE）、`name` CHECK trim 1–100、`description`、`created_at`、`updated_at`；CHECK 两端不同；UNIQUE `(work_id, character_low_id, character_high_id, name)`；两端按 UUID 字符串排序规范化，无向重复无法绕过；索引 `(work_id, updated_at)` 与两端 |
+| `timeline_events` | `id` PK、`work_id`、`title` CHECK trim 1–100、`time_label` CHECK ≤50（不解析日期）、`description`、`sort_order` CHECK ≥0、`created_at`、`updated_at`；索引 `(work_id, sort_order, id)`；每作品一条手动时间线 |
+| `setting_entity_chapters` | PK `(entity_id, chapter_id)`；两 FK 均 ON DELETE CASCADE；索引 `chapter_id` 支持反查 |
+| `timeline_event_chapters` | PK `(event_id, chapter_id)`；两 FK 均 ON DELETE CASCADE；索引 `chapter_id` 支持反查 |
+
+**写入/删除语义：** 实体、关系、时间线事件直接删除（不进回收站），事务内校验/写入，多表替换原子回滚；删除实体级联别名/标签/关系/章节关联，永久删除作品级联全部。`listSettingLibraryForChapter` 返回有效实体摘要（类型固定序→名称→id）与按 `sort_order` 的有效事件。作品包 v3 携带以上实体（含别名/标签/章节 key）、关系（两实体 key）与时间线事件（数组顺序即 sort_order）；v1/v2 旧包保持可导入。代码：`src/main/services/settingLibrary.ts`、`src/main/db/schema.ts`、`drizzle/0004_v04_settings.sql`。

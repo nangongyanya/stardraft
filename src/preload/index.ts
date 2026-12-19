@@ -96,6 +96,25 @@ const api: StardraftApi = {
     query: (request) => invoke('search:query', request),
     rebuild: () => invoke('search:rebuild'),
   },
+  settingLibrary: {
+    listEntities: (workId) => invoke('settingLibrary:listEntities', { workId }),
+    getEntity: (entityId) => invoke('settingLibrary:getEntity', { entityId }),
+    createEntity: (request) => invoke('settingLibrary:createEntity', request),
+    updateEntity: (request) => invoke('settingLibrary:updateEntity', request),
+    deleteEntity: (entityId) => invoke('settingLibrary:deleteEntity', { entityId }),
+    listRelationships: (workId) => invoke('settingLibrary:listRelationships', { workId }),
+    createRelationship: (request) => invoke('settingLibrary:createRelationship', request),
+    updateRelationship: (request) => invoke('settingLibrary:updateRelationship', request),
+    deleteRelationship: (relationshipId) =>
+      invoke('settingLibrary:deleteRelationship', { relationshipId }),
+    listTimeline: (workId) => invoke('settingLibrary:listTimeline', { workId }),
+    createTimelineEvent: (request) => invoke('settingLibrary:createTimelineEvent', request),
+    updateTimelineEvent: (request) => invoke('settingLibrary:updateTimelineEvent', request),
+    deleteTimelineEvent: (eventId) => invoke('settingLibrary:deleteTimelineEvent', { eventId }),
+    reorderTimelineEvents: (workId, orderedEventIds) =>
+      invoke('settingLibrary:reorderTimelineEvents', { workId, orderedEventIds }),
+    listForChapter: (chapterId) => invoke('settingLibrary:listForChapter', { chapterId }),
+  },
   app: {
     startupStatus: () => invoke('app:startupStatus'),
     openDataDir: () => invoke('app:openDataDir'),

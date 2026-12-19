@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
-import { Bold, BookOpen, History, Italic, Maximize2, Waypoints } from 'lucide-react'
+import { Bold, BookOpen, BookOpenText, History, Italic, Maximize2, Waypoints } from 'lucide-react'
 import type { ChapterStatus, PmDoc } from '@shared/types'
 import { CHAPTER_STATUS_OPTIONS } from '../lib/statusLabels'
 
@@ -33,6 +33,8 @@ interface ChapterEditorProps {
   onStatusChange: (status: ChapterStatus) => void
   onOpenOutline: () => void
   onOpenClues: () => void
+  onToggleSettingLookup?: () => void
+  settingLookupActive?: boolean
   onToggleFocusMode: () => void
 }
 
@@ -55,6 +57,8 @@ export function ChapterEditor({
   onStatusChange,
   onOpenOutline,
   onOpenClues,
+  onToggleSettingLookup,
+  settingLookupActive = false,
   onToggleFocusMode,
 }: ChapterEditorProps) {
   const titleRef = useRef<HTMLInputElement>(null)
@@ -221,6 +225,16 @@ export function ChapterEditor({
           >
             <Waypoints size={15} strokeWidth={1.5} />
             线索 {clueCount}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-ghost toolbar-focus-button${settingLookupActive ? ' toolbar-toggle-active' : ''}`}
+            aria-pressed={settingLookupActive}
+            onClick={onToggleSettingLookup}
+            disabled={readOnly}
+          >
+            <BookOpenText size={15} strokeWidth={1.5} />
+            设定速查
           </button>
           <button
             type="button"

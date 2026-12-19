@@ -29,6 +29,13 @@
       "when": 1797669313803,
       "tag": "0003_search_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797673721440,
+      "tag": "0004_v04_settings",
+      "breakpoints": true
     }
   ]
 }

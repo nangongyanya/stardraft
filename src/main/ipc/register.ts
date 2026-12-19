@@ -59,6 +59,21 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.plotThreadsDelete,
   IPC_CHANNELS.searchQuery,
   IPC_CHANNELS.searchRebuild,
+  IPC_CHANNELS.settingLibraryListEntities,
+  IPC_CHANNELS.settingLibraryGetEntity,
+  IPC_CHANNELS.settingLibraryCreateEntity,
+  IPC_CHANNELS.settingLibraryUpdateEntity,
+  IPC_CHANNELS.settingLibraryDeleteEntity,
+  IPC_CHANNELS.settingLibraryListRelationships,
+  IPC_CHANNELS.settingLibraryCreateRelationship,
+  IPC_CHANNELS.settingLibraryUpdateRelationship,
+  IPC_CHANNELS.settingLibraryDeleteRelationship,
+  IPC_CHANNELS.settingLibraryListTimeline,
+  IPC_CHANNELS.settingLibraryCreateTimelineEvent,
+  IPC_CHANNELS.settingLibraryUpdateTimelineEvent,
+  IPC_CHANNELS.settingLibraryDeleteTimelineEvent,
+  IPC_CHANNELS.settingLibraryReorderTimelineEvents,
+  IPC_CHANNELS.settingLibraryListForChapter,
 ] as const
 
 const UNAUTHORIZED: Result<never> = failureResult({

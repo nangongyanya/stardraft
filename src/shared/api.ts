@@ -1,10 +1,14 @@
 import type {
   BackupSummary,
   BootstrapData,
+  CharacterRelationship,
   ChapterStatus,
   ChapterContent,
   ExportOutcome,
   ExportRequest,
+  CreateCharacterRelationshipRequest,
+  CreateSettingEntityRequest,
+  CreateTimelineEventRequest,
   ImportCommitRequest,
   ImportCommitResult,
   ImportPickResult,
@@ -22,6 +26,9 @@ import type {
   SearchQueryRequest,
   SearchQueryResult,
   SearchRebuildResult,
+  SettingEntityDetail,
+  SettingEntitySummary,
+  SettingLibraryChapterLookup,
   StartupStatus,
   Theme,
   TodayStats,
@@ -29,6 +36,10 @@ import type {
   TrashItemType,
   TrashRestoreResult,
   TypographySettings,
+  TimelineEvent,
+  UpdateCharacterRelationshipRequest,
+  UpdateSettingEntityRequest,
+  UpdateTimelineEventRequest,
   WorkInput,
   WorkPackagePickResult,
   WorkSummary,
@@ -117,6 +128,23 @@ export interface StardraftApi {
   search: {
     query(request: SearchQueryRequest): Promise<Result<SearchQueryResult>>
     rebuild(): Promise<Result<SearchRebuildResult>>
+  }
+  settingLibrary: {
+    listEntities(workId: string): Promise<Result<SettingEntitySummary[]>>
+    getEntity(entityId: string): Promise<Result<SettingEntityDetail>>
+    createEntity(request: CreateSettingEntityRequest): Promise<Result<SettingEntityDetail>>
+    updateEntity(request: UpdateSettingEntityRequest): Promise<Result<SettingEntityDetail>>
+    deleteEntity(entityId: string): Promise<Result<null>>
+    listRelationships(workId: string): Promise<Result<CharacterRelationship[]>>
+    createRelationship(request: CreateCharacterRelationshipRequest): Promise<Result<CharacterRelationship>>
+    updateRelationship(request: UpdateCharacterRelationshipRequest): Promise<Result<CharacterRelationship>>
+    deleteRelationship(relationshipId: string): Promise<Result<null>>
+    listTimeline(workId: string): Promise<Result<TimelineEvent[]>>
+    createTimelineEvent(request: CreateTimelineEventRequest): Promise<Result<TimelineEvent>>
+    updateTimelineEvent(request: UpdateTimelineEventRequest): Promise<Result<TimelineEvent>>
+    deleteTimelineEvent(eventId: string): Promise<Result<null>>
+    reorderTimelineEvents(workId: string, orderedEventIds: string[]): Promise<Result<TimelineEvent[]>>
+    listForChapter(chapterId: string): Promise<Result<SettingLibraryChapterLookup>>
   }
   app: {
     startupStatus(): Promise<Result<StartupStatus>>

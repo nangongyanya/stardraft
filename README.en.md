@@ -4,7 +4,7 @@
 
 Stardraft (星尘手稿) is a desktop application for writing long-form Chinese fiction. Works, volumes, chapters, prose, settings, and chapter history stay in a local SQLite database; there is no account and no network dependency. Release v0.2, “Lose Nothing,” added snapshots, a recycle bin, backups and restore, multi-format import/export, and startup protection. Version 0.3, “Find and Arrange,” adds full-text search, work/chapter outlines, chapter cards and statuses, and plot threads/foreshadowing.
 
-**Current version:** 0.3.0 (automated and manual acceptance completed; ready for internal trial)
+**Current version:** 0.4.0 (automated gates passed; manual acceptance pending; the latest accepted build remains 0.3.0, ready for internal trial)
 
 ## Features
 

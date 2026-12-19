@@ -13,12 +13,19 @@ import {
   type ParsedWorkPackage,
   type WorkPackagePayload,
   type WorkPackageV1Payload,
+  type WorkPackageV2Payload,
 } from '@core/work-package'
 import * as schema from '../db/schema'
 import { getChapterRow, getWorkSummary, getWorkTree, type Db } from '../db/repositories'
 import { AppError, asPersistence, notFound } from '../errors'
 import { getPlotThread, listPlotThreads } from './plotThreads'
 import { markWorkSearchDirty } from './search'
+import {
+  getSettingEntity,
+  listCharacterRelationships,
+  listSettingEntities,
+  listTimelineEvents,
+} from './settingLibrary'
 
 const workPackageBatches = new Map<string, { parsed: ParsedWorkPackage; createdAt: number }>()
 
@@ -43,6 +50,9 @@ export function buildWorkPackageForExport(
   const tree = getWorkTree(db, workId)
   if (tree === null) throw notFound('作品不存在或已被删除。')
   const threads = listPlotThreads(db, { workId }).map((thread) => getPlotThread(db, thread.id))
+  const settingEntities = listSettingEntities(db, workId).map((entity) => getSettingEntity(db, entity.id))
+  const relationships = listCharacterRelationships(db, workId)
+  const timelineEvents = listTimelineEvents(db, workId)
   const payload: WorkPackagePayload = {
     title: tree.work.title,
     genre: tree.work.genre,
@@ -70,6 +80,28 @@ export function buildWorkPackageForExport(
       notes: thread.notes,
       chapterKeys: thread.chapterIds,
     })),
+    settingEntities: settingEntities.map((entity) => ({
+      key: entity.id,
+      type: entity.type,
+      name: entity.name,
+      aliases: entity.aliases,
+      tags: entity.tags,
+      summary: entity.summary,
+      details: entity.details,
+      chapterKeys: entity.chapterIds,
+    })),
+    characterRelationships: relationships.map((relationship) => ({
+      characterAKey: relationship.characterAId,
+      characterBKey: relationship.characterBId,
+      name: relationship.name,
+      description: relationship.description,
+    })),
+    timelineEvents: timelineEvents.map((event) => ({
+      title: event.title,
+      timeLabel: event.timeLabel,
+      description: event.description,
+      chapterKeys: event.chapterIds,
+    })),
   }
   return {
     data: buildWorkPackage(payload, nowMs, appVersion),
@@ -77,7 +109,9 @@ export function buildWorkPackageForExport(
   }
 }
 
-function previewOf(payload: WorkPackageV1Payload | WorkPackagePayload): WorkPackagePreview {
+function previewOf(
+  payload: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackagePayload,
+): WorkPackagePreview {
   let chapterCount = 0
   let wordCount = 0
   for (const volume of payload.volumes) {
@@ -144,8 +178,8 @@ export function commitWorkPackageImport(
   if (batch === undefined) throw notFound('导入预览已失效，请重新选择作品包。')
   const { parsed } = batch
   const { payload } = parsed
-  const isV2 = parsed.version === 2
-  const v2Payload = isV2 ? (payload as WorkPackagePayload) : null
+  const isV2Plus = parsed.version >= 2
+  const v2Payload = isV2Plus ? (payload as WorkPackageV2Payload | WorkPackagePayload) : null
   const workId = randomUUID()
   const chapterIdByKey = new Map<string, string>()
 
@@ -179,8 +213,8 @@ export function commitWorkPackageImport(
           .run()
         for (let chapterIndex = 0; chapterIndex < volume.chapters.length; chapterIndex += 1) {
           const chapter = volume.chapters[chapterIndex]!
-          const v2Chapter = isV2
-            ? (chapter as WorkPackagePayload['volumes'][number]['chapters'][number])
+          const v2Chapter = isV2Plus
+            ? (chapter as WorkPackageV2Payload['volumes'][number]['chapters'][number])
             : null
           const chapterId = randomUUID()
           if (firstChapterId === null) firstChapterId = chapterId
@@ -222,6 +256,77 @@ export function commitWorkPackageImport(
             tx.insert(schema.plotThreadChapters).values({ threadId, chapterId }).run()
           }
         }
+      }
+      if (parsed.version === 3) {
+        const v3Payload = payload as WorkPackagePayload
+        const entityIdByKey = new Map<string, string>()
+        for (const entity of v3Payload.settingEntities) {
+          const entityId = randomUUID()
+          entityIdByKey.set(entity.key, entityId)
+          tx.insert(schema.settingEntities)
+            .values({
+              id: entityId,
+              workId,
+              type: entity.type,
+              name: entity.name,
+              summary: entity.summary,
+              details: entity.details,
+              createdAt: nowMs,
+              updatedAt: nowMs,
+            })
+            .run()
+          Array.from(new Set(entity.aliases)).forEach((alias, index) => {
+            tx.insert(schema.settingEntityAliases).values({ entityId, alias, sortOrder: index }).run()
+          })
+          Array.from(new Set(entity.tags)).forEach((tag, index) => {
+            tx.insert(schema.settingEntityTags).values({ entityId, tag, sortOrder: index }).run()
+          })
+          for (const chapterKey of entity.chapterKeys) {
+            const chapterId = chapterIdByKey.get(chapterKey)
+            if (chapterId === undefined) throw new AppError('VALIDATION_FAILED', '作品包中的章节关联无效。')
+            tx.insert(schema.settingEntityChapters).values({ entityId, chapterId }).run()
+          }
+        }
+        for (const relationship of v3Payload.characterRelationships) {
+          const left = entityIdByKey.get(relationship.characterAKey)
+          const right = entityIdByKey.get(relationship.characterBKey)
+          if (left === undefined || right === undefined || left === right) {
+            throw new AppError('VALIDATION_FAILED', '作品包中的人物关系无效。')
+          }
+          const [characterLowId, characterHighId] = left < right ? [left, right] : [right, left]
+          tx.insert(schema.characterRelationships)
+            .values({
+              id: randomUUID(),
+              workId,
+              characterLowId,
+              characterHighId,
+              name: relationship.name,
+              description: relationship.description,
+              createdAt: nowMs,
+              updatedAt: nowMs,
+            })
+            .run()
+        }
+        v3Payload.timelineEvents.forEach((event, index) => {
+          const eventId = randomUUID()
+          tx.insert(schema.timelineEvents)
+            .values({
+              id: eventId,
+              workId,
+              title: event.title,
+              timeLabel: event.timeLabel,
+              description: event.description,
+              sortOrder: index,
+              createdAt: nowMs,
+              updatedAt: nowMs,
+            })
+            .run()
+          for (const chapterKey of event.chapterKeys) {
+            const chapterId = chapterIdByKey.get(chapterKey)
+            if (chapterId === undefined) throw new AppError('VALIDATION_FAILED', '作品包中的章节关联无效。')
+            tx.insert(schema.timelineEventChapters).values({ eventId, chapterId }).run()
+          }
+        })
       }
       tx.insert(schema.workState).values({ workId, lastChapterId: firstChapterId }).run()
       markWorkSearchDirty(tx, workId)

@@ -5,7 +5,7 @@
 **版本：** v0.4
 **更新：** 2026-12-19
 
-> 当前状态：v0.1、v0.2 与 v0.3 均已完成自动化门控、人工验收与 Stage 5 文档，可内部试用（v0.3 见 `docs/v0.3/test-report.md`、`release-note.md`、`release-plan.md`；v0.2、v0.1 为之前的内部试用包）。最新已验收版本 v0.3 / 0.3.0，未对外公开发布，安装包未签名、无自动更新。v0.4「设定」PRD 与 design 已确认，当前处于 Stage 3：[tech 草稿](./v0.4/tech.md) 待项目所有者评审；测试设计、迁移和业务代码尚未开始。未实际执行通过的验证不得在 `test-report.md` 中记为通过。
+> 当前状态：v0.1、v0.2 与 v0.3 均已完成人工验收与 Stage 5 文档，可内部试用（v0.3 见 `docs/v0.3/test-report.md`、`release-note.md`、`release-plan.md`）。最新已验收版本仍为 v0.3 / 0.3.0，未对外公开发布，安装包未签名、无自动更新。v0.4 / 0.4.0 已实现并通过自动化门控（见 [test-report](./v0.4/test-report.md)），`pnpm dist:win` 生成 `release/Stardraft-0.4.0-setup.exe`；人工验收待项目所有者执行，打包产物启动冒烟尚未取得通过证据，不标记内部试用就绪。未实际执行通过的验证不得记为通过。
 
 ---
 

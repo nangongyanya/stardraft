@@ -70,6 +70,22 @@ export const IPC_CHANNELS = {
 
   searchQuery: 'search:query',
   searchRebuild: 'search:rebuild',
+
+  settingLibraryListEntities: 'settingLibrary:listEntities',
+  settingLibraryGetEntity: 'settingLibrary:getEntity',
+  settingLibraryCreateEntity: 'settingLibrary:createEntity',
+  settingLibraryUpdateEntity: 'settingLibrary:updateEntity',
+  settingLibraryDeleteEntity: 'settingLibrary:deleteEntity',
+  settingLibraryListRelationships: 'settingLibrary:listRelationships',
+  settingLibraryCreateRelationship: 'settingLibrary:createRelationship',
+  settingLibraryUpdateRelationship: 'settingLibrary:updateRelationship',
+  settingLibraryDeleteRelationship: 'settingLibrary:deleteRelationship',
+  settingLibraryListTimeline: 'settingLibrary:listTimeline',
+  settingLibraryCreateTimelineEvent: 'settingLibrary:createTimelineEvent',
+  settingLibraryUpdateTimelineEvent: 'settingLibrary:updateTimelineEvent',
+  settingLibraryDeleteTimelineEvent: 'settingLibrary:deleteTimelineEvent',
+  settingLibraryReorderTimelineEvents: 'settingLibrary:reorderTimelineEvents',
+  settingLibraryListForChapter: 'settingLibrary:listForChapter',
 } as const
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

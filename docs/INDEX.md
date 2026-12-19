@@ -27,17 +27,18 @@
 
 ## 版本交付文档
 
-v0.1、v0.2 与 v0.3 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.3 / 0.3.0。v0.4「设定」PRD 与 design 已确认，[tech 初稿](./v0.4/tech.md) 待项目所有者评审；通过前不写 v0.4 业务代码、不生成 v0.4 迁移。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1、v0.2 与 v0.3 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.3 / 0.3.0。v0.4「设定」已实现并通过自动化门控，[test-report](./v0.4/test-report.md) 已提交；0.4.0 安装包已构建，人工验收待项目所有者执行，打包产物启动冒烟尚未取得通过证据。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v0.4 — 设定（Stage 3：tech 草稿待评审）
+### v0.4 — 设定（Stage 4：自动化门控通过，人工验收待执行）
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
 | [v0.4/prd.md](./v0.4/prd.md) | 已确认 | Stage 1：设定实体（人物/地点/势力/物品/世界观规则）、人物关系、时间线、章节关联与反查、写作侧栏速查；2026-12-19 Rimon 确认「v0.4 PRD 通过」 |
 | [v0.4/design.md](./v0.4/design.md) | 已评审通过 | Stage 2：设定视图、五类实体、人物关系、时间线、章节选择器、写作侧栏设定速查、保存与焦点保护、验收映射；2026-12-19 Rimon 确认「v0.4 design 通过」 |
-| [v0.4/tech.md](./v0.4/tech.md) | 草稿，待评审 | Stage 3：规范化数据表与迁移、settingLibrary 服务/事务、canonical 无向人物关系、章节关联生命周期、IPC/类型、作品包 v3、渲染层 dirty guard/速查与测试性能计划 |
+| [v0.4/tech.md](./v0.4/tech.md) | 已确认 | Stage 3：规范化数据表与迁移、settingLibrary 服务/事务、canonical 无向人物关系、章节关联生命周期、IPC/类型、作品包 v3、渲染层 dirty guard/速查与测试性能计划；2026-12-19 Rimon 确认「v0.4 tech 通过」 |
+| [v0.4/test-cases.md](./v0.4/test-cases.md) · [test-report.md](./v0.4/test-report.md) | 已编写并执行 | Stage 4：自动化门控通过（Vitest 141 通过 + 2 条件跳过、行覆盖 92.95%、E2E 22/22、build/NSIS 构建通过、v0.4 性能 ≤81.4ms）；人工验收待执行，打包产物启动冒烟未拿到通过证据，不标记内部试用就绪 |
 
-> v0.4 PRD、design 已确认；tech 初稿待评审，通过前不进入测试设计、迁移或实现。当前最新已验收版本仍为 v0.3 / 0.3.0。
+> v0.4 已进入 Stage 4 人工验收：自动化门控通过，但打包产物启动冒烟未取得通过证据；请项目所有者按 [PRD §七](./v0.4/prd.md) 验收。通过前不标记已验收，最新已验收版本仍为 v0.3 / 0.3.0。
 
 ### v0.3 — 查与排（人工验收通过，内部试用就绪）
 
@@ -128,7 +129,9 @@ stardraft/
 │  ├─ v0.3/release-plan.md           # v0.3 发布与回滚计划
 │  ├─ v0.4/prd.md                    # v0.4 产品需求（已确认）
 │  ├─ v0.4/design.md                 # v0.4 交互与界面设计（已评审通过）
-│  ├─ v0.4/tech.md                   # v0.4 技术方案（初稿，待评审）
+│  ├─ v0.4/tech.md                   # v0.4 技术方案（已确认）
+│  ├─ v0.4/test-cases.md             # v0.4 测试用例
+│  ├─ v0.4/test-report.md            # v0.4 自动化测试报告（人工验收待执行）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.3 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -136,4 +139,4 @@ stardraft/
 └─ package.json                      # v0.3 依赖与脚本
 ```
 
-> **当前阶段：** v0.4「设定」Stage 3 — PRD 与 design 已确认，[tech 初稿](./v0.4/tech.md) 待项目所有者评审。通过前不进入 test-cases、迁移、依赖安装或业务代码。最新已验收版本仍为 v0.3 / 0.3.0（内部试用就绪，未对外发布）。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.4「设定」Stage 4 — 实现与自动化门控通过（E2E 22/22、行覆盖 92.95%、NSIS 构建成功），[test-report](./v0.4/test-report.md) 已提交；人工验收待项目所有者执行，且打包产物启动冒烟尚未取得通过证据。最新已验收版本仍为 v0.3 / 0.3.0（内部试用就绪，未对外发布）。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

@@ -15,7 +15,7 @@
 - 架构变更与本文更新同一次提交。
 - 本文描述 v0.1 起的目标架构；逐版本的数据结构、IPC 契约与界面细节写在对应版本的 `docs/{version}/tech.md` 中。
 
-**当前仓库状态：** v0.1、v0.2 与 v0.3 均已实现 `main / preload / renderer / core / shared` 与 `tests/`，并通过自动化、项目所有者人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外公开发布）。最新已验收版本为 v0.3 / 0.3.0。v0.4「设定」PRD 与 design 已确认，当前处于 Stage 3：[tech 草稿](./v0.4/tech.md) 待项目所有者评审；测试设计、数据库迁移、业务代码均未开始。v0.3 的实现与证据见 [test-report](./v0.3/test-report.md)、[release-note](./v0.3/release-note.md) 与 [release-plan](./v0.3/release-plan.md)。
+**当前仓库状态：** v0.1、v0.2 与 v0.3 均已实现并通过人工验收与 Stage 5 发布文档，最新已验收版本仍为 v0.3 / 0.3.0（内部试用就绪，未对外公开发布）。v0.4「设定」已实现并通过自动化门控（typecheck/lint、Vitest 141 + 2 条件跳过、行覆盖 92.95%、E2E 22/22、build/NSIS 构建、v0.4 性能基准）；[test-report](./v0.4/test-report.md) 已记录，人工验收待项目所有者执行，打包产物启动冒烟尚未取得通过证据。v0.4 新增 `settingLibrary` 主进程服务、preload API、6 张普通表与 `0004` 迁移、作品包 v3、设定视图与 300px 写作速查侧栏。v0.3 证据见 [test-report](./v0.3/test-report.md)、[release-note](./v0.3/release-note.md) 与 [release-plan](./v0.3/release-plan.md)。
 
 ---
 
@@ -166,7 +166,7 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | 自动保存与字数统计 | 已实现（自动化通过） | 800ms/5s 自动保存、失败阻止切换与关闭阻断、章节/卷/全书字数、今日新增、目标进度、TXT 导出 |
 | 快照、回收站、备份、导入导出 | 已实现，v0.2 已验收（内部试用就绪） | 章节快照与差异/恢复、软删除回收站、本地备份与校验恢复、启动完整性/异常退出提示、TXT/Markdown/DOCX/EPUB 导出、TXT/Markdown 导入、`.stardraft` 作品包；见 [v0.2 测试报告](./v0.2/test-report.md) |
 | 全文检索、大纲、情节线 | v0.3 已验收（内部试用就绪） | 新增 `core/search`、`main/services/{search,outlines,plotThreads}` 与 renderer `WorkspaceViewBar/SearchDialog/OutlineView/ChapterCardsView/PlotThreadsView/ChapterCluesPopover`；schema 0002/0003 与 `DATABASE.md` 已更新；见 [v0.3 test-report](./v0.3/test-report.md) 与 [release-plan](./v0.3/release-plan.md) |
-| 设定库与关联 | v0.4 Stage 3：tech 草稿待评审 | 尚未实现；见 [v0.4 PRD](./v0.4/prd.md)、[v0.4 design](./v0.4/design.md) 与 [v0.4 tech 草稿](./v0.4/tech.md)（设定实体、人物关系、时间线、章节关联、写作侧栏速查） |
+| 设定库与关联 | v0.4 Stage 4：已实现，自动化门控通过，人工验收待执行 | `settingLibrary` 服务/IPC、6 张普通表、作品包 v3、SettingLibraryView、SettingQuickLookup、写作侧栏速查；见 [test-report](./v0.4/test-report.md) |
 | 素材、模板、发布前检查与统计 | 预留 | v0.5 |
 | AI 辅助 | 预留 | v0.6 |
 | 同步 | 预留 | v0.7 |
@@ -181,7 +181,7 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | v0.1 | 可写作的最小闭环：作品/卷/章、编辑器、自动保存、字数、TXT 导出 | 人工验收通过，内部试用就绪（未对外发布） |
 | v0.2 | 数据安全与迁移：快照、回收站、备份、导入导出 | 人工验收通过，内部试用就绪（未对外发布） |
 | v0.3 | 可查可排：全文检索、大纲与章节卡片、情节线与伏笔 | 已验收 · 内部试用就绪（未对外发布） |
-| v0.4 | 设定库：人物、地点、势力、物品、时间线与章节关联 | Stage 3：PRD/design 已确认，tech 草稿待评审 |
+| v0.4 | 设定库：人物、地点、势力、物品、时间线与章节关联 | Stage 4：自动化门控通过，人工验收待执行（打包启动冒烟未拿到通过证据） |
 | v0.5 | 素材与质量：素材库、起名、模板、发布前检查、统计 | 未开始 |
 | v0.6 | AI 辅助：续写、扩写、缩写、润色、起名、大纲生成 | 未开始 |
 | v0.7 | 同步：多设备同步与冲突保留 | 未开始 |
