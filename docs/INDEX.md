@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v0.2  
+**版本：** v0.3  
 **更新：** 2026-12-19
 
 ---
@@ -27,7 +27,15 @@
 
 ## 版本交付文档
 
-v0.1 与 v0.2 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。v0.2 当前版本为 0.2.0，自动化与人工验收均通过，内部试用就绪。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1 与 v0.2 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。当前最新已验收版本为 v0.2 / 0.2.0。v0.3「查与排」已启动，目前只有 [v0.3 PRD 初稿](./v0.3/prd.md) 待项目所有者确认；确认前不进入 design、tech 或业务实现。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+
+### v0.3 — 查与排（Stage 1：PRD 待确认）
+
+| 文档 | 状态 | 说明 |
+|------|------|------|
+| [v0.3/prd.md](./v0.3/prd.md) | 初稿，待确认 | Stage 1：中文全文检索、作品/章节大纲、章节卡片、章节状态、情节线与伏笔的产品需求；待项目所有者确认 §二口径、§三 6 个用户故事、§七验收与 §九取舍 |
+
+> PRD 初稿确认前，不进入 v0.3 design、tech、依赖安装或业务编码；v0.2 保持已验收内部试用状态。
 
 ### v0.2 — 不丢（人工验收通过，内部试用就绪）
 
@@ -95,6 +103,7 @@ stardraft/
 │  ├─ v0.2/test-report.md            # v0.2 自动化证据与人工验收记录
 │  ├─ v0.2/release-note.md           # v0.2 内部试用版发布说明
 │  ├─ v0.2/release-plan.md           # v0.2 发布与回滚计划
+│  ├─ v0.3/prd.md                    # v0.3 产品需求（初稿，待确认）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
 ├─ src/                              # v0.2 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
@@ -102,4 +111,4 @@ stardraft/
 └─ package.json                      # v0.2 依赖与脚本
 ```
 
-> **当前阶段：** v0.2 已完成自动化门控、人工验收（2026-12-19 项目所有者确认）与 Stage 5 文档，当前版本 `0.2.0`，可内部试用；未对外公开发布。v0.1 作为上一版内部试用版保留。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.2 已验收并完成 Stage 5 文档，当前最新已验收版本 `0.2.0`，可内部试用；未对外公开发布。v0.3「查与排」已启动，[PRD 初稿](./v0.3/prd.md) 待项目所有者确认，确认前不进入后续阶段。详见 [current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

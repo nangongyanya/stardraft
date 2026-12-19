@@ -5,7 +5,7 @@
 **版本：** v0.1  
 **更新：** 2026-12-18
 
-> 当前状态：v0.1 与 v0.2 均已完成自动化门控、人工验收与 Stage 5 文档，可内部试用（v0.2 见 `docs/v0.2/test-report.md`、`release-note.md`、`release-plan.md`；v0.1 为上一版内部试用包）。当前版本 v0.2 / 0.2.0，2026-12-19 项目所有者确认人工验收通过；未对外公开发布。未实际执行通过的验证不得在 `test-report.md` 中记为通过。
+> 当前状态：v0.1 与 v0.2 均已完成自动化门控、人工验收与 Stage 5 文档，可内部试用（v0.2 见 `docs/v0.2/test-report.md`、`release-note.md`、`release-plan.md`；v0.1 为上一版内部试用包）。最新已验收版本 v0.2 / 0.2.0，2026-12-19 项目所有者确认人工验收通过；未对外公开发布。v0.3「查与排」已启动，目前只有 [Product Requirements 初稿](./v0.3/prd.md) 待确认，确认前不进入 design、tech 或实现。未实际执行通过的验证不得在 `test-report.md` 中记为通过。
 
 ---
 
