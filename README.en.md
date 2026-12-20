@@ -8,6 +8,34 @@ Stardraft keeps long-form writing, planning, world-building and revision resourc
 
 **Open-source repository:** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft)
 
+## Screenshots
+
+> These are real UI captures of the current version (1480×940). Demo works, materials and AI reply are synthetic content from bundled examples/a local demo service; no real user manuscripts are shown. The AI screenshot uses a local demo model endpoint, not a real provider's output.
+
+### Writing workspace
+
+![Writing workspace: volume/chapter tree, editor, focus writing and preflight checks](docs/assets/screenshots/writing.png)
+
+### Homepage: open-source repository and voluntary sponsorship
+
+| Library homepage: Gitee link and collapsible sponsor entry | Expanded “投喂作者”: Alipay and WeChat QR codes |
+| --- | --- |
+| ![Library homepage](docs/assets/screenshots/home.png) | ![Expanded sponsor panel](docs/assets/screenshots/sponsor.png) |
+
+### Outlines and Creative Center
+
+| Separate full-width chapter/work outline tabs | Creative Center · material library (sample materials) |
+| --- | --- |
+| ![Outline module](docs/assets/screenshots/outline.png) | ![Creative Center material library](docs/assets/screenshots/creative-center.png) |
+
+### AI assistant: chapter prose from outline
+
+![AI assistant: context selection, streamed chapter-body result and diff preview](docs/assets/screenshots/ai-assistant.png)
+
+### First-run welcome
+
+![Welcome to Stardraft: local-first, start writing, safe recovery and your own pace](docs/assets/screenshots/welcome.png)
+
 ## Features
 
 - **Works and structure**: Create/edit works, organize volumes and chapters, drag-reorder, rename in place, chapter statuses, full-text search (verified around 1,000,000 characters / 500 chapters), and card view.
@@ -88,6 +116,7 @@ tests/          # Vitest unit/integration/conditional performance and Playwright
 - [Roadmap and gates](./docs/misc/task-plan.md) · [Current progress](./docs/misc/progress.md)
 - [Architecture](./docs/ARCHITECTURE.md) · [Database](./docs/DATABASE.md) · [Tech stack](./docs/specs/TECH_STACK.md) · [Test standards](./docs/specs/TEST_STANDARDS.md)
 - [v1.0 release notes](./docs/v1.0/release-note.md) · [Release plan](./docs/v1.0/release-plan.md) · [Test report](./docs/v1.0/test-report.md)
+- [Project introduction copy (for Gitee/sharing)](./PROJECT_INTRO.md)
 
 ## Contributing and license
 

@@ -152,6 +152,7 @@ Write-Output $backup
 | 打包 Windows 安装包 | `pnpm dist:win` |
 | 生成数据库迁移 | `pnpm db:generate` |
 | 一键门控 | `pnpm verify` |
+| 重新生成 README 截图 | `pnpm screenshots:readme`（隔离临时 profile、合成演示数据与本地演示 AI 端点；不读取真实用户数据） |
 
 ## 八、v1.0 更新与发布运维补充
 

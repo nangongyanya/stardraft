@@ -8,6 +8,34 @@
 
 **项目仓库：** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft)
 
+## 界面预览
+
+> 截图取自当前版本的真实界面（1480×940）。演示作品、素材与 AI 回复为内置示例/本地演示服务的合成内容，不含真实用户稿件；AI 截图使用本地演示模型服务，不代表真实服务商输出。
+
+### 写作工作台
+
+![写作工作台：卷章目录、正文编辑器、专注写作与发布前检查](docs/assets/screenshots/writing.png)
+
+### 首页：开源仓库与自愿赞助
+
+| 作品库首页：Gitee 地址与可折叠赞助入口 | 展开「投喂作者」：支付宝与微信收款码 |
+| --- | --- |
+| ![作品库首页](docs/assets/screenshots/home.png) | ![赞助入口展开](docs/assets/screenshots/sponsor.png) |
+
+### 大纲与创作中心
+
+| 章节大纲 / 作品大纲独立全宽标签 | 创作中心 · 素材库（示例素材） |
+| --- | --- |
+| ![大纲模块](docs/assets/screenshots/outline.png) | ![创作中心素材库](docs/assets/screenshots/creative-center.png) |
+
+### AI 助手：章节正文（大纲成文）
+
+![AI 助手：上下文选择、章节正文流式结果与差异预览](docs/assets/screenshots/ai-assistant.png)
+
+### 首次启动引导
+
+![欢迎来到星尘手稿：本地优先、开始写、不怕写坏、按自己的节奏](docs/assets/screenshots/welcome.png)
+
 ## 功能特性
 
 - **作品与目录**：创建/编辑作品，以卷和章组织长篇；拖拽排序、就地重命名、章节状态、全文检索（约 100 万字 / 500 章基准）、卡片视图。
@@ -88,6 +116,7 @@ tests/          # Vitest 单元/集成/条件性能与 Playwright Electron E2E
 - [版本规划与门控](./docs/misc/task-plan.md) · [当前进度](./docs/misc/progress.md)
 - [架构](./docs/ARCHITECTURE.md) · [数据库](./docs/DATABASE.md) · [技术栈](./docs/specs/TECH_STACK.md) · [测试规范](./docs/specs/TEST_STANDARDS.md)
 - [v1.0 发布说明](./docs/v1.0/release-note.md) · [发布计划](./docs/v1.0/release-plan.md) · [测试报告](./docs/v1.0/test-report.md)
+- [项目介绍文案（Gitee 展示/分享用）](./PROJECT_INTRO.md)
 
 ## 贡献与许可
 

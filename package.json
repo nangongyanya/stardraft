@@ -22,6 +22,7 @@
     "test:integration": "vitest run tests/integration",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "screenshots:readme": "node scripts/capture-readme-screenshots.mjs",
     "db:generate": "drizzle-kit generate",
     "dist:win": "pnpm build && electron-builder --win nsis --x64",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e",
