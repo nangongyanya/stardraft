@@ -39,7 +39,7 @@ flowchart TB
         DB[("SQLite 数据库")]
         FS["导入导出 / 备份 / 文件"]
         AIC["AI 客户端（v0.6）"]
-        SYNC["同步模块（v0.7）"]
+        SYNC["同步模块（v1.x+候选，未实现）"]
     end
 
     UI --> ST
@@ -50,7 +50,7 @@ flowchart TB
     CORE --> DB
     CORE --> FS
     CORE -.->|v0.6 用户主动触发| AIC
-    CORE -.->|v0.7 用户启用| SYNC
+    CORE -.->|未排期| SYNC
     AIC -.-> NET["外部 AI 服务"]
     SYNC -.-> REMOTE["外部存储（WebDAV/S3，待定）"]
 ```
@@ -128,9 +128,9 @@ sequenceDiagram
 - **不可逆操作保护：** 渲染进程先 flush 当前草稿；主进程在同一事务内把当前已保存内容生成 `pre_restore` 快照，再恢复目标快照，保证恢复动作本身可回滚。
 - **失败分支：** 事务失败时章节与快照均不改变，返回错误。
 
-### 4.3 网络边界（v0.6 / v0.7）
+### 4.3 网络边界（v0.6 AI；同步为 v1.x+ 候选）
 
-AI 生成与同步的网络请求全部发生在主进程。渲染进程只发送带有业务语义的 IPC 请求（例如“为选中文本生成润色建议”或“立即同步”），无法指定任意 URL 或直接携带密钥。具体鉴权、超时、重试与取消协议在对应版本的 `tech.md` 中定义。
+AI 生成的网络请求发生在主进程；渲染进程只发送带有业务语义的 IPC 请求（例如“为选中文本生成润色建议”），无法直接访问密钥。未来若立项同步，也须由主进程按单独评审的 PRD/design/tech 实现；v0.7 已从排期移入 v1.x+候选池，当前没有同步模块或网络请求。
 
 ---
 
@@ -168,9 +168,9 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | 全文检索、大纲、情节线 | v0.3 已验收（内部试用就绪） | 新增 `core/search`、`main/services/{search,outlines,plotThreads}` 与 renderer `WorkspaceViewBar/SearchDialog/OutlineView/ChapterCardsView/PlotThreadsView/ChapterCluesPopover`；schema 0002/0003 与 `DATABASE.md` 已更新；见 [v0.3 test-report](./v0.3/test-report.md) 与 [release-plan](./v0.3/release-plan.md) |
 | 设定库与关联 | v0.4：已验收关闭（内部试用就绪） | `settingLibrary` 服务/IPC、6 张普通表、作品包 v3、SettingLibraryView、SettingQuickLookup、写作侧栏速查；见 [test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md) |
 | 素材、模板、发布前检查与统计 | v0.5 Stage 4：实现及自动化/性能验证通过，待人工验收 | `src/core/{writing-stats,preflight,builtin-sensitive-words,name-generator,name-data,work-templates,material-insert}.ts`；主进程 `services/{materials,preflight,writingStats,workTemplates}.ts`；集成 `CreativeCenterDialog`、`PreflightDialog`、`WorkFormDialog` 模板选择与 `ChapterEditor` 素材插入；`drizzle/0005_v05_tools.sql`；证据见 [test-report](./v0.5/test-report.md) |
-| AI 辅助 | 预留 | v0.6 |
-| 同步 | 预留 | v0.7 |
-| 发布、自动更新与平台适配 | 预留 | v1.0 |
+| AI 辅助 | v0.6 已验收关闭（内部试用就绪） | 七个能力、服务商预设与 safeStorage 密钥、模板、上下文（含上一章结尾）、流式/取消、历史/应用/回退、可读性改版；`drizzle/0006_v06_ai.sql`；见 [test-report](./v0.6/test-report.md)、[release-plan](./v0.6/release-plan.md) |
+| 同步 | 候选池（原 v0.7，未排期、未实现） | 已移出 v0.x；不承诺进入 v1.0，见 task-plan §九 |
+| 发布、自动更新与平台适配 | Stage 1：PRD 草稿待评审 | [v1.0 PRD](./v1.0/prd.md)；未写代码/未新增依赖 |
 
 ---
 
@@ -182,10 +182,11 @@ AI 生成与同步的网络请求全部发生在主进程。渲染进程只发�
 | v0.2 | 数据安全与迁移：快照、回收站、备份、导入导出 | 人工验收通过，内部试用就绪（未对外发布） |
 | v0.3 | 可查可排：全文检索、大纲与章节卡片、情节线与伏笔 | 已验收 · 内部试用就绪（未对外发布） |
 | v0.4 | 设定库：人物、地点、势力、物品、时间线与章节关联 | 已验收关闭（内部试用就绪）；自动化门控通过，人工验收通过；自动化解包启动探测原始记录保留 |
-| v0.5 | 素材与质量：素材库、起名、模板、发布前检查、统计 | Stage 4：实现、自动化与性能验证通过；待人工验收，未打包 |
-| v0.6 | AI 辅助：续写、扩写、缩写、润色、起名、大纲生成 | 未开始 |
-| v0.7 | 同步：多设备同步与冲突保留 | 未开始 |
-| v1.0 | 发布：稳定性、性能、更新与安装包 | 未开始 |
+| v0.5 | 素材与质量：素材库、起名、模板、发布前检查、统计 | Stage 4：实现、自动化、性能与未签名打包完成；人工验收仍未记录 |
+| v0.6 | AI 辅助：续写、扩写、缩写、润色、起名、大纲/章节正文生成 | 已人工验收通过，内部试用就绪；未对外发布 |
+| v1.0 | 发布：首次引导/空态、稳定性性能、升级、自动更新、无障碍、发布物料 | Stage 1 PRD 草稿待评审 |
+
+> 原 v0.7「同步」已于 2026-12-20 按所有者要求移入 v1.x 及以后候选池，不占版本排期，不阻塞 v1.0。
 
 详细范围、门控与成本控制规则见 [task-plan](./misc/task-plan.md)。
 
