@@ -1,4 +1,20 @@
 import type {
+  AiApplyCommitRequest,
+  AiCommitRevertRequest,
+  AiHistoryDetail,
+  AiHistorySummary,
+  AiPreparedGeneration,
+  AiPrepareRequest,
+  AiProviderSaveRequest,
+  AiProviderSummary,
+  AiProviderTestRequest,
+  AiProviderTestResult,
+  AiRevertPlan,
+  AiStartRequest,
+  AiStarted,
+  AiStreamEvent,
+  AiTemplate,
+  AiTemplateInput,
   BackupSummary,
   BootstrapData,
   CharacterRelationship,
@@ -173,6 +189,36 @@ export interface StardraftApi {
     startCheck(workId: string): Promise<Result<{ jobId: string; totalChapters: number }>>
     getCheck(jobId: string): Promise<Result<PreflightJobState>>
     cancelCheck(jobId: string): Promise<Result<{ cancelled: boolean }>>
+  }
+  ai: {
+    providers: {
+      list(): Promise<Result<AiProviderSummary[]>>
+      save(input: AiProviderSaveRequest): Promise<Result<AiProviderSummary>>
+      remove(id: string): Promise<Result<null>>
+      setActive(id: string): Promise<Result<AiProviderSummary>>
+      test(input: AiProviderTestRequest): Promise<Result<AiProviderTestResult>>
+    }
+    templates: {
+      list(): Promise<Result<AiTemplate[]>>
+      create(input: AiTemplateInput): Promise<Result<AiTemplate>>
+      update(id: string, input: AiTemplateInput): Promise<Result<AiTemplate>>
+      remove(id: string): Promise<Result<null>>
+    }
+    prepare(request: AiPrepareRequest): Promise<Result<AiPreparedGeneration>>
+    start(request: AiStartRequest): Promise<Result<AiStarted>>
+    cancel(requestId: string): Promise<Result<{ cancelled: boolean }>>
+    onEvent(listener: (event: AiStreamEvent) => void): () => void
+    history: {
+      list(workId: string | null): Promise<Result<AiHistorySummary[]>>
+      get(id: string): Promise<Result<AiHistoryDetail>>
+      delete(id: string): Promise<Result<null>>
+      clear(workId: string | null): Promise<Result<{ deleted: number }>>
+    }
+    apply: {
+      commit(request: AiApplyCommitRequest): Promise<Result<AiHistoryDetail>>
+      prepareRevert(generationId: string): Promise<Result<AiRevertPlan>>
+      commitRevert(request: AiCommitRevertRequest): Promise<Result<AiHistoryDetail>>
+    }
   }
   app: {
     startupStatus(): Promise<Result<StartupStatus>>

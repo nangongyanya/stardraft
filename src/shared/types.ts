@@ -592,6 +592,230 @@ export interface WindowState {
   isMaximized: boolean
 }
 
+export type AiCapability =
+  | 'continue'
+  | 'expand'
+  | 'condense'
+  | 'polish'
+  | 'names'
+  | 'chapter_outline'
+
+export type AiContextSourceKey =
+  | 'chapter'
+  | 'selection'
+  | 'cursor'
+  | 'chapter_outline'
+  | 'work_outline'
+  | 'linked'
+  | 'titles'
+
+export interface AiProviderSummary {
+  id: string
+  name: string
+  baseUrl: string
+  model: string
+  hasKey: boolean
+  keyAvailable: boolean
+  isActive: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AiProviderSaveRequest {
+  id?: string
+  name: string
+  baseUrl: string
+  model: string
+  apiKey?: string
+}
+
+export interface AiProviderTestRequest {
+  id?: string
+  name: string
+  baseUrl: string
+  model: string
+  apiKey?: string
+}
+
+export interface AiProviderTestResult {
+  latencyMs: number
+  model: string
+}
+
+export interface AiTemplate {
+  id: string
+  name: string
+  capability: AiCapability
+  promptText: string
+  builtin: boolean
+  createdAt?: number
+  updatedAt?: number
+}
+
+export interface AiTemplateInput {
+  name: string
+  capability: AiCapability
+  promptText: string
+}
+
+export interface AiUsage {
+  promptTokens: number | null
+  completionTokens: number | null
+  totalTokens: number | null
+}
+
+export interface AiContextSourceSummary {
+  key: AiContextSourceKey
+  label: string
+  rawChars: number
+  includedChars: number
+  truncated: boolean
+}
+
+export interface AiBodyTarget {
+  kind: 'body'
+  workId: string
+  chapterId: string
+  mode: 'insert' | 'replace'
+  from: number
+  to: number
+  expectedText: string
+}
+
+export interface AiOutlineTarget {
+  kind: 'outline'
+  workId: string
+  chapterId: string
+  expectedOutline: string
+}
+
+export type AiGenerationTarget = AiBodyTarget | AiOutlineTarget
+
+export interface AiPrepareRequest {
+  capability: AiCapability
+  templateId: string
+  workId: string | null
+  chapterId: string | null
+  selection: { from: number; to: number } | null
+  instruction: string
+  sourceKeys: AiContextSourceKey[]
+  limitChars: number
+  truncate: 'none' | 'cursor-window'
+}
+
+export interface AiPreparedGeneration {
+  preparationId: string
+  provider: { id: string; name: string; model: string }
+  capability: AiCapability
+  template: { id: string; name: string; promptText: string; builtin: boolean }
+  instruction: string
+  contextLimit: number
+  sources: AiContextSourceSummary[]
+  contextChars: number
+  templateChars: number
+  instructionChars: number
+  promptChars: number
+  overLimit: boolean
+  truncated: boolean
+  canStart: boolean
+  blockers: string[]
+  renderedPrompt: string
+  target: AiGenerationTarget | null
+}
+
+export interface AiStartRequest {
+  requestId: string
+  preparationId: string
+}
+
+export interface AiStarted {
+  requestId: string
+  historyId: string
+}
+
+export interface AiGenerationFailure {
+  code: string
+  message: string
+}
+
+export type AiStreamEvent =
+  | { type: 'delta'; requestId: string; text: string }
+  | { type: 'completed'; requestId: string; outputText: string; usage: AiUsage }
+  | { type: 'cancelled'; requestId: string; outputText: string; usage: AiUsage }
+  | { type: 'failed'; requestId: string; outputText: string; error: AiGenerationFailure }
+
+export type AiGenerationStatus = 'running' | 'completed' | 'cancelled' | 'failed'
+export type AiApplicationState = 'none' | 'applied' | 'reverted'
+
+export interface AiGenerationApplication {
+  kind: 'body' | 'outline'
+  beforeText: string
+  afterText: string
+  appliedAt: number
+  revertedAt: number | null
+  canRevert: boolean
+}
+
+export interface AiHistorySummary {
+  id: string
+  workId: string | null
+  chapterId: string | null
+  chapterTitle: string
+  capability: AiCapability
+  providerName: string
+  model: string
+  status: AiGenerationStatus
+  outputPreview: string
+  outputChars: number
+  createdAt: number
+  updatedAt: number
+  completedAt: number | null
+  errorMessage: string | null
+  applicationState: AiApplicationState
+  canRevert: boolean
+}
+
+export interface AiHistoryDetail extends AiHistorySummary {
+  templateId: string | null
+  templateName: string
+  templateText: string
+  instruction: string
+  contextLimit: number
+  contextChars: number
+  templateChars: number
+  instructionChars: number
+  sources: AiContextSourceSummary[]
+  usage: AiUsage
+  outputText: string
+  renderedPrompt: string
+  target: AiGenerationTarget | null
+  errorCode: string | null
+  errorMessage: string | null
+  application: AiGenerationApplication | null
+}
+
+export interface AiApplyCommitRequest {
+  generationId: string
+  afterFrom: number | null
+  afterTo: number | null
+}
+
+export interface AiRevertPlan {
+  generationId: string
+  kind: 'body' | 'outline'
+  workId: string
+  chapterId: string
+  from: number | null
+  to: number | null
+  beforeText: string
+}
+
+export interface AiCommitRevertRequest {
+  generationId: string
+  restoredFrom: number | null
+  restoredTo: number | null
+}
+
 export type ErrorCode =
   | 'VALIDATION_FAILED'
   | 'NOT_FOUND'
@@ -601,6 +825,10 @@ export type ErrorCode =
   | 'IO_FAILED'
   | 'STARTUP_FAILED'
   | 'SEARCH_FAILED'
+  | 'AI_NOT_CONFIGURED'
+  | 'AI_REQUEST_FAILED'
+  | 'AI_PREPARATION_STALE'
+  | 'AI_ENCRYPTION_UNAVAILABLE'
   | 'INTERNAL_ERROR'
 
 export interface AppErrorPayload {

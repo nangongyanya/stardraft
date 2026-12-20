@@ -7,6 +7,7 @@ import {
   dialog,
   Menu,
   nativeTheme,
+  net,
   session,
   shell,
   type OpenDialogOptions,
@@ -67,6 +68,8 @@ import {
 } from './services/settings'
 import { SearchIndexService } from './services/search'
 import { cancelAllPreflightChecks } from './services/preflight'
+import { AiRuntime } from './services/ai/generation'
+import { recoverInterruptedAiGenerations } from './services/ai/history'
 import {
   applyTheme,
   createMainWindow,
@@ -75,6 +78,8 @@ import {
 
 let mainWindow: BrowserWindow | null = null
 let coordinator: CloseCoordinator | null = null
+let aiRuntime: AiRuntime | null = null
+let aiRuntimeDb: Db | null = null
 let dbHandle: DatabaseHandle | null = null
 let userDataDir = ''
 let lastExportPath: string | null = null
@@ -215,6 +220,7 @@ async function ensureDatabaseReady(): Promise<boolean> {
       }
       try {
         ensureDailyGoalHistoryInitialized(result.handle.db, Date.now())
+        recoverInterruptedAiGenerations(result.handle.db, Date.now())
       } catch (error) {
         result.handle.close()
         startupFailure = {
@@ -487,6 +493,9 @@ async function restoreBackupNow(backupId: string): Promise<void> {
     }
     disposeSearchIndex()
     cancelAllPreflightChecks()
+    aiRuntime?.dispose()
+    aiRuntime = null
+    aiRuntimeDb = null
     handle.close()
     dbHandle = null
     closed = true
@@ -517,6 +526,7 @@ async function restoreBackupNow(backupId: string): Promise<void> {
       if (result?.ok) {
         try {
           ensureDailyGoalHistoryInitialized(result.handle.db, Date.now())
+          recoverInterruptedAiGenerations(result.handle.db, Date.now())
           dbHandle = result.handle
           attachSearchIndex(result.handle)
           startupFailure = null
@@ -541,7 +551,24 @@ async function restoreBackupNow(backupId: string): Promise<void> {
   }
 }
 
+function ensureAiRuntime(db: Db): AiRuntime {
+  if (aiRuntime === null || aiRuntimeDb !== db) {
+    aiRuntime?.dispose()
+    aiRuntime = new AiRuntime(db, {
+      send: (event) => {
+        if (mainWindow !== null && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.aiEvent, event)
+        }
+      },
+      fetchImpl: (url, init) => net.fetch(url, init),
+    })
+    aiRuntimeDb = db
+  }
+  return aiRuntime
+}
+
 function makeDependencies(db: Db): InvokeDependencies {
+  const runtime = mainWindow !== null ? ensureAiRuntime(db) : null
   return {
     db,
     now: () => Date.now(),
@@ -574,6 +601,7 @@ function makeDependencies(db: Db): InvokeDependencies {
       },
     },
     logError: (error, channel) => logger.error(`[${channel}]`, error),
+    ...(runtime === null ? {} : { aiRuntime: runtime }),
   }
 }
 
@@ -642,8 +670,18 @@ async function startup(): Promise<void> {
   coordinator = new CloseCoordinator(mainWindow)
 
   mainWindow.on('closed', () => {
+    aiRuntime?.dispose()
+    aiRuntime = null
+    aiRuntimeDb = null
     mainWindow = null
     coordinator = null
+  })
+  mainWindow.webContents.on('did-start-navigation', (_event, _url, _isInPlace, isMainFrame) => {
+    if (isMainFrame) {
+      aiRuntime?.dispose()
+      aiRuntime = null
+      aiRuntimeDb = null
+    }
   })
 
   registerIpcHandlers({

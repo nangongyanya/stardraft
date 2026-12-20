@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Plus,
   Settings,
+  Sparkles,
   Trash2,
   TriangleAlert,
   Upload,
@@ -21,6 +22,9 @@ import type {
   ImportCommitResult,
   PlotThreadDetail,
   PreflightIssue,
+  AiBodyTarget,
+  AiOutlineTarget,
+  AiRevertPlan,
   PmDoc,
   SaveDraftResult,
   SearchHit,
@@ -66,6 +70,7 @@ import {
   type CreativeCenterTab,
 } from './CreativeCenterDialog'
 import { PreflightDialog } from './PreflightDialog'
+import { AiAssistantDialog, type AiAssistantContext } from './AiAssistantDialog'
 
 interface WorkspacePageProps {
   workId: string
@@ -220,6 +225,12 @@ export function WorkspacePage({
     open: boolean
     tab: CreativeCenterTab
   }>({ open: false, tab: 'materials' })
+  const [aiOpen, setAiOpen] = useState(false)
+  const aiDirtyRef = useRef(false)
+  const handleAiDirty = useCallback((dirty: boolean) => {
+    aiDirtyRef.current = dirty
+  }, [])
+  const [closeAiGuard, setCloseAiGuard] = useState(false)
   const materialDirtyRef = useRef(false)
   const materialInsertTargetRef = useRef<{
     chapterId: string
@@ -296,6 +307,151 @@ export function WorkspacePage({
         to: issue.to,
       }
       void selectChapter(issue.chapterId)
+    }
+  }
+
+  async function waitForUi(): Promise<void> {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 30))
+  }
+
+  function aiContext(): AiAssistantContext {
+    const work = treeRef.current
+    const currentChapter = work?.volumes.flatMap((volume) => volume.chapters).find((item) => item.id === activeIdRef.current)
+    const contextWorkId = work?.work.id ?? workId
+    const applyBody = async (
+      target: AiBodyTarget,
+      text: string,
+      generationId: string,
+    ): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (viewRef.current !== 'write' || activeIdRef.current !== target.chapterId) {
+        return { ok: false, error: '当前章节已变化，请复制结果或重新生成。' }
+      }
+      const handle = editorHandleRef.current
+      if (handle === null || !handle.matchesAiTarget(target)) {
+        return { ok: false, error: '原文已变化，无法按原选区应用。请复制结果或重新生成。' }
+      }
+      const applied = handle.applyAiText({ from: target.from, to: target.to }, text)
+      if (!applied.ok) return applied
+      if (applied.appliedText !== text) {
+        return { ok: false, error: `正文已写入编辑器，但写入范围校验不一致（${applied.afterFrom}-${applied.afterTo}：${JSON.stringify(applied.appliedText)}）。可用 Ctrl+Z 撤销。` }
+      }
+      const saved = await controller.flush()
+      if (!saved) return { ok: false, error: '已写入编辑器，但当前正文保存失败。内容仍保留，可重试保存或按 Ctrl+Z 撤销。' }
+      const committed = await window.stardraft.ai.apply.commit({
+        generationId,
+        afterFrom: applied.afterFrom,
+        afterTo: applied.afterTo,
+      })
+      if (!committed.ok) {
+        return { ok: false, error: `已写入编辑器，但历史状态未能确认：${committed.error.message} 可用 Ctrl+Z 撤销。` }
+      }
+      setActionNotice('已应用 AI 结果，可用 Ctrl+Z 撤销')
+      return { ok: true }
+    }
+    const applyOutline = async (
+      target: AiOutlineTarget,
+      text: string,
+      generationId: string,
+    ): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (activeIdRef.current !== target.chapterId) return { ok: false, error: '当前章节已变化，请重新生成。' }
+      if (viewRef.current !== 'outline') {
+        const switched = await attemptViewChange('outline')
+        if (!switched) return { ok: false, error: '无法切换到大纲视图，请先处理当前视图的未保存修改。' }
+        await waitForUi()
+      }
+      const current = treeRef.current?.volumes
+        .flatMap((volume) => volume.chapters)
+        .find((item) => item.id === target.chapterId)
+      if (current === undefined || current.outline !== target.expectedOutline) {
+        return { ok: false, error: '当前章节大纲已变化，请复制结果或重新生成。' }
+      }
+      const handle = outlineRef.current
+      if (handle === null) return { ok: false, error: '大纲编辑器尚未准备好，请重试。' }
+      const applied = handle.applyAiOutline(target.chapterId, text)
+      if (!applied.ok) return applied
+      const saved = await handle.flush()
+      if (!saved) return { ok: false, error: '已写入大纲编辑器，但保存失败；内容仍在，可重试保存或按 Ctrl+Z 撤销。' }
+      const committed = await window.stardraft.ai.apply.commit({
+        generationId,
+        afterFrom: null,
+        afterTo: null,
+      })
+      if (!committed.ok) return { ok: false, error: `已写入大纲，但历史状态未能确认：${committed.error.message}` }
+      setActionNotice('已应用 AI 大纲，可用 Ctrl+Z 撤销或从历史回退')
+      return { ok: true }
+    }
+    const revert = async (plan: AiRevertPlan): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (plan.kind === 'body') {
+        if (plan.from === null || plan.to === null) return { ok: false, error: '回退范围无效。' }
+        if (viewRef.current !== 'write') {
+          const switched = await attemptViewChange('write')
+          if (!switched) return { ok: false, error: '无法切换到写作视图，请先处理当前未保存修改。' }
+          await waitForUi()
+        }
+        if (activeIdRef.current !== plan.chapterId) {
+          await selectChapter(plan.chapterId)
+          await waitForUi()
+        }
+        if (activeIdRef.current !== plan.chapterId) return { ok: false, error: '无法打开目标章节，回退未执行。' }
+        const handle = editorHandleRef.current
+        if (handle === null) return { ok: false, error: '目标章节编辑器尚未准备好，请重试。' }
+        const applied = handle.applyAiText({ from: plan.from, to: plan.to }, plan.beforeText)
+        if (!applied.ok) return applied
+        const saved = await controller.flush()
+        if (!saved) return { ok: false, error: '已恢复到编辑器，但保存失败；内容仍在，可重试保存或按 Ctrl+Z。' }
+        const committed = await window.stardraft.ai.apply.commitRevert({
+          generationId: plan.generationId,
+          restoredFrom: applied.afterFrom,
+          restoredTo: applied.afterTo,
+        })
+        if (!committed.ok) return { ok: false, error: `已恢复到编辑器，但历史状态未能确认：${committed.error.message}` }
+        setActionNotice('已撤销本次 AI 应用')
+        return { ok: true }
+      }
+      if (viewRef.current !== 'outline') {
+        const switched = await attemptViewChange('outline')
+        if (!switched) return { ok: false, error: '无法切换到大纲视图，请先处理当前未保存修改。' }
+        await waitForUi()
+      }
+      if (activeIdRef.current !== plan.chapterId) {
+        await selectChapter(plan.chapterId)
+        await waitForUi()
+      }
+      if (activeIdRef.current !== plan.chapterId) return { ok: false, error: '无法打开目标章节，回退未执行。' }
+      const handle = outlineRef.current
+      if (handle === null) return { ok: false, error: '大纲编辑器尚未准备好，请重试。' }
+      const applied = handle.applyAiOutline(plan.chapterId, plan.beforeText)
+      if (!applied.ok) return applied
+      const saved = await handle.flush()
+      if (!saved) return { ok: false, error: '已将大纲恢复到编辑器，但保存失败。' }
+      const committed = await window.stardraft.ai.apply.commitRevert({
+        generationId: plan.generationId,
+        restoredFrom: null,
+        restoredTo: null,
+      })
+      if (!committed.ok) return { ok: false, error: `已恢复大纲，但历史状态未能确认：${committed.error.message}` }
+      setActionNotice('已撤销本次 AI 应用')
+      return { ok: true }
+    }
+    return {
+      workId: contextWorkId,
+      workTitle: work?.work.title ?? '',
+      chapterId: activeIdRef.current,
+      chapterTitle: currentChapter?.title ?? '',
+      view: viewRef.current,
+      captureSelection: () => editorHandleRef.current?.captureBodySelection() ?? null,
+      flush: async () => {
+        if (viewRef.current === 'write') return controller.flush()
+        if (viewRef.current === 'outline') return outlineRef.current?.flush() ?? true
+        return flushCurrentContentRef.current()
+      },
+      canApplyBody: (target: AiBodyTarget) =>
+        viewRef.current === 'write' &&
+        activeIdRef.current === target.chapterId &&
+        (editorHandleRef.current?.matchesAiTarget(target) ?? false),
+      applyBody,
+      applyOutline,
+      revert,
     }
   }
 
@@ -579,6 +735,10 @@ export function WorkspacePage({
 
   useEffect(() => {
     setCloseHandler(async () => {
+      if (aiDirtyRef.current) {
+        setCloseAiGuard(true)
+        return
+      }
       if (materialDirtyRef.current) {
         setCloseMaterialGuard(true)
         return
@@ -1296,6 +1456,15 @@ export function WorkspacePage({
           </button>
           <button
             type="button"
+            className="btn btn-ghost topbar-action"
+            aria-label="AI 助手"
+            onClick={() => setAiOpen(true)}
+          >
+            <Sparkles size={16} strokeWidth={1.5} />
+            AI 助手
+          </button>
+          <button
+            type="button"
             className="btn btn-ghost typography-button"
             onClick={() => onOpenSettings('typography')}
           >
@@ -1914,6 +2083,37 @@ export function WorkspacePage({
       </ConfirmDialog>
 
       <ConfirmDialog
+        open={closeAiGuard}
+        title="放弃未保存的 AI 设置修改并关闭？"
+        confirmLabel="放弃并关闭"
+        onCancel={() => {
+          setCloseAiGuard(false)
+          window.stardraft.app.cancelClose()
+        }}
+        onConfirm={() => {
+          setCloseAiGuard(false)
+          aiDirtyRef.current = false
+          setAiOpen(false)
+          const currentView = viewRef.current
+          if (
+            (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
+            (currentView === 'settings' && settingsRef.current?.hasDirty())
+          ) {
+            setCloseThreadGuard(true)
+            return
+          }
+          void (async () => {
+            const saved = await flushCurrentContentRef.current()
+            if (saved) window.stardraft.app.allowClose()
+            else if (currentView === 'outline') window.stardraft.app.cancelClose()
+            else setCloseDialogOpen(true)
+          })()
+        }}
+      >
+        <p>AI 服务商配置或模板有未保存的修改。关闭后这次修改将丢失；当前章节正文仍会按原有保存流程处理。</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
         open={closeThreadGuard}
         title="放弃未保存的修改并关闭？"
         confirmLabel="放弃并关闭"
@@ -1952,6 +2152,12 @@ export function WorkspacePage({
         workTitle={currentTree.work.title}
         onClose={() => setPreflightOpen(false)}
         onOpenLocation={handleOpenPreflightLocation}
+      />
+      <AiAssistantDialog
+        open={aiOpen}
+        context={aiContext()}
+        onClose={() => setAiOpen(false)}
+        onDirtyChange={handleAiDirty}
       />
     </div>
   )

@@ -76,6 +76,17 @@ import {
   preflightJobIdRequestSchema,
   writingStatsRequestSchema,
   createWorkFromTemplateRequestSchema,
+  aiProviderSaveRequestSchema,
+  aiProviderTestRequestSchema,
+  aiTemplateInputSchema,
+  aiTemplateUpdateRequestSchema,
+  aiPrepareRequestSchema,
+  aiStartRequestSchema,
+  aiRequestIdSchema,
+  aiHistoryBucketRequestSchema,
+  aiGenerationIdRequestSchema,
+  aiApplyCommitRequestSchema,
+  aiCommitRevertRequestSchema,
 } from '@shared/schemas'
 import { getWorkTree } from '../db/repositories'
 import type { Db } from '../db/repositories'
@@ -96,6 +107,30 @@ import {
   setTypography,
 } from '../services/settings'
 import { getTodayStats } from '../services/stats'
+import type { AiRuntime } from '../services/ai/generation'
+import {
+  listAiProviders,
+  removeAiProvider,
+  saveAiProvider,
+  setActiveAiProvider,
+} from '../services/ai/providers'
+import {
+  createAiTemplate,
+  listAiTemplates,
+  removeAiTemplate,
+  updateAiTemplate,
+} from '../services/ai/templates'
+import {
+  clearAiHistory,
+  deleteAiHistory,
+  getAiHistoryDetail,
+  listAiHistory,
+} from '../services/ai/history'
+import {
+  commitAiApplication,
+  commitAiRevert,
+  prepareAiRevert,
+} from '../services/ai/apply'
 import { getWritingStats } from '../services/writingStats'
 import {
   createMaterial,
@@ -202,6 +237,7 @@ export interface InvokeDependencies {
     rebuild: () => Promise<SearchRebuildResult>
   }
   logError?: ErrorLogger
+  aiRuntime?: AiRuntime
 }
 
 async function invoke(deps: InvokeDependencies, channel: string, payload: unknown): Promise<unknown> {
@@ -574,6 +610,84 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.preflightCancelCheck: {
       const { jobId } = parseRequest(preflightJobIdRequestSchema, payload)
       return cancelPreflightCheck(jobId)
+    }
+    case IPC_CHANNELS.aiProvidersList:
+      parseRequest(emptyRequestSchema, payload)
+      return listAiProviders(deps.db)
+    case IPC_CHANNELS.aiProvidersSave: {
+      const input = parseRequest(aiProviderSaveRequestSchema, payload)
+      return saveAiProvider(deps.db, input, deps.now())
+    }
+    case IPC_CHANNELS.aiProvidersRemove: {
+      const { id } = parseRequest(aiGenerationIdRequestSchema, payload)
+      return removeAiProvider(deps.db, id, deps.now())
+    }
+    case IPC_CHANNELS.aiProvidersSetActive: {
+      const { id } = parseRequest(aiGenerationIdRequestSchema, payload)
+      return setActiveAiProvider(deps.db, id, deps.now())
+    }
+    case IPC_CHANNELS.aiProvidersTest: {
+      const input = parseRequest(aiProviderTestRequestSchema, payload)
+      if (deps.aiRuntime === undefined) throw new AppError('AI_REQUEST_FAILED', 'AI 运行时暂不可用，请重试。')
+      return deps.aiRuntime.testProvider(input)
+    }
+    case IPC_CHANNELS.aiTemplatesList:
+      parseRequest(emptyRequestSchema, payload)
+      return listAiTemplates(deps.db)
+    case IPC_CHANNELS.aiTemplatesCreate: {
+      const input = parseRequest(aiTemplateInputSchema, payload)
+      return createAiTemplate(deps.db, input, deps.now())
+    }
+    case IPC_CHANNELS.aiTemplatesUpdate: {
+      const { id, input } = parseRequest(aiTemplateUpdateRequestSchema, payload)
+      return updateAiTemplate(deps.db, id, input, deps.now())
+    }
+    case IPC_CHANNELS.aiTemplatesRemove: {
+      const { id } = parseRequest(aiGenerationIdRequestSchema, payload)
+      return removeAiTemplate(deps.db, id)
+    }
+    case IPC_CHANNELS.aiPrepare: {
+      const request = parseRequest(aiPrepareRequestSchema, payload)
+      if (deps.aiRuntime === undefined) throw new AppError('AI_NOT_CONFIGURED', 'AI 运行时暂不可用，请重试。')
+      return deps.aiRuntime.prepare(request)
+    }
+    case IPC_CHANNELS.aiStart: {
+      const request = parseRequest(aiStartRequestSchema, payload)
+      if (deps.aiRuntime === undefined) throw new AppError('AI_NOT_CONFIGURED', 'AI 运行时暂不可用，请重试。')
+      return deps.aiRuntime.start(request)
+    }
+    case IPC_CHANNELS.aiCancel: {
+      const { requestId } = parseRequest(aiRequestIdSchema, payload)
+      if (deps.aiRuntime === undefined) return { cancelled: false }
+      return deps.aiRuntime.cancel(requestId)
+    }
+    case IPC_CHANNELS.aiHistoryList: {
+      const { workId } = parseRequest(aiHistoryBucketRequestSchema, payload)
+      return listAiHistory(deps.db, workId)
+    }
+    case IPC_CHANNELS.aiHistoryGet: {
+      const { id } = parseRequest(aiGenerationIdRequestSchema, payload)
+      return getAiHistoryDetail(deps.db, id)
+    }
+    case IPC_CHANNELS.aiHistoryDelete: {
+      const { id } = parseRequest(aiGenerationIdRequestSchema, payload)
+      return deleteAiHistory(deps.db, id)
+    }
+    case IPC_CHANNELS.aiHistoryClear: {
+      const { workId } = parseRequest(aiHistoryBucketRequestSchema, payload)
+      return clearAiHistory(deps.db, workId)
+    }
+    case IPC_CHANNELS.aiApplyCommit: {
+      const request = parseRequest(aiApplyCommitRequestSchema, payload)
+      return commitAiApplication(deps.db, request, deps.now())
+    }
+    case IPC_CHANNELS.aiApplyPrepareRevert: {
+      const { id } = parseRequest(aiGenerationIdRequestSchema, payload)
+      return prepareAiRevert(deps.db, id)
+    }
+    case IPC_CHANNELS.aiApplyCommitRevert: {
+      const request = parseRequest(aiCommitRevertRequestSchema, payload)
+      return commitAiRevert(deps.db, request, deps.now())
     }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)

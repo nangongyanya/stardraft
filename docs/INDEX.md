@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v0.5  
-**更新：** 2026-12-19
+**版本：** v0.6  
+**更新：** 2026-12-20
 
 ---
 
@@ -27,7 +27,18 @@
 
 ## 版本交付文档
 
-v0.1、v0.2、v0.3 与 v0.4 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v0.4 / 0.4.0。** v0.5「素材与检查」Stage 4 的实现、自动化测试与性能基准已通过；待项目所有者人工验收。证据见 [test-report](./v0.5/test-report.md)。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1、v0.2、v0.3 与 v0.4 均已完成实现、自动化验证、人工验收与 Stage 5 发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v0.4 / 0.4.0。** v0.5「素材与检查」实现、自动化、性能与 NSIS 打包已完成，待项目所有者人工验收；证据见 [test-report](./v0.5/test-report.md)。v0.6「AI 辅助」已由项目所有者启动，当前只有 [PRD 草稿](./v0.6/prd.md) 待评审，尚未进入 design/tech/业务代码。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+
+### v0.6 — AI 辅助（Stage 4：实现与主路径自动化通过；性能/完整边界/人工验收待补）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| [v0.6/prd.md](./v0.6/prd.md) | 已确认（2026-12-20，Rimon） | Stage 1：自备 OpenAI 兼容服务、多配置与 safeStorage 密钥、Prompt 模板、六类生成能力、上下文选择与字数上限、流式预览/取消、确认应用与撤销、历史回退、显式网络边界；7 项功能需求、8 个用户故事、六项取舍已确认 |
+| [v0.6/design.md](./v0.6/design.md) | 已评审通过（2026-12-20，Rimon） | Stage 2：AI 助手大对话框三页签（写作辅助/生成历史/服务与模板）、只写 Key 配置表单、模板编辑器、上下文与发送前摘要、六能力结果预览/差异/操作映射、历史回退、错误/键盘/窄窗设计 |
+| [v0.6/tech.md](./v0.6/tech.md) | 已确认（2026-12-20，Rimon） | Stage 3 技术方案，含 §3.6 未关联作品历史澄清 |
+| [v0.6/test-cases.md](./v0.6/test-cases.md) · [test-report.md](./v0.6/test-report.md) | 自动化、性能与关键边界通过；待真实服务/人工验收与打包 | Stage 4：常规 Vitest 199 passed / 8 skipped，`STARDRAFT_PERF=1` 207/207；行覆盖 87.23%；E2E 32/32；性能：历史列表 194ms、详情 2.1ms、60k章/50k上下文 prepare 16.5ms。已 E2E 模板复制/校验、AI dirty 关闭、大纲 Ctrl+Z/历史回退、跨章节回退、扩写/缩写/取消；仍待真实服务人工验收。 |
+
+> 2026-12-20 项目所有者说「开始 v0.6 的开发」，随后确认「v0.6 PRD 通过」「v0.6 design 通过」；当前完成 PRD/design 确认与 tech 草稿。tech 确认前不进入实现或业务编码/迁移/依赖。v0.5 的人工验收仍未记录为通过。
 
 ### v0.5 — 素材与检查（Stage 4：自动化与性能通过，待人工验收）
 
@@ -37,7 +48,7 @@ v0.1、v0.2、v0.3 与 v0.4 均已完成实现、自动化验证、人工验收�
 | [v0.5/design.md](./v0.5/design.md) | 已评审通过（2026-12-19，Rimon） | Stage 2：创作中心对话框（素材库/起名器/写作统计）、写作工具栏素材库与插入、新建作品模板预览、发布前检查与自定义词库、每日目标提示及焦点/状态设计 |
 | [v0.5/tech.md](./v0.5/tech.md) | 已确认（2026-12-19，Rimon） | Stage 3：4 张新表与 0005 迁移、素材/词库/统计/目标历史服务、姓名/模板/敏感词/日期算法、IPC/preload 契约、渲染层插入与轮询、测试与性能计划 |
 
-> v0.5 的 PRD/design/tech 已确认；实现、0005 迁移、自动化与性能验证已完成（常规 Vitest 183 passed + 6 条件跳过；`STARDRAFT_PERF=1` 189/189；行覆盖 91.25%；E2E 28/28）。人工验收与安装包尚待执行，详见 [v0.5/test-report.md](./v0.5/test-report.md)。最新已验收版本仍为 v0.4 / 0.4.0。
+> v0.5 的 PRD/design/tech 已确认；实现、0005 迁移、自动化、性能验证与未签名 NSIS 安装包均已完成（常规 Vitest 183 passed + 6 条件跳过；`STARDRAFT_PERF=1` 189/189；行覆盖 91.25%；E2E 28/28；安装包 `release/Stardraft-0.5.0-setup.exe`）。项目所有者人工验收与打包产物启动验证尚未记录为通过，详见 [v0.5/test-report.md](./v0.5/test-report.md)。最新已验收版本仍为 v0.4 / 0.4.0。
 
 ### v0.4 — 设定（已验收，内部试用就绪）
 
@@ -149,11 +160,14 @@ stardraft/
 │  ├─ v0.5/prd.md                    # v0.5 产品需求（已确认）
 │  ├─ v0.5/design.md                 # v0.5 交互与界面设计（已评审通过）
 │  ├─ v0.5/tech.md                   # v0.5 技术方案（已确认）
+│  ├─ v0.6/prd.md                    # v0.6 AI 辅助产品需求（已确认）
+│  ├─ v0.6/design.md                 # v0.6 AI 辅助交互设计（已评审通过）
+│  ├─ v0.6/tech.md                   # v0.6 AI 辅助技术方案（已确认）
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
-├─ src/                              # v0.4 实现：main / preload / renderer / core / shared
+├─ src/                              # v0.5 实现：main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
 ├─ release/                          # 本地打包产物（不提交）：NSIS 安装包与 win-unpacked
-└─ package.json                      # v0.4 依赖与脚本（版本 0.4.0）
+└─ package.json                      # v0.5 依赖与脚本（版本 0.5.0）
 ```
 
-> **当前阶段：** v0.5「素材与检查」Stage 4 — PRD/design/tech 已确认；实现、0005 迁移、自动化与性能验证已完成，未签名 NSIS 安装包 `release/Stardraft-0.5.0-setup.exe` 已生成；待项目所有者人工验收与打包产物启动验证，Stage 5 发布文档未开始。最新已验收版本仍为 v0.4 / 0.4.0（内部试用就绪，未对外发布）。详见 [test-report](./v0.5/test-report.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v0.6「AI 辅助」Stage 3 — [PRD](./v0.6/prd.md)、[design](./v0.6/design.md) 已确认，[tech 草稿](./v0.6/tech.md) 待评审；通过前不写 v0.6 业务代码、迁移、依赖。v0.5「素材与检查」Stage 4 的实现、自动化、性能与未签名 NSIS 打包已完成，但人工验收与打包产物启动验证尚未记录为通过，Stage 5 发布文档未开始。最新已验收版本仍为 v0.4 / 0.4.0（内部试用就绪，未对外发布）。详见 [v0.6 tech](./v0.6/tech.md)、[v0.5 test-report](./v0.5/test-report.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

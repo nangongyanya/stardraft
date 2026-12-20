@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { StardraftApi } from '@shared/api'
 import { IPC_CHANNELS } from '@shared/ipc'
-import type { Result } from '@shared/types'
+import type { AiStreamEvent, Result } from '@shared/types'
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   const result: unknown = ipcRenderer.invoke(channel, payload)
@@ -133,6 +133,45 @@ const api: StardraftApi = {
     startCheck: (workId) => invoke('preflight:startCheck', { workId }),
     getCheck: (jobId) => invoke('preflight:getCheck', { jobId }),
     cancelCheck: (jobId) => invoke('preflight:cancelCheck', { jobId }),
+  },
+  ai: {
+    providers: {
+      list: () => invoke('ai:providers:list'),
+      save: (input) => invoke('ai:providers:save', input),
+      remove: (id) => invoke('ai:providers:remove', { id }),
+      setActive: (id) => invoke('ai:providers:setActive', { id }),
+      test: (input) => invoke('ai:providers:test', input),
+    },
+    templates: {
+      list: () => invoke('ai:templates:list'),
+      create: (input) => invoke('ai:templates:create', input),
+      update: (id, input) => invoke('ai:templates:update', { id, input }),
+      remove: (id) => invoke('ai:templates:remove', { id }),
+    },
+    prepare: (request) => invoke('ai:prepare', request),
+    start: (request) => invoke('ai:start', request),
+    cancel: (requestId) => invoke('ai:cancel', { requestId }),
+    onEvent: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, payload: AiStreamEvent): void => {
+        listener(payload)
+      }
+      ipcRenderer.on(IPC_CHANNELS.aiEvent, wrapped)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.aiEvent, wrapped)
+      }
+    },
+    history: {
+      list: (workId) => invoke('ai:history:list', { workId }),
+      get: (id) => invoke('ai:history:get', { id }),
+      delete: (id) => invoke('ai:history:delete', { id }),
+      clear: (workId) => invoke('ai:history:clear', { workId }),
+    },
+    apply: {
+      commit: (request) => invoke('ai:apply:commit', request),
+      prepareRevert: (generationId) =>
+        invoke('ai:apply:prepareRevert', { id: generationId }),
+      commitRevert: (request) => invoke('ai:apply:commitRevert', request),
+    },
   },
   app: {
     startupStatus: () => invoke('app:startupStatus'),

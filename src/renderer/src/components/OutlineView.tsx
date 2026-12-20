@@ -6,6 +6,10 @@ export interface OutlineViewHandle {
   flush: () => Promise<boolean>
   hasUnsaved: () => boolean
   focusText: (field: 'work_outline' | 'chapter_outline', offset: number, length: number) => void
+  applyAiOutline: (
+    chapterId: string,
+    text: string,
+  ) => { ok: true; previous: string } | { ok: false; error: string }
 }
 
 interface OutlineViewProps {
@@ -226,6 +230,29 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
       target.focus()
       target.setSelectionRange(offset, offset + length)
       target.scrollIntoView({ block: 'center' })
+    },
+    applyAiOutline: (chapterId, text) => {
+      if (readOnly) return { ok: false, error: '当前大纲为只读状态。' }
+      const target = chapterInputRef.current
+      if (target === null || activeChapterId !== chapterId) {
+        return { ok: false, error: '当前章节大纲已变化，请重新生成。' }
+      }
+      const previous = chapterDraftRef.current
+      target.focus()
+      target.select()
+      let applied = false
+      if (text.length > 0) {
+        try {
+          applied = document.execCommand('insertText', false, text)
+        } catch {
+          applied = false
+        }
+      }
+      if (!applied) {
+        target.setRangeText(text, 0, target.value.length, 'end')
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      return { ok: true, previous }
     },
   }))
 

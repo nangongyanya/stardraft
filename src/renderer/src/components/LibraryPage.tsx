@@ -21,6 +21,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { ExportDialog } from './ExportDialog'
 import { WorkFormDialog } from './WorkFormDialog'
 import { CreativeCenterDialog } from './CreativeCenterDialog'
+import { AiAssistantDialog } from './AiAssistantDialog'
 import { RecycleBinDialog } from './RecycleBinDialog'
 import { WorkPackageImportDialog } from './WorkPackageImportDialog'
 import { formatNumber, formatRelativeTime } from '../lib/format'
@@ -61,14 +62,24 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
   } | null>(null)
   const [packageBusy, setPackageBusy] = useState(false)
   const [creatorOpen, setCreatorOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   const creatorDirtyRef = useRef(false)
+  const aiDirtyRef = useRef(false)
   const [closeCreatorGuard, setCloseCreatorGuard] = useState(false)
+  const [closeAiGuard, setCloseAiGuard] = useState(false)
   const handleCreatorDirty = useCallback((dirty: boolean) => {
     creatorDirtyRef.current = dirty
+  }, [])
+  const handleAiDirty = useCallback((dirty: boolean) => {
+    aiDirtyRef.current = dirty
   }, [])
 
   useEffect(() => {
     setCloseHandler(() => {
+      if (aiDirtyRef.current) {
+        setCloseAiGuard(true)
+        return
+      }
       if (creatorDirtyRef.current) {
         setCloseCreatorGuard(true)
         return
@@ -205,6 +216,15 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
           >
             <Library size={16} strokeWidth={1.5} />
             创作中心
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost topbar-action"
+            aria-label="AI 助手"
+            onClick={() => setAiOpen(true)}
+          >
+            <Sparkles size={16} strokeWidth={1.5} />
+            AI 助手
           </button>
           <button
             type="button"
@@ -498,6 +518,24 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
         }}
       >
         <p>创作中心里正在编辑的素材尚未保存。关闭后这次修改将丢失。</p>
+      </ConfirmDialog>
+      <AiAssistantDialog open={aiOpen} context={null} onClose={() => setAiOpen(false)} onDirtyChange={handleAiDirty} />
+      <ConfirmDialog
+        open={closeAiGuard}
+        title="放弃未保存的 AI 设置修改并关闭？"
+        confirmLabel="放弃并关闭"
+        onCancel={() => {
+          setCloseAiGuard(false)
+          window.stardraft.app.cancelClose()
+        }}
+        onConfirm={() => {
+          setCloseAiGuard(false)
+          aiDirtyRef.current = false
+          setAiOpen(false)
+          window.stardraft.app.allowClose()
+        }}
+      >
+        <p>AI 服务商配置或模板有未保存的修改。关闭后这次修改将丢失。</p>
       </ConfirmDialog>
     </div>
   )

@@ -699,6 +699,118 @@ export const workPackageV3PayloadSchema = z
   })
   .strict()
 
+export const aiCapabilitySchema = z.enum([
+  'continue',
+  'expand',
+  'condense',
+  'polish',
+  'names',
+  'chapter_outline',
+])
+
+export const aiContextSourceKeySchema = z.enum([
+  'chapter',
+  'selection',
+  'cursor',
+  'chapter_outline',
+  'work_outline',
+  'linked',
+  'titles',
+])
+
+const aiNameSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length < 1 || length > 60) ctx.addIssue({ code: 'custom', message: '名称需为 1–60 个字符' })
+  })
+
+const aiProviderNameSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length < 1 || length > 40) ctx.addIssue({ code: 'custom', message: '配置名称需为 1–40 个字符' })
+  })
+
+const aiTextLength = (minimum: number, maximum: number, message: string) =>
+  z.string().superRefine((value, ctx) => {
+    const length = codePointLength(value)
+    if (length < minimum || length > maximum) ctx.addIssue({ code: 'custom', message })
+  })
+
+export const aiProviderSaveRequestSchema = z
+  .object({
+    id: idSchema.optional(),
+    name: aiProviderNameSchema,
+    baseUrl: z.string().trim().min(1, '请输入 Base URL').max(2048, 'Base URL 不能超过 2048 个字符'),
+    model: z.string().trim().min(1, '请输入模型名').max(200, '模型名不能超过 200 个字符'),
+    apiKey: z.string().max(4096, 'API Key 过长').optional(),
+  })
+  .strict()
+
+export const aiProviderTestRequestSchema = aiProviderSaveRequestSchema
+
+export const aiTemplateInputSchema = z
+  .object({
+    name: aiNameSchema,
+    capability: aiCapabilitySchema,
+    promptText: z.string().trim().min(1, '提示词不能为空').max(8000, '提示词不能超过 8000 个字符'),
+  })
+  .strict()
+
+export const aiTemplateUpdateRequestSchema = z
+  .object({ id: idSchema, input: aiTemplateInputSchema })
+  .strict()
+
+const aiPositionSchema = z.number().int().nonnegative().max(5_000_000)
+
+export const aiPrepareRequestSchema = z
+  .object({
+    capability: aiCapabilitySchema,
+    templateId: z.string().trim().min(1).max(200),
+    workId: idSchema.nullable(),
+    chapterId: idSchema.nullable(),
+    selection: z.object({ from: aiPositionSchema, to: aiPositionSchema }).strict().nullable(),
+    instruction: aiTextLength(0, 2000, '补充要求不能超过 2000 个字符'),
+    sourceKeys: z.array(aiContextSourceKeySchema).max(7),
+    limitChars: z.number().int().min(1000).max(50_000),
+    truncate: z.enum(['none', 'cursor-window']),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.selection !== null && value.selection.to < value.selection.from) {
+      ctx.addIssue({ code: 'custom', path: ['selection'], message: '选区范围无效。' })
+    }
+  })
+
+export const aiStartRequestSchema = z
+  .object({ requestId: idSchema, preparationId: idSchema })
+  .strict()
+
+export const aiRequestIdSchema = z.object({ requestId: idSchema }).strict()
+
+export const aiHistoryBucketRequestSchema = z.object({ workId: idSchema.nullable() }).strict()
+
+export const aiGenerationIdRequestSchema = z.object({ id: idSchema }).strict()
+
+export const aiApplyCommitRequestSchema = z
+  .object({
+    generationId: idSchema,
+    afterFrom: aiPositionSchema.nullable(),
+    afterTo: aiPositionSchema.nullable(),
+  })
+  .strict()
+
+export const aiCommitRevertRequestSchema = z
+  .object({
+    generationId: idSchema,
+    restoredFrom: aiPositionSchema.nullable(),
+    restoredTo: aiPositionSchema.nullable(),
+  })
+  .strict()
+
 export function zodFieldErrors(error: z.ZodError): Record<string, string> {
   const fieldErrors: Record<string, string> = {}
   for (const issue of error.issues) {

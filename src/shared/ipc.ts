@@ -101,6 +101,27 @@ export const IPC_CHANNELS = {
   preflightCancelCheck: 'preflight:cancelCheck',
   statsGetWritingStats: 'stats:getWritingStats',
   worksCreateFromTemplate: 'works:createFromTemplate',
+
+  aiProvidersList: 'ai:providers:list',
+  aiProvidersSave: 'ai:providers:save',
+  aiProvidersRemove: 'ai:providers:remove',
+  aiProvidersSetActive: 'ai:providers:setActive',
+  aiProvidersTest: 'ai:providers:test',
+  aiTemplatesList: 'ai:templates:list',
+  aiTemplatesCreate: 'ai:templates:create',
+  aiTemplatesUpdate: 'ai:templates:update',
+  aiTemplatesRemove: 'ai:templates:remove',
+  aiPrepare: 'ai:prepare',
+  aiStart: 'ai:start',
+  aiCancel: 'ai:cancel',
+  aiHistoryList: 'ai:history:list',
+  aiHistoryGet: 'ai:history:get',
+  aiHistoryDelete: 'ai:history:delete',
+  aiHistoryClear: 'ai:history:clear',
+  aiApplyCommit: 'ai:apply:commit',
+  aiApplyPrepareRevert: 'ai:apply:prepareRevert',
+  aiApplyCommitRevert: 'ai:apply:commitRevert',
+  aiEvent: 'ai:event',
 } as const
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

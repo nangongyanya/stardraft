@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  blob,
   check,
   index,
   integer,
@@ -405,6 +406,132 @@ export const dailyGoalHistory = sqliteTable(
   ],
 )
 
+export const aiProviders = sqliteTable(
+  'ai_providers',
+  {
+    id: text('id').primaryKey().notNull(),
+    name: text('name').notNull(),
+    baseUrl: text('base_url').notNull(),
+    model: text('model').notNull(),
+    apiKeyCiphertext: blob('api_key_ciphertext', { mode: 'buffer' }),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    check('ai_providers_name_length', sql`length(trim(${table.name})) BETWEEN 1 AND 40`),
+    check('ai_providers_base_url_length', sql`length(trim(${table.baseUrl})) BETWEEN 1 AND 2048`),
+    check('ai_providers_model_length', sql`length(trim(${table.model})) BETWEEN 1 AND 200`),
+  ],
+)
+
+export const aiPromptTemplates = sqliteTable(
+  'ai_prompt_templates',
+  {
+    id: text('id').primaryKey().notNull(),
+    name: text('name').notNull(),
+    capability: text('capability').notNull(),
+    promptText: text('prompt_text').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    check('ai_prompt_templates_name_length', sql`length(trim(${table.name})) BETWEEN 1 AND 60`),
+    check(
+      'ai_prompt_templates_capability',
+      sql`${table.capability} IN ('continue','expand','condense','polish','names','chapter_outline')`,
+    ),
+    check(
+      'ai_prompt_templates_prompt_length',
+      sql`length(trim(${table.promptText})) BETWEEN 1 AND 8000`,
+    ),
+  ],
+)
+
+export const aiGenerations = sqliteTable(
+  'ai_generations',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').references(() => works.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id').references(() => chapters.id, { onDelete: 'set null' }),
+    chapterTitle: text('chapter_title').notNull().default(''),
+    capability: text('capability').notNull(),
+    providerName: text('provider_name').notNull(),
+    model: text('model').notNull(),
+    templateId: text('template_id'),
+    templateName: text('template_name').notNull(),
+    templateText: text('template_text').notNull(),
+    instruction: text('instruction').notNull().default(''),
+    contextJson: text('context_json').notNull(),
+    contextChars: integer('context_chars').notNull(),
+    contextLimit: integer('context_limit').notNull(),
+    templateChars: integer('template_chars').notNull(),
+    instructionChars: integer('instruction_chars').notNull(),
+    renderedPrompt: text('rendered_prompt').notNull(),
+    targetJson: text('target_json'),
+    status: text('status').notNull(),
+    outputText: text('output_text').notNull().default(''),
+    usagePromptTokens: integer('usage_prompt_tokens'),
+    usageCompletionTokens: integer('usage_completion_tokens'),
+    usageTotalTokens: integer('usage_total_tokens'),
+    errorCode: text('error_code'),
+    errorMessage: text('error_message'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    completedAt: integer('completed_at'),
+  },
+  (table) => [
+    index('idx_ai_generations_work_created').on(table.workId, table.createdAt, table.id),
+    check(
+      'ai_generations_capability',
+      sql`${table.capability} IN ('continue','expand','condense','polish','names','chapter_outline')`,
+    ),
+    check('ai_generations_status', sql`${table.status} IN ('running','completed','cancelled','failed')`),
+    check('ai_generations_context_chars', sql`${table.contextChars} >= 0`),
+    check('ai_generations_context_limit', sql`${table.contextLimit} >= 0`),
+    check('ai_generations_template_chars', sql`${table.templateChars} >= 0`),
+    check('ai_generations_instruction_chars', sql`${table.instructionChars} >= 0`),
+    check(
+      'ai_generations_usage_non_negative',
+      sql`(${table.usagePromptTokens} IS NULL OR ${table.usagePromptTokens} >= 0) AND (${table.usageCompletionTokens} IS NULL OR ${table.usageCompletionTokens} >= 0) AND (${table.usageTotalTokens} IS NULL OR ${table.usageTotalTokens} >= 0)`,
+    ),
+    check('ai_generations_context_json', sql`json_valid(${table.contextJson})`),
+    check(
+      'ai_generations_target_json',
+      sql`${table.targetJson} IS NULL OR json_valid(${table.targetJson})`,
+    ),
+  ],
+)
+
+export const aiGenerationApplications = sqliteTable(
+  'ai_generation_applications',
+  {
+    generationId: text('generation_id')
+      .primaryKey()
+      .notNull()
+      .references(() => aiGenerations.id, { onDelete: 'cascade' }),
+    workId: text('work_id').notNull(),
+    chapterId: text('chapter_id').notNull(),
+    targetKind: text('target_kind').notNull(),
+    beforeText: text('before_text').notNull(),
+    afterText: text('after_text').notNull(),
+    afterFrom: integer('after_from'),
+    afterTo: integer('after_to'),
+    appliedAt: integer('applied_at').notNull(),
+    revertedAt: integer('reverted_at'),
+  },
+  (table) => [
+    check('ai_generation_applications_kind', sql`${table.targetKind} IN ('body','outline')`),
+    check(
+      'ai_generation_applications_range',
+      sql`(${table.targetKind} = 'outline' AND ${table.afterFrom} IS NULL AND ${table.afterTo} IS NULL) OR (${table.targetKind} = 'body' AND ${table.afterFrom} >= 0 AND ${table.afterTo} > ${table.afterFrom})`,
+    ),
+    check(
+      'ai_generation_applications_reverted_at',
+      sql`${table.revertedAt} IS NULL OR ${table.revertedAt} >= ${table.appliedAt}`,
+    ),
+  ],
+)
+
 export type WorkRow = typeof works.$inferSelect
 export type VolumeRow = typeof volumes.$inferSelect
 export type ChapterRow = typeof chapters.$inferSelect
@@ -421,3 +548,7 @@ export type MaterialRow = typeof materials.$inferSelect
 export type MaterialTagRow = typeof materialTags.$inferSelect
 export type CustomSensitiveTermRow = typeof customSensitiveTerms.$inferSelect
 export type DailyGoalHistoryRow = typeof dailyGoalHistory.$inferSelect
+export type AiProviderRow = typeof aiProviders.$inferSelect
+export type AiPromptTemplateRow = typeof aiPromptTemplates.$inferSelect
+export type AiGenerationRow = typeof aiGenerations.$inferSelect
+export type AiGenerationApplicationRow = typeof aiGenerationApplications.$inferSelect

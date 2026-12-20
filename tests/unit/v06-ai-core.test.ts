@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import { BUILTIN_AI_TEMPLATES, AI_CAPABILITIES } from '@core/ai-templates'
+import { inspectAiPromptTemplate, renderAiPromptTemplate, validateAiPromptTemplate } from '@core/ai-prompt'
+import { AiSseParser, AiSseProtocolError, parseAiNonStreamJson } from '@core/ai-sse'
+import { diffAiText, normalizeAiOutput } from '@core/ai-text'
+import { docTextBetween, proseMirrorContentSize } from '@core/ai-target'
+import { chatCompletionsUrl, validateAiBaseUrl } from '../../src/main/services/ai/providers'
+import { AI_PROVIDER_PRESETS, findAiProviderPresetByBaseUrl, getAiProviderPreset } from '@core/ai-provider-presets'
+import type { PmDoc } from '@shared/types'
+
+describe('v0.6 AI core', () => {
+  it('provides six read-only built-in templates, one per capability', () => {
+    expect(BUILTIN_AI_TEMPLATES).toHaveLength(6)
+    expect(new Set(BUILTIN_AI_TEMPLATES.map((t) => t.capability))).toEqual(new Set(AI_CAPABILITIES))
+    for (const template of BUILTIN_AI_TEMPLATES) {
+      expect(template.id).toBe(`builtin:${template.capability}`)
+      expect(template.builtin).toBe(true)
+      expect(validateAiPromptTemplate(template.promptText).valid).toBe(true)
+    }
+  })
+
+  it('validates unknown/malformed variables and expands once without recursion', () => {
+    expect(validateAiPromptTemplate('写：{{context}}，要求：{{instruction}}').valid).toBe(true)
+    expect(validateAiPromptTemplate('未知 {{mood}}').message).toContain('第 1 行')
+    expect(validateAiPromptTemplate('未闭合 {{context').valid).toBe(false)
+    const rendered = renderAiPromptTemplate('A {{context}} B {{context}} C {{instruction}}', {
+      context: '字面量 {{work_title}}',
+      instruction: '轻快',
+    })
+    expect(rendered).toBe('A 字面量 {{work_title}} B 字面量 {{work_title}} C 轻快')
+    expect(inspectAiPromptTemplate('{{ Bad! }}').issues[0]?.message).toContain('格式不合法')
+  })
+
+  it('parses arbitrary SSE chunks, usage, role-only, comments and [DONE]', () => {
+    const parser = new AiSseParser()
+    const chunks = [
+      ': keepalive\r\n\r\ndata: {"choices":[{"delta":{"role":"assistant"}}]}\r\n\r\n',
+      'data: {"choices":[{"delta":{"content":"星"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"光✨"}}]}\n\n',
+      'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}\n\n',
+      'data: [DONE]\n\n',
+    ]
+    let text = ''
+    let usage = null
+    for (const chunk of chunks) {
+      for (let i = 0; i < chunk.length; i += 3) {
+        const step = parser.feed(chunk.slice(i, i + 3))
+        text += step.deltas.join('')
+        if (step.usage !== null) usage = step.usage
+      }
+    }
+    expect(text).toBe('星光✨')
+    expect(usage).toEqual({ promptTokens: 5, completionTokens: 2, totalTokens: 7 })
+    expect(parser.end().done).toBe(true)
+    expect(parser.feed('data: {"choices":[{"delta":{"content":"later"}}]}').deltas).toEqual([])
+  })
+
+  it('accepts finish_reason without DONE and rejects truncated or malformed streams', () => {
+    const complete = new AiSseParser()
+    const step = complete.feed('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\n')
+    expect(step.deltas).toEqual(['ok'])
+    expect(complete.end().done).toBe(true)
+    const cut = new AiSseParser()
+    cut.feed('data: {"choices":[{"delta":{"content":"半"}}]}\n\n')
+    expect(() => cut.end()).toThrow(AiSseProtocolError)
+    expect(() => new AiSseParser().feed('data: not-json\n\n')).toThrow(AiSseProtocolError)
+  })
+
+  it('parses non-stream JSON and never exposes reasoning content', () => {
+    expect(parseAiNonStreamJson(JSON.stringify({ choices: [{ message: { content: '好', reasoning_content: '秘密思考' }, finish_reason: 'stop' }], usage: { total_tokens: 9 } })).text).toBe('好')
+    expect(() => parseAiNonStreamJson('not-json')).toThrow(AiSseProtocolError)
+    const parser = new AiSseParser()
+    expect(parser.feed('data: {"choices":[{"delta":{"reasoning_content":"内部"}}]}\n\n').deltas).toEqual([])
+  })
+
+  it('normalizes line endings only and builds bounded plain-text diffs', () => {
+    expect(normalizeAiOutput('甲\r\n乙\r丙\n')).toBe('甲\n乙\n丙\n')
+    const diff = diffAiText('春风拂面', '春风轻轻拂面')
+    expect(diff.original.map((s) => [s.kind, s.text])).toEqual([['equal', '春风'], ['removed', ''], ['equal', '拂面']].filter((x) => x[0] !== 'removed'))
+  })
+
+  it('maps PM positions to saved text across paragraphs', () => {
+    const doc: PmDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '开头' }] }, { type: 'paragraph', content: [{ type: 'text', text: '第二段' }] }] }
+    expect(proseMirrorContentSize(doc)).toBe(9)
+    expect(docTextBetween(doc, 1, 3)).toBe('开头')
+    expect(docTextBetween(doc, 1, 4)).toBe('开头')
+    expect(docTextBetween(doc, 1, 7)).toBe('开头\n第二')
+    expect(docTextBetween(doc, 1, 9)).toBe('开头\n第二段')
+    expect(docTextBetween(doc, 7, 7)).toBe('')
+  })
+
+  it('validates provider URLs and builds the chat completions endpoint', () => {
+    expect(validateAiBaseUrl('https://api.example.com/v1')).toBe('https://api.example.com/v1')
+    expect(validateAiBaseUrl('http://127.0.0.1:11434/v1')).toBe('http://127.0.0.1:11434/v1')
+    expect(() => validateAiBaseUrl('http://api.example.com/v1')).toThrow(/HTTPS/)
+    expect(() => validateAiBaseUrl('https://user:pass@example.com/v1')).toThrow(/用户名/)
+    expect(() => validateAiBaseUrl('ftp://example.com')).toThrow(/http/)
+    expect(chatCompletionsUrl('https://api.example.com/v1/')).toBe('https://api.example.com/v1/chat/completions')
+    expect(chatCompletionsUrl('https://api.example.com/v1/chat/completions')).toBe('https://api.example.com/v1/chat/completions')
+  })
+
+  it('provides editable service presets with safe, unique Base URLs and model hints', () => {
+    expect(AI_PROVIDER_PRESETS.length).toBeGreaterThanOrEqual(6)
+    expect(new Set(AI_PROVIDER_PRESETS.map((p) => p.id)).size).toBe(AI_PROVIDER_PRESETS.length)
+    for (const preset of AI_PROVIDER_PRESETS) {
+      expect(validateAiBaseUrl(preset.baseUrl)).toBe(preset.baseUrl)
+      expect(chatCompletionsUrl(preset.baseUrl)).toMatch(/chat\/completions$/u)
+      expect(preset.label.trim().length).toBeGreaterThan(0)
+      expect(preset.modelHint.trim().length).toBeGreaterThan(0)
+    }
+    expect(getAiProviderPreset('deepseek')?.baseUrl).toBe('https://api.deepseek.com/v1')
+    expect(getAiProviderPreset('ollama')?.baseUrl).toBe('http://127.0.0.1:11434/v1')
+    expect(findAiProviderPresetByBaseUrl('https://api.deepseek.com/v1/')?.id).toBe('deepseek')
+    expect(findAiProviderPresetByBaseUrl('https://custom.example/v1')).toBeUndefined()
+  })
+})

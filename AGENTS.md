@@ -20,7 +20,7 @@ Read in this order before making changes:
 7. `docs/ARCHITECTURE.md` and `docs/specs/TECH_STACK.md` — system boundaries and technology decisions.
 8. Supporting standards, when the task touches them: `docs/specs/DESIGN.md` (visual tokens and component rules), `docs/DATABASE.md` (tables), `docs/RUNBOOKS.md` (commands and release), `docs/specs/CONTRIBUTING.md`, `docs/specs/DOC_STANDARDS.md`, `docs/specs/TEST_STANDARDS.md`.
 
-**v0.5 ("素材与检查") is the active version at Stage 4: PRD, design and technical plan are confirmed; implementation, migration, tests, performance benchmarks and unsigned NSIS packaging are verified. Project-owner manual acceptance and packaged-app startup smoke are the pending gates.** At the owner's request, `release/Stardraft-0.5.0-setup.exe` was built before manual acceptance; do not start Stage 5 release notes or claim internal-trial readiness until acceptance is recorded. v0.4 ("设定") is closed as an internal trial; v0.4 / 0.4.0 is the latest accepted build (2026-12-19). Do not start v0.6–v1.0 or pre-build their tables/APIs.
+**v0.6 ("AI 辅助") is the active version at Stage 4: PRD, design and tech were confirmed by the owner on 2026-12-20; implementation, migration 0006, automated tests, performance benchmarks and key boundary E2E are verified.** Real OpenAI-compatible service testing, project-owner manual acceptance and packaging remain pending; see `docs/v0.6/test-report.md`. Do not claim internal-trial readiness or start Stage 5 release documents until acceptance is recorded. v0.5 remains frozen pending manual acceptance; v0.4 / 0.4.0 is the latest accepted build. Do not implement v0.7–v1.0.
 
 ## 2. Authoritative Documents
 
@@ -29,7 +29,10 @@ Read in this order before making changes:
 | Navigation | `docs/INDEX.md` |
 | Current stage / gate / next action | `docs/misc/progress.md` |
 | Version scope, acceptance, gates, cost rules | `docs/misc/task-plan.md` |
-| Product requirements (active v0.5, confirmed) | `docs/v0.5/prd.md` — confirmed by the owner on 2026-12-19 |
+| Product requirements (active v0.6, confirmed) | `docs/v0.6/prd.md` — confirmed by the owner on 2026-12-20 |
+| Interaction design (active v0.6, approved) | `docs/v0.6/design.md` — approved by the owner on 2026-12-20 |
+| Technical plan (active v0.6, confirmed) | `docs/v0.6/tech.md` — confirmed by the owner on 2026-12-20 |
+| Product requirements (v0.5, confirmed) | `docs/v0.5/prd.md` — confirmed by the owner on 2026-12-19; implementation awaits owner manual acceptance |
 | Interaction design (active v0.5, approved) | `docs/v0.5/design.md` — approved by the owner on 2026-12-19 |
 | Technical plan (active v0.5) | `docs/v0.5/tech.md` — confirmed 2026-12-19 |
 | Interaction design (closed v0.4) | `docs/v0.4/design.md` — approved by the owner on 2026-12-19 |
@@ -81,7 +84,11 @@ Recorded approvals (2026-12-18): v0.1 scope, PRD, interaction design and technic
 - `docs/v0.4/release-note.md` and `release-plan.md` are complete; v0.4 / 0.4.0 is closed as internal-trial ready and not publicly released. The installer is `release/Stardraft-0.4.0-setup.exe` (unsigned; SHA-256 in release-plan). The owner fixed and rebuilt the horizontal settings-tabs issue before acceptance.
 - Internal v0.4 trial distribution/feedback may still happen at the owner's discretion. The owner has separately started v0.5; its current Stage 4 status is recorded below.
 
-**Active version: v0.5 ("素材与检查") — Stage 1–3 confirmed; Stage 4 implementation and automated/performance verification complete; owner manual acceptance pending.**
+**Active version: v0.6 ("AI 辅助") — Stage 4 implementation and automated/performance verification complete; real-service manual acceptance and packaging pending.**
+
+- On 2026-12-20 the owner said "开始 v0.6 的开发", then confirmed "v0.6 PRD 通过", "v0.6 design 通过" and "v0.6 tech 通过". Stage 4 implemented four new tables plus migration 0006, encrypted providers, templates, pure core prompt/context/SSE/diff, per-window runtime streaming/cancel/events, prepared snapshots and renderer/main apply/revert validation. `docs/v0.6/test-report.md` records typecheck/lint/build, normal Vitest 199 passed + 8 conditional skips, `STARDRAFT_PERF=1` 207/207, line coverage 87.23%, E2E 32/32 and two passing v0.6 benchmarks. Real-service manual acceptance, a few residual outline/UI boundaries and packaging remain pending; automated evidence is not manual approval.
+
+**v0.5 ("素材与检查") — Stage 1–3 confirmed; Stage 4 implementation, automated/performance verification and unsigned NSIS packaging complete; owner manual acceptance pending.**
 
 - On 2026-12-19 the owner said "开始v0.5的开发". `docs/v0.5/prd.md` is the Stage 1 PRD: a global material library with cursor insertion, offline Chinese name generator, new-work genre templates, local pre-publish checks with a custom lexicon, a global writing-statistics panel, and daily-goal history. The owner confirmed it with "v0.5 PRD 通过".
 - The owner confirmed `docs/v0.5/design.md` with "v0.5 design 通过" on 2026-12-19: the "创作中心" dialog with material library/name generator/writing statistics tabs, writing-toolbar material insertion, new-work template preview, pre-publish-check and custom-lexicon dialog, daily-goal guidance, states and focus behavior.
@@ -116,7 +123,7 @@ Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API
 - **Type safety.** TypeScript strict; `as any`, `@ts-ignore`, `@ts-expect-error` are forbidden. Do not suppress lint warnings to get a green gate.
 - **Pinned dependencies.** TypeScript is pinned to 5.9.3 for typescript-eslint compatibility. Do not upgrade Electron, React, TipTap, SQLite or TypeScript without a new decision record in TECH_STACK. Use pnpm only; never npm/yarn.
 - **Native module.** better-sqlite3 13.2.0 ships Node-API prebuilds (`gypfile: false`) and needs no electron-rebuild or ABI switching. Do not add `electron-builder install-app-deps` or a second native-driver shim. Keep the native prebuild out of the JS bundle and verify it works in packaged Electron. Vitest runs directly on Node 24.
-- **No future features.** v0.5 is active at the Stage 4 manual-acceptance gate: its approved material library, name generator, templates, local pre-publish checks, custom lexicon, writing statistics and daily-goal history are implemented and automated-tested. Do not start v0.6–v1.0, AI, sync, tabs, auto-update or pre-build future tables/APIs. New ideas go to the task-plan candidate pool.
+- **No future features.** v0.6 implementation is at the Stage 4 manual-acceptance gate; do not start v0.7 sync, v1.0, auto-update or pre-build future tables/APIs. v0.5 implementation is frozen pending manual acceptance; new ideas go to the task-plan candidate pool.
 
 ## 6. Verification Expectations
 

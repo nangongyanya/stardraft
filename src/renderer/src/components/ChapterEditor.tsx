@@ -18,6 +18,13 @@ export interface ChapterEditorHandle {
     range: { from: number; to: number },
     text: string,
   ) => { ok: true } | { ok: false; error: string }
+  applyAiText: (
+    range: { from: number; to: number },
+    text: string,
+  ) =>
+    | { ok: true; afterFrom: number; afterTo: number; appliedText: string }
+    | { ok: false; error: string }
+  matchesAiTarget: (target: { from: number; to: number; expectedText: string }) => boolean
 }
 
 interface ChapterEditorProps {
@@ -161,6 +168,41 @@ export function ChapterEditor({
           .run()
         if (!inserted) return { ok: false, error: '素材插入失败，请重试。' }
         return { ok: true }
+      },
+      applyAiText: (range, text) => {
+        if (editor === null) return { ok: false, error: '当前没有可写入的正文编辑器。' }
+        if (range.from < 0 || range.to < range.from || range.to > editor.state.doc.content.size) {
+          return { ok: false, error: '原文已变化，无法按原选区应用。请重新生成。' }
+        }
+        const transaction =
+          text.length === 0
+            ? editor.chain().focus().deleteRange(range).run()
+            : editor
+                .chain()
+                .focus()
+                .insertContentAt(range, plainTextToParagraphs(text), { updateSelection: true })
+                .run()
+        if (!transaction) return { ok: false, error: 'AI 结果写入失败，原稿未改变。' }
+        const afterFrom = range.from
+        let afterTo = editor.state.selection.to
+        let appliedText = editor.state.doc.textBetween(afterFrom, afterTo, '\n')
+        let guard = 0
+        while (appliedText !== text && appliedText.endsWith('\n') && afterTo > afterFrom && guard < 12) {
+          afterTo -= 1
+          appliedText = editor.state.doc.textBetween(afterFrom, afterTo, '\n')
+          guard += 1
+        }
+        return {
+          ok: true,
+          afterFrom,
+          afterTo,
+          appliedText,
+        }
+      },
+      matchesAiTarget: (target) => {
+        if (editor === null) return false
+        if (target.from < 0 || target.to < target.from || target.to > editor.state.doc.content.size) return false
+        return editor.state.doc.textBetween(target.from, target.to, '\n') === target.expectedText
       },
     }
     return () => {
