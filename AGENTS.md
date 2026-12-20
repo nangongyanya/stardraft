@@ -14,13 +14,13 @@ Read in this order before making changes:
 1. `docs/INDEX.md` — documentation map.
 2. `docs/misc/progress.md` — **current stage, open gate, next action**. Never assume a stage is unlocked if progress says otherwise.
 3. `docs/misc/task-plan.md` — version scope, acceptance, gates, cost rules (§3, §5, §6 are mandatory reading).
- 4. `docs/v1.0/prd.md` — **active v1.0 "发布" Stage 1 PRD draft awaiting owner review**; no design, tech or v1.0 business code exists. Latest accepted version is **v0.6 / 0.6.0** (owner manual acceptance confirmed 2026-12-20; internal-trial ready, not publicly released; see `docs/v0.6/test-report.md`, `release-note.md`, `release-plan.md`). v0.7 sync was removed from the v0.x plan and moved to the v1.x+ candidate pool. v0.5 implementation/automation/packaging are complete but owner manual acceptance is still not recorded. Earlier closed baselines are under `docs/v0.1`–`docs/v0.4`.
+ 4. `docs/v1.0/prd.md` — **active v1.0 "发布" PRD confirmed by the owner on 2026-12-20, with US-07 homepage open-source repository address and playful voluntary Alipay/WeChat sponsorship added at approval**. `docs/v1.0/design.md` — **Stage 2 design draft awaiting owner review**; no tech or v1.0 business code exists. Latest accepted version is **v0.6 / 0.6.0** (owner manual acceptance confirmed 2026-12-20; internal-trial ready, not publicly released; see `docs/v0.6/test-report.md`, `release-note.md`, `release-plan.md`). v0.7 sync was removed from the v0.x plan and moved to the v1.x+ candidate pool. v0.5 implementation/automation/packaging are complete but owner manual acceptance is still not recorded. Earlier closed baselines are under `docs/v0.1`–`docs/v0.4`.
 5. `docs/v0.2/prd.md`, `docs/v0.2/design.md`, `docs/v0.2/tech.md` — closed v0.2 baseline that v0.3 must preserve; evidence in `docs/v0.2/test-report.md`, `test-cases.md`, `release-note.md` and `release-plan.md`.
 6. `docs/v0.1/prd.md`, `docs/v0.1/design.md`, `docs/v0.1/tech.md` — closed v0.1 product and implementation baseline.
 7. `docs/ARCHITECTURE.md` and `docs/specs/TECH_STACK.md` — system boundaries and technology decisions.
 8. Supporting standards, when the task touches them: `docs/specs/DESIGN.md` (visual tokens and component rules), `docs/DATABASE.md` (tables), `docs/RUNBOOKS.md` (commands and release), `docs/specs/CONTRIBUTING.md`, `docs/specs/DOC_STANDARDS.md`, `docs/specs/TEST_STANDARDS.md`.
 
-**v1.0 ("发布") is the active version at Stage 1: the owner said "开始 v1.0 的开发" on 2026-12-20; only `docs/v1.0/prd.md` is drafted and awaits "v1.0 PRD 通过" or changes.** Do not draft v1.0 design/tech, add electron-updater or write v1.0 code before PRD confirmation. **v0.6 is closed as internal-trial ready**: the owner confirmed manual acceptance on 2026-12-20, code commit `40c44e6` was pushed to `origin/main`, and the unsigned 0.6.0 NSIS installer was rebuilt. v0.5 manual acceptance remains unrecorded; v0.7 is no longer scheduled and sits in the v1.x+ candidate pool. Do not implement future candidate features.
+**v1.0 ("发布") is the active version at Stage 2: the owner confirmed "v1.0 PRD 通过" on 2026-12-20 and added US-07 homepage repository address plus voluntary Alipay/WeChat sponsorship.** `docs/v1.0/design.md` is a draft awaiting "v1.0 design 通过" or changes; do not draft tech, add electron-updater or write v1.0 code before design confirmation. **v0.6 is closed as internal-trial ready**: the owner confirmed manual acceptance on 2026-12-20, code commits `40c44e6`/`e411a0f` were pushed to `origin/main`, and the unsigned 0.6.0 NSIS installer was rebuilt. v0.5 manual acceptance remains unrecorded; v0.7 is no longer scheduled and sits in the v1.x+ candidate pool. Do not implement future candidate features.
 
 ## 2. Authoritative Documents
 
@@ -29,7 +29,8 @@ Read in this order before making changes:
 | Navigation | `docs/INDEX.md` |
 | Current stage / gate / next action | `docs/misc/progress.md` |
 | Version scope, acceptance, gates, cost rules | `docs/misc/task-plan.md` |
-| Product requirements (active v1.0, draft) | `docs/v1.0/prd.md` — Stage 1 draft awaiting owner review |
+| Product requirements (active v1.0, confirmed) | `docs/v1.0/prd.md` — confirmed by owner 2026-12-20 including US-07 repository link and sponsor QR images |
+| Interaction design (active v1.0, draft) | `docs/v1.0/design.md` — Stage 2 draft awaiting owner review; QR originals under `docs/v1.0/assets/` |
 | Latest accepted release (v0.6) | `docs/v0.6/prd.md`, `design.md`, `tech.md`, `test-report.md`, `release-note.md`, `release-plan.md`; owner manual acceptance confirmed 2026-12-20 |
 | Candidate pool | `docs/misc/task-plan.md` §九 — includes sync formerly planned as v0.7; not scheduled |
 | Product requirements (v0.5, confirmed) | `docs/v0.5/prd.md` — confirmed by the owner on 2026-12-19; implementation awaits owner manual acceptance |
@@ -84,10 +85,11 @@ Recorded approvals (2026-12-18): v0.1 scope, PRD, interaction design and technic
 - `docs/v0.4/release-note.md` and `release-plan.md` are complete; v0.4 / 0.4.0 is closed as internal-trial ready and not publicly released. The installer is `release/Stardraft-0.4.0-setup.exe` (unsigned; SHA-256 in release-plan). The owner fixed and rebuilt the horizontal settings-tabs issue before acceptance.
 - Internal v0.4 trial distribution/feedback may still happen at the owner's discretion. The owner has separately started v0.5; its current Stage 4 status is recorded below.
 
-**Active version: v1.0 ("发布") — Stage 1 PRD draft awaiting owner review.**
+**Active version: v1.0 ("发布") — Stage 2 design draft awaiting owner review; PRD confirmed with US-07.**
 
 - On 2026-12-20 the owner confirmed v0.6 manual acceptance and instructed pushing code, moving v0.7 into the v1.x+ candidate pool, and starting v1.0. Program commit `40c44e6` was pushed to `origin/main`; the unsigned installer was rebuilt (139,651,164 bytes; SHA-256 in `docs/v0.6/release-plan.md`). Final evidence: normal Vitest 202 passed + 8 conditional skips, line coverage 87.29%, E2E 33/33, typecheck/lint/build passed. v0.6 is closed as internal-trial ready, not publicly released.
-- v1.0 Stage 1 draft covers onboarding/sample/empty states/shortcut help, performance/stability, upgrade/migration/backup from v0.1–v0.6, update check/download/install/rollback, accessibility/keyboard, release materials and P0/P1 closure. It lists decisions for the owner on release scope/signing, update hosting/trust, update-check defaults, platform, sample scope, telemetry and performance reference environment. Wait for PRD approval before design.
+- On 2026-12-20 the owner replied "v1.0 PRD 通过" and added two requirements: show the open-source Gitee repository address on the homepage; ask for voluntary sponsorship in a lighthearted tone using the supplied Alipay and WeChat payment QR images. The PRD includes US-07 and records both additions. Originals were copied byte-for-byte to `docs/v1.0/assets/sponsor-alipay.jpg` and `sponsor-wechat.png`.
+- The v1.0 design draft specifies the homepage footer repository row (open external URL only via main-process allowlist, copy address) and a default-collapsed, playful, optional "投喂作者" sponsor panel with both local QR images, clearly non-purchase framing and no SDK/telemetry/network requests. It also covers first-run onboarding, read-only sample not polluting stats, help/update settings, update states/save guards, accessibility/keyboard and responsive behavior. Wait for design approval before tech.
 
 **v0.5 ("素材与检查") — Stage 1–3 confirmed; Stage 4 implementation, automated/performance verification and unsigned NSIS packaging complete; owner manual acceptance pending.**
 
@@ -124,7 +126,7 @@ Stage 0 confirmed the environment baseline: better-sqlite3 13.2.0 ships Node-API
 - **Type safety.** TypeScript strict; `as any`, `@ts-ignore`, `@ts-expect-error` are forbidden. Do not suppress lint warnings to get a green gate.
 - **Pinned dependencies.** TypeScript is pinned to 5.9.3 for typescript-eslint compatibility. Do not upgrade Electron, React, TipTap, SQLite or TypeScript without a new decision record in TECH_STACK. Use pnpm only; never npm/yarn.
 - **Native module.** better-sqlite3 13.2.0 ships Node-API prebuilds (`gypfile: false`) and needs no electron-rebuild or ABI switching. Do not add `electron-builder install-app-deps` or a second native-driver shim. Keep the native prebuild out of the JS bundle and verify it works in packaged Electron. Vitest runs directly on Node 24.
-- **No future features.** v1.0 is at Stage 1 PRD review only; do not implement auto-update, onboarding, accessibility changes, migrations, new dependencies or v1.x sync before owner approval and later tech confirmation. v0.6 is frozen as accepted; v0.5 manual acceptance remains unrecorded; new ideas go to the task-plan candidate pool.
+- **No future features.** v1.0 PRD is confirmed but only the design draft exists; do not implement homepage/repo/sponsor UI, auto-update, onboarding, accessibility changes, migrations, new dependencies or v1.x sync before design approval and later tech confirmation. v0.6 is frozen as accepted; v0.5 manual acceptance remains unrecorded; new ideas go to the task-plan candidate pool.
 
 ## 6. Verification Expectations
 
