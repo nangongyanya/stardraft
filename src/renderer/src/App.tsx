@@ -9,6 +9,9 @@ import { WorkspacePage } from './components/WorkspacePage'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { StartupErrorScreen } from './components/StartupErrorScreen'
 import { SearchDialog } from './components/SearchDialog'
+import { OnboardingDialog } from './components/OnboardingDialog'
+import { ShortcutHelpDialog } from './components/ShortcutHelpDialog'
+import { SampleWorkDialog } from './components/SampleWorkDialog'
 
 type Page = 'library' | 'workspace'
 
@@ -25,6 +28,10 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchInitialWorkId, setSearchInitialWorkId] = useState<string | null>(null)
   const [pendingSearchHit, setPendingSearchHit] = useState<SearchHit | null>(null)
+  const [onboardingOpen, setOnboardingOpen] = useState(false)
+  const [sampleOpen, setSampleOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [createSignal, setCreateSignal] = useState(0)
 
   useEffect(() => {
     void bootstrap()
@@ -40,6 +47,31 @@ export function App() {
     })
   }, [])
 
+  useEffect(() => {
+    if (status === 'ready' && page === 'library' && !settings.onboardingSeen) setOnboardingOpen(true)
+  }, [status, page, settings.onboardingSeen])
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'F1' && !event.isComposing) {
+        event.preventDefault()
+        setShortcutsOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  async function finishOnboarding(): Promise<void> {
+    setOnboardingOpen(false)
+    try {
+      const result = await window.stardraft.settings.markOnboardingSeen()
+      if (result.ok) useAppStore.getState().setSettings({ ...useAppStore.getState().settings, onboardingSeen: true })
+    } catch {
+      // Closing still dismisses for this session. A later launch may retry the write.
+    }
+  }
+
   function openSettings(tab: SettingsTab = 'typography'): void {
     setSettingsTab(tab)
     setSettingsOpen(true)
@@ -47,6 +79,7 @@ export function App() {
 
   function openWork(workId: string, options?: { focusTitle?: boolean }): void {
     setPendingSearchHit(null)
+    setCreateSignal(0)
     setCurrentWorkId(workId)
     setFocusTitleOnOpen(options?.focusTitle === true)
     setPage('workspace')
@@ -97,6 +130,7 @@ export function App() {
           onOpenWork={openWork}
           onOpenSettings={openSettings}
           onOpenSearch={() => openSearch(null)}
+          createSignal={createSignal}
         />
       ) : currentWorkId !== null ? (
         <WorkspacePage
@@ -119,7 +153,23 @@ export function App() {
         open={settingsOpen}
         initialTab={settingsTab}
         onClose={() => setSettingsOpen(false)}
+        onOpenOnboarding={() => { setSettingsOpen(false); setOnboardingOpen(true) }}
+        onOpenSample={() => { setSettingsOpen(false); setSampleOpen(true) }}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
       />
+      <OnboardingDialog
+        open={onboardingOpen}
+        onSkip={() => void finishOnboarding()}
+        onNewWork={() => { void finishOnboarding(); setCreateSignal((value) => value + 1) }}
+        onSample={() => { void finishOnboarding(); setSampleOpen(true) }}
+        onShortcuts={() => setShortcutsOpen(true)}
+      />
+      <SampleWorkDialog
+        open={sampleOpen}
+        onClose={() => setSampleOpen(false)}
+        onCreated={(workId) => { setSampleOpen(false); openWork(workId) }}
+      />
+      <ShortcutHelpDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </>
   )
 }

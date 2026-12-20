@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v1.0（Stage 3 tech 草稿）
+**版本：** v1.0（已人工验收，内部试用就绪）
 **更新：** 2026-12-20
 
 ---
@@ -27,16 +27,20 @@
 
 ## 版本交付文档
 
-v0.1、v0.2、v0.3、v0.4 与 v0.6 均已完成实现、自动化验证、人工验收与发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v0.6 / 0.6.0；v0.5 人工验收仍未记录为通过。** v0.7 同步已按所有者要求移入 v1.x 及以后候选池。v1.0「发布」PRD/design 已确认（含 US-07 首页仓库/赞助），[tech 草稿](./v1.0/tech.md) 待评审；确认前不新增依赖、不写 v1.0 业务代码。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1、v0.2、v0.3、v0.4、v0.6 与 v1.0 均已完成实现、自动化验证、人工验收与发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v1.0 / 1.0.0（内部试用就绪；未签名安装包，应用内自动更新默认禁用）；v0.5 人工验收仍未单独记录。** v0.7 同步已按所有者要求移入 v1.x 及以后候选池。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v1.0 — 发布（Stage 3：tech 草稿待评审）
+### v1.0 — 发布（已人工验收，内部试用就绪）
 
 | 文档 | 状态 | 说明 |
 |---|---|---|
 | [v1.0/prd.md](./v1.0/prd.md) | 已确认（2026-12-20，Rimon） | Stage 1：首次引导/只读示例/空态/快捷键、性能稳定性、从 v0.1–v0.6 升级与备份、更新检查下载安装、无障碍键盘、发布物料与 P0/P1 关闭；确认时追加 US-07 首页 Gitee 仓库地址 + 轻松诙谐的自愿赞助（提供支付宝/微信收款码）。已确认安装更新的建议默认及平台/遥测边界 |
 | [v1.0/design.md](./v1.0/design.md) | 已确认（2026-12-20，Rimon） | Stage 2：首页页脚仓库地址与可折叠赞助（文案定稿、两码原图本地资产）、首次欢迎引导/不污染统计的只读示例、帮助与更新设置、更新全状态与保存守卫、升级/无障碍/响应式/验收映射 |
-| [v1.0/tech.md](./v1.0/tech.md) | 草稿，待所有者评审 | Stage 3：新增精确 `electron-updater@6.8.11`（仅批准后安装）、构建默认禁用更新仅在 HTTPS feed+签名策略启用、UpdateService 状态机/DI/IPC、更新安装复用关闭握手、无新迁移仅 settings KV、只读示例与事务复制、外链白名单、升级/性能阈值/测试矩阵；尚未写代码 |
-| [v1.0/assets/sponsor-alipay.jpg](./v1.0/assets/sponsor-alipay.jpg) · [sponsor-wechat.png](./v1.0/assets/sponsor-wechat.png) | 已纳入 v1.0 文档资产 | 所有者提供的两张收款码原图（SHA-256 与附件一致）；design 引用，正式打包展示待 tech 通过后实现 |
+| [v1.0/tech.md](./v1.0/tech.md) | 已确认（2026-12-20，Rimon） | Stage 3：精确 electron-updater 6.8.11、默认禁用更新仅合规 HTTPS feed+签名策略启用、UpdateService 状态机/DI/IPC、关闭握手安装、无新迁移仅 settings KV、示例事务复制、外链白名单、升级/性能阈值/测试矩阵 |
+| [v1.0/test-cases.md](./v1.0/test-cases.md) · [test-report.md](./v1.0/test-report.md) | 自动化/性能通过；人工验收通过 | Stage 4：常规 Vitest **223 passed / 9 skipped**；行覆盖 **85.25%**；性能开启 **232/232**；E2E **37/37**；typecheck/lint/build 通过。v1.0 性能：1M字/500章打开目录最大18.8ms、保存最大8.8ms；启动/RSS未测。真实更新源/签名未配置，内部试用包更新默认禁用；人工验收通过 |
+| [v1.0/release-note.md](./v1.0/release-note.md) · [release-plan.md](./v1.0/release-plan.md) | 已生成 | Stage 5：v1.0.0 内部试用说明、升级/回滚、未签名安装包指纹（140,253,775 字节，SHA-256 见 release-plan）；未对外公开，自动更新默认禁用 |
+| [v1.0/assets/sponsor-alipay.jpg](./v1.0/assets/sponsor-alipay.jpg) · [sponsor-wechat.png](./v1.0/assets/sponsor-wechat.png) | 已打包进应用本地资源 | 所有者提供的两张收款码原图（SHA-256 与附件及 renderer 资源一致）；首页赞助展开显示 |
+
+> v1.0 于 2026-12-20 经所有者确认「人工验收通过」并关闭为内部试用就绪；自动化、构建、文档与反馈修复完成。未签名安装包已存在；真实 HTTPS 更新源、Windows 签名与真更新安装未验证，更新中心在该包显示禁用且零请求。
 
 ### v0.6 — AI 辅助（已人工验收，内部试用就绪；Stage 5 文档已生成）
 

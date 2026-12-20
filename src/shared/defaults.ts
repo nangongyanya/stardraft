@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   theme: 'system',
   typography: DEFAULT_TYPOGRAPHY,
   dailyGoal: null,
+  onboardingSeen: false,
 }
 
 export const DEFAULT_WORK_VOLUME_TITLE = '第一卷'

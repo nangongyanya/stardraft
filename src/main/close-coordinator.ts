@@ -13,7 +13,10 @@ export class CloseCoordinator {
   private waiting = false
   private rendererReady = false
 
-  constructor(private readonly window: BrowserWindow) {
+  constructor(
+    private readonly window: BrowserWindow,
+    private readonly onAllowed?: () => void,
+  ) {
     window.on('close', (event) => {
       if (this.allowed) return
       if (!this.rendererReady) {
@@ -41,6 +44,7 @@ export class CloseCoordinator {
   allowClose(): void {
     this.allowed = true
     if (!this.window.isDestroyed()) this.window.close()
+    this.onAllowed?.()
   }
 
   cancelClose(): void {

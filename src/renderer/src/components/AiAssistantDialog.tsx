@@ -26,6 +26,7 @@ import {
 } from '@core/ai-provider-presets'
 import { diffAiText } from '@core/ai-text'
 import { formatNumber } from '../lib/format'
+import { copyText } from '../lib/clipboard'
 import { ConfirmDialog } from './ConfirmDialog'
 
 export type AiAssistantTab = 'generate' | 'history' | 'settings'
@@ -74,33 +75,6 @@ function defaultSources(capability: AiCapability): AiContextSourceKey[] {
 function errMessage(value: unknown, fallback = '操作失败，请重试。'): string {
   return value instanceof Error ? value.message : fallback
 }
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // Packaged renderer denies optional clipboard permission. A user-gesture
-    // execCommand fallback still copies to the OS clipboard without weakening it.
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    area.style.pointerEvents = 'none'
-    document.body.appendChild(area)
-    area.select()
-    let copied: boolean
-    try {
-      copied = document.execCommand('copy')
-    } catch {
-      area.remove()
-      return false
-    }
-    area.remove()
-    return copied
-  }
-}
-
 interface ResultState {
   requestId: string
   status: 'streaming' | 'cancelling' | 'completed' | 'cancelled' | 'failed'

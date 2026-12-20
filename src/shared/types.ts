@@ -15,6 +15,7 @@ export interface SettingsDto {
   theme: Theme
   typography: TypographySettings
   dailyGoal: number | null
+  onboardingSeen: boolean
 }
 
 export interface AppInfo {
@@ -819,6 +820,32 @@ export interface AiCommitRevertRequest {
   restoredTo: number | null
 }
 
+export type UpdateState =
+  | 'disabled'
+  | 'idle'
+  | 'checking'
+  | 'latest'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+
+export interface UpdateError {
+  code: string
+  message: string
+}
+
+export interface UpdateStatus {
+  state: UpdateState
+  currentVersion: string
+  availableVersion: string | null
+  releaseNotes: string | null
+  releaseDate: string | null
+  sizeBytes: number | null
+  progress: number | null
+  error: UpdateError | null
+}
+
 export type ErrorCode =
   | 'VALIDATION_FAILED'
   | 'NOT_FOUND'
@@ -832,6 +859,7 @@ export type ErrorCode =
   | 'AI_REQUEST_FAILED'
   | 'AI_PREPARATION_STALE'
   | 'AI_ENCRYPTION_UNAVAILABLE'
+  | 'UPDATE_FAILED'
   | 'INTERNAL_ERROR'
 
 export interface AppErrorPayload {

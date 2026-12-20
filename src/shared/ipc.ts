@@ -7,6 +7,7 @@ export const IPC_CHANNELS = {
   appQuit: 'app:quit',
   appCloseRequested: 'app:closeRequested',
   appStartupStatus: 'app:startupStatus',
+  appOpenRepository: 'app:openRepository',
 
   worksList: 'works:list',
   worksCreate: 'works:create',
@@ -122,6 +123,16 @@ export const IPC_CHANNELS = {
   aiApplyPrepareRevert: 'ai:apply:prepareRevert',
   aiApplyCommitRevert: 'ai:apply:commitRevert',
   aiEvent: 'ai:event',
+
+  settingsMarkOnboardingSeen: 'settings:markOnboardingSeen',
+  sampleGet: 'sample:get',
+  sampleCreate: 'sample:create',
+  updatesStatus: 'updates:status',
+  updatesCheck: 'updates:check',
+  updatesDownload: 'updates:download',
+  updatesCancelDownload: 'updates:cancelDownload',
+  updatesInstall: 'updates:install',
+  updatesEvent: 'updates:event',
 } as const
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

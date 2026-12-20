@@ -45,6 +45,35 @@ export const test = base.extend<Fixtures>({
   window: async ({ app }, use) => {
     const window = await app.firstWindow({ timeout: 30_000 })
     await window.waitForLoadState('domcontentloaded')
+    await window.waitForFunction(() => document.querySelector('h1')?.textContent === '我的作品' || document.querySelector('[role="dialog"]')?.textContent?.includes('欢迎来到星尘手稿') === true, undefined, { timeout: 30_000 })
+    const onboarding = window.getByRole('dialog', { name: '欢迎来到星尘手稿' })
+    if (await onboarding.count() > 0) {
+      await onboarding.getByRole('button', { name: '先随便逛逛' }).click()
+      await onboarding.waitFor({ state: 'hidden' })
+    }
+    await use(window)
+  },
+})
+
+/**
+ * Same fresh data directory/app lifecycle, but leaves the first-run welcome
+ * dialog for the v1.0 onboarding tests to observe and drive.
+ */
+export const testFresh = base.extend<Fixtures>({
+  // eslint-disable-next-line no-empty-pattern
+  dataDir: async ({}, use) => {
+    const dir = mkdtempSync(join(process.cwd(), '.e2e-data-'))
+    await use(dir)
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })
+  },
+  app: async ({ dataDir }, use) => {
+    const app = await launchStardraft(dataDir)
+    await use(app)
+    await app.close().catch(() => undefined)
+  },
+  window: async ({ app }, use) => {
+    const window = await app.firstWindow({ timeout: 30_000 })
+    await window.waitForLoadState('domcontentloaded')
     await use(window)
   },
 })
@@ -58,8 +87,13 @@ export async function callTestHook(
     | 'setNextImportPaths'
     | 'setNextWorkPackageImportPath'
     | 'setNextLexiconImportPath'
-    | 'failNextBackup',
-  argument?: string | string[] | null,
+    | 'failNextBackup'
+    | 'updateSetNextCheck'
+    | 'updateEmitProgress'
+    | 'updateCompleteDownload'
+    | 'updateEmitError'
+    | 'getUpdateTestCounts',
+  argument?: string | string[] | number | null,
 ): Promise<void> {
   await app.evaluate(
     (_electron, payload) => {

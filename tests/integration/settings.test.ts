@@ -35,7 +35,7 @@ describe('settings service', () => {
     expect(setDailyGoal(testDb.db, 2_000, now)).toBe(2_000)
 
     const settings = getSettings(testDb.db)
-    expect(settings).toEqual({ theme: 'dark', typography, dailyGoal: 2_000 })
+    expect(settings).toEqual({ theme: 'dark', typography, dailyGoal: 2_000, onboardingSeen: false })
   })
 
   it('allows clearing the daily goal', () => {

@@ -13,6 +13,7 @@ import {
   type OpenDialogOptions,
 } from 'electron'
 import { APP_ID, APP_NAME } from '@shared/defaults'
+import { OPEN_SOURCE_REPOSITORY_URL } from '@core/home-content'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type {
   AppInfo,
@@ -68,6 +69,10 @@ import {
 } from './services/settings'
 import { SearchIndexService } from './services/search'
 import { cancelAllPreflightChecks } from './services/preflight'
+import { UpdateService } from './services/updates'
+import { createElectronUpdaterAdapter } from './services/electronUpdaterAdapter'
+import { readUpdateBuildConfig } from './services/updateConfig'
+import { FakeUpdaterAdapter } from './services/testUpdaterAdapter'
 import { AiRuntime } from './services/ai/generation'
 import { recoverInterruptedAiGenerations } from './services/ai/history'
 import {
@@ -80,6 +85,9 @@ let mainWindow: BrowserWindow | null = null
 let coordinator: CloseCoordinator | null = null
 let aiRuntime: AiRuntime | null = null
 let aiRuntimeDb: Db | null = null
+let updateService: UpdateService | null = null
+let pendingUpdateInstall = false
+let testUpdater: FakeUpdaterAdapter | null = null
 let dbHandle: DatabaseHandle | null = null
 let userDataDir = ''
 let lastExportPath: string | null = null
@@ -268,6 +276,44 @@ async function openDataDir(): Promise<void> {
       cause: error,
     })
   }
+}
+
+async function openRepository(): Promise<void> {
+  try {
+    await shell.openExternal(OPEN_SOURCE_REPOSITORY_URL)
+    logger.info('Opened open-source repository in external browser')
+  } catch (error) {
+    logger.error('Unable to open open-source repository in external browser', error)
+    throw new AppError('IO_FAILED', '无法打开浏览器，请手动复制仓库地址。', { cause: error })
+  }
+}
+
+function initializeUpdateService(): void {
+  const config = readUpdateBuildConfig(app.isPackaged)
+  let adapter = null
+  if (isE2E) {
+    testUpdater = new FakeUpdaterAdapter()
+    adapter = testUpdater
+  } else if (config.enabled && config.feedUrl !== null) {
+    try {
+      adapter = createElectronUpdaterAdapter(config.feedUrl)
+    } catch (error) {
+      logger.error('Unable to initialize update adapter', error)
+    }
+  }
+  updateService = new UpdateService({
+    enabled: (isE2E || config.enabled) && adapter !== null,
+    currentVersion: app.getVersion(),
+    adapter,
+    onStatus: (status) => {
+      if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_CHANNELS.updatesEvent, status)
+    },
+    onInstallRequested: () => {
+      pendingUpdateInstall = true
+      if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.close()
+    },
+    logError: (message) => logger.error(message),
+  })
 }
 
 async function copyDataDirPath(): Promise<void> {
@@ -579,6 +625,7 @@ function makeDependencies(db: Db): InvokeDependencies {
     revealLast: revealLastExport,
     openDataDir,
     copyDataDirPath,
+    openRepository,
     getStartupStatus,
     getRecoveryNotice: () => recoveryNotice,
     pickTextImportFiles,
@@ -602,6 +649,7 @@ function makeDependencies(db: Db): InvokeDependencies {
     },
     logError: (error, channel) => logger.error(`[${channel}]`, error),
     ...(runtime === null ? {} : { aiRuntime: runtime }),
+    ...(updateService === null ? {} : { updateService }),
   }
 }
 
@@ -667,7 +715,16 @@ async function startup(): Promise<void> {
     rendererHtml: join(__dirname, '../renderer/index.html'),
     rendererUrl,
   })
-  coordinator = new CloseCoordinator(mainWindow)
+  coordinator = new CloseCoordinator(mainWindow, () => {
+    if (!pendingUpdateInstall) return
+    pendingUpdateInstall = false
+    setImmediate(() => {
+      if (updateService?.quitAndInstallNow() !== true) {
+        logger.error('Update install could not be started after safe close')
+      }
+    })
+  })
+  initializeUpdateService()
 
   mainWindow.on('closed', () => {
     aiRuntime?.dispose()
@@ -688,7 +745,10 @@ async function startup(): Promise<void> {
     getWindow: () => mainWindow,
     invoke: invokeChannel,
     onAllowClose: () => coordinator?.allowClose(),
-    onCancelClose: () => coordinator?.cancelClose(),
+    onCancelClose: () => {
+      pendingUpdateInstall = false
+      coordinator?.cancelClose()
+    },
     onQuit: () => coordinator?.quit(),
   })
 }
@@ -734,6 +794,11 @@ if (!gotTheLock) {
       failNextBackup: () => {
         testState.failNextBackup = true
       },
+      updateSetNextCheck: (result: 'available' | 'latest' | 'error') => { testUpdater?.setNextCheck(result) },
+      updateEmitProgress: (percent: number) => { testUpdater?.emitProgress(percent) },
+      updateCompleteDownload: () => { testUpdater?.completeDownload() },
+      updateEmitError: (message: string) => { testUpdater?.emitError(message) },
+      getUpdateTestCounts: () => testUpdater?.getCounts() ?? { check: 0, download: 0, cancel: 0, install: 0 },
     }
     ;(globalThis as unknown as { __stardraftTest?: typeof bridge }).__stardraftTest = bridge
   }

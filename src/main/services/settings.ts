@@ -18,6 +18,7 @@ export const SETTING_KEYS = {
   dailyGoal: 'dailyGoal',
   dailyGoalHistoryStartDay: 'dailyGoalHistoryStartDay',
   windowState: 'windowState',
+  onboardingSeen: 'onboardingSeenV1',
 } as const
 
 function parseJson(value: string): unknown {
@@ -42,6 +43,12 @@ export function getSettings(db: Db): SettingsDto {
     parseJson(values.get(SETTING_KEYS.typography) ?? 'null'),
   )
   const parsedGoal = dailyGoalSchema.safeParse(parseJson(values.get(SETTING_KEYS.dailyGoal) ?? 'null'))
+  const onboardingRow = db.select({ valueJson: schema.settings.valueJson }).from(schema.settings).where(eq(schema.settings.key, SETTING_KEYS.onboardingSeen)).get()
+  const storedOnboarding = onboardingRow === undefined ? undefined : parseJson(onboardingRow.valueJson)
+  const onboardingSeen =
+    typeof storedOnboarding === 'boolean'
+      ? storedOnboarding
+      : db.select({ id: schema.works.id }).from(schema.works).limit(1).get() !== undefined
 
   return {
     theme: parsedTheme.success ? parsedTheme.data : DEFAULT_SETTINGS.theme,
@@ -49,7 +56,13 @@ export function getSettings(db: Db): SettingsDto {
       ? parsedTypography.data
       : { ...DEFAULT_TYPOGRAPHY },
     dailyGoal: parsedGoal.success ? parsedGoal.data : null,
+    onboardingSeen,
   }
+}
+
+export function markOnboardingSeen(db: Db, nowMs: number): boolean {
+  asPersistence(() => upsert(db, SETTING_KEYS.onboardingSeen, true, nowMs))
+  return true
 }
 
 function upsert(db: Db, key: string, value: unknown, nowMs: number): void {

@@ -808,6 +808,9 @@ test('shows the recovery banner after an unclean exit and opens data safety', as
   try {
     const window = await app.firstWindow({ timeout: 30_000 })
     await window.waitForLoadState('domcontentloaded')
+    const onboarding = window.getByRole('dialog', { name: '欢迎来到星尘手稿' })
+    await onboarding.getByRole('button', { name: '先随便逛逛' }).click()
+    await expect(onboarding).toBeHidden()
     await expect(window.getByText(/检测到上次未正常退出/)).toBeVisible()
     await window.getByRole('button', { name: '查看备份' }).click()
     const settings = window.getByRole('dialog', { name: '设置' })

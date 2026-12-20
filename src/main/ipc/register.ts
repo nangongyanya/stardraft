@@ -107,6 +107,15 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.aiApplyCommit,
   IPC_CHANNELS.aiApplyPrepareRevert,
   IPC_CHANNELS.aiApplyCommitRevert,
+  IPC_CHANNELS.appOpenRepository,
+  IPC_CHANNELS.settingsMarkOnboardingSeen,
+  IPC_CHANNELS.sampleGet,
+  IPC_CHANNELS.sampleCreate,
+  IPC_CHANNELS.updatesStatus,
+  IPC_CHANNELS.updatesCheck,
+  IPC_CHANNELS.updatesDownload,
+  IPC_CHANNELS.updatesCancelDownload,
+  IPC_CHANNELS.updatesInstall,
 ] as const
 
 const UNAUTHORIZED: Result<never> = failureResult({

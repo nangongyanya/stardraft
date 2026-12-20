@@ -10,13 +10,17 @@ import { dailyProgressPercent } from '@core/progress'
 import { FONT_OPTIONS, previewTextStyle } from '../lib/typography'
 import { dailyProgressLabel, formatNumber, formatSignedNumber } from '../lib/format'
 import { DataSafetyPanel } from './DataSafetyPanel'
+import { HelpUpdateSettings } from './HelpUpdateSettings'
 
-export type SettingsTab = 'typography' | 'daily' | 'safety' | 'about'
+export type SettingsTab = 'typography' | 'daily' | 'safety' | 'about' | 'help'
 
 interface SettingsDialogProps {
   open: boolean
   initialTab: SettingsTab
   onClose: () => void
+  onOpenOnboarding: () => void
+  onOpenSample: () => void
+  onOpenShortcuts: () => void
 }
 
 const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
@@ -63,7 +67,7 @@ function SliderRow({ id, label, min, max, step, value, display, disabled, onChan
   )
 }
 
-export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, onOpenSample, onOpenShortcuts }: SettingsDialogProps) {
   const settings = useAppStore((state) => state.settings)
   const today = useAppStore((state) => state.today)
   const info = useAppStore((state) => state.info)
@@ -261,6 +265,9 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
               </Tabs.Trigger>
               <Tabs.Trigger className="tab-trigger" value="about">
                 数据与关于
+              </Tabs.Trigger>
+              <Tabs.Trigger className="tab-trigger" value="help">
+                帮助与更新
               </Tabs.Trigger>
             </Tabs.List>
 
@@ -498,6 +505,9 @@ export function SettingsDialog({ open, initialTab, onClose }: SettingsDialogProp
                   <p className="about-name">{info?.name ?? '星尘手稿'}</p>
                   <p className="about-version">{info?.version ?? '0.2.0'}</p>
                 </section>
+              </Tabs.Content>
+              <Tabs.Content value="help" className="tab-panel">
+                <HelpUpdateSettings version={info?.version ?? '0.6.0'} onOpenOnboarding={onOpenOnboarding} onOpenSample={onOpenSample} onOpenShortcuts={onOpenShortcuts} />
               </Tabs.Content>
             </div>
           </Tabs.Root>

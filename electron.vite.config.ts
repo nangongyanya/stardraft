@@ -3,6 +3,25 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+function updateBuildConfig(): { enabled: boolean; feedUrl: string | null; reason: string | null } {
+  const url = process.env.STARDRAFT_UPDATE_URL?.trim()
+  const enabled = process.env.STARDRAFT_UPDATE_ENABLED === '1' && process.env.STARDRAFT_UPDATE_SIGNATURE_POLICY === 'required'
+  let feedUrl: string | null = null
+  if (enabled && url !== undefined) {
+    try {
+      const parsed = new URL(url)
+      if (parsed.protocol === 'https:' && parsed.username === '' && parsed.password === '' && parsed.search === '' && parsed.hash === '') {
+        feedUrl = parsed.href.endsWith('/') ? parsed.href : `${parsed.href}/`
+      }
+    } catch {
+      feedUrl = null
+    }
+  }
+  return { enabled: enabled && feedUrl !== null, feedUrl, reason: null }
+}
+
+const updateConfig = updateBuildConfig()
+
 const aliases = {
   '@shared': resolve('src/shared'),
   '@core': resolve('src/core'),
@@ -36,6 +55,9 @@ export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     resolve: { alias: aliases },
+    define: {
+      __STARDRAFT_UPDATE_BUILD__: JSON.stringify(updateConfig),
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin()],

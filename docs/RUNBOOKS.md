@@ -2,10 +2,10 @@
 
 > 星尘手稿（Stardraft）· 开发与发布操作手册
 
-**版本：** v0.5
-**更新：** 2026-12-19
+**版本：** v1.0
+**更新：** 2026-12-20
 
-> 当前状态：v0.1、v0.2、v0.3 与 v0.4 均已完成自动化与项目所有者人工验收，并生成 Stage 5 文档，可内部试用（v0.4 见 [test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md)、[release-plan](./v0.4/release-plan.md)）。**最新已验收版本 v0.4 / 0.4.0**，未对外公开发布，安装包未签名、无自动更新。自动化解包启动探测未取得通过证据，原始记录保留于 v0.4 test-report；人工验收为关闭依据。v0.5「素材与检查」已启动，[PRD](./v0.5/prd.md) 与 [design](./v0.5/design.md) 已确认，当前处于 Stage 3：[tech 草稿](./v0.5/tech.md) 待项目所有者评审；迁移和业务代码尚未开始。未实际执行通过的验证不得记为通过。
+> 当前状态：v1.0 已获项目所有者人工验收通过并生成 [release-note](./v1.0/release-note.md)、[release-plan](./v1.0/release-plan.md)，是**最新已验收版本 1.0.0**（Windows x64 未签名内部试用，未对外发布）。应用内自动更新默认禁用；真实 HTTPS feed、代码签名与真实更新安装未配置/未验证。v0.1/v0.2/v0.3/v0.4/v0.6 已验收，v0.5 人工验收未单独记录；v0.7 同步移至 v1.x+候选池。未实际执行通过的验证不得记为通过。
 
 ---
 
@@ -152,3 +152,11 @@ Write-Output $backup
 | 打包 Windows 安装包 | `pnpm dist:win` |
 | 生成数据库迁移 | `pnpm db:generate` |
 | 一键门控 | `pnpm verify` |
+
+## 八、v1.0 更新与发布运维补充
+
+- **默认禁用更新**：`STARDRAFT_UPDATE_ENABLED=1`、`STARDRAFT_UPDATE_URL=https://…`、`STARDRAFT_UPDATE_SIGNATURE_POLICY=required` 三者缺一，构建包内置 disabled 配置；帮助与更新页显示“此构建未启用应用内自动更新”且不会发请求。开发/内部试用/未签名构建应保持 disabled。
+- **未来启用前提**：所有者提供可访问的 HTTPS 静态更新目录（`latest.yml`、安装包、blockmap）、Windows 代码签名证书/签名策略和更新版本（如 1.0.1）；打包后先验签名、解包启动和旧版→新版真实更新，再决定是否启用。不能通过放宽证书校验或签名策略“绕过”。
+- **测试 fake**：仅 `STARDRAFT_E2E=1` 时主进程注入 `FakeUpdaterAdapter` 驱动更新 UI（不联网、不安装）；生产/普通打包无该注入。`STARDRAFT_PERF=1` 才运行条件性能套件。
+- **发布物**：`release/` 不入 Git；指纹见 [v1.0 release-plan](./v1.0/release-plan.md)。内部试用安装包未签名；不对外发布、不配置自动更新源。发布故障先停止发放，修复后重打并更新指纹。
+- **主进程改动重启**：`pnpm dev` 仅 renderer 热更新，不保证主进程/preload 重载；测试新 IPC（如打开仓库、更新中心）时须完全关闭并重开 `pnpm dev` 或使用新构建。

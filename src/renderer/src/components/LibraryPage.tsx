@@ -22,6 +22,7 @@ import { ExportDialog } from './ExportDialog'
 import { WorkFormDialog } from './WorkFormDialog'
 import { CreativeCenterDialog } from './CreativeCenterDialog'
 import { AiAssistantDialog } from './AiAssistantDialog'
+import { HomeFooter } from './HomeFooter'
 import { RecycleBinDialog } from './RecycleBinDialog'
 import { WorkPackageImportDialog } from './WorkPackageImportDialog'
 import { formatNumber, formatRelativeTime } from '../lib/format'
@@ -31,6 +32,7 @@ interface LibraryPageProps {
   onOpenWork: (workId: string, options?: { focusTitle?: boolean }) => void
   onOpenSettings: (tab?: SettingsTab) => void
   onOpenSearch: () => void
+  createSignal?: number
 }
 
 type FormState = { mode: 'create' } | { mode: 'edit'; work: WorkSummary } | null
@@ -42,7 +44,7 @@ interface DeleteTarget {
   wordCount: number
 }
 
-export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: LibraryPageProps) {
+export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSignal = 0 }: LibraryPageProps) {
   const works = useAppStore((state) => state.works)
   const worksError = useAppStore((state) => state.worksError)
   const refreshWorks = useAppStore((state) => state.refreshWorks)
@@ -55,6 +57,11 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
   const [deleting, setDeleting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (createSignal <= 0) return
+    setActionError(null)
+    setFormState({ mode: 'create' })
+  }, [createSignal])
   const [recycleOpen, setRecycleOpen] = useState(false)
   const [packagePending, setPackagePending] = useState<{
     batchId: string
@@ -434,6 +441,7 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch }: Librar
               })}
             </div>
           ) : null}
+          <HomeFooter />
         </div>
       </main>
 

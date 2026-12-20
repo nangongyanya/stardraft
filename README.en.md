@@ -1,69 +1,55 @@
-# Stardraft
+# Stardraft · 星尘手稿
 
 > A local-first Windows desktop writing app for Chinese web-fiction authors.
 
-Stardraft (星尘手稿) is a desktop application for writing long-form Chinese fiction. Works, volumes, chapters, prose, settings, settings library and chapter history stay in a local SQLite database; there is no account and no network dependency. Release v0.2, “Lose Nothing,” added snapshots, a recycle bin, backups and restore, multi-format import/export, and startup protection. Version 0.3, “Find and Arrange,” adds full-text search, work/chapter outlines, chapter cards and statuses, and plot threads/foreshadowing. Version 0.4, “Settings,” adds setting entities, character relationships, a manually ordered timeline and a writing-side quick lookup.
+Stardraft keeps long-form writing, planning, world-building and revision resources in one local workspace. Works, prose, snapshots, settings, materials and AI generation history live in a local SQLite database. No account is required and core writing works offline. AI connects only when you configure your own OpenAI-compatible service and explicitly start a generation.
 
-**Current version:** 0.6.0 (automated gates and manual acceptance passed; ready for internal trial; v0.5 manual acceptance was not separately recorded)
+**Current version:** 1.0.0 (ready for internal trial; owner manual acceptance passed; Windows x64, unsigned, not publicly released)
+
+**Open-source repository:** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft)
 
 ## Features
 
-- **Works and outline**: Create and edit works, organize long stories into volumes and chapters, reorder siblings by drag and drop, and rename in place.
-- **Distraction-light writing**: Paragraphs, bold, italic, undo/redo, customizable font, font size, line height, page width, first-line indent, light/dark themes, and focus mode.
-- **Autosave with protection**: Saves after you pause typing and forces a save before switching chapters, exporting, or closing the window. A failed save keeps your draft and blocks switching or closing until you retry, cancel, or explicitly discard changes.
-- **Word counts and goals**: Chapter, volume, whole-work, and today's word counts, plus per-work targets, daily goals, and progress.
-- **Snapshots**: The first save of non-empty prose creates a snapshot; later snapshots are taken when 10 minutes or a 200-character difference is reached. Keeps the latest 30 automatic snapshots per chapter. Supports manual snapshots with notes, paragraph-level diff, and restore. Restoring first saves the current version as a pre-restore snapshot, so the restore itself can be undone.
-- **Recycle bin**: Deleted works, volumes, and chapters go to a recycle bin where they can be restored, permanently deleted, or emptied. Restoring returns an item to its original parent and order and updates today's word count.
-- **Local backups and restore**: Automatic backups run after 24 hours when data has changed and keep the latest 10. Manual, pre-migration, and pre-restore backups are never auto-pruned. Restore verifies the backup file and first creates a “before restore” backup. Startup checks database integrity.
-- **Text import**: Batch-import UTF-8 TXT and Markdown files. Preview file names, titles, and word counts; reorder files and choose a target volume. Each file becomes one chapter, committed as a single transaction.
-- **Multi-format export**: TXT, Markdown, DOCX, and EPUB. Choose a volume/chapter range, include volume titles, and configure chapter-title numbering and work information. TXT output remains compatible with v0.1 when work information is off.
-- **Work packages**: Export and import current active content as a `.stardraft` archive. v0.3 packages carry outlines, chapter statuses, plot threads, and chapter links, and still accept v0.2 packages. Importing always creates a new work and never overwrites an existing one. Packages exclude snapshots, the recycle bin, backups, settings, and statistics.
-- **Startup protection**: If the database is corrupt, startup stops and shows the data directory and backup location. An unclean previous exit produces a non-blocking notice.
-- **Full-text search**: Search chapter titles, prose, chapter outlines, and the work outline with literal Chinese matching, work/volume filters, highlighted snippets, and match navigation. v0.3 supports chapters up to 50,000 characters and is verified at a roughly 1,000,000-character / 500-chapter baseline.
-- **Outlines**: Separate work and chapter outlines autosave without affecting word counts, and snapshot restore never replaces them.
-- **Chapter cards and statuses**: View title, word count, status, and outline summary by volume; reorder siblings by drag and keep the tree and export order in sync; filter Draft / Needs revision / Completed / Published.
-- **Plot threads and foreshadowing**: Per-work items with type, status, notes, and many-chapter links, with reverse lookup from chapters. Recycle-bin and backup behavior preserves the new data.
+- **Works and structure**: Create/edit works, organize volumes and chapters, drag-reorder, rename in place, chapter statuses, full-text search (verified around 1,000,000 characters / 500 chapters), and card view.
+- **Writing experience**: Paragraphs, bold, italic, undo/redo; customizable font, size, line height, page width, first-line indent, themes, focus mode and F1 shortcut help.
+- **Autosave and counts**: 800 ms debounce / 5 s maximum wait, forced save before switches/export/close; failed saves keep the draft dirty and block destructive transitions. Chapter/volume/work/today counts, work targets and daily goals.
+- **Data safety**: Snapshots, recycle bin, automatic/manual backups with verification and restore, unclean-exit notice, startup integrity checks and pre-migration/pre-restore backups.
+- **Import and export**: UTF-8 TXT/Markdown batch import; TXT/Markdown/DOCX/EPUB export; `.stardraft` work packages (v3 includes settings, accepts v1/v2 imports).
+- **Outlines and plot**: Separate work/chapter outlines with full-width editing tabs and autosave; plot threads/foreshadowing with chapter links and reverse lookup.
+- **Settings library**: Character, location, faction, item and world-rule entities; aliases/tags, character relationships, manual timeline and writing-side quick lookup.
+- **Creative Center**: Global material library with cursor insertion, offline Chinese name generator, work templates, pre-publish sensitive-word/format checks with a custom lexicon, writing statistics and daily-goal history.
+- **AI assistance (v0.6, seven capabilities)**: Continue, expand, condense, polish, names, chapter outline and chapter prose from outline. Presets/custom OpenAI-compatible URLs, multiple encrypted API-key profiles, read-only built-in and custom prompt templates, selectable context and budget, previous-chapter ending continuity (last ~3,000 characters), streaming preview/cancel, explicit diff/confirm, Ctrl+Z and history revert. One user-triggered request at a time; no automatic retry or whole-book automation; nothing is written without confirmation.
+- **v1.0 release experience**: First-run welcome for an empty library (skippable/reopenable), bundled read-only sample “雪落之夜” (only copied into works/stats on explicit action), Help & Updates settings, homepage Gitee repository link with copy/open, lighthearted voluntary Alipay/WeChat sponsor section (collapsed by default, local static QR images, no payment SDK/QR parsing/tracking), accessibility semantics/focus improvements and reduced-motion CSS.
+- **Update center**: Includes an updater state machine and `electron-updater`; **the current internal-trial build has in-app automatic updates disabled and makes no update requests**. It remains disabled until a compliant HTTPS feed, signing policy and real update-install validation are provided. Upgrade manually with a trusted internal installer and a backup for now.
 
-## Data and privacy
+## Data, privacy and network
 
-- **Local-first**: No accounts, telemetry, or network requests. Prose, snapshots, and backups stay on your machine.
-- **Default data directory**: `%APPDATA%\Stardraft\`. View or open it from “Settings → Data & About”; backups are stored in its `backups/` subdirectory.
-- **Protected operations**: A pre-migration backup is created before database upgrades, and a pre-restore backup before restoring. For major operations, keeping a manual copy of the whole data directory is still recommended.
-- **Upgrade note**: Database migrations are forward-only. Do not open a migrated data directory with an older version.
+- **Local-first**: No account, telemetry or remote fonts/analytics. Prose, snapshots, settings, materials and AI history stay local; sponsor images/copy are bundled.
+- **Data directory**: Default `%APPDATA%\Stardraft\`; backups under `backups/`. Uninstall keeps data. Back up/restore from Settings → Data Safety.
+- **AI privacy**: Only after you configure a provider and explicitly click generate is the selected context/prompt sent to your Base URL. Remote URLs require HTTPS; HTTP is allowed only for loopback. API keys are encrypted with Electron `safeStorage`, write-only and never shown again; errors are sanitized; requests are cancellable and never automatically retried.
+- **External links/updates**: The homepage repository opens only the fixed Gitee URL via the main process. Update builds require explicit HTTPS feed + required signing policy; otherwise disabled with zero requests. The current release does not enable real updates.
+- **Upgrades**: Back up first. Migrations are forward-only; do not open a migrated database with an older version. v1.0 adds no migration. See the [release plan](./docs/v1.0/release-plan.md).
 
-## Tech Stack
+## Tech stack
 
-- **Runtime**: Electron 45 + Node.js 24
-- **UI**: React 19 + TypeScript 5.9; editor built on TipTap / ProseMirror
-- **Data**: SQLite via better-sqlite3 + Drizzle ORM; shared types and validation with Zod
-- **Export**: docx (DOCX), fflate (EPUB and work-package ZIP); Markdown serialization and paragraph diff are custom pure functions
-- **Build and test**: electron-vite, electron-builder, Vitest, Playwright
+- **Runtime**: Electron 45.8.2 + Node.js 24
+- **UI**: React 19.3.1 + TypeScript 5.9.3; TipTap / ProseMirror, Radix UI, lucide-react
+- **Data**: SQLite (better-sqlite3) + Drizzle ORM; Zod validation; electron-log; electron-updater 6.8.11 (disabled by default)
+- **Build/test**: electron-vite, electron-builder 26.18.0 (Windows NSIS), Vitest 5, Playwright 1.66
+- **Export**: docx, fflate; Markdown and diff helpers implemented in-house
 
-## Quick Start
+## Getting started
 
-### Requirements
-
-- Windows 10/11 x64
-- Node.js 24 (>= 24.15.0, < 25)
-- pnpm 11.28.5
-
-### Install and develop
+Requirements: Windows 10/11 x64, Node.js 24 (>=24.15.0, <25), pnpm 11.28.5.
 
 ```bash
 pnpm install
 pnpm dev
-```
-
-### Build and package
-
-```bash
 pnpm build
 pnpm dist:win
 ```
 
-`pnpm build` writes runtime files to `out/`; `pnpm dist:win` creates the NSIS installer in `release/`. The current Windows installer is unsigned and has no automatic updates.
-
-### Checks and tests
+`pnpm build` writes `out/`; `pnpm dist:win` produces an unsigned NSIS installer under `release/`. Without update configuration, in-app updates stay disabled.
 
 ```bash
 pnpm typecheck
@@ -71,41 +57,40 @@ pnpm lint
 pnpm test
 pnpm test:coverage
 pnpm test:e2e
+STARDRAFT_PERF=1 pnpm test
 ```
 
-## Project Structure
+Final evidence: typecheck/lint/build passed; Vitest **223 passed / 9 skipped**; line coverage **85.25%**; all performance tests **232/232**; E2E **37/37**. See the [v1.0 test report](./docs/v1.0/test-report.md).
+
+## Current release limitations
+
+- Internal-trial installer: `release/Stardraft-1.0.0-setup.exe` (unsigned; fingerprint and rollback in the [v1.0 release plan](./docs/v1.0/release-plan.md)). Not publicly released.
+- **Real auto-update is not validated**: no production HTTPS feed, Windows signing certificate or 1.0.1 update package exists. The current build shows “in-app automatic updates are not enabled for this build”. Do not treat auto-update as available.
+- **Not separately measured**: app startup time, RSS memory, long-stream CPU; Narrator and 125%/150% scaling audits. Existing service benchmarks: opening a 1,000,000-character / 500-chapter work max 18.8 ms, saving 8.8 ms, search regression 23 ms.
+- The unsigned installer may trigger SmartScreen; obtain it only from a trusted internal channel. Sponsorship is voluntary and unlocks nothing. Payment QR images are supplied by the owner; payments/refunds are handled offline by the owner.
+
+## Repository layout
 
 ```
 src/
-├── core/               # Core logic (word count, exports, snapshot diff, import, work packages)
-├── main/               # Electron main process
-│   ├── db/             # Database, migrations, repositories
-│   ├── ipc/            # IPC registration, validation, handlers
-│   ├── services/       # Works, volumes, chapters, snapshots, recycle bin, backups, import/export
-│   └── index.ts        # Entry point and lifecycle
-├── preload/            # Preload script (allow-listed bridge API)
-├── renderer/           # React renderer
-│   ├── components/     # UI components
-│   ├── lib/            # Save controller, draft flush, formatting, etc.
-│   ├── stores/         # State management
-│   └── styles/         # Global styles and theme tokens
-└── shared/             # Shared types, IPC contracts, and Zod schemas
+├── core/       # Pure logic: counts, export, diff, search, templates, AI/home/sample/shortcut helpers
+├── main/       # Electron main: DB/migrations, IPC, import/export, backups, AI, updates, external links
+├── preload/    # contextBridge allowlisted API
+├── renderer/   # React UI, components, stores, styles and bundled local assets
+└── shared/     # Shared types, IPC channels and Zod schemas
+docs/           # Requirements/design/tech/tests/release docs; start at INDEX
+tests/          # Vitest unit/integration/conditional performance and Playwright Electron E2E
 ```
 
 ## Documentation
 
-Detailed documentation lives in `docs/`:
-
 - [Documentation index](./docs/INDEX.md)
-- [Roadmap and development gates](./docs/misc/task-plan.md)
-- [Tech stack](./docs/specs/TECH_STACK.md)
-- [Architecture](./docs/ARCHITECTURE.md)
-- [Database design](./docs/DATABASE.md)
+- [Roadmap and gates](./docs/misc/task-plan.md) · [Current progress](./docs/misc/progress.md)
+- [Architecture](./docs/ARCHITECTURE.md) · [Database](./docs/DATABASE.md) · [Tech stack](./docs/specs/TECH_STACK.md) · [Test standards](./docs/specs/TEST_STANDARDS.md)
+- [v1.0 release notes](./docs/v1.0/release-note.md) · [Release plan](./docs/v1.0/release-plan.md) · [Test report](./docs/v1.0/test-report.md)
 
-## Contributing
+## Contributing and license
 
-Pull Requests are welcome. Please read the [Contribution Guidelines](./docs/specs/CONTRIBUTING.md) first for branch strategy, commit conventions, and the PR process.
+Pull requests and issues are welcome. Read the [contribution guidelines](./docs/specs/CONTRIBUTING.md) first. Licensed under [Apache License 2.0](./LICENSE).
 
-## License
-
-[Apache License 2.0](./LICENSE)
+If Stardraft helps you get unstuck, you can learn about optional sponsorship on the homepage — or simply star the repository. Either is appreciated.

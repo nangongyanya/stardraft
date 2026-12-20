@@ -64,6 +64,7 @@ import type {
   UpdateCharacterRelationshipRequest,
   UpdateSettingEntityRequest,
   UpdateTimelineEventRequest,
+  UpdateStatus,
   WorkInput,
   WorkPackagePickResult,
   WorkTemplateId,
@@ -71,6 +72,7 @@ import type {
   WorkTree,
   WritingStatsView,
 } from './types'
+import type { SampleWork } from '@core/sample-work'
 
 export interface StardraftApi {
   bootstrap(): Promise<Result<BootstrapData>>
@@ -108,6 +110,19 @@ export interface StardraftApi {
     setTheme(theme: Theme): Promise<Result<{ theme: Theme }>>
     setTypography(typography: TypographySettings): Promise<Result<TypographySettings>>
     setDailyGoal(dailyGoal: number | null): Promise<Result<{ dailyGoal: number | null }>>
+    markOnboardingSeen(): Promise<Result<boolean>>
+  }
+  sample: {
+    get(): Promise<Result<SampleWork>>
+    create(): Promise<Result<WorkTree>>
+  }
+  updates: {
+    status(): Promise<Result<UpdateStatus>>
+    check(): Promise<Result<UpdateStatus>>
+    download(): Promise<Result<UpdateStatus>>
+    cancelDownload(): Promise<Result<UpdateStatus>>
+    install(): Promise<Result<UpdateStatus>>
+    onEvent(listener: (status: UpdateStatus) => void): () => void
   }
   stats: {
     getToday(): Promise<Result<TodayStats>>
@@ -224,6 +239,7 @@ export interface StardraftApi {
     startupStatus(): Promise<Result<StartupStatus>>
     openDataDir(): Promise<Result<null>>
     copyDataDirPath(): Promise<Result<null>>
+    openRepository(): Promise<Result<null>>
     allowClose(): void
     cancelClose(): void
     quit(): void

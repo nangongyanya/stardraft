@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { StardraftApi } from '@shared/api'
 import { IPC_CHANNELS } from '@shared/ipc'
-import type { AiStreamEvent, Result } from '@shared/types'
+import type { AiStreamEvent, Result, UpdateStatus } from '@shared/types'
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   const result: unknown = ipcRenderer.invoke(channel, payload)
@@ -48,6 +48,23 @@ const api: StardraftApi = {
     setTheme: (theme) => invoke('settings:setTheme', { theme }),
     setTypography: (typography) => invoke('settings:setTypography', { typography }),
     setDailyGoal: (dailyGoal) => invoke('settings:setDailyGoal', { dailyGoal }),
+    markOnboardingSeen: () => invoke('settings:markOnboardingSeen'),
+  },
+  sample: {
+    get: () => invoke('sample:get'),
+    create: () => invoke('sample:create'),
+  },
+  updates: {
+    status: () => invoke('updates:status'),
+    check: () => invoke('updates:check'),
+    download: () => invoke('updates:download'),
+    cancelDownload: () => invoke('updates:cancelDownload'),
+    install: () => invoke('updates:install'),
+    onEvent: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, payload: UpdateStatus): void => listener(payload)
+      ipcRenderer.on(IPC_CHANNELS.updatesEvent, wrapped)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.updatesEvent, wrapped)
+    },
   },
   stats: {
     getToday: () => invoke('stats:getToday'),
@@ -177,6 +194,7 @@ const api: StardraftApi = {
     startupStatus: () => invoke('app:startupStatus'),
     openDataDir: () => invoke('app:openDataDir'),
     copyDataDirPath: () => invoke('app:copyDataDirPath'),
+    openRepository: () => invoke('app:openRepository'),
     allowClose: () => ipcRenderer.send(IPC_CHANNELS.appAllowClose),
     cancelClose: () => ipcRenderer.send(IPC_CHANNELS.appCancelClose),
     quit: () => ipcRenderer.send(IPC_CHANNELS.appQuit),

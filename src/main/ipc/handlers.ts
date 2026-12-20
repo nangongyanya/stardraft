@@ -11,6 +11,7 @@ import type {
   SearchRebuildResult,
   StartupStatus,
   Theme,
+  UpdateStatus,
   WorkPackagePickResult,
 } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/ipc'
@@ -103,6 +104,7 @@ import {
 import {
   getSettings,
   setDailyGoal,
+  markOnboardingSeen,
   setTheme,
   setTypography,
 } from '../services/settings'
@@ -132,6 +134,8 @@ import {
   prepareAiRevert,
 } from '../services/ai/apply'
 import { getWritingStats } from '../services/writingStats'
+import { getSampleWork, createWorkFromSample } from '../services/sampleWork'
+import type { UpdateService } from '../services/updates'
 import {
   createMaterial,
   deleteMaterial,
@@ -225,6 +229,7 @@ export interface InvokeDependencies {
   revealLast: () => void
   openDataDir: () => Promise<void>
   copyDataDirPath: () => Promise<void>
+  openRepository?: () => Promise<void>
   getStartupStatus: () => StartupStatus
   getRecoveryNotice: () => 'unclean-exit' | null
   pickTextImportFiles: () => Promise<ImportPickResult>
@@ -238,6 +243,13 @@ export interface InvokeDependencies {
   }
   logError?: ErrorLogger
   aiRuntime?: AiRuntime
+  updateService?: UpdateService
+}
+
+function currentUpdateStatus(deps: InvokeDependencies): UpdateStatus {
+  const status = deps.updateService?.getStatus()
+  if (status !== undefined) return status
+  return { state: 'disabled', currentVersion: deps.getAppInfo().version, availableVersion: null, releaseNotes: null, releaseDate: null, sizeBytes: null, progress: null, error: null }
 }
 
 async function invoke(deps: InvokeDependencies, channel: string, payload: unknown): Promise<unknown> {
@@ -265,6 +277,11 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.appCopyDataDirPath:
       parseRequest(emptyRequestSchema, payload)
       await deps.copyDataDirPath()
+      return null
+    case IPC_CHANNELS.appOpenRepository:
+      parseRequest(emptyRequestSchema, payload)
+      if (deps.openRepository === undefined) throw new AppError('IO_FAILED', '无法打开浏览器，请手动复制仓库地址。')
+      await deps.openRepository()
       return null
     case IPC_CHANNELS.worksList:
       parseRequest(emptyRequestSchema, payload)
@@ -365,6 +382,31 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       setDailyGoal(deps.db, dailyGoal, deps.now())
       return { dailyGoal }
     }
+    case IPC_CHANNELS.settingsMarkOnboardingSeen:
+      parseRequest(emptyRequestSchema, payload)
+      return markOnboardingSeen(deps.db, deps.now())
+    case IPC_CHANNELS.sampleGet:
+      parseRequest(emptyRequestSchema, payload)
+      return getSampleWork()
+    case IPC_CHANNELS.sampleCreate:
+      parseRequest(emptyRequestSchema, payload)
+      return createWorkFromSample(deps.db, deps.now())
+    case IPC_CHANNELS.updatesStatus:
+      parseRequest(emptyRequestSchema, payload)
+      return currentUpdateStatus(deps)
+    case IPC_CHANNELS.updatesCheck:
+      parseRequest(emptyRequestSchema, payload)
+      return deps.updateService === undefined ? currentUpdateStatus(deps) : deps.updateService.check()
+    case IPC_CHANNELS.updatesDownload:
+      parseRequest(emptyRequestSchema, payload)
+      return deps.updateService === undefined ? currentUpdateStatus(deps) : deps.updateService.download()
+    case IPC_CHANNELS.updatesCancelDownload:
+      parseRequest(emptyRequestSchema, payload)
+      return deps.updateService === undefined ? currentUpdateStatus(deps) : deps.updateService.cancelDownload()
+    case IPC_CHANNELS.updatesInstall:
+      parseRequest(emptyRequestSchema, payload)
+      if (deps.updateService === undefined) throw new AppError('UPDATE_FAILED', '更新尚未下载完成，暂时不能安装。')
+      return deps.updateService.install()
     case IPC_CHANNELS.statsGetToday:
       parseRequest(emptyRequestSchema, payload)
       return getTodayStats(deps.db, deps.now())

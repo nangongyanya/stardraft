@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 数据模型
 
-**版本：** v0.3
-**更新：** 2026-12-19
+**版本：** v1.0
+**更新：** 2026-12-20
 
 ---
 
@@ -239,8 +239,11 @@ v0.3 起，恢复快照仍只改标题/正文/字数/时间，**不改变章节�
 | `typography` | `TypographySettings`（6 个排版值） | 见 design §9.1 | 是；范围校验后存整对象 |
 | `dailyGoal` | 正整数或 `null` | `null` | 是 |
 | `windowState` | `{x,y,width,height,isMaximized}` | 无（缺失时用默认窗口） | 否；仅主进程使用 |
+| `dailyGoalHistoryStartDay` | `YYYY-MM-DD` 字符串 | 无（首次启动 seed） | 部分：经统计视图使用；仅内部标记 |
+| `aiActiveProviderId` | provider id 字符串/null | null | 是（经 provider 列表 `isActive`）；不是密钥 |
+| `onboardingSeenV1` | boolean | 按是否存在作品推导 | 是（SettingsDto.onboardingSeen）；v1.0 惰性写入 |
 
-**注意事项：** v0.1 不存任何密钥（AI 设置从 v0.6 开始）。以后如加入凭据，只允许通过 Electron `safeStorage` 加密存储，且不得在本文或日志中写入真实值。写入采用 upsert，键缺失或值非法时使用默认值并记日志。
+**注意事项：** v0.1 不存任何密钥；v0.6 起 API Key 只存在 `ai_providers.api_key_ciphertext` BLOB，经 Electron `safeStorage` 加密，不放在 `settings` 明文 JSON 中。不得在本文、日志或错误中写入真实凭据。写入采用 upsert，键缺失或值非法时使用默认值并记日志。
 
 ---
 
@@ -360,3 +363,16 @@ v0.3 起，恢复快照仍只改标题/正文/字数/时间，**不改变章节�
 | `daily_goal_history` | `day` PK、`goal`（可空）、`updated_at` | `goal` 为 null 或 >0；`day` 为 `YYYY-MM-DD`；每日至多一行 | `settingsService.setDailyGoal` 单事务 upsert 当天生效值；历史行不因后续修改回写；升级首次由启动时 `ensureDailyGoalHistoryInitialized` seed |
 
 `settings` 新增内部标记 `dailyGoalHistoryStartDay`（JSON 字符串日期），**不加入** `SettingsDto`；标记缺失时启动初始化把迁移完成当天现有目标写入 `daily_goal_history` 并以该日为起点。早于起点的日期没有可回写历史，统计视图目标状态为 `unrecorded`；起点当天无目标为 `unset`，设置目标后为 `set`。目标历史与当前 `settings.dailyGoal` 同事务写入。代码：`src/main/db/schema.ts`、`src/main/services/{materials,preflight,writingStats,settings}.ts`、`drizzle/0005_v05_tools.sql`。
+
+## 九、v0.6 AI 辅助表（`0006_v06_ai.sql`）
+
+v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份/恢复是数据库文件级，自动包含它们；作品永久删除会级联删除 work 关联的 AI 生成记录；历史裁剪按 `(work_id, created_at, id)` 保留最近 200 条终态，未关联作品起名使用 `work_id IS NULL` 桶。
+
+| 表 | 关键字段与约束 | 用途 |
+|---|---|---|
+| `ai_providers` | `id` PK、`name`、`base_url`、`model`、`api_key_ciphertext` BLOB nullable、`created_at`/`updated_at` | OpenAI 兼容服务商配置；API Key 仅 `safeStorage` 密文 BLOB，无明文列，列表只返回 `hasKey`；当前配置 id 存 `settings.aiActiveProviderId` JSON 字符串 |
+| `ai_prompt_templates` | `id` PK、`name`、`capability` CHECK（continue/expand/condense/polish/names/chapter_outline/chapter_body）、`prompt_text`、`created_at`/`updated_at` | 自定义 Prompt 模板；内置模板为代码只读静态数据不落库；变量白名单/长度为服务层校验 |
+| `ai_generations` | `id` PK、`work_id` FK works cascade nullable、`chapter_id` FK chapters set null nullable、`chapter_title` 快照、`capability` CHECK、服务商/模型/模板快照、`instruction`、`context_json` 摘要、`context_chars`/`context_limit`、模板/说明 chars、`rendered_prompt`、`target_json`、`status` running/completed/cancelled/failed、`output_text`、usage tokens、`error_code`/`error_message`、时间戳 | 每次显式生成的历史快照；中断 running 启动时标 failed interrupted；状态机只记终态可应用。明文不保存 API Key |
+| `ai_generation_applications` | `generation_id` PK FK ai_generations cascade、`work_id`/`chapter_id` 文本快照、`target_kind` body/outline、`before_text`/`after_text`、`after_from`/`after_to`、`applied_at`/`reverted_at` | 应用/回退证据；回退仅目标当前仍等于 after（或大纲）时允许，跨章回退自动切回目标章 |
+
+**v1.0 数据说明（无新迁移）：** `settings.onboardingSeenV1`（JSON boolean）为惰性引导标记；缺失时读取端以是否存在任意 works（含回收站）判断老用户，示例只读不写库；复制示例用单一事务创建普通作品/章节/设定并计入今日字数/搜索队列。`settings.aiActiveProviderId` 仅存 provider id，不是密钥。更新状态只存主进程内存；`electron-updater` 缓存位于其标准目录，不入备份数据库。代码：`src/main/db/schema.ts`、`drizzle/0006_v06_ai.sql`、`src/main/services/ai/*`、`src/main/services/{settings,sampleWork,updates}.ts`。

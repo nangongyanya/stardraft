@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 技术架构文档
 
-**版本：** v0.5
-**更新：** 2026-12-19
+**版本：** v1.0
+**更新：** 2026-12-20
 
 ---
 
@@ -15,7 +15,7 @@
 - 架构变更与本文更新同一次提交。
 - 本文描述 v0.1 起的目标架构；逐版本的数据结构、IPC 契约与界面细节写在对应版本的 `docs/{version}/tech.md` 中。
 
-**当前仓库状态：** v0.1、v0.2、v0.3 与 v0.4 均已实现并通过项目所有者人工验收与 Stage 5 发布文档；**最新已验收版本为 v0.4 / 0.4.0（内部试用就绪，未对外公开发布）**。v0.4 自动化门控通过（typecheck/lint、Vitest 141 + 2 条件跳过、行覆盖 92.95%、E2E 22/22、build/NSIS 构建、v0.4 性能基准）；[test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md) 与 [release-plan](./v0.4/release-plan.md) 已记录；自动化解包启动探测未取得通过证据、原始结果保留，人工验收为关闭依据。v0.4 新增 `settingLibrary` 主进程服务、preload API、6 张普通表与 `0004` 迁移、作品包 v3、设定视图与 300px 写作速查侧栏。v0.5「素材与检查」已启动，[PRD](./v0.5/prd.md) 与 [design](./v0.5/design.md) 已确认，当前处于 Stage 3：[tech 草稿](./v0.5/tech.md) 待项目所有者评审；数据库迁移、业务代码均未开始。
+**当前仓库状态：** v0.1、v0.2、v0.3、v0.4、v0.6 已获人工验收并生成发布文档；**最新已验收版本为 v1.0 / 1.0.0（内部试用就绪，未对外公开发布）**。v1.0 已由所有者确认 PRD/design/tech 并确认「人工验收通过」，实现首页开源仓库/自愿赞助、首次引导/只读示例、帮助快捷键、更新服务（默认禁用）、历史升级/性能与无障碍；[v1.0 test-report](./v1.0/test-report.md) 记录自动化（Vitest 223 pass/9 skip、行覆盖 85.25%、性能开启 232/232、E2E 37/37）与真实自动更新/启动/RSS 未测限制。v0.5 人工验收仍未单独记录；v0.7 同步在 v1.x+候选池，不在排期。
 
 ---
 
@@ -170,7 +170,7 @@ AI 生成的网络请求发生在主进程；渲染进程只发送带有业务�
 | 素材、模板、发布前检查与统计 | v0.5 Stage 4：实现及自动化/性能验证通过，待人工验收 | `src/core/{writing-stats,preflight,builtin-sensitive-words,name-generator,name-data,work-templates,material-insert}.ts`；主进程 `services/{materials,preflight,writingStats,workTemplates}.ts`；集成 `CreativeCenterDialog`、`PreflightDialog`、`WorkFormDialog` 模板选择与 `ChapterEditor` 素材插入；`drizzle/0005_v05_tools.sql`；证据见 [test-report](./v0.5/test-report.md) |
 | AI 辅助 | v0.6 已验收关闭（内部试用就绪） | 七个能力、服务商预设与 safeStorage 密钥、模板、上下文（含上一章结尾）、流式/取消、历史/应用/回退、可读性改版；`drizzle/0006_v06_ai.sql`；见 [test-report](./v0.6/test-report.md)、[release-plan](./v0.6/release-plan.md) |
 | 同步 | 候选池（原 v0.7，未排期、未实现） | 已移出 v0.x；不承诺进入 v1.0，见 task-plan §九 |
-| 发布、自动更新与平台适配 | Stage 1：PRD 草稿待评审 | [v1.0 PRD](./v1.0/prd.md)；未写代码/未新增依赖 |
+| 发布、自动更新与平台适配 | v1.0 已人工验收，内部试用就绪 | 首次引导/只读示例、F1 快捷键帮助、首页 Gitee/自愿赞助、更新状态机、升级/性能/无障碍；`electron-updater@6.8.11` 已增但内部试用包默认禁用更新；见 [test-report](./v1.0/test-report.md)、[release-plan](./v1.0/release-plan.md) |
 
 ---
 
@@ -184,7 +184,7 @@ AI 生成的网络请求发生在主进程；渲染进程只发送带有业务�
 | v0.4 | 设定库：人物、地点、势力、物品、时间线与章节关联 | 已验收关闭（内部试用就绪）；自动化门控通过，人工验收通过；自动化解包启动探测原始记录保留 |
 | v0.5 | 素材与质量：素材库、起名、模板、发布前检查、统计 | Stage 4：实现、自动化、性能与未签名打包完成；人工验收仍未记录 |
 | v0.6 | AI 辅助：续写、扩写、缩写、润色、起名、大纲/章节正文生成 | 已人工验收通过，内部试用就绪；未对外发布 |
-| v1.0 | 发布：首次引导/空态、稳定性性能、升级、自动更新、无障碍、发布物料 | Stage 1 PRD 草稿待评审 |
+| v1.0 | 发布：首次引导/空态、稳定性性能、升级、更新服务、无障碍、发布物料、首页仓库/赞助 | 已人工验收通过，内部试用就绪；真实 HTTPS 更新源/签名未配置，应用内更新默认禁用 |
 
 > 原 v0.7「同步」已于 2026-12-20 按所有者要求移入 v1.x 及以后候选池，不占版本排期，不阻塞 v1.0。
 
