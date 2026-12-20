@@ -63,7 +63,7 @@ v0.1、v0.2、v0.3、v0.4、v0.6 与 v1.0 均已完成实现、自动化验证�
 | [v0.5/design.md](./v0.5/design.md) | 已评审通过（2026-12-19，Rimon） | Stage 2：创作中心对话框（素材库/起名器/写作统计）、写作工具栏素材库与插入、新建作品模板预览、发布前检查与自定义词库、每日目标提示及焦点/状态设计 |
 | [v0.5/tech.md](./v0.5/tech.md) | 已确认（2026-12-19，Rimon） | Stage 3：4 张新表与 0005 迁移、素材/词库/统计/目标历史服务、姓名/模板/敏感词/日期算法、IPC/preload 契约、渲染层插入与轮询、测试与性能计划 |
 
-> v0.5 的 PRD/design/tech 已确认；实现、0005 迁移、自动化、性能验证与未签名 NSIS 安装包均已完成（常规 Vitest 183 passed + 6 条件跳过；`STARDRAFT_PERF=1` 189/189；行覆盖 91.25%；E2E 28/28；安装包 `release/Stardraft-0.5.0-setup.exe`）。项目所有者人工验收与打包产物启动验证尚未记录为通过，详见 [v0.5/test-report.md](./v0.5/test-report.md)。最新已验收版本仍为 v0.4 / 0.4.0。
+> v0.5 的 PRD/design/tech 已确认；实现、0005 迁移、自动化、性能验证与未签名 NSIS 安装包均已完成（常规 Vitest 183 passed + 6 条件跳过；`STARDRAFT_PERF=1` 189/189；行覆盖 91.25%；E2E 28/28；安装包 `release/Stardraft-0.5.0-setup.exe`）。项目所有者人工验收与打包产物启动验证尚未记录为通过，详见 [v0.5/test-report.md](./v0.5/test-report.md)。
 
 ### v0.4 — 设定（已验收，内部试用就绪）
 
@@ -173,14 +173,28 @@ stardraft/
 │  ├─ v0.5/prd.md                    # v0.5 产品需求（已确认）
 │  ├─ v0.5/design.md                 # v0.5 交互与界面设计（已评审通过）
 │  ├─ v0.5/tech.md                   # v0.5 技术方案（已确认）
+│  ├─ v0.5/test-cases.md             # v0.5 测试用例
+│  ├─ v0.5/test-report.md            # v0.5 自动化证据（人工验收未单独记录）
 │  ├─ v0.6/prd.md                    # v0.6 AI 辅助产品需求（已确认）
 │  ├─ v0.6/design.md                 # v0.6 AI 辅助交互设计（已评审通过）
 │  ├─ v0.6/tech.md                   # v0.6 AI 辅助技术方案（已确认）
+│  ├─ v0.6/test-cases.md             # v0.6 测试用例
+│  ├─ v0.6/test-report.md            # v0.6 自动化证据与人工验收记录
+│  ├─ v0.6/release-note.md           # v0.6 发布说明
+│  ├─ v0.6/release-plan.md           # v0.6 发布与回滚计划
+│  ├─ v1.0/prd.md                    # v1.0 发布产品需求（已确认）
+│  ├─ v1.0/design.md                 # v1.0 发布交互设计（已评审通过）
+│  ├─ v1.0/tech.md                   # v1.0 发布技术方案（已确认）
+│  ├─ v1.0/test-cases.md             # v1.0 测试用例
+│  ├─ v1.0/test-report.md            # v1.0 自动化证据与人工验收记录
+│  ├─ v1.0/release-note.md           # v1.0 发布说明
+│  ├─ v1.0/release-plan.md           # v1.0 发布与回滚计划
+│  ├─ v1.0/assets/                   # v1.0 赞助收款码原图
 │  └─ specs/                         # TECH_STACK / DESIGN / CONTRIBUTING / DOC_STANDARDS / TEST_STANDARDS
-├─ src/                              # v0.5 实现：main / preload / renderer / core / shared
+├─ src/                              # main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
 ├─ release/                          # 本地打包产物（不提交）：NSIS 安装包与 win-unpacked
-└─ package.json                      # v0.5 依赖与脚本（版本 0.5.0）
+└─ package.json                      # 依赖与脚本（版本 1.0.0）
 ```
 
-> **当前阶段：** v0.6「AI 辅助」Stage 3 — [PRD](./v0.6/prd.md)、[design](./v0.6/design.md) 已确认，[tech 草稿](./v0.6/tech.md) 待评审；通过前不写 v0.6 业务代码、迁移、依赖。v0.5「素材与检查」Stage 4 的实现、自动化、性能与未签名 NSIS 打包已完成，但人工验收与打包产物启动验证尚未记录为通过，Stage 5 发布文档未开始。最新已验收版本仍为 v0.4 / 0.4.0（内部试用就绪，未对外发布）。详见 [v0.6 tech](./v0.6/tech.md)、[v0.5 test-report](./v0.5/test-report.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v1.0「发布」已人工验收并关闭为内部试用就绪；自动化、构建、Stage 5 文档与文档清理完成，无进行中的开发版本。v0.1/v0.2/v0.3/v0.4/v0.6/v1.0 已验收；v0.5 实现/自动化/打包通过，但人工验收仍未单独记录；v0.7 同步已移入 v1.x 及以后候选池。最新已验收版本为 v1.0 / 1.0.0（应用内更新默认禁用，未签名安装包）。详见 [v1.0 test-report](./v1.0/test-report.md)、[release-note](./v1.0/release-note.md)、[release-plan](./v1.0/release-plan.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
