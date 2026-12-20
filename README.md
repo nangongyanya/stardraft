@@ -6,7 +6,7 @@
 
 **当前版本：** 1.0.0（Windows x64，Apache-2.0 开源）
 
-**项目仓库：** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft)
+**项目仓库：** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft) · [GitHub · nangongyanya/stardraft](https://github.com/nangongyanya/stardraft)
 
 ## 界面预览
 

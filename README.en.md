@@ -6,7 +6,7 @@ Stardraft keeps long-form writing, planning, world-building and revision resourc
 
 **Current version:** 1.0.0 (Windows x64, Apache-2.0 open source)
 
-**Open-source repository:** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft)
+**Open-source repository:** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft) · [GitHub · nangongyanya/stardraft](https://github.com/nangongyanya/stardraft)
 
 ## Screenshots
 
