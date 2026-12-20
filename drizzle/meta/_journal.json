@@ -1,55 +1,62 @@
 {
-    "version":  "7",
-    "dialect":  "sqlite",
-    "entries":  [
-                    {
-                        "idx":  0,
-                        "version":  "6",
-                        "when":  1797598623392,
-                        "tag":  "0000_mighty_saracen",
-                        "breakpoints":  true
-                    },
-                    {
-                        "idx":  1,
-                        "version":  "6",
-                        "when":  1797654823804,
-                        "tag":  "0001_mushy_the_hand",
-                        "breakpoints":  true
-                    },
-                    {
-                        "idx":  2,
-                        "version":  "6",
-                        "when":  1797669298245,
-                        "tag":  "0002_v03_schema",
-                        "breakpoints":  true
-                    },
-                    {
-                        "idx":  3,
-                        "version":  "6",
-                        "when":  1797669313803,
-                        "tag":  "0003_search_fts",
-                        "breakpoints":  true
-                    },
-                    {
-                        "idx":  4,
-                        "version":  "6",
-                        "when":  1797673721440,
-                        "tag":  "0004_v04_settings",
-                        "breakpoints":  true
-                    },
-                    {
-                        "idx":  5,
-                        "version":  "6",
-                        "when":  1797687077250,
-                        "tag":  "0005_v05_tools",
-                        "breakpoints":  true
-                    },
-                    {
-                        "idx":  6,
-                        "version":  "6",
-                        "when":  1797743763783,
-                        "tag":  "0006_v06_ai",
-                        "breakpoints":  true
-                    }
-                ]
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797598623392,
+      "tag": "0000_mighty_saracen",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797654823804,
+      "tag": "0001_mushy_the_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797669298245,
+      "tag": "0002_v03_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797669313803,
+      "tag": "0003_search_fts",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797673721440,
+      "tag": "0004_v04_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797687077250,
+      "tag": "0005_v05_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797743763783,
+      "tag": "0006_v06_ai",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797791304404,
+      "tag": "0007_v11_story_bible",
+      "breakpoints": true
+    }
+  ]
 }

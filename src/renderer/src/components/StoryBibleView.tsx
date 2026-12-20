@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { SettingEntitySummary, TimelineEvent, TimelineNarrativeRole, TimelineTimeKind, WorkTree } from '@shared/types'
+import type {
+  StoryCommitmentView, StoryEntryInput, StoryEntryRevisionView, StoryEntryView, StoryFindingView, StoryOverview,
+  StoryProposalView, StoryReportView, StoryRunPrepareView, StoryRunView, StorySummaryView, StoryVoiceProfileView,
+} from '@shared/story'
+
+interface Props { workId: string; tree: WorkTree; activeChapterId: string | null }
+type Tab = 'overview' | 'pending' | 'entries' | 'timeline' | 'threads' | 'summaries' | 'voice' | 'reports'
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'overview', label: '总览' }, { id: 'pending', label: '待确认' }, { id: 'entries', label: '人物与事实' }, { id: 'timeline', label: '时间线' },
+  { id: 'threads', label: '伏笔与承诺' }, { id: 'summaries', label: '摘要' }, { id: 'voice', label: '文风' }, { id: 'reports', label: '审查报告' },
+]
+const EMPTY_FORM: StoryEntryInput = { workId: '', kind: 'state', subjectEntityId: null, predicateKey: 'life_status', valueText: 'dead', payload: {}, statement: '', scopeFromChapterId: null, scopeToChapterId: null, storyTimeText: '', notes: '', evidence: [] }
+const errorText = (error: { message: string }): string => error.message
+
+type ActionResult = { ok: boolean; error?: { message: string } }
+type RunAction = (task: () => Promise<ActionResult>, success: string) => Promise<boolean>
+
+const KIND_LABEL: Record<string, string> = { fact: '事实', state: '状态', rule: '规则', knowledge: '知识', observation: '观察' }
+const TRACKING_LABEL: Record<string, string> = { tracking: '推进中', resolved: '已回收', abandoned: '已放弃' }
+const LEGACY_STATUS_LABEL: Record<string, string> = { not_started: '未开始', in_progress: '推进中', resolved: '已回收', not_planted: '未埋设', planted: '已埋设', paid_off: '已回收' }
+const TIME_KIND_LABEL: Record<TimelineTimeKind, string> = { ordered: '明确有序', relative: '相对', unknown: '未知' }
+const SEVERITY_LABEL: Record<string, string> = { hard: '硬矛盾', risk: '风险', suggestion: '建议', unverified: '待核对（AI 线索）' }
+const ACTOR_LABEL: Record<string, string> = { author_manual: '作者手动', author_proposal_accept: '接受候选', author_conflict_resolve: '冲突裁决' }
+
+function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy, onSave, onCancel }: {
+  workId: string
+  chapters: Array<{ id: string; title: string }>
+  entities: SettingEntitySummary[]
+  initial: StoryEntryView | null
+  activeChapterId: string | null
+  busy: boolean
+  onSave: (input: StoryEntryInput, editing: StoryEntryView | null) => Promise<void>
+  onCancel: () => void
+}): React.JSX.Element {
+  const [form, setForm] = useState<StoryEntryInput>(() => initial === null
+    ? { ...EMPTY_FORM, workId, scopeFromChapterId: activeChapterId ?? chapters[0]?.id ?? null }
+    : { workId, kind: initial.kind, subjectEntityId: initial.subjectEntityId, predicateKey: initial.predicateKey, valueText: initial.valueText, payload: initial.payload, statement: initial.statement, scopeFromChapterId: initial.scopeFromChapterId, scopeToChapterId: initial.scopeToChapterId, storyTimeText: initial.storyTimeText, notes: initial.notes, evidence: [] })
+  const [quote, setQuote] = useState(initial?.evidence[0]?.chapterId === form.scopeFromChapterId ? initial.evidence[0]?.quoteText ?? '' : '')
+  const [localError, setLocalError] = useState<string | null>(null)
+  const [knowledgeMode, setKnowledgeMode] = useState(String(initial?.payload.mode ?? 'unaware'))
+  const [narrativeMode, setNarrativeMode] = useState(String(initial?.payload.narrativeMode ?? 'present'))
+  const save = (): void => {
+    let evidence: StoryEntryInput['evidence'] = []
+    if (quote.trim() !== '') {
+      if (form.scopeFromChapterId === null) { setLocalError('填写原文证据前请先选择证据所在章（生效起始章）。'); return }
+      evidence = [{ chapterId: form.scopeFromChapterId, quoteText: quote }]
+    } else if (initial !== null) {
+      evidence = initial.evidence.filter((item) => item.chapterId !== '').map((item) => ({ chapterId: item.chapterId, quoteText: item.quoteText }))
+    }
+    let payload: Record<string, unknown> = form.payload
+    if (form.kind === 'knowledge') payload = { ...form.payload, mode: knowledgeMode, proposition: form.valueText }
+    else if (form.kind === 'observation') payload = narrativeMode === 'present' ? { ...form.payload, exempt: false } : { ...form.payload, exempt: true, narrativeMode }
+    setLocalError(null)
+    void onSave({ ...form, payload, evidence }, initial)
+  }
+  return <section className="sb-card sb-form" aria-label={initial === null ? '新增故事记忆' : '编辑故事记忆'}>
+    <h2>{initial === null ? '新增故事记忆' : '编辑故事记忆'}</h2>
+    <p className="field-help">手动保存即由作者确认。填写原文引用后才会用于确定性的硬矛盾/风险规则；“未提供依据”仅供阅读。</p>
+    <label className="field-label" htmlFor="sb-kind">类型</label>
+    <select id="sb-kind" className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as StoryEntryInput['kind'] })}><option value="state">人物/物品状态</option><option value="observation">章节观察（角色行动）</option><option value="fact">事实</option><option value="knowledge">人物知识边界</option><option value="rule">世界规则/能力约束</option></select>
+    <label className="field-label" htmlFor="sb-subject">关联实体</label>
+    <select id="sb-subject" className="select" value={form.subjectEntityId ?? ''} onChange={(e) => setForm({ ...form, subjectEntityId: e.target.value === '' ? null : e.target.value })}><option value="">无 / 未关联</option>{entities.map((entity) => <option key={entity.id} value={entity.id}>{entity.name}（{entity.type}）</option>)}</select>
+    <label className="field-label" htmlFor="sb-predicate">判定键</label>
+    <select id="sb-predicate" className="select" value={form.predicateKey} onChange={(e) => setForm({ ...form, predicateKey: e.target.value })}>
+      <option value="life_status">life_status（生死）</option><option value="acts">acts（行动观察）</option><option value="uses_item">uses_item（使用物品）</option><option value="possession">possession（物品持有）</option><option value="location">location（位置）</option><option value="applies_knowledge">applies_knowledge（运用知识）</option><option value="ability_max">ability_max（能力上限）</option><option value="ability_forbidden">ability_forbidden（禁用能力）</option><option value="ability_used">ability_used（使用能力）</option><option value="custom:fact">custom:fact（一般事实）</option>
+    </select>
+    {form.kind === 'knowledge' ? <><label className="field-label" htmlFor="sb-mode">知识模式</label><select id="sb-mode" className="select" value={knowledgeMode} onChange={(e) => setKnowledgeMode(e.target.value)}><option value="unaware">不知道 unaware</option><option value="knows">知道 knows</option><option value="believes">误信 believes</option></select></> : null}
+    {form.kind === 'observation' ? <><label className="field-label" htmlFor="sb-narrative-mode">观察叙事模式</label><select id="sb-narrative-mode" className="select" value={narrativeMode} onChange={(e) => setNarrativeMode(e.target.value)}><option value="present">当前发生</option><option value="flashback">回忆/倒叙</option><option value="dream">梦境</option><option value="impersonation">冒充</option></select></> : null}
+    {form.kind === 'rule' ? <p className="field-help">只有已锁定、可比较的数值上限或禁用能力规则参与硬结论；例外由结构化规则数据确认。</p> : null}
+    <label className="field-label" htmlFor="sb-value">值 / 命题</label><input id="sb-value" className="input" value={form.valueText} onChange={(e) => setForm({ ...form, valueText: e.target.value })} placeholder="如 dead、lost、数值，或知识命题" />
+    <label className="field-label" htmlFor="sb-statement">可读陈述</label><textarea id="sb-statement" className="textarea" rows={2} value={form.statement} onChange={(e) => setForm({ ...form, statement: e.target.value })} placeholder="如：林昭在第 8 章已确认死亡，且没有复活记录。" />
+    <label className="field-label" htmlFor="sb-from">生效从哪一章起</label>
+    <select id="sb-from" className="select" value={form.scopeFromChapterId ?? ''} onChange={(e) => setForm({ ...form, scopeFromChapterId: e.target.value === '' ? null : e.target.value })}><option value="">未知 / 不限</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+    <label className="field-label" htmlFor="sb-to">生效到哪一章前（不含，可不设）</label>
+    <select id="sb-to" className="select" value={form.scopeToChapterId ?? ''} onChange={(e) => setForm({ ...form, scopeToChapterId: e.target.value === '' ? null : e.target.value })}><option value="">无已知结束</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+    <label className="field-label" htmlFor="sb-time">故事内时间（可留空为未知）</label><input id="sb-time" className="input" value={form.storyTimeText} onChange={(e) => setForm({ ...form, storyTimeText: e.target.value })} />
+    <label className="field-label" htmlFor="sb-quote">原文证据（选填，须逐字来自所选章节）</label><textarea id="sb-quote" className="textarea" rows={2} value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="粘贴证据所在章节中的原句。复杂转写/标点不一致会校验失败。" />
+    {localError !== null ? <p className="inline-error" role="alert">{localError}</p> : null}
+    <div className="sb-row"><button className="btn btn-primary" disabled={busy || form.statement.trim() === ''} onClick={save}>{initial === null ? '保存并确认' : '保存修改'}</button><button className="btn btn-secondary" onClick={onCancel}>取消</button></div>
+  </section>
+}
+
+function EntryCard({ entry, busy, runAction, onEdit }: { entry: StoryEntryView; busy: boolean; runAction: RunAction; onEdit: (entry: StoryEntryView) => void }): React.JSX.Element {
+  const [history, setHistory] = useState<StoryEntryRevisionView[] | null>(null)
+  const loadHistory = async (): Promise<void> => {
+    if (history !== null) { setHistory(null); return }
+    const result = await window.stardraft.storyBible.entries.history(entry.id)
+    if (result.ok) setHistory(result.data)
+  }
+  return <article className="sb-item">
+    <div className="sb-row"><strong>{entry.statement}</strong><span className={`sb-badge sb-${entry.status}`}>{entry.status === 'locked' ? '已锁定' : entry.status === 'confirmed' ? '已确认' : '已作废'}</span></div>
+    <p className="field-help">{KIND_LABEL[entry.kind] ?? entry.kind} · {entry.predicateKey} · {entry.subjectName ?? '未关联实体'} · 从 {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，到 ${entry.scopeToTitle} 前` : ''}{entry.scopeFromChapterId === null ? '（无范围，不参与硬规则）' : ''}{entry.origin === 'ai_confirmed' ? ' · 来源：AI 候选经作者确认' : ' · 来源：作者手动'}</p>
+    {entry.evidence.map((ev) => <blockquote key={ev.id} className="sb-quote">{ev.quoteText} <small>· {ev.chapterTitle} · {ev.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small></blockquote>)}
+    {entry.evidence.length === 0 ? <p className="field-help">未提供依据：可阅读与手工参考，不用于确定性硬结论。</p> : null}
+    <div className="sb-row">
+      {entry.status === 'confirmed' ? <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'lock'), '已锁定。')}>锁定</button> : null}
+      {entry.status === 'locked' ? <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'unlock'), '已解锁，可编辑。')}>解锁</button> : null}
+      {entry.status !== 'void' ? <><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => onEdit(entry)}>编辑</button><button className="btn btn-ghost btn-small danger-text" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'void'), '已作废并归档。')}>作废</button></> : <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'restore'), '已恢复为已确认。')}>恢复</button>}
+      <button className="btn btn-ghost btn-small" onClick={() => void loadHistory()}>{history === null ? '查看修订历史' : '收起修订历史'}</button>
+    </div>
+    {history !== null ? <div className="sb-history"><p className="field-help">共 {history.length} 条已保存版本（旧值不会被覆盖）。</p>{history.map((item) => <p key={item.id} className="field-help">v{item.version} · {ACTOR_LABEL[item.actorKind] ?? item.actorKind} · {new Date(item.changedAt).toLocaleString('zh-CN')} · 变更：{Object.keys(item.changedFields).join('、') || '（无字段差异）'}</p>)}</div> : null}
+  </article>
+}
+
+function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment: StoryCommitmentView; chapters: Array<{ id: string; title: string }>; busy: boolean; runAction: RunAction }): React.JSX.Element {
+  const [trackingState, setTrackingState] = useState(commitment.trackingState)
+  const [expectedFrom, setExpectedFrom] = useState(commitment.expectedFromChapterId ?? '')
+  const [expectedTo, setExpectedTo] = useState(commitment.expectedToChapterId ?? '')
+  const [lastProgress, setLastProgress] = useState(commitment.lastProgressChapterId ?? '')
+  const [resolvedChapter, setResolvedChapter] = useState(commitment.resolvedChapterId ?? '')
+  const [reason, setReason] = useState(commitment.reason)
+  const [kind, setKind] = useState<'progress' | 'resolved'>('progress')
+  const [quote, setQuote] = useState('')
+  useEffect(() => {
+    setTrackingState(commitment.trackingState)
+    setExpectedFrom(commitment.expectedFromChapterId ?? '')
+    setExpectedTo(commitment.expectedToChapterId ?? '')
+    setLastProgress(commitment.lastProgressChapterId ?? '')
+    setResolvedChapter(commitment.resolvedChapterId ?? '')
+    setReason(commitment.reason)
+  }, [commitment])
+  const save = (): Promise<boolean> => runAction(() => window.stardraft.storyBible.commitments.save({
+    threadId: commitment.threadId, trackingState, expectedFromChapterId: expectedFrom === '' ? null : expectedFrom,
+    expectedToChapterId: expectedTo === '' ? null : expectedTo, lastProgressChapterId: lastProgress === '' ? null : lastProgress,
+    resolvedChapterId: resolvedChapter === '' ? null : resolvedChapter, reason,
+  }), '承诺设置已保存。')
+  const addEvidence = async (): Promise<void> => {
+    const ok = await runAction(() => window.stardraft.storyBible.commitments.addEvidence({ threadId: commitment.threadId, chapterId: lastProgress || resolvedChapter || chapters[0]?.id || '', quoteText: quote, kind }), '已添加并校验承诺证据。')
+    if (ok) setQuote('')
+  }
+  const evidenceChapter = kind === 'resolved' ? (resolvedChapter || chapters[0]?.id || '') : (lastProgress || chapters[0]?.id || '')
+  return <article className="sb-item">
+    <div className="sb-row"><strong>{commitment.name}</strong><span className="sb-badge">{commitment.type === 'foreshadowing' ? '伏笔' : '情节线'} · {LEGACY_STATUS_LABEL[commitment.legacyStatus] ?? commitment.legacyStatus}</span><span className="sb-badge">承诺：{TRACKING_LABEL[commitment.trackingState]}</span></div>
+    <p className="field-help"><span>关联章节 {commitment.chapterCount} 个</span>{commitment.trackingState === 'tracking' && commitment.expectedToChapterId === null ? ' · 未设预期截止章：不判逾期' : ''}{commitment.evidence.length === 0 ? ' · 尚无回收/推进证据' : ` · 证据 ${commitment.evidence.length} 条`}</p>
+    <label className="field-label" htmlFor={`sb-commit-state-${commitment.threadId}`}>追踪状态</label>
+    <select id={`sb-commit-state-${commitment.threadId}`} className="select" value={trackingState} onChange={(e) => setTrackingState(e.target.value as StoryCommitmentView['trackingState'])}><option value="tracking">推进中 tracking</option><option value="resolved">已回收 resolved</option><option value="abandoned">已放弃 abandoned</option></select>
+    <label className="field-label" htmlFor={`sb-commit-from-${commitment.threadId}`}>预期回收起始章（可不设）</label>
+    <select id={`sb-commit-from-${commitment.threadId}`} className="select" value={expectedFrom} onChange={(e) => setExpectedFrom(e.target.value)}><option value="">未设</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+    <label className="field-label" htmlFor={`sb-commit-to-${commitment.threadId}`}>预期回收截止章（含；不设则不判逾期）</label>
+    <select id={`sb-commit-to-${commitment.threadId}`} className="select" value={expectedTo} onChange={(e) => setExpectedTo(e.target.value)}><option value="">未设</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+    <label className="field-label" htmlFor={`sb-commit-progress-${commitment.threadId}`}>最近推进章</label>
+    <select id={`sb-commit-progress-${commitment.threadId}`} className="select" value={lastProgress} onChange={(e) => setLastProgress(e.target.value)}><option value="">未记录</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+    <label className="field-label" htmlFor={`sb-commit-resolved-${commitment.threadId}`}>回收章</label>
+    <select id={`sb-commit-resolved-${commitment.threadId}`} className="select" value={resolvedChapter} onChange={(e) => setResolvedChapter(e.target.value)}><option value="">未指定</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+    <label className="field-label" htmlFor={`sb-commit-reason-${commitment.threadId}`}>延期/放弃/回收说明</label>
+    <input id={`sb-commit-reason-${commitment.threadId}`} className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：本卷暂不回收，已与编辑确认延后。" />
+    <div className="sb-row"><button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>保存承诺设置</button></div>
+    {commitment.evidence.map((item) => <div key={item.id} className="sb-quote">{item.quoteText}<small> · {item.chapterTitle} · {item.kind === 'resolved' ? '回收证据' : '推进证据'} · {item.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small> <button className="btn btn-ghost btn-small" aria-label={`移除「${commitment.name}」的承诺证据`} disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.commitments.removeEvidence(item.id), '已移除承诺证据，未改动正文。')}>移除证据</button></div>)}
+    <label className="field-label" htmlFor={`sb-commit-kind-${commitment.threadId}`}>新增证据类型</label>
+    <select id={`sb-commit-kind-${commitment.threadId}`} className="select" value={kind} onChange={(e) => setKind(e.target.value as 'progress' | 'resolved')}><option value="progress">推进证据</option><option value="resolved">回收证据</option></select>
+    <label className="field-label" htmlFor={`sb-commit-quote-${commitment.threadId}`}>新增证据原文（须逐字来自 {chapters.find((chapter) => chapter.id === evidenceChapter)?.title ?? '所选章节'}）</label>
+    <textarea id={`sb-commit-quote-${commitment.threadId}`} className="textarea" rows={2} value={quote} onChange={(e) => setQuote(e.target.value)} disabled={evidenceChapter === ''} />
+    <button className="btn btn-secondary btn-small" disabled={busy || quote.trim() === '' || evidenceChapter === ''} onClick={() => void addEvidence()}>添加承诺证据</button>
+  </article>
+}
+
+function TimelineCard({ event, chapters, busy, runAction }: { event: TimelineEvent; chapters: Array<{ id: string; title: string }>; busy: boolean; runAction: RunAction }): React.JSX.Element {
+  const [timeKind, setTimeKind] = useState<TimelineTimeKind>(event.timeKind)
+  const [roles, setRoles] = useState<Record<string, TimelineNarrativeRole>>(() => Object.fromEntries(event.chapterRoles.map((role) => [role.chapterId, role.narrativeRole])))
+  useEffect(() => {
+    setTimeKind(event.timeKind)
+    setRoles(Object.fromEntries(event.chapterRoles.map((role) => [role.chapterId, role.narrativeRole])))
+  }, [event])
+  const title = (id: string): string => chapters.find((chapter) => chapter.id === id)?.title ?? '已删除/未知章节'
+  const save = (): Promise<boolean> => runAction(() => window.stardraft.settingLibrary.updateTimelineEvent({
+    eventId: event.id, title: event.title, timeLabel: event.timeLabel, description: event.description, chapterIds: event.chapterIds,
+    timeKind, chapterRoles: event.chapterIds.map((id) => ({ chapterId: id, narrativeRole: roles[id] ?? 'present' })),
+  }), '时间线设置已保存。')
+  return <article className="sb-item">
+    <div className="sb-row"><strong>{event.title}</strong><span className="sb-badge">{event.timeLabel.trim() === '' ? '故事时间未定' : event.timeLabel}</span><span className="sb-badge">时间类型：{TIME_KIND_LABEL[event.timeKind]}</span></div>
+    <p>{event.description || '暂无描述'}</p>
+    <p className="field-help">关联章节 {event.chapterIds.length} 个{event.chapterIds.length > 0 ? `：${event.chapterIds.map(title).join('、')}` : ''}</p>
+    <label className="field-label" htmlFor={`sb-time-kind-${event.id}`}>故事时间类型</label>
+    <select id={`sb-time-kind-${event.id}`} className="select" value={timeKind} onChange={(e) => setTimeKind(e.target.value as TimelineTimeKind)}><option value="ordered">明确有序 ordered（可参与时间线矛盾规则）</option><option value="relative">相对 relative</option><option value="unknown">未知 unknown</option></select>
+    {event.chapterIds.map((chapterId) => <div key={chapterId}>
+      <label className="field-label" htmlFor={`sb-role-${event.id}-${chapterId}`}>事件「{event.title}」在「{title(chapterId)}」的叙述角色</label>
+      <select id={`sb-role-${event.id}-${chapterId}`} className="select" value={roles[chapterId] ?? 'present'} onChange={(e) => setRoles({ ...roles, [chapterId]: e.target.value as TimelineNarrativeRole })}><option value="present">当前发生 present</option><option value="flashback">回忆 flashback（不判叙述顺序矛盾）</option><option value="mentioned">仅提及 mentioned</option></select>
+    </div>)}
+    <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void save()}>保存时间线设置</button>
+  </article>
+}
+
+function SummaryCard({ summary, busy, runAction }: { summary: StorySummaryView; busy: boolean; runAction: RunAction }): React.JSX.Element {
+  const [edit, setEdit] = useState(summary.content)
+  const [editingOpen, setEditingOpen] = useState(false)
+  useEffect(() => { setEdit(summary.content) }, [summary.content, summary.updatedAt])
+  const label = summary.status === 'draft' ? 'AI 草稿' : summary.status === 'confirmed' ? '已确认' : '历史版本'
+  return <article className="sb-item">
+    <div className="sb-row"><strong>{summary.targetTitle} · {label}</strong>{summary.stale ? <span className="sb-badge warn">可能过期：正文或顺序已变化</span> : null}</div>
+    <p>{summary.content}</p>
+    {summary.origin === 'ai' ? <p className="field-help">AI 草稿来源：{summary.providerName ?? '模型服务'} · {summary.model ?? '未知模型'}{summary.status === 'draft' ? '；采用前不会覆盖已确认摘要。' : ''}</p> : null}
+    {summary.status === 'draft' ? <div className="sb-row"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.adopt(summary.id), '已采用为已确认摘要。')}>采用为已确认</button><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.deleteDraft(summary.id), '已丢弃摘要草稿。')}>丢弃草稿</button></div> : null}
+    {summary.status === 'confirmed' ? <details className="sb-history" open={editingOpen} onToggle={(event) => setEditingOpen(event.currentTarget.open)}><summary>编辑已确认摘要</summary>
+      {editingOpen ? <>
+        <label className="field-label" htmlFor={`sb-summary-edit-${summary.id}`}>编辑摘要：{summary.targetTitle}</label>
+        <textarea id={`sb-summary-edit-${summary.id}`} className="textarea" rows={3} value={edit} onChange={(e) => setEdit(e.target.value)} />
+        <button className="btn btn-secondary btn-small" disabled={busy || edit.trim() === ''} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.save({ id: summary.id, workId: summary.workId, targetKind: summary.targetKind, targetId: summary.targetId, content: edit }), '摘要已更新。')}>保存摘要修改</button>
+      </> : null}
+    </details> : null}
+  </article>
+}
+
+export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.JSX.Element {
+  const [tab, setTab] = useState<Tab>('overview')
+  const [overview, setOverview] = useState<StoryOverview | null>(null)
+  const [entries, setEntries] = useState<StoryEntryView[]>([])
+  const [proposals, setProposals] = useState<StoryProposalView[]>([])
+  const [reports, setReports] = useState<StoryReportView[]>([])
+  const [summaries, setSummaries] = useState<StorySummaryView[]>([])
+  const [voices, setVoices] = useState<StoryVoiceProfileView[]>([])
+  const [timeline, setTimeline] = useState<TimelineEvent[]>([])
+  const [commitments, setCommitments] = useState<StoryCommitmentView[]>([])
+  const [entities, setEntities] = useState<SettingEntitySummary[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [showForm, setShowForm] = useState(false)
+  const [editing, setEditing] = useState<StoryEntryView | null>(null)
+  const [entryQuery, setEntryQuery] = useState('')
+  const [summaryText, setSummaryText] = useState('')
+  const [voiceText, setVoiceText] = useState('')
+  const [sampleQuote, setSampleQuote] = useState('')
+  const [activeRun, setActiveRun] = useState<StoryRunView | null>(null)
+  const [pendingRun, setPendingRun] = useState<StoryRunPrepareView | null>(null)
+  const [selected, setSelected] = useState<string[]>([])
+  const refreshSeq = useRef(0)
+  const chapters = useMemo(() => tree.volumes.flatMap((volume) => volume.chapters), [tree])
+
+  const refresh = useCallback(async (): Promise<void> => {
+    // A refresh started before a save must never overwrite the newer state when it resolves later.
+    const seq = ++refreshSeq.current
+    const [o, e, p, r, s, v, t, c] = await Promise.all([
+      window.stardraft.storyBible.overview(workId), window.stardraft.storyBible.entries.list(workId), window.stardraft.storyBible.proposals.list(workId, 'all'),
+      window.stardraft.storyBible.reports.list(workId), window.stardraft.storyBible.summaries.list(workId), window.stardraft.storyBible.voice.list(workId),
+      window.stardraft.settingLibrary.listTimeline(workId), window.stardraft.storyBible.commitments.list(workId),
+    ])
+    if (seq !== refreshSeq.current) return
+    if (!o.ok) { setError(errorText(o.error)); return }
+    setOverview(o.data); setEntries(e.ok ? e.data : []); setProposals(p.ok ? p.data : []); setReports(r.ok ? r.data : []); setSummaries(s.ok ? s.data : []); setVoices(v.ok ? v.data : []); setTimeline(t.ok ? t.data : []); setCommitments(c.ok ? c.data : [])
+    const ent = await window.stardraft.settingLibrary.listEntities(workId)
+    if (seq === refreshSeq.current && ent.ok) setEntities(ent.data)
+  }, [workId])
+  useEffect(() => { void refresh() }, [refresh, tab])
+  useEffect(() => window.stardraft.storyBible.runs.onEvent((run) => { if (run.workId === workId) { setActiveRun(run); if (run.status !== 'running') void refresh() } }), [workId, refresh])
+
+  const act = async (task: () => Promise<ActionResult>, success: string): Promise<boolean> => {
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      const result = await task()
+      if (!result.ok) { setError(errorText(result.error ?? { message: '操作失败。' })); return false }
+      setNotice(success); await refresh(); return true
+    } finally { setBusy(false) }
+  }
+  const saveEntry = async (input: StoryEntryInput, original: StoryEntryView | null): Promise<void> => {
+    const ok = await act(() => original === null ? window.stardraft.storyBible.entries.create(input) : window.stardraft.storyBible.entries.update(original.id, original.version, input), original === null ? '已保存并确认到故事圣经。' : '已保存故事记忆修改。')
+    if (ok) { setShowForm(false); setEditing(null) }
+  }
+  const runLocal = async (skill: 'continuity-auditor' | 'thread-auditor' = 'continuity-auditor'): Promise<void> => {
+    await act(() => window.stardraft.storyBible.audit.run(workId, null, skill), skill === 'thread-auditor' ? '伏笔与承诺审查完成，报告已保存。' : '本地规则检查完成，报告已保存。')
+    setTab('reports')
+  }
+  const currentIds = (skill: 'canon-extractor' | 'continuity-auditor' | 'memory-steward'): string[] => {
+    if (skill === 'memory-steward') return activeChapterId !== null && chapters.some((chapter) => chapter.id === activeChapterId) ? [activeChapterId] : chapters.length === 1 ? [chapters[0]!.id] : []
+    return activeChapterId !== null && chapters.some((chapter) => chapter.id === activeChapterId) ? [activeChapterId] : chapters.map((chapter) => chapter.id)
+  }
+  const prepareRun = async (skill: 'canon-extractor' | 'continuity-auditor' | 'memory-steward'): Promise<void> => {
+    if (busy || activeRun?.status === 'running') return
+    setError(null); setNotice(null); setPendingRun(null)
+    const ids = currentIds(skill)
+    if (ids.length === 0) { setError(skill === 'memory-steward' ? '生成卷摘要时请选择该卷的全部章节，或先在写作视图选中一章。' : '请先创建至少一章。'); return }
+    if (skill === 'continuity-auditor' && !reports.some((report) => report.mode === 'local' && report.skill === 'continuity-auditor')) {
+      const audit = await window.stardraft.storyBible.audit.run(workId, null, 'continuity-auditor')
+      if (!audit.ok) { setError(audit.error.message); return }
+    }
+    const prepared = await window.stardraft.storyBible.runs.prepare({ workId, skill, chapterIds: ids, useAi: true })
+    if (!prepared.ok) { setError(prepared.error.message); return }
+    setPendingRun(prepared.data)
+  }
+  const confirmRun = async (): Promise<void> => {
+    if (pendingRun === null) return
+    setError(null); setNotice(null)
+    const result = await window.stardraft.storyBible.runs.start({ token: pendingRun.token })
+    if (!result.ok) { setError(result.error.message); setPendingRun(null); return }
+    setPendingRun(null); setActiveRun(result.data); setNotice('故事圣经任务已开始；只读取所选范围，不改正文。')
+  }
+  const findingAction = async (finding: StoryFindingView, status: 'open' | 'handled' | 'ignored' | 'false_positive'): Promise<void> => {
+    await act(() => window.stardraft.storyBible.findings.updateStatus(finding.id, status, ''), '已记录你的处理状态。')
+  }
+  const localReports = reports.filter((report) => report.mode === 'local')
+  const topReport = localReports.find((report) => report.skill === 'continuity-auditor') ?? localReports[0] ?? null
+  const visibleEntries = entries.filter((entry) => entryQuery.trim() === '' || `${entry.statement} ${entry.subjectName ?? ''} ${entry.predicateKey} ${entry.kind}`.includes(entryQuery.trim()))
+  const activeIndex = chapters.findIndex((chapter) => chapter.id === activeChapterId)
+  const currentEntries = activeIndex < 0 ? [] : entries.filter((entry) => {
+    if (entry.status === 'void' || !entry.evidence.some((item) => item.evidenceCurrent)) return false
+    if (entry.kind === 'observation') return entry.scopeFromChapterId === activeChapterId
+    if (entry.scopeFromChapterId === null) return false
+    const from = chapters.findIndex((chapter) => chapter.id === entry.scopeFromChapterId)
+    const to = entry.scopeToChapterId === null ? chapters.length : chapters.findIndex((chapter) => chapter.id === entry.scopeToChapterId)
+    return from >= 0 && from <= activeIndex && (entry.scopeToChapterId === null || (to >= 0 && activeIndex < to))
+  })
+  const statusLabel = (run: StoryRunView): string => run.status === 'completed' ? '已完成' : run.status === 'cancelled' ? '已取消' : run.status === 'failed' ? '失败' : '运行中'
+
+  return <main className="story-bible-page" aria-label="故事圣经">
+    <header className="sb-head"><div><h1>故事圣经</h1><p>可信的事实、随章节变化的状态与有证据的审查；AI 只提议，你确认才算数。</p></div>
+      <div className="sb-head-actions">
+        <button className="btn btn-secondary" onClick={() => { setEditing(null); setShowForm(true) }}>新增故事记忆</button>
+        <button className="btn btn-secondary" disabled={busy || activeRun?.status === 'running'} onClick={() => void prepareRun('canon-extractor')}>从正文抽取</button>
+        <button className="btn btn-secondary" disabled={busy || activeRun?.status === 'running'} onClick={() => void prepareRun('continuity-auditor')}>AI 辅助审查</button>
+        <button className="btn btn-primary" disabled={busy} onClick={() => void runLocal('continuity-auditor')}>运行本地审查</button>
+        <button className="btn btn-secondary" disabled={busy} onClick={() => void runLocal('thread-auditor')}>运行伏笔审查</button>
+      </div>
+    </header>
+    {overview !== null ? <div className="sb-summary" aria-label="故事圣经状态摘要"><span>已确认 {overview.confirmed}</span><span>已锁定 {overview.locked}</span><span>待确认 {overview.pending}</span><span>未处理硬矛盾 {overview.hardOpen}</span><span>风险 {overview.riskOpen}</span><span>章节 {overview.totalChapters}</span><span>摘要确认 {overview.summaryConfirmed} / 草稿 {overview.summaryDraft} / 过期 {overview.summaryStale}</span></div> : null}
+    {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}{notice !== null ? <p className="inline-notice" role="status">{notice}</p> : null}
+    {activeRun !== null ? <div className="sb-run" role="status"><span>故事圣经任务：{activeRun.stage}（{activeRun.processed}/{activeRun.total}） · {statusLabel(activeRun)}</span>{activeRun.errorMessage !== null ? <span> · {activeRun.errorMessage}</span> : null}{activeRun.status === 'running' ? <button className="btn btn-secondary btn-small" onClick={() => void window.stardraft.storyBible.runs.cancel(activeRun.id)}>取消任务</button> : null}</div> : null}
+    {pendingRun !== null ? <section className="sb-card sb-run-confirm" aria-label="运行确认">
+      <h2>确认本次 AI 运行</h2>
+      <p>将把 {pendingRun.chapterCount} 章（约 {pendingRun.totalChars} 字）发送给「{pendingRun.providerName} · {pendingRun.model}」，预计 {pendingRun.estimatedRequests} 次模型请求；费用由服务商结算，金额以服务商计费为准。</p>
+      <p className="field-help">只读取所选范围；AI 只返回候选、摘要草稿或待核对线索，不会直接修改正文、设定或已确认内容。取消/失败不保存任何新内容，也不会自动重试。</p>
+      <div className="sb-row"><button className="btn btn-primary" onClick={() => void confirmRun()}>确认开始</button><button className="btn btn-secondary" onClick={() => setPendingRun(null)}>取消确认</button></div>
+    </section> : null}
+    <div className="sb-tabs" role="tablist" aria-label="故事圣经页签">{TABS.map((item) => <button key={item.id} role="tab" aria-selected={tab === item.id} className={`sb-tab${tab === item.id ? ' is-active' : ''}`} onClick={() => setTab(item.id)}>{item.label}{item.id === 'pending' && overview !== null && overview.pending > 0 ? ` ${overview.pending}` : ''}{item.id === 'reports' && topReport !== null ? ` ${topReport.findings.filter((finding) => finding.status === 'open' && (finding.severity === 'hard' || finding.severity === 'risk')).length}` : ''}</button>)}</div>
+    {showForm ? <EntryForm key={editing?.id ?? 'new'} workId={workId} chapters={chapters} entities={entities} initial={editing} activeChapterId={activeChapterId} busy={busy} onSave={saveEntry} onCancel={() => { setShowForm(false); setEditing(null) }} /> : null}
+
+    {tab === 'overview' ? <section className="sb-card">
+      <h2>从这里开始</h2>
+      <p>先建立可信的故事事实，再运行本地规则审查。AI 只能把候选放入「待确认」，不会直接写入。</p>
+      {overview === null || overview.provider === null ? <p className="inline-notice">尚未配置 AI 服务。仍可手动维护并运行本地规则；AI 抽取与摘要需先配置模型服务。</p> : <p className="field-help">当前 AI 服务：{overview.provider.name} · {overview.provider.model}</p>}
+      <p className="field-help">零误报门禁：硬矛盾/风险只由本地确定性规则产生；AI 语义审校只显示“待核对（AI 线索）”，不会被当作明确错误。</p>
+      <div className="sb-row"><button className="btn btn-secondary" onClick={() => setTab('entries')}>查看故事记忆</button><button className="btn btn-secondary" onClick={() => setTab('summaries')}>查看摘要覆盖</button></div>
+      <h3>当前章可核对的记忆{activeChapterId !== null && chapters[activeIndex] ? `（${chapters[activeIndex]!.title}）` : ''}</h3>
+      {activeChapterId === null ? <p className="field-help">请先在写作视图选择一章，再回到这里查看「此刻」的已确认状态。</p> : currentEntries.length === 0 ? <p className="field-help">当前章没有带有有效原文证据、生效范围覆盖本章的已确认/已锁定条目。未知字段不显示为“没有问题”。</p> : <ul>{currentEntries.map((entry) => <li key={entry.id}><strong>{entry.statement}</strong><span className="field-help">（{KIND_LABEL[entry.kind] ?? entry.kind} · {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，至 ${entry.scopeToTitle} 前` : ''} · {entry.status === 'locked' ? '已锁定' : '已确认'}）</span></li>)}</ul>}
+      <p className="field-help">这里只显示已确认且有当前有效证据的条目，不发起 AI 请求，也不是自动生成上下文包。</p>
+    </section> : null}
+
+    {tab === 'pending' ? <section className="sb-card"><h2>待确认候选</h2><p className="field-help">以下是 AI 候选，尚未写入故事圣经。请核对原文依据后确认；AI 也可能出错。</p>{proposals.length === 0 ? <p>还没有 AI 候选。点击「从正文抽取」后会出现在这里。</p> : proposals.map((p) => <article key={p.id} className="sb-item">
+      <label><input type="checkbox" checked={selected.includes(p.id)} disabled={p.status !== 'pending'} onChange={(e) => setSelected(e.target.checked ? [...selected, p.id] : selected.filter((id) => id !== p.id))} /> <strong>{KIND_LABEL[p.kind] ?? p.kind} · {p.status === 'pending' ? 'AI 候选' : p.status === 'accepted' ? '已接受' : p.status === 'rejected' ? '已拒绝' : '已过期'}</strong></label>
+      <p>{String(p.payload.statement ?? '（此候选类型暂未支持直接入账）')}</p>
+      {p.conflict !== null ? <p className="inline-error">待裁决：与已确认/锁定事实冲突，不能直接接受；请核对旧值后再决定拒绝或修改事实。</p> : null}
+      {p.evidence.map((ev, i) => <blockquote key={i} className="sb-quote">{ev.quoteText} <small>· {chapters.find((chapter) => chapter.id === ev.chapterId)?.title ?? '来源章节'}</small></blockquote>)}
+      {p.status === 'pending' && p.conflict === null ? <div className="sb-row"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve([p.id], 'accept'), '已接受为已确认故事记忆。')}>接受并写入</button><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve([p.id], 'reject'), '已拒绝该候选，未修改事实。')}>拒绝</button></div> : null}
+      {p.status === 'pending' && p.conflict !== null ? <div className="sb-row"><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve([p.id], 'reject'), '已保留原有事实并拒绝该候选。')}>拒绝并保留原值</button></div> : null}
+    </article>)}{proposals.some((p) => p.status === 'pending') ? <div className="sb-row"><button className="btn btn-secondary" disabled={busy || selected.length === 0 || selected.some((id) => proposals.find((p) => p.id === id)?.conflict != null)} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve(selected, 'accept'), '已批量接受所选候选。')}>接受已勾选（{selected.length}）</button><button className="btn btn-secondary" disabled={busy || selected.length === 0} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve(selected, 'reject'), '已批量拒绝所选候选。')}>拒绝已勾选</button></div> : null}</section> : null}
+
+    {tab === 'entries' ? <section className="sb-card"><h2>人物状态、知识与事实规则</h2><p className="field-help">已确认 {entries.filter((entry) => entry.status !== 'void').length} 条（含已锁定；作废条目默认收起）。已锁定的条目不会被 AI 覆盖；修改需先解锁。</p>
+      <label className="field-label" htmlFor="sb-entry-filter">筛选故事记忆</label><input id="sb-entry-filter" className="input" value={entryQuery} onChange={(e) => setEntryQuery(e.target.value)} placeholder="按陈述、人物、判定键或类型筛选" />
+      {visibleEntries.length === 0 ? <p>{entries.length === 0 ? '还没有可核对的故事记忆。手写录入，或从正文抽取后逐项确认。' : '没有匹配筛选条件的故事记忆。'}</p> : visibleEntries.map((entry) => <EntryCard key={entry.id} entry={entry} busy={busy} runAction={act} onEdit={(target) => { setEditing(target); setShowForm(true) }} />)}
+    </section> : null}
+
+    {tab === 'timeline' ? <section className="sb-card"><h2>时间线</h2><p className="field-help">故事时间类型与章节叙述角色决定时间线规则；只有明确有序且都标为“当前发生”的事件，才会与叙述顺序比较。倒叙/回忆/提及/相对/未知不会报硬矛盾。</p>{timeline.length === 0 ? <p>还没有时间线事件。可到「设定 → 时间线」添加。</p> : timeline.map((event) => <TimelineCard key={event.id} event={event} chapters={chapters} busy={busy} runAction={act} />)}</section> : null}
+
+    {tab === 'threads' ? <section className="sb-card"><h2>伏笔与承诺</h2><p className="field-help">这里设置作者确认的预期回收窗口、推进与回收证据。只有你明确设了截止章，超过它的“推进中”承诺才会被判为风险；未设期限不判逾期。已标记回收但没有当前有效回收证据会提示补证。AI 不会直接修改这些状态。</p>{commitments.length === 0 ? <p>还没有情节线或伏笔。可到「情节线与伏笔」创建。</p> : commitments.map((commitment) => <CommitmentCard key={commitment.threadId} commitment={commitment} chapters={chapters} busy={busy} runAction={act} />)}</section> : null}
+
+    {tab === 'summaries' ? <section className="sb-card"><h2>摘要</h2><p className="field-help">摘要用于帮助回顾，不是事实证据；与已确认事实冲突时请核对原文。手写保存即确认；AI 摘要先成草稿，采用才替换已确认摘要。</p>
+      <label className="field-label" htmlFor="sb-summary">为当前章手写摘要</label><textarea id="sb-summary" className="textarea" rows={4} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
+      <div className="sb-row"><button className="btn btn-primary" disabled={busy || summaryText.trim() === '' || activeChapterId === null} onClick={() => void act(async () => { if (activeChapterId === null) return { ok: false, error: { message: '请先在写作视图选择章节。' } }; const res = await window.stardraft.storyBible.summaries.save({ workId, targetKind: 'chapter', targetId: activeChapterId, content: summaryText }); if (res.ok) setSummaryText(''); return res }, '已保存并确认摘要。')}>保存并确认</button><button className="btn btn-secondary" disabled={busy || activeRun?.status === 'running'} onClick={() => void prepareRun('memory-steward')}>生成 AI 摘要草稿</button></div>
+      {summaries.length === 0 ? <p>还没有摘要。可以手写当前章摘要，或配置 AI 后生成草稿。</p> : summaries.map((summary) => <SummaryCard key={summary.id} summary={summary} busy={busy} runAction={act} />)}
+    </section> : null}
+
+    {tab === 'voice' ? <section className="sb-card"><h2>文风档案</h2><p className="field-help">这些是写作参考，不是不可改的硬规则；本版只维护，不会自动检测或修改正文。</p>{voices.map((v) => <article className="sb-item" key={v.id}><strong>{v.name}</strong><p>{v.styleNotes}</p><p className="field-help">{v.scope === 'character' ? '人物口吻' : '叙述文风'} · {v.pov || '未设视角'} · {v.tense || '未设时态'} · {v.samples.length} 条原文样本{v.forbiddenPhrases.length > 0 ? ` · 禁用表达：${v.forbiddenPhrases.join('、')}` : ''}</p>{v.samples.map((sample) => <div key={sample.id} className="sb-quote">{sample.quoteText}<small> · {sample.chapterTitle}</small> <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.voice.removeSample(sample.id), '已移除文风样段，不改动原章节。')}>移除样段</button></div>)}</article>)}{voices.length === 0 ? <p>还没有文风档案。可以先写一段叙述风格或人物口吻说明。</p> : null}
+      <label className="field-label" htmlFor="sb-voice">新增叙述文风档案</label><textarea id="sb-voice" className="textarea" rows={3} value={voiceText} onChange={(e) => setVoiceText(e.target.value)} placeholder="如：第一人称与第三人称交替时保持克制；避免通用抒情套话。" />
+      <button className="btn btn-primary" disabled={busy || voiceText.trim() === ''} onClick={() => void act(() => window.stardraft.storyBible.voice.save({ id: null, workId, scope: 'narrative', entityId: null, name: '叙述文风', pov: '', tense: '', styleNotes: voiceText, forbiddenPhrases: [] }), '文风档案已保存。')}>保存文风档案</button>
+      {voices.length > 0 && activeChapterId !== null ? <><label className="field-label" htmlFor="sb-sample">为「{voices[0]!.name}」添加当前章原文样段</label><textarea id="sb-sample" className="textarea" rows={2} value={sampleQuote} onChange={(e) => setSampleQuote(e.target.value)} placeholder="粘贴当前章节中的连续原句，须逐字一致。" /><button className="btn btn-secondary" disabled={busy || sampleQuote.trim() === ''} onClick={() => void act(async () => { const result = await window.stardraft.storyBible.voice.addSample({ profileId: voices[0]!.id, chapterId: activeChapterId, quoteText: sampleQuote, note: '' }); if (result.ok) setSampleQuote(''); return result }, '已添加并校验原文样段。')}>添加原文样段</button></> : null}
+    </section> : null}
+
+    {tab === 'reports' ? <section className="sb-card"><h2>审查报告</h2><p className="field-help">只读取，不改稿。硬矛盾/风险只来自本地确定性规则；AI 线索只标“待核对（AI 线索）”，不进入硬矛盾/风险计数。报告可能漏报，结果仅供核对。</p>
+      {reports.length === 0 ? <p>还没有审查记录。点击「运行本地审查」或「运行伏笔审查」，由规则检查已确认事实与原文证据。</p> : localReports.map((report) => {
+        const childTips = reports.filter((item) => item.parentReportId === report.id && item.mode === 'ai_tips')
+        const tipFindings = childTips.flatMap((item) => item.findings)
+        return <article key={report.id} className="sb-item">
+          <div className="sb-row"><strong>{report.skill === 'thread-auditor' ? '伏笔审查' : '连续性审查'} · 本地规则 {report.ruleSetVersion}</strong>{report.stale ? <span className="sb-badge warn">可能过期</span> : <span className="sb-badge">有效</span>}</div>
+          <p className="field-help">{new Date(report.createdAt).toLocaleString('zh-CN')} · {report.findings.length} 条发现{report.staleReason !== null ? ` · ${report.staleReason}` : ''}</p>
+          {report.findings.length === 0 ? <p>本次检查未发现可由当前规则确认的问题。它不代表故事一定没有问题，也不代表语义检查已经完成。</p> : report.findings.map((finding) => <details key={finding.id} className="sb-finding" open={finding.status === 'open'}>
+            <summary><span className={`sb-badge sb-${finding.severity}`}>{SEVERITY_LABEL[finding.severity] ?? finding.severity}</span> {finding.title} {finding.status !== 'open' ? `（${finding.status === 'handled' ? '已处理' : finding.status === 'ignored' ? '已忽略' : '已标记误报'}）` : ''}</summary>
+            <p>{finding.explanation}</p>
+            <div className="sb-evidence"><div><h4>当前章节证据</h4>{finding.evidence.map((ev, i) => <blockquote key={i} className="sb-quote">{ev.quoteText !== '' ? ev.quoteText : `（章节位置证据：${ev.chapterTitle}）`}<small>· {ev.chapterTitle} {ev.available ? '' : '（来源已变更或不可用）'}</small></blockquote>)}</div><div><h4>设定/前文依据</h4>{finding.basis.map((basis, i) => <div key={i}><p><strong>{basis.label}</strong>：{basis.statement}</p>{(basis.evidence ?? []).map((ev, j) => <blockquote key={j} className="sb-quote">{ev.quoteText}<small>· {ev.chapterTitle} {ev.available ? '' : '（来源已变更或不可用）'}</small></blockquote>)}</div>)}</div></div>
+            <p className="field-help">建议：{finding.suggestion}</p>
+            <div className="sb-row"><button className="btn btn-secondary btn-small" onClick={() => void findingAction(finding, finding.status === 'handled' ? 'open' : 'handled')}>{finding.status === 'handled' ? '重新打开' : '标记已处理'}</button><button className="btn btn-secondary btn-small" onClick={() => void findingAction(finding, finding.status === 'false_positive' ? 'open' : 'false_positive')}>{finding.status === 'false_positive' ? '取消误报' : '标记误报'}</button><button className="btn btn-ghost btn-small" onClick={() => void findingAction(finding, finding.status === 'ignored' ? 'open' : 'ignored')}>{finding.status === 'ignored' ? '取消忽略' : '忽略'}</button></div>
+          </details>)}
+          {childTips.length > 0 ? <div className="sb-ai-tips"><h4>待核对（AI 线索，不是结论）</h4>{childTips.map((tipReport) => <p key={tipReport.id} className="field-help">{tipReport.providerName ?? '模型服务'} · {tipReport.model ?? '未知模型'} · {new Date(tipReport.createdAt).toLocaleString('zh-CN')}{tipReport.stale ? ' · 可能过期：内容或故事圣经已修改' : ''}</p>)}{tipFindings.length === 0 ? <p>本次 AI 没有返回可用线索；这不代表不存在问题。</p> : tipFindings.map((finding) => <div key={finding.id} className="sb-tip"><p><span className="sb-badge sb-unverified">待核对（AI 线索）</span> {finding.title}</p><p>{finding.explanation}</p>{finding.evidence.map((ev, i) => <blockquote key={i} className="sb-quote">{ev.quoteText}<small>· {ev.chapterTitle}</small></blockquote>)}{finding.basis.map((basis, i) => <p key={i} className="field-help">{basis.label}：{basis.statement}</p>)}<button className="btn btn-ghost btn-small" onClick={() => void findingAction(finding, finding.status === 'ignored' ? 'open' : 'ignored')}>{finding.status === 'ignored' ? '取消忽略线索' : '忽略线索'}</button></div>)}</div> : null}
+        </article>
+      })}
+    </section> : null}
+    {busy ? <p className="field-help" role="status">正在处理…</p> : null}
+  </main>
+}

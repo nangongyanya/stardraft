@@ -5,19 +5,23 @@ import {
   workPackagePayloadSchema,
   workPackageV2PayloadSchema,
   workPackageV3PayloadSchema,
+  workPackageV4PayloadSchema,
 } from '@shared/schemas'
 
 export type WorkPackageV1Payload = z.infer<typeof workPackagePayloadSchema>
 export type WorkPackageV2Payload = z.infer<typeof workPackageV2PayloadSchema>
-export type WorkPackagePayload = z.infer<typeof workPackageV3PayloadSchema>
+export type WorkPackageV3Payload = z.infer<typeof workPackageV3PayloadSchema>
+export type WorkPackageV4Payload = z.infer<typeof workPackageV4PayloadSchema>
+export type WorkPackagePayload = WorkPackageV4Payload
 
 export type ParsedWorkPackage =
   | { version: 1; payload: WorkPackageV1Payload }
   | { version: 2; payload: WorkPackageV2Payload }
-  | { version: 3; payload: WorkPackagePayload }
+  | { version: 3; payload: WorkPackageV3Payload }
+  | { version: 4; payload: WorkPackageV4Payload }
 
 export const WORK_PACKAGE_FORMAT = 'stardraft-work-package'
-export const WORK_PACKAGE_VERSION = 3
+export const WORK_PACKAGE_VERSION = 4
 export const WORK_PACKAGE_EXTENSION = '.stardraft'
 export const WORK_PACKAGE_MAX_BYTES = 20 * 1024 * 1024
 export const WORK_PACKAGE_MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
@@ -51,7 +55,7 @@ export function buildWorkPackage(
   )
 }
 
-function validateBaseLinks(payload: WorkPackageV2Payload | WorkPackagePayload): Set<string> {
+function validateBaseLinks(payload: WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload): Set<string> {
   const chapterKeys = new Set<string>()
   for (const volume of payload.volumes) {
     for (const chapter of volume.chapters) {
@@ -72,8 +76,8 @@ function validateBaseLinks(payload: WorkPackageV2Payload | WorkPackagePayload): 
   return chapterKeys
 }
 
-function validateV3(payload: WorkPackagePayload, chapterKeys: Set<string>): void {
-  const entityByKey = new Map<string, WorkPackagePayload['settingEntities'][number]>()
+function validateEntities(payload: { settingEntities: WorkPackageV3Payload['settingEntities']; characterRelationships: WorkPackageV3Payload['characterRelationships'] }, chapterKeys: Set<string>): void {
+  const entityByKey = new Map<string, WorkPackageV3Payload['settingEntities'][number]>()
   for (const entity of payload.settingEntities) {
     if (entityByKey.has(entity.key)) {
       throw new WorkPackageError('无法读取作品包：设定实体标识重复或无效。')
@@ -108,12 +112,83 @@ function validateV3(payload: WorkPackagePayload, chapterKeys: Set<string>): void
     seenRelationships.add(identity)
   }
 
+}
+
+function validateV3Timeline(payload: Pick<WorkPackageV3Payload, 'timelineEvents'>, chapterKeys: Set<string>): void {
   for (const event of payload.timelineEvents) {
     if (new Set(event.chapterKeys).size !== event.chapterKeys.length) {
       throw new WorkPackageError('无法读取作品包：时间线事件关联章节标识重复。')
     }
     if (event.chapterKeys.some((key) => !chapterKeys.has(key))) {
       throw new WorkPackageError('无法读取作品包：时间线事件关联了不存在的章节。')
+    }
+  }
+}
+
+function validateV3(payload: WorkPackageV3Payload, chapterKeys: Set<string>): void {
+  validateEntities(payload, chapterKeys)
+  validateV3Timeline(payload, chapterKeys)
+}
+
+function validateV4(payload: WorkPackageV4Payload, chapterKeys: Set<string>): void {
+  validateEntities(payload, chapterKeys)
+  const volumeKeys = new Set<string>()
+  for (const volume of payload.volumes) {
+    if (volumeKeys.has(volume.key)) throw new WorkPackageError('无法读取作品包：卷标识重复或无效。')
+    volumeKeys.add(volume.key)
+  }
+  const entityKeys = new Set(payload.settingEntities.map((entity) => entity.key))
+  const threadKeys = new Set<string>()
+  for (const thread of payload.plotThreads) {
+    if (threadKeys.has(thread.key)) throw new WorkPackageError('无法读取作品包：情节线标识重复或无效。')
+    threadKeys.add(thread.key)
+    const commitment = thread.commitment
+    if (commitment === null) continue
+    for (const key of [commitment.expectedFromChapterKey, commitment.expectedToChapterKey, commitment.lastProgressChapterKey, commitment.resolvedChapterKey]) {
+      if (key !== null && !chapterKeys.has(key)) throw new WorkPackageError('无法读取作品包：承诺引用了不存在的章节。')
+    }
+    for (const item of commitment.evidence) {
+      if (item.chapterKey !== null && !chapterKeys.has(item.chapterKey)) throw new WorkPackageError('无法读取作品包：承诺证据引用了不存在的章节。')
+    }
+  }
+  const timelineKeys = new Set<string>()
+  for (const event of payload.timelineEvents) {
+    if (timelineKeys.has(event.key)) throw new WorkPackageError('无法读取作品包：时间线事件标识重复或无效。')
+    timelineKeys.add(event.key)
+    const linked = new Set<string>()
+    for (const link of event.links) {
+      if (linked.has(link.chapterKey)) throw new WorkPackageError('无法读取作品包：时间线事件关联章节标识重复。')
+      linked.add(link.chapterKey)
+      if (!chapterKeys.has(link.chapterKey)) throw new WorkPackageError('无法读取作品包：时间线事件关联了不存在的章节。')
+    }
+  }
+  const entryKeys = new Set<string>()
+  for (const entry of payload.storyEntries) {
+    if (entryKeys.has(entry.key)) throw new WorkPackageError('无法读取作品包：故事记忆标识重复或无效。')
+    entryKeys.add(entry.key)
+    if (entry.subjectEntityKey !== null && !entityKeys.has(entry.subjectEntityKey)) throw new WorkPackageError('无法读取作品包：故事记忆引用了不存在的设定实体。')
+    for (const key of [entry.scopeFromChapterKey, entry.scopeToChapterKey]) {
+      if (key !== null && !chapterKeys.has(key)) throw new WorkPackageError('无法读取作品包：故事记忆的生效范围引用了不存在的章节。')
+    }
+    for (const evidence of entry.evidence) {
+      if (evidence.chapterKey !== null && !chapterKeys.has(evidence.chapterKey)) throw new WorkPackageError('无法读取作品包：故事记忆证据引用了不存在的章节。')
+    }
+  }
+  const summaryKeys = new Set<string>()
+  for (const summary of payload.storySummaries) {
+    if (summaryKeys.has(summary.key)) throw new WorkPackageError('无法读取作品包：摘要标识重复或无效。')
+    summaryKeys.add(summary.key)
+    const targetExists = summary.targetKind === 'chapter' ? chapterKeys.has(summary.targetKey) : volumeKeys.has(summary.targetKey)
+    if (!targetExists) throw new WorkPackageError('无法读取作品包：摘要目标不存在。')
+  }
+  const voiceKeys = new Set<string>()
+  for (const profile of payload.storyVoiceProfiles) {
+    if (voiceKeys.has(profile.key)) throw new WorkPackageError('无法读取作品包：文风档案标识重复或无效。')
+    voiceKeys.add(profile.key)
+    if (profile.scope === 'narrative' && profile.entityKey !== null) throw new WorkPackageError('无法读取作品包：叙述文风档案不能关联具体人物。')
+    if (profile.entityKey !== null && !entityKeys.has(profile.entityKey)) throw new WorkPackageError('无法读取作品包：文风档案引用了不存在的设定实体。')
+    for (const sample of profile.samples) {
+      if (sample.chapterKey !== null && !chapterKeys.has(sample.chapterKey)) throw new WorkPackageError('无法读取作品包：文风样段引用了不存在的章节。')
     }
   }
 }
@@ -148,8 +223,8 @@ export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
   const manifest = workPackageManifestSchema.safeParse(manifestJson)
   if (!manifest.success) throw new WorkPackageError('无法读取作品包：文件格式或版本不受支持。')
 
-  let version: 1 | 2 | 3
-  let parsed: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackagePayload
+  let version: 1 | 2 | 3 | 4
+  let parsed: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload
   if (manifest.data.version === 1) {
     const result = workPackagePayloadSchema.safeParse(payloadJson)
     if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
@@ -161,12 +236,19 @@ export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
     validateBaseLinks(result.data)
     version = 2
     parsed = result.data
-  } else {
+  } else if (manifest.data.version === 3) {
     const result = workPackageV3PayloadSchema.safeParse(payloadJson)
     if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
     const chapterKeys = validateBaseLinks(result.data)
     validateV3(result.data, chapterKeys)
     version = 3
+    parsed = result.data
+  } else {
+    const result = workPackageV4PayloadSchema.safeParse(payloadJson)
+    if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
+    const chapterKeys = validateBaseLinks(result.data)
+    validateV4(result.data, chapterKeys)
+    version = 4
     parsed = result.data
   }
 
@@ -179,5 +261,6 @@ export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
   }
   if (version === 1) return { version: 1, payload: parsed as WorkPackageV1Payload }
   if (version === 2) return { version: 2, payload: parsed as WorkPackageV2Payload }
-  return { version: 3, payload: parsed as WorkPackagePayload }
+  if (version === 3) return { version: 3, payload: parsed as WorkPackageV3Payload }
+  return { version: 4, payload: parsed as WorkPackageV4Payload }
 }

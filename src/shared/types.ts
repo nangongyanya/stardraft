@@ -338,13 +338,23 @@ export interface CharacterRelationship {
   updatedAt: number
 }
 
+export type TimelineTimeKind = 'ordered' | 'relative' | 'unknown'
+export type TimelineNarrativeRole = 'present' | 'flashback' | 'mentioned'
+
+export interface TimelineChapterRole {
+  chapterId: string
+  narrativeRole: TimelineNarrativeRole
+}
+
 export interface TimelineEvent {
   id: string
   workId: string
   title: string
   timeLabel: string
+  timeKind: TimelineTimeKind
   description: string
   chapterIds: string[]
+  chapterRoles: TimelineChapterRole[]
   sortOrder: number
   createdAt: number
   updatedAt: number
@@ -398,6 +408,8 @@ export interface CreateTimelineEventRequest {
   timeLabel: string
   description: string
   chapterIds: string[]
+  timeKind?: TimelineTimeKind
+  chapterRoles?: TimelineChapterRole[]
 }
 
 export interface UpdateTimelineEventRequest {
@@ -406,6 +418,8 @@ export interface UpdateTimelineEventRequest {
   timeLabel: string
   description: string
   chapterIds: string[]
+  timeKind?: TimelineTimeKind
+  chapterRoles?: TimelineChapterRole[]
 }
 
 export interface MaterialInput {

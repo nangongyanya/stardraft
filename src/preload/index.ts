@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { StardraftApi } from '@shared/api'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type { AiStreamEvent, Result, UpdateStatus } from '@shared/types'
+import type { StoryRunEvent } from '@shared/story'
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   const result: unknown = ipcRenderer.invoke(channel, payload)
@@ -188,6 +189,51 @@ const api: StardraftApi = {
       prepareRevert: (generationId) =>
         invoke('ai:apply:prepareRevert', { id: generationId }),
       commitRevert: (request) => invoke('ai:apply:commitRevert', request),
+    },
+  },
+  storyBible: {
+    overview: (workId) => invoke('story:overview', { workId }),
+    entries: {
+      list: (workId) => invoke('story:entries:list', { workId }),
+      create: (input) => invoke('story:entries:create', input),
+      update: (id, expectedVersion, input) => invoke('story:entries:update', { id, expectedVersion, input }),
+      setStatus: (id, expectedVersion, action) => invoke('story:entries:status', { id, expectedVersion, action }),
+      history: (entryId) => invoke('story:entries:revisions', { entryId }),
+    },
+    proposals: {
+      list: (workId, status) => invoke('story:proposals:list', { workId, ...(status === undefined ? {} : { status }) }),
+      resolve: (ids, decision) => invoke('story:proposals:resolve', { ids, decision }),
+    },
+    audit: { run: (workId, chapterIds, skill) => invoke('story:audit:run', { workId, chapterIds, ...(skill === undefined ? {} : { skill }) }) },
+    reports: { list: (workId) => invoke('story:reports:list', { workId }) },
+    findings: { updateStatus: (id, status, note) => invoke('story:findings:status', { id, status, note }) },
+    summaries: {
+      list: (workId) => invoke('story:summaries:list', { workId }),
+      save: (input) => invoke('story:summaries:save', input),
+      deleteDraft: (id) => invoke('story:summaries:deleteDraft', { id }),
+      adopt: (id) => invoke('story:summaries:adopt', { id }),
+    },
+    voice: {
+      list: (workId) => invoke('story:voice:list', { workId }),
+      save: (input) => invoke('story:voice:save', input),
+      addSample: (input) => invoke('story:voice:addSample', input),
+      removeSample: (id) => invoke('story:voice:removeSample', { id }),
+    },
+    commitments: {
+      list: (workId) => invoke('story:commitments:list', { workId }),
+      save: (input) => invoke('story:commitments:save', input),
+      addEvidence: (input) => invoke('story:commitments:addEvidence', input),
+      removeEvidence: (id) => invoke('story:commitments:removeEvidence', { id }),
+    },
+    runs: {
+      prepare: (request) => invoke('story:runs:prepare', request),
+      start: (request) => invoke('story:runs:start', request),
+      cancel: (runId) => invoke('story:runs:cancel', { runId }),
+      onEvent: (listener) => {
+        const wrapped = (_event: Electron.IpcRendererEvent, payload: StoryRunEvent): void => listener(payload)
+        ipcRenderer.on('story:runs:event', wrapped)
+        return () => { ipcRenderer.removeListener('story:runs:event', wrapped) }
+      },
     },
   },
   app: {

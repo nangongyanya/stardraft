@@ -7,9 +7,8 @@ import {
 } from '../../src/core/import-text'
 import {
   WorkPackageError,
-  buildWorkPackage,
   parseWorkPackage,
-  type WorkPackagePayload,
+  type WorkPackageV3Payload,
 } from '../../src/core/work-package'
 import { isAutoBackupDue } from '../../src/main/services/backups'
 
@@ -49,7 +48,7 @@ describe('text import decoding', () => {
 })
 
 describe('work package format', () => {
-  const payload: WorkPackagePayload = {
+  const payload: WorkPackageV3Payload = {
     title: '长夜行',
     genre: null,
     synopsis: '',
@@ -76,7 +75,10 @@ describe('work package format', () => {
   }
 
   it('round-trips a package through ZIP', () => {
-    const bytes = buildWorkPackage(payload, 123, '0.2.0')
+    const bytes = zipSync({
+      'manifest.json': strToU8(JSON.stringify({ format: 'stardraft-work-package', version: 3, exportedAt: 123, appVersion: '0.4.0' })),
+      'work.json': strToU8(JSON.stringify(payload)),
+    })
     const entries = Object.keys(unzipSync(bytes))
     expect(entries.sort()).toEqual(['manifest.json', 'work.json'])
     expect(parseWorkPackage(bytes)).toEqual({ version: 3, payload })
@@ -86,7 +88,7 @@ describe('work package format', () => {
     expect(() => parseWorkPackage(new Uint8Array([1, 2, 3]))).toThrow(WorkPackageError)
     const extra = zipSync({ 'manifest.json': strToU8('{}'), 'work.json': strToU8('{}'), 'x.txt': strToU8('x') })
     expect(() => parseWorkPackage(extra)).toThrow(/结构不符合/)
-    const manifest = { format: 'stardraft-work-package', version: 4, exportedAt: 1, appVersion: 'x' }
+    const manifest = { format: 'stardraft-work-package', version: 99, exportedAt: 1, appVersion: 'x' }
     const unsupported = zipSync({
       'manifest.json': strToU8(JSON.stringify(manifest)),
       'work.json': strToU8(JSON.stringify(payload)),
@@ -133,7 +135,7 @@ describe('work package format', () => {
   })
 
   it('carries settings data and rejects invalid references in v3 packages', () => {
-    const withSettings: WorkPackagePayload = {
+    const withSettings: WorkPackageV3Payload = {
       ...payload,
       settingEntities: [
         {
@@ -164,7 +166,11 @@ describe('work package format', () => {
         { title: '雪落之夜', timeLabel: '十年前', description: '', chapterKeys: ['chapter-snow'] },
       ],
     }
-    expect(parseWorkPackage(buildWorkPackage(withSettings, 1, '0.4.0'))).toEqual({
+    const v3Bytes = zipSync({
+      'manifest.json': strToU8(JSON.stringify({ format: 'stardraft-work-package', version: 3, exportedAt: 1, appVersion: '0.4.0' })),
+      'work.json': strToU8(JSON.stringify(withSettings)),
+    })
+    expect(parseWorkPackage(v3Bytes)).toEqual({
       version: 3,
       payload: withSettings,
     })

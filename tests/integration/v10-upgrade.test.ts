@@ -54,7 +54,7 @@ function createHistoricalDatabase(dir: string, lastIndex: number): string {
 }
 
 describe('v1.0 upgrade coverage for v0.4, v0.5 and v0.6 databases', () => {
-  it.each([4, 5, 6])('opens a schema snapshot through migration %i, preserves old records and makes no new v1.0 migration', async (lastIndex) => {
+  it.each([4, 5, 6])('opens a schema snapshot through migration %i and preserves old records through v1.1 migration', async (lastIndex) => {
     const dir = mkdtempSync(join(tmpdir(), `stardraft-v10-upgrade-${lastIndex}-`))
     dirs.push(dir)
     createHistoricalDatabase(dir, lastIndex)
@@ -64,13 +64,9 @@ describe('v1.0 upgrade coverage for v0.4, v0.5 and v0.6 databases', () => {
     try {
       const backups = await listBackups(getBackupsDir(dir))
       const pre = backups.find((backup) => backup.kind === 'pre_migration')
-      if (lastIndex < 6) {
-        expect(pre?.available).toBe(true)
-        expect(pre?.manifest?.schemaVersion).toBe(lastIndex + 1)
-      } else {
-        // A v0.6 database is already at the v1.0 schema; opening it must not create a fake migration backup.
-        expect(pre).toBeUndefined()
-      }
+      // v1.1 adds 0007, so every v0.4–v1.0 fixture upgrades once and receives a real pre-migration backup.
+      expect(pre?.available).toBe(true)
+      expect(pre?.manifest?.schemaVersion).toBe(lastIndex + 1)
       const tree = getWorkTree(opened.handle.db, 'old-work')!
       expect(tree.work.title).toBe('旧版作品')
       expect(tree.workOutline).toBe('')
@@ -89,10 +85,10 @@ describe('v1.0 upgrade coverage for v0.4, v0.5 and v0.6 databases', () => {
     } finally {
       opened.handle.close()
     }
-    // Reopening a fully upgraded v1.0 database is idempotent and creates no second pre-migration backup.
+    // Reopening an upgraded database is idempotent and creates no second pre-migration backup.
     const again = await openStartupDatabase({ userDataDir: dir, migrationsFolder: resolve(process.cwd(), 'drizzle'), appVersion: '1.0.0', nowMs: Date.now() + 100 })
     expect(again.ok).toBe(true)
     if (again.ok) again.handle.close()
-    expect((await listBackups(getBackupsDir(dir))).filter((backup) => backup.kind === 'pre_migration')).toHaveLength(lastIndex < 6 ? 1 : 0)
+    expect((await listBackups(getBackupsDir(dir))).filter((backup) => backup.kind === 'pre_migration')).toHaveLength(1)
   })
 })

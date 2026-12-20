@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v1.0（已人工验收，内部试用就绪）
-**更新：** 2026-12-20
+**版本：** v1.1 已人工验收关闭（内部试用就绪）· 最新已验收版本 v1.1 / 1.1.0
+**更新：** 2026-12-21
 
 ---
 
@@ -27,7 +27,21 @@
 
 ## 版本交付文档
 
-v0.1、v0.2、v0.3、v0.4、v0.5、v0.6 与 v1.0 均已完成实现、自动化验证、人工验收与发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v1.0 / 1.0.0（内部试用就绪；未签名安装包，应用内自动更新默认禁用）。** v0.7 同步已按所有者要求移入 v1.x 及以后候选池。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自动化验证、人工验收与发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v1.1 / 1.1.0（内部试用就绪；未签名安装包 `release/Stardraft-1.1.0-setup.exe`，应用内自动更新默认禁用）。** v0.7 同步已按所有者要求移入 v1.x 及以后候选池。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+
+### v1.1 — 故事圣经（已人工验收，内部试用就绪；PRD/design/tech 已确认）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| [v1.1/prd.md](./v1.1/prd.md) | 已确认（2026-12-21，项目所有者「v1.1 PRD 通过」） | AI 长篇共创地基：结构化 Story Bible（事实/状态/知识/时间线/伏笔/文风档案/摘要）、来源证据与锁定、AI 候选抽取/连续性/伏笔/摘要四个内置 Skill、作者确认优先、离线安全与零误报评测门禁；不含章节起草。可进入 design，未进入 tech/编码 |
+| [v1.1/design.md](./v1.1/design.md) | 已评审通过（2026-12-21，项目所有者「v1.1 design 通过」） | Stage 2：工作台新增故事圣经一级视图与八个二级页签；候选收件箱/冲突裁决、人物状态与知识、事实规则/时间线/伏笔/摘要文风维护、双侧证据审查报告、运行前内容边界确认/取消/失败/过期、空态文案、键盘焦点与响应式；可进入 tech，未编码 |
+| [v1.1/tech.md](./v1.1/tech.md) | 已确认（2026-12-21，所有者确认四项取舍并回复「v1.1 tech 通过，进入 Stage 4」） | Stage 3：无新增依赖；0007 数据模型/迁移、证据、确定性规则只产 hard/risk 且 AI 仅 unverified/候选、运行时/IPC、备份/作品包 v4、测试/性能；授权实现 |
+| [v1.1/test-cases.md](./v1.1/test-cases.md) | 已人工验收通过（2026-12-21）；内部试用就绪 | 40 例 SB-EVAL 确定性基准（16 正例/24 负控、8 类规则、误报 0）、确定性规则/证据/锁定/修订、时间线/承诺、AI 运行时 prepare/AI 线索/取消/失败、作品包 v4、备份恢复 roundtrip、真实模型 SB-EVAL（DeepSeek 合成夹具）、性能与无障碍自动检查、全量门控结果与限制 |
+| [v1.1/test-report.md](./v1.1/test-report.md) | 已人工验收通过·内部试用就绪 | typecheck/lint/build 通过；Vitest 258 passed/10 skipped；coverage lines 86.94%；E2E 43/43；`STARDRAFT_PERF=1` 268/268；v1.1 性能 overview 58.5ms / entries 40.0ms / rules 97.9ms / thread 123.2ms / reports 38.7ms；真实模型 SB-EVAL 已在 DeepSeek 合成夹具实跑（有限结果与稳定性限制）；2026-12-21 所有者确认「人工验收通过」；安装包/冒烟记录见 §七 |
+| [v1.1/sb-eval.md](./v1.1/sb-eval.md) | 已实跑（2026-12-21，DeepSeek `deepseek-chat`） | 5 章合成夹具 `sb-eval-real-1`：一次完整成功运行 22 条证据有效候选、3 条 unverified AI 线索、1 份摘要草稿；真实候选全部接受后本地规则仅命中 c4/c5 两条 hard（同章不报）；6 次抽取尝试 3 成功/3 验证失败，单模型/单样本/执行代理初评、非所有者人工质量判定 |
+| [v1.1/release-note.md](./v1.1/release-note.md) · [release-plan.md](./v1.1/release-plan.md) | 已完成（已人工验收，内部试用就绪） | 内部试用发布说明与发布/回滚计划；未签名 `release/Stardraft-1.1.0-setup.exe`（140,303,327 字节，SHA-256 见 release-plan）与打包产物冒烟通过；已按指示提交/推送；**未对外公开发布**，应用内更新默认禁用；真实模型结果与限制、无障碍人工审计与候选类型限制保留 |
+
+> v1.1 PRD/design/tech 于 2026-12-21 确认；项目所有者随后授权进入 Stage 4，并在自动化门禁与真实模型 SB-EVAL 实跑后确认「人工验收通过」。v1.1 / 1.1.0 已关闭为**内部试用就绪**（未对外公开发布）；真实模型结果与稳定性/质量限制、无障碍人工审计与候选类型边界仍保留在报告中。v1.2–v1.6 仍是规划草案，见 [task-plan §九](./misc/task-plan.md)。
 
 ### v1.0 — 发布（已人工验收，内部试用就绪）
 
@@ -42,6 +56,8 @@ v0.1、v0.2、v0.3、v0.4、v0.5、v0.6 与 v1.0 均已完成实现、自动化�
 | [docs/assets/screenshots](./assets/screenshots/) | 已生成（7 张） | 当前版本真实界面截图（1480×940）：welcome/home/sponsor/writing/outline/creative-center/ai-assistant；README 中英文引用，演示数据为合成内容 |
 
 > v1.0 于 2026-12-20 经所有者确认「人工验收通过」并关闭为内部试用就绪；自动化、构建、文档与反馈修复完成。未签名安装包已存在；真实 HTTPS 更新源、Windows 签名与真更新安装未验证，更新中心在该包显示禁用且零请求。
+
+**后续规划草案（2026-12-21，未立项）：** v1.1 故事圣经（AI 长篇共创地基）→ v1.2 章节共创 → v1.3 Markdown 工坊（源码/分屏/批量替换）→ v1.4 结构整理（高级导入拆分/跨卷与批量移动）→ v1.5 设定图谱（人物关系图/思维导图）→ v1.6 个性书房与写作节律（主题/字体/提醒/番茄钟/写作时长字数）。范围、依赖与验收见 [task-plan §九](./misc/task-plan.md)；待所有者确认后再写版本 PRD。
 
 ### v0.6 — AI 辅助（已人工验收，内部试用就绪；Stage 5 文档已生成）
 
@@ -198,7 +214,7 @@ stardraft/
 ├─ src/                              # main / preload / renderer / core / shared
 ├─ tests/                            # unit(含 renderer 组件) / integration / e2e
 ├─ release/                          # 本地打包产物（不提交）：NSIS 安装包与 win-unpacked
-└─ package.json                      # 依赖与脚本（版本 1.0.0）
+└─ package.json                      # 依赖与脚本（版本 1.1.0，已人工验收内部试用就绪）
 ```
 
-> **当前阶段：** v1.0「发布」已人工验收并关闭为内部试用就绪；自动化、构建、Stage 5 文档与文档清理完成，无进行中的开发版本。v0.1/v0.2/v0.3/v0.4/v0.5/v0.6/v1.0 均已完成关闭；v0.7 同步已移入 v1.x 及以后候选池。最新已验收版本为 v1.0 / 1.0.0（应用内更新默认禁用，未签名安装包）。详见 [v1.0 test-report](./v1.0/test-report.md)、[release-note](./v1.0/release-note.md)、[release-plan](./v1.0/release-plan.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v1.1「故事圣经」已人工验收通过（2026-12-21）并关闭为**内部试用就绪**；自动化门禁通过；真实模型 `SB-EVAL` 已在 DeepSeek `deepseek-chat` 合成夹具上实跑（有限结果与限制，见 [sb-eval.md](./v1.1/sb-eval.md)）；已按所有者指示中文提交/推送、构建未签名 `release/Stardraft-1.1.0-setup.exe` 并通过打包产物冒烟；**未对外公开发布**，应用内更新默认禁用。最新已验收版本为 **v1.1 / 1.1.0**。v0.1–v0.6 与 v1.0 均已完成关闭；v0.7 同步已移入 v1.x 及以后候选池。详见 [v1.1 test-report](./v1.1/test-report.md)、[test-cases](./v1.1/test-cases.md)、[sb-eval](./v1.1/sb-eval.md)、[release-note](./v1.1/release-note.md)、[release-plan](./v1.1/release-plan.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。

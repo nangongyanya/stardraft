@@ -72,6 +72,10 @@ import type {
   WorkTree,
   WritingStatsView,
 } from './types'
+import type {
+  StoryCommitmentView, StoryEntryInput, StoryEntryRevisionView, StoryEntryView, StoryFindingView, StoryOverview, StoryProposalView, StoryReportView,
+  StoryRunEvent, StoryRunPrepareView, StoryRunRequest, StoryRunView, StorySummaryView, StoryVoiceProfileView,
+} from './story'
 import type { SampleWork } from '@core/sample-work'
 
 export interface StardraftApi {
@@ -233,6 +237,55 @@ export interface StardraftApi {
       commit(request: AiApplyCommitRequest): Promise<Result<AiHistoryDetail>>
       prepareRevert(generationId: string): Promise<Result<AiRevertPlan>>
       commitRevert(request: AiCommitRevertRequest): Promise<Result<AiHistoryDetail>>
+    }
+  }
+  storyBible: {
+    overview(workId: string): Promise<Result<StoryOverview>>
+    entries: {
+      list(workId: string): Promise<Result<StoryEntryView[]>>
+      create(input: StoryEntryInput): Promise<Result<StoryEntryView>>
+      update(id: string, expectedVersion: number, input: StoryEntryInput): Promise<Result<StoryEntryView>>
+      setStatus(id: string, expectedVersion: number, action: 'lock' | 'unlock' | 'void' | 'restore'): Promise<Result<StoryEntryView>>
+      history(entryId: string): Promise<Result<StoryEntryRevisionView[]>>
+    }
+    proposals: {
+      list(workId: string, status?: 'pending' | 'accepted' | 'rejected' | 'stale' | 'all'): Promise<Result<StoryProposalView[]>>
+      resolve(ids: string[], decision: 'accept' | 'reject'): Promise<Result<number>>
+    }
+    audit: { run(workId: string, chapterIds: string[] | null, skill?: 'continuity-auditor' | 'thread-auditor'): Promise<Result<StoryReportView>> }
+    reports: { list(workId: string): Promise<Result<StoryReportView[]>> }
+    findings: { updateStatus(id: string, status: 'open' | 'handled' | 'ignored' | 'false_positive', note: string): Promise<Result<StoryFindingView>> }
+    summaries: {
+      list(workId: string): Promise<Result<StorySummaryView[]>>
+      save(input: { id?: string; workId: string; targetKind: 'chapter' | 'volume'; targetId: string; content: string }): Promise<Result<StorySummaryView>>
+      deleteDraft(id: string): Promise<Result<null>>
+      adopt(id: string): Promise<Result<StorySummaryView>>
+    }
+    voice: {
+      list(workId: string): Promise<Result<StoryVoiceProfileView[]>>
+      save(input: Omit<StoryVoiceProfileView, 'id' | 'updatedAt' | 'version' | 'samples'> & { id: string | null }): Promise<Result<StoryVoiceProfileView>>
+      addSample(input: { profileId: string; chapterId: string; quoteText: string; note: string }): Promise<Result<StoryVoiceProfileView>>
+      removeSample(id: string): Promise<Result<null>>
+    }
+    commitments: {
+      list(workId: string): Promise<Result<StoryCommitmentView[]>>
+      save(input: {
+        threadId: string
+        trackingState: StoryCommitmentView['trackingState']
+        expectedFromChapterId: string | null
+        expectedToChapterId: string | null
+        lastProgressChapterId: string | null
+        resolvedChapterId: string | null
+        reason: string
+      }): Promise<Result<StoryCommitmentView>>
+      addEvidence(input: { threadId: string; chapterId: string; quoteText: string; kind: 'progress' | 'resolved' }): Promise<Result<StoryCommitmentView>>
+      removeEvidence(id: string): Promise<Result<null>>
+    }
+    runs: {
+      prepare(request: StoryRunRequest): Promise<Result<StoryRunPrepareView>>
+      start(request: { token: string }): Promise<Result<StoryRunView>>
+      cancel(runId: string): Promise<Result<boolean>>
+      onEvent(listener: (event: StoryRunEvent) => void): () => void
     }
   }
   app: {

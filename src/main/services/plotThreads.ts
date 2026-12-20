@@ -18,6 +18,7 @@ import * as schema from '../db/schema'
 import type { PlotThreadRow } from '../db/schema'
 import { getChapterWorkId, type Db } from '../db/repositories'
 import { asPersistence, notFound, validation } from '../errors'
+import { bumpStoryRevision } from './storyRevision'
 
 function normalizeName(name: string): string {
   const trimmed = name.trim()
@@ -192,6 +193,7 @@ export function createPlotThread(
       for (const chapterId of chapterIds) {
         tx.insert(schema.plotThreadChapters).values({ threadId, chapterId }).run()
       }
+      bumpStoryRevision(tx as unknown as Db, request.workId, nowMs)
     })
   })
   return getPlotThread(db, threadId)
@@ -219,16 +221,28 @@ export function updatePlotThread(
       for (const chapterId of chapterIds) {
         tx.insert(schema.plotThreadChapters).values({ threadId: request.threadId, chapterId }).run()
       }
+      const extension = tx.select().from(schema.storyCommitments).where(eq(schema.storyCommitments.threadId, request.threadId)).get()
+      if (extension !== undefined) {
+        if (request.status === 'resolved' || request.status === 'paid_off') {
+          if (extension.trackingState !== 'resolved' || extension.resolvedChapterId !== null) {
+            tx.update(schema.storyCommitments).set({ trackingState: 'resolved', resolvedChapterId: null, updatedAt: nowMs }).where(eq(schema.storyCommitments.threadId, request.threadId)).run()
+          }
+        } else if (extension.trackingState === 'resolved') {
+          tx.update(schema.storyCommitments).set({ trackingState: 'tracking', resolvedChapterId: null, updatedAt: nowMs }).where(eq(schema.storyCommitments.threadId, request.threadId)).run()
+        }
+      }
+      bumpStoryRevision(tx as unknown as Db, existing.workId, nowMs)
     })
   })
   return getPlotThread(db, request.threadId)
 }
 
 export function deletePlotThread(db: Db, threadId: string): void {
-  findActiveThread(db, threadId)
+  const existing = findActiveThread(db, threadId)
   asPersistence(() => {
     db.transaction((tx) => {
       tx.delete(schema.plotThreads).where(eq(schema.plotThreads.id, threadId)).run()
+      bumpStoryRevision(tx as unknown as Db, existing.workId, Date.now())
     })
   })
 }

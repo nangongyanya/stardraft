@@ -271,6 +271,69 @@ describe('IPC dispatch: complete user flow', () => {
   })
 })
 
+describe('IPC dispatch: v1.1 Story Bible channels', () => {
+  const docOf = (text: string) => ({ type: 'doc' as const, content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text }] }] })
+
+  it('routes entries, revision history, audit findings, summaries, voice and commitments through validated channels', async () => {
+    const created = unwrap<WorkTree>(await dispatchInvoke(deps, IPC_CHANNELS.worksCreate, validInput))
+    const workId = created.work.id
+    const volumeId = created.volumes[0]!.id
+    const c1 = created.activeChapterId!
+    unwrap<SaveDraftResult>(await dispatchInvoke(deps, IPC_CHANNELS.chaptersSaveDraft, { chapterId: c1, title: '第一章 钟楼', content: docOf('林晚在钟楼下已经确认死亡。') }))
+    const tree2 = unwrap<WorkTree>(await dispatchInvoke(deps, IPC_CHANNELS.chaptersCreate, { volumeId }))
+    const c2 = tree2.activeChapterId!
+    unwrap<SaveDraftResult>(await dispatchInvoke(deps, IPC_CHANNELS.chaptersSaveDraft, { chapterId: c2, title: '第二章 推门', content: docOf('林晚推门而入，点亮了灯。') }))
+    const entity = unwrap<{ id: string }>(await dispatchInvoke(deps, IPC_CHANNELS.settingLibraryCreateEntity, { workId, type: 'character', name: '林晚', aliases: [], tags: [], summary: '', details: '', chapterIds: [c1] }))
+    const base = { workId, subjectEntityId: entity.id, storyTimeText: '', notes: '' }
+    const q1 = '林晚在钟楼下已经确认死亡。'
+    const q2 = '林晚推门而入，点亮了灯。'
+    const death = unwrap<{ id: string; version: number }>(await dispatchInvoke(deps, IPC_CHANNELS.storyEntryCreate, { ...base, kind: 'state', predicateKey: 'life_status', valueText: 'dead', payload: {}, statement: '林晚已死亡', scopeFromChapterId: c1, scopeToChapterId: null, evidence: [{ chapterId: c1, quoteText: q1 }] }))
+    unwrap<unknown>(await dispatchInvoke(deps, IPC_CHANNELS.storyEntryCreate, { ...base, kind: 'observation', predicateKey: 'acts', valueText: 'present', payload: { exempt: false }, statement: '林晚在本章行动', scopeFromChapterId: c2, scopeToChapterId: null, evidence: [{ chapterId: c2, quoteText: q2 }] }))
+    const entries = unwrap<Array<{ id: string }>>(await dispatchInvoke(deps, IPC_CHANNELS.storyEntriesList, { workId }))
+    expect(entries).toHaveLength(2)
+    const locked = unwrap<{ status: string; version: number }>(await dispatchInvoke(deps, IPC_CHANNELS.storyEntryStatus, { id: death.id, expectedVersion: death.version, action: 'lock' }))
+    expect(locked).toMatchObject({ status: 'locked', version: 2 })
+    const revisions = unwrap<Array<{ version: number }>>(await dispatchInvoke(deps, IPC_CHANNELS.storyEntryRevisions, { entryId: death.id }))
+    expect(revisions.map((revision) => revision.version)).toEqual([2, 1])
+    expect((await dispatchInvoke(deps, IPC_CHANNELS.storyEntryUpdate, { id: death.id, expectedVersion: 2, input: { ...base, kind: 'state', predicateKey: 'life_status', valueText: 'dead', payload: {}, statement: '改锁定项', scopeFromChapterId: c1, scopeToChapterId: null, evidence: [] } }))).toMatchObject({ ok: false, error: { code: 'CONFLICT' } })
+    expect((await dispatchInvoke(deps, IPC_CHANNELS.storyEntryCreate, { ...base, kind: 'fact', predicateKey: 'custom:fact', valueText: '', payload: {}, statement: '伪造引用', scopeFromChapterId: c1, scopeToChapterId: null, evidence: [{ chapterId: c1, quoteText: '没写过的话' }] }))).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } })
+
+    const report = unwrap<{ id: string; findings: Array<{ id: string; ruleId: string }> }>(await dispatchInvoke(deps, IPC_CHANNELS.storyAuditRun, { workId, chapterIds: [c2], skill: 'continuity-auditor' }))
+    expect(report.findings.some((finding) => finding.ruleId === 'life-status-acts/v1')).toBe(true)
+    const finding = report.findings.find((item) => item.ruleId === 'life-status-acts/v1')!
+    const handled = unwrap<{ status: string }>(await dispatchInvoke(deps, IPC_CHANNELS.storyFindingStatus, { id: finding.id, status: 'ignored', note: '作者稍后处理' }))
+    expect(handled.status).toBe('ignored')
+    const reports = unwrap<Array<{ id: string }>>(await dispatchInvoke(deps, IPC_CHANNELS.storyReportsList, { workId }))
+    expect(reports.length).toBeGreaterThanOrEqual(1)
+    expect(unwrap<{ latestReportId: string | null }>(await dispatchInvoke(deps, IPC_CHANNELS.storyOverview, { workId })).latestReportId).toBe(report.id)
+
+    const summary = unwrap<{ id: string; status: string }>(await dispatchInvoke(deps, IPC_CHANNELS.storySummarySave, { workId, targetKind: 'chapter', targetId: c1, content: '第一章确认林晚死亡。' }))
+    expect(summary.status).toBe('confirmed')
+    expect(unwrap<Array<{ targetId: string }>>(await dispatchInvoke(deps, IPC_CHANNELS.storySummariesList, { workId }))[0]?.targetId).toBe(c1)
+
+    const profile = unwrap<{ id: string }>(await dispatchInvoke(deps, IPC_CHANNELS.storyVoiceSave, { id: null, workId, scope: 'narrative', entityId: null, name: '叙述文风', pov: '第三人称', tense: '过去时', styleNotes: '克制', forbiddenPhrases: ['众所周知'] }))
+    const withSample = unwrap<{ samples: Array<{ id: string }> }>(await dispatchInvoke(deps, IPC_CHANNELS.storyVoiceSampleAdd, { profileId: profile.id, chapterId: c1, quoteText: q1, note: '开篇' }))
+    expect(withSample.samples).toHaveLength(1)
+    expect(unwrap<Array<{ id: string }>>(await dispatchInvoke(deps, IPC_CHANNELS.storyVoiceList, { workId }))).toHaveLength(1)
+    unwrap<null>(await dispatchInvoke(deps, IPC_CHANNELS.storyVoiceSampleRemove, { id: withSample.samples[0]!.id }))
+
+    const thread = unwrap<{ id: string }>(await dispatchInvoke(deps, IPC_CHANNELS.plotThreadsCreate, { workId, name: '钟楼旧约', type: 'foreshadowing', status: 'planted', notes: '', chapterIds: [c1] }))
+    const saved = unwrap<{ trackingState: string; expectedToChapterId: string | null; evidence: Array<{ id: string }> }>(await dispatchInvoke(deps, IPC_CHANNELS.storyCommitmentSave, { threadId: thread.id, trackingState: 'tracking', expectedFromChapterId: null, expectedToChapterId: c2, lastProgressChapterId: null, resolvedChapterId: null, reason: '作者设定期限' }))
+    expect(saved).toMatchObject({ trackingState: 'tracking', expectedToChapterId: c2 })
+    const withEvidence = unwrap<{ evidence: Array<{ id: string; kind: string; evidenceCurrent: boolean }> }>(await dispatchInvoke(deps, IPC_CHANNELS.storyCommitmentEvidenceAdd, { threadId: thread.id, chapterId: c1, quoteText: q1, kind: 'progress' }))
+    expect(withEvidence.evidence[0]).toMatchObject({ kind: 'progress', evidenceCurrent: true })
+    expect(unwrap<Array<{ threadId: string }>>(await dispatchInvoke(deps, IPC_CHANNELS.storyCommitmentsList, { workId }))[0]?.threadId).toBe(thread.id)
+    unwrap<null>(await dispatchInvoke(deps, IPC_CHANNELS.storyCommitmentEvidenceRemove, { id: withEvidence.evidence[0]!.id }))
+
+    const timeline = unwrap<{ id: string }>(await dispatchInvoke(deps, IPC_CHANNELS.settingLibraryCreateTimelineEvent, { workId, title: '钟楼夜变', timeLabel: '入夜', description: '', chapterIds: [c1], timeKind: 'ordered', chapterRoles: [{ chapterId: c1, narrativeRole: 'flashback' }] }))
+    const timelineList = unwrap<Array<{ id: string; timeKind: string; chapterRoles: Array<{ narrativeRole: string }> }>>(await dispatchInvoke(deps, IPC_CHANNELS.settingLibraryListTimeline, { workId }))
+    expect(timelineList.find((event) => event.id === timeline.id)).toMatchObject({ timeKind: 'ordered', chapterRoles: [{ narrativeRole: 'flashback' }] })
+    const updatedTimeline = unwrap<{ timeKind: string }>(await dispatchInvoke(deps, IPC_CHANNELS.settingLibraryUpdateTimelineEvent, { eventId: timeline.id, title: '钟楼夜变', timeLabel: '入夜', description: '', chapterIds: [c1], timeKind: 'relative', chapterRoles: [{ chapterId: c1, narrativeRole: 'present' }] }))
+    expect(updatedTimeline.timeKind).toBe('relative')
+    expect((await dispatchInvoke(deps, IPC_CHANNELS.storyRunPrepare, { workId, skill: 'canon-extractor', chapterIds: [c1], useAi: true }))).toMatchObject({ ok: false, error: { code: 'AI_NOT_CONFIGURED' } })
+  })
+})
+
 describe('envelope helpers', () => {
   it('wraps successful data and converts Zod failures into field errors', () => {
     expect(ok(42)).toEqual({ ok: true, data: 42 })

@@ -456,6 +456,11 @@ export const updateCharacterRelationshipRequestSchema = z
 
 export const relationshipIdRequestSchema = z.object({ relationshipId: idSchema }).strict()
 
+const timelineTimeKindSchema = z.enum(['ordered', 'relative', 'unknown'])
+const timelineChapterRoleSchema = z
+  .object({ chapterId: idSchema, narrativeRole: z.enum(['present', 'flashback', 'mentioned']) })
+  .strict()
+
 export const createTimelineEventRequestSchema = z
   .object({
     workId: idSchema,
@@ -463,6 +468,8 @@ export const createTimelineEventRequestSchema = z
     timeLabel: settingTimeLabelSchema,
     description: z.string(),
     chapterIds: z.array(idSchema).max(5000),
+    timeKind: timelineTimeKindSchema.optional(),
+    chapterRoles: z.array(timelineChapterRoleSchema).max(5000).optional(),
   })
   .strict()
 
@@ -473,6 +480,8 @@ export const updateTimelineEventRequestSchema = z
     timeLabel: settingTimeLabelSchema,
     description: z.string(),
     chapterIds: z.array(idSchema).max(5000),
+    timeKind: timelineTimeKindSchema.optional(),
+    chapterRoles: z.array(timelineChapterRoleSchema).max(5000).optional(),
   })
   .strict()
 
@@ -586,7 +595,7 @@ export const createWorkFromTemplateRequestSchema = z
 export const workPackageManifestSchema = z
   .object({
     format: z.literal('stardraft-work-package'),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     exportedAt: z.number(),
     appVersion: z.string(),
   })
@@ -696,6 +705,163 @@ export const workPackageV3PayloadSchema = z
     settingEntities: z.array(workPackageV3SettingEntitySchema),
     characterRelationships: z.array(workPackageV3CharacterRelationshipSchema),
     timelineEvents: z.array(workPackageV3TimelineEventSchema),
+  })
+  .strict()
+
+const workPackageV4EvidenceSchema = z
+  .object({
+    chapterKey: workPackageKeySchema.nullable(),
+    chapterTitle: z.string().max(200),
+    quoteText: z.string().trim().min(1).max(2000),
+    createdAt: z.number(),
+  })
+  .strict()
+
+const workPackageV4StoryEntrySchema = z
+  .object({
+    key: workPackageKeySchema,
+    kind: z.enum(['fact', 'state', 'rule', 'knowledge', 'observation']),
+    subjectEntityKey: workPackageKeySchema.nullable(),
+    predicateKey: z.string().trim().min(1).max(80),
+    valueText: z.string().max(500),
+    payload: z.record(z.string(), z.unknown()),
+    statement: z.string().trim().min(1).max(2000),
+    scopeFromChapterKey: workPackageKeySchema.nullable(),
+    scopeToChapterKey: workPackageKeySchema.nullable(),
+    storyTimeText: z.string().max(200),
+    status: z.enum(['confirmed', 'locked', 'void']),
+    origin: z.enum(['manual', 'ai_confirmed']),
+    notes: z.string().max(1000),
+    version: z.number().int().positive(),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    confirmedAt: z.number().nullable(),
+    lockedAt: z.number().nullable(),
+    voidedAt: z.number().nullable(),
+    evidence: z.array(workPackageV4EvidenceSchema).max(20),
+  })
+  .strict()
+
+const workPackageV4CommitmentEvidenceSchema = z
+  .object({
+    chapterKey: workPackageKeySchema.nullable(),
+    chapterTitle: z.string().max(200),
+    quoteText: z.string().trim().min(1).max(2000),
+    kind: z.enum(['progress', 'resolved']),
+    createdAt: z.number(),
+  })
+  .strict()
+
+const workPackageV4CommitmentSchema = z
+  .object({
+    trackingState: z.enum(['tracking', 'resolved', 'abandoned']),
+    expectedFromChapterKey: workPackageKeySchema.nullable(),
+    expectedToChapterKey: workPackageKeySchema.nullable(),
+    lastProgressChapterKey: workPackageKeySchema.nullable(),
+    resolvedChapterKey: workPackageKeySchema.nullable(),
+    reason: z.string().max(1000),
+    updatedAt: z.number(),
+    evidence: z.array(workPackageV4CommitmentEvidenceSchema).max(200),
+  })
+  .strict()
+
+export const workPackageV4PlotThreadSchema = z
+  .object({
+    key: workPackageKeySchema,
+    name: plotThreadNameSchema,
+    type: plotThreadTypeSchema,
+    status: plotThreadStatusSchema,
+    notes: z.string(),
+    chapterKeys: z.array(z.string().min(1).max(200)),
+    commitment: workPackageV4CommitmentSchema.nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!isPlotThreadStatusForType(value.type, value.status)) {
+      ctx.addIssue({ code: 'custom', path: ['status'], message: '状态与类型不匹配' })
+    }
+  })
+
+const workPackageV4VolumeSchema = z
+  .object({ key: workPackageKeySchema, title: volumeTitleSchema, chapters: z.array(workPackageV2ChapterSchema) })
+  .strict()
+
+const workPackageV4TimelineEventSchema = z
+  .object({
+    key: workPackageKeySchema,
+    title: settingTimelineTitleSchema,
+    timeLabel: settingTimeLabelSchema,
+    description: z.string(),
+    timeKind: z.enum(['ordered', 'relative', 'unknown']),
+    links: z
+      .array(z.object({ chapterKey: workPackageKeySchema, narrativeRole: z.enum(['present', 'flashback', 'mentioned']) }).strict())
+      .max(5000),
+  })
+  .strict()
+
+const workPackageV4SummarySchema = z
+  .object({
+    key: workPackageKeySchema,
+    targetKind: z.enum(['chapter', 'volume']),
+    targetKey: workPackageKeySchema,
+    targetTitleSnapshot: z.string().max(200),
+    content: z.string().trim().min(1).max(4000),
+    status: z.enum(['draft', 'confirmed', 'superseded']),
+    origin: z.enum(['manual', 'ai']),
+    providerName: z.string().max(100).nullable(),
+    model: z.string().max(100).nullable(),
+    sourceHash: z.string().max(128),
+    stale: z.boolean(),
+    generatedAt: z.number().nullable(),
+    confirmedAt: z.number().nullable(),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    version: z.number().int().positive(),
+  })
+  .strict()
+
+const workPackageV4VoiceSampleSchema = z
+  .object({
+    chapterKey: workPackageKeySchema.nullable(),
+    chapterTitle: z.string().max(200),
+    quoteText: z.string().trim().min(1).max(2000),
+    note: z.string().max(500),
+    createdAt: z.number(),
+  })
+  .strict()
+
+const workPackageV4VoiceProfileSchema = z
+  .object({
+    key: workPackageKeySchema,
+    scope: z.enum(['narrative', 'character']),
+    entityKey: workPackageKeySchema.nullable(),
+    name: z.string().max(80),
+    pov: z.string().max(80),
+    tense: z.string().max(80),
+    styleNotes: z.string().max(4000),
+    forbiddenPhrases: z.array(z.string().max(50)).max(100),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    version: z.number().int().positive(),
+    samples: z.array(workPackageV4VoiceSampleSchema).max(200),
+  })
+  .strict()
+
+export const workPackageV4PayloadSchema = z
+  .object({
+    title: workTitleSchema,
+    genre: genreSchema,
+    synopsis: synopsisSchema,
+    targetWords: targetWordsSchema,
+    workOutline: z.string(),
+    volumes: z.array(workPackageV4VolumeSchema).min(1),
+    plotThreads: z.array(workPackageV4PlotThreadSchema),
+    settingEntities: z.array(workPackageV3SettingEntitySchema),
+    characterRelationships: z.array(workPackageV3CharacterRelationshipSchema),
+    timelineEvents: z.array(workPackageV4TimelineEventSchema),
+    storyEntries: z.array(workPackageV4StoryEntrySchema).max(20000),
+    storySummaries: z.array(workPackageV4SummarySchema).max(10000),
+    storyVoiceProfiles: z.array(workPackageV4VoiceProfileSchema).max(2000),
   })
   .strict()
 

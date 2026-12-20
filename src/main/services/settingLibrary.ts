@@ -17,8 +17,10 @@ import type {
 } from '@shared/types'
 import * as schema from '../db/schema'
 import type { CharacterRelationshipRow, SettingEntityRow, TimelineEventRow } from '../db/schema'
+import type { TimelineChapterRole, TimelineNarrativeRole, TimelineTimeKind } from '@shared/types'
 import { getChapterWorkId, type Db } from '../db/repositories'
 import { asPersistence, conflict, notFound, validation } from '../errors'
+import { bumpStoryRevision } from './storyRevision'
 
 const ENTITY_TYPES: SettingEntityType[] = ['character', 'location', 'faction', 'item', 'world_rule']
 const ENTITY_TYPE_ORDER = new Map(ENTITY_TYPES.map((type, index) => [type, index]))
@@ -336,6 +338,7 @@ export function deleteSettingEntity(db: Db, entityId: string): void {
   asPersistence(() => {
     db.transaction((tx) => {
       tx.delete(schema.settingEntities).where(eq(schema.settingEntities.id, entityId)).run()
+      bumpStoryRevision(tx as unknown as Db, existing.workId, Date.now())
     })
   })
 }
@@ -523,11 +526,15 @@ export function deleteCharacterRelationship(db: Db, relationshipId: string): voi
   })
 }
 
-function loadEventChapterIds(db: Db, eventIds: string[]): Map<string, string[]> {
-  const result = new Map<string, string[]>()
+function loadEventChapterRoles(db: Db, eventIds: string[]): Map<string, TimelineChapterRole[]> {
+  const result = new Map<string, TimelineChapterRole[]>()
   if (eventIds.length === 0) return result
   const rows = db
-    .select({ eventId: schema.timelineEventChapters.eventId, id: schema.chapters.id })
+    .select({
+      eventId: schema.timelineEventChapters.eventId,
+      id: schema.chapters.id,
+      narrativeRole: schema.timelineEventChapters.narrativeRole,
+    })
     .from(schema.timelineEventChapters)
     .innerJoin(schema.chapters, eq(schema.chapters.id, schema.timelineEventChapters.chapterId))
     .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
@@ -549,20 +556,22 @@ function loadEventChapterIds(db: Db, eventIds: string[]): Map<string, string[]> 
     .all()
   for (const row of rows) {
     const list = result.get(row.eventId) ?? []
-    list.push(row.id)
+    list.push({ chapterId: row.id, narrativeRole: row.narrativeRole as TimelineNarrativeRole })
     result.set(row.eventId, list)
   }
   return result
 }
 
-function toTimelineEvent(row: TimelineEventRow, chapterIds: string[]): TimelineEvent {
+function toTimelineEvent(row: TimelineEventRow, chapterRoles: TimelineChapterRole[]): TimelineEvent {
   return {
     id: row.id,
     workId: row.workId,
     title: row.title,
     timeLabel: row.timeLabel,
+    timeKind: row.timeKind as TimelineTimeKind,
     description: row.description,
-    chapterIds,
+    chapterIds: chapterRoles.map((role) => role.chapterId),
+    chapterRoles,
     sortOrder: row.sortOrder,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -577,7 +586,7 @@ export function listTimelineEvents(db: Db, workId: string): TimelineEvent[] {
     .where(eq(schema.timelineEvents.workId, workId))
     .orderBy(asc(schema.timelineEvents.sortOrder), asc(schema.timelineEvents.id))
     .all()
-  const links = loadEventChapterIds(db, rows.map((row) => row.id))
+  const links = loadEventChapterRoles(db, rows.map((row) => row.id))
   return rows.map((row) => toTimelineEvent(row, links.get(row.id) ?? []))
 }
 
@@ -590,7 +599,7 @@ function findTimelineRow(db: Db, eventId: string): TimelineEventRow {
 function getTimelineEventById(db: Db, eventId: string): TimelineEvent {
   const row = findTimelineRow(db, eventId)
   ensureActiveWork(db, row.workId)
-  return toTimelineEvent(row, loadEventChapterIds(db, [eventId]).get(eventId) ?? [])
+  return toTimelineEvent(row, loadEventChapterRoles(db, [eventId]).get(eventId) ?? [])
 }
 
 function validateTimelineFields(titleInput: string, timeLabelInput: string): { title: string; timeLabel: string } {
@@ -602,6 +611,35 @@ function validateTimelineFields(titleInput: string, timeLabelInput: string): { t
   return { title, timeLabel }
 }
 
+const TIMELINE_TIME_KINDS: readonly TimelineTimeKind[] = ['ordered', 'relative', 'unknown']
+const TIMELINE_NARRATIVE_ROLES: readonly TimelineNarrativeRole[] = ['present', 'flashback', 'mentioned']
+
+function resolveTimelineMeta(
+  chapterIds: string[],
+  requested: { timeKind?: TimelineTimeKind; chapterRoles?: TimelineChapterRole[] },
+  fallback?: { timeKind: TimelineTimeKind; chapterRoles: TimelineChapterRole[] },
+): { timeKind: TimelineTimeKind; chapterRoles: TimelineChapterRole[] } {
+  const timeKind = requested.timeKind ?? fallback?.timeKind ?? 'unknown'
+  if (!TIMELINE_TIME_KINDS.includes(timeKind)) throw validation('故事时间类型无效。')
+  const roleByChapter = new Map<string, TimelineNarrativeRole>()
+  if (requested.chapterRoles !== undefined) {
+    for (const item of requested.chapterRoles) {
+      if (!chapterIds.includes(item.chapterId)) throw validation('章节叙述角色包含未关联到本事件的章节。')
+      if (roleByChapter.has(item.chapterId)) throw validation('章节叙述角色不能重复。')
+      if (!TIMELINE_NARRATIVE_ROLES.includes(item.narrativeRole)) throw validation('章节叙述角色无效。')
+      roleByChapter.set(item.chapterId, item.narrativeRole)
+    }
+  } else {
+    for (const item of fallback?.chapterRoles ?? []) {
+      if (chapterIds.includes(item.chapterId)) roleByChapter.set(item.chapterId, item.narrativeRole)
+    }
+  }
+  return {
+    timeKind,
+    chapterRoles: chapterIds.map((chapterId) => ({ chapterId, narrativeRole: roleByChapter.get(chapterId) ?? 'present' })),
+  }
+}
+
 export function createTimelineEvent(
   db: Db,
   request: CreateTimelineEventRequest,
@@ -610,6 +648,7 @@ export function createTimelineEvent(
   ensureActiveWork(db, request.workId)
   const { title, timeLabel } = validateTimelineFields(request.title, request.timeLabel)
   const chapterIds = validateChapterIds(db, request.workId, request.chapterIds)
+  const meta = resolveTimelineMeta(chapterIds, request)
   const id = randomUUID()
   asPersistence(() => {
     db.transaction((tx) => {
@@ -626,15 +665,17 @@ export function createTimelineEvent(
           workId: request.workId,
           title,
           timeLabel,
+          timeKind: meta.timeKind,
           description: request.description,
           sortOrder,
           createdAt: nowMs,
           updatedAt: nowMs,
         })
         .run()
-      for (const chapterId of chapterIds) {
-        tx.insert(schema.timelineEventChapters).values({ eventId: id, chapterId }).run()
+      for (const role of meta.chapterRoles) {
+        tx.insert(schema.timelineEventChapters).values({ eventId: id, chapterId: role.chapterId, narrativeRole: role.narrativeRole }).run()
       }
+      bumpStoryRevision(tx as unknown as Db, request.workId, nowMs)
     })
   })
   return getTimelineEventById(db, id)
@@ -649,18 +690,24 @@ export function updateTimelineEvent(
   ensureActiveWork(db, existing.workId)
   const { title, timeLabel } = validateTimelineFields(request.title, request.timeLabel)
   const chapterIds = validateChapterIds(db, existing.workId, request.chapterIds)
+  const existingRoles = loadEventChapterRoles(db, [request.eventId]).get(request.eventId) ?? []
+  const meta = resolveTimelineMeta(chapterIds, request, {
+    timeKind: existing.timeKind as TimelineTimeKind,
+    chapterRoles: existingRoles,
+  })
   asPersistence(() => {
     db.transaction((tx) => {
       tx.update(schema.timelineEvents)
-        .set({ title, timeLabel, description: request.description, updatedAt: nowMs })
+        .set({ title, timeLabel, timeKind: meta.timeKind, description: request.description, updatedAt: nowMs })
         .where(eq(schema.timelineEvents.id, request.eventId))
         .run()
       tx.delete(schema.timelineEventChapters)
         .where(eq(schema.timelineEventChapters.eventId, request.eventId))
         .run()
-      for (const chapterId of chapterIds) {
-        tx.insert(schema.timelineEventChapters).values({ eventId: request.eventId, chapterId }).run()
+      for (const role of meta.chapterRoles) {
+        tx.insert(schema.timelineEventChapters).values({ eventId: request.eventId, chapterId: role.chapterId, narrativeRole: role.narrativeRole }).run()
       }
+      bumpStoryRevision(tx as unknown as Db, existing.workId, nowMs)
     })
   })
   return getTimelineEventById(db, request.eventId)
@@ -672,6 +719,7 @@ export function deleteTimelineEvent(db: Db, eventId: string): void {
   asPersistence(() => {
     db.transaction((tx) => {
       tx.delete(schema.timelineEvents).where(eq(schema.timelineEvents.id, eventId)).run()
+      bumpStoryRevision(tx as unknown as Db, existing.workId, Date.now())
     })
   })
 }
@@ -706,6 +754,7 @@ export function reorderTimelineEvents(
           .where(eq(schema.timelineEvents.id, id))
           .run()
       })
+      bumpStoryRevision(tx as unknown as Db, workId, _nowMs)
     })
   })
   return listTimelineEvents(db, workId)

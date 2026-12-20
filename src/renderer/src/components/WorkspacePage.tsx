@@ -64,6 +64,7 @@ import {
 import { ChapterCluesPopover } from './ChapterCluesPopover'
 import { WorkspaceViewBar, type WorkspaceView } from './WorkspaceViewBar'
 import { SettingLibraryView, type SettingLibraryViewHandle } from './SettingLibraryView'
+import { StoryBibleView } from './StoryBibleView'
 import { SettingQuickLookup } from './SettingQuickLookup'
 import {
   CreativeCenterDialog,
@@ -1914,7 +1915,11 @@ export function WorkspacePage({
               onThreadsChanged={refreshThreadDetails}
             />
           ) : (
-            <SettingLibraryView ref={settingsRef} workId={workId} tree={currentTree} />
+            view === 'storyBible' ? (
+              <StoryBibleView workId={workId} tree={currentTree} activeChapterId={activeChapterId} />
+            ) : (
+              <SettingLibraryView ref={settingsRef} workId={workId} tree={currentTree} />
+            )
           )}
         </main>
       </div>

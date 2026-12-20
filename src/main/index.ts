@@ -74,6 +74,7 @@ import { createElectronUpdaterAdapter } from './services/electronUpdaterAdapter'
 import { readUpdateBuildConfig } from './services/updateConfig'
 import { FakeUpdaterAdapter } from './services/testUpdaterAdapter'
 import { AiRuntime } from './services/ai/generation'
+import { StoryBibleRuntime } from './services/storyRuntime'
 import { recoverInterruptedAiGenerations } from './services/ai/history'
 import {
   applyTheme,
@@ -85,6 +86,8 @@ let mainWindow: BrowserWindow | null = null
 let coordinator: CloseCoordinator | null = null
 let aiRuntime: AiRuntime | null = null
 let aiRuntimeDb: Db | null = null
+let storyRuntime: StoryBibleRuntime | null = null
+let storyRuntimeDb: Db | null = null
 let updateService: UpdateService | null = null
 let pendingUpdateInstall = false
 let testUpdater: FakeUpdaterAdapter | null = null
@@ -613,8 +616,26 @@ function ensureAiRuntime(db: Db): AiRuntime {
   return aiRuntime
 }
 
+function ensureStoryRuntime(db: Db): StoryBibleRuntime {
+  if (storyRuntime === null || storyRuntimeDb !== db) {
+    storyRuntime?.dispose()
+    storyRuntime = new StoryBibleRuntime(db, {
+      send: (event) => {
+        if (mainWindow !== null && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.storyRunEvent, event)
+        }
+      },
+      fetchImpl: (url, init) => net.fetch(url, init),
+    })
+    storyRuntime.recoverInterrupted(Date.now())
+    storyRuntimeDb = db
+  }
+  return storyRuntime
+}
+
 function makeDependencies(db: Db): InvokeDependencies {
   const runtime = mainWindow !== null ? ensureAiRuntime(db) : null
+  const stories = mainWindow !== null ? ensureStoryRuntime(db) : null
   return {
     db,
     now: () => Date.now(),
@@ -649,6 +670,7 @@ function makeDependencies(db: Db): InvokeDependencies {
     },
     logError: (error, channel) => logger.error(`[${channel}]`, error),
     ...(runtime === null ? {} : { aiRuntime: runtime }),
+    ...(stories === null ? {} : { storyRuntime: stories }),
     ...(updateService === null ? {} : { updateService }),
   }
 }
@@ -730,6 +752,9 @@ async function startup(): Promise<void> {
     aiRuntime?.dispose()
     aiRuntime = null
     aiRuntimeDb = null
+    storyRuntime?.dispose()
+    storyRuntime = null
+    storyRuntimeDb = null
     mainWindow = null
     coordinator = null
   })
@@ -738,6 +763,9 @@ async function startup(): Promise<void> {
       aiRuntime?.dispose()
       aiRuntime = null
       aiRuntimeDb = null
+      storyRuntime?.dispose()
+      storyRuntime = null
+      storyRuntimeDb = null
     }
   })
 

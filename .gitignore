@@ -11,5 +11,6 @@ playwright-report/
 *.log
 .e2e-data-*/
 .dev-data/
+docs/promo/
 .DS_Store
 Thumbs.db

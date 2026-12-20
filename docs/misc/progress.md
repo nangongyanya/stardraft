@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 项目进度说明
 
-**版本：** v1.0
-**更新：** 2026-12-20
+**版本：** v1.1 已人工验收关闭（内部试用就绪）· 最新已验收版本 v1.1 / 1.1.0
+**更新：** 2026-12-21
 
 ---
 
@@ -11,11 +11,11 @@
 
 | 项 | 状态 |
 |---|---|
-| 当前阶段 | v1.0「发布」已人工验收并关闭为内部试用就绪；自动化、构建、Stage 5 文档与文档清理完成；无进行中的开发版本 |
-| 整体进度 | v0.1/v0.2/v0.3/v0.4/v0.5/v0.6/v1.0 均已完成并关闭；v0.7 已移入 v1.x 及以后候选池 |
-| 下一个里程碑 | v1.0 无签名内部试用包可按需内部发放；真实 HTTPS 更新源、Windows 签名策略与真实更新安装由所有者后续提供；启动/RSS/无障碍人工审计按反馈或后续版本处理 |
-| 当前版本 | v1.0 / 1.0.0 最新已验收（内部试用就绪，未对外公开；应用内更新默认禁用）；上一已验收 v0.6 / 0.6.0 |
-| 下一次投入 | 查看 [v1.0 test-report](../v1.0/test-report.md)、[release-note](../v1.0/release-note.md)、[release-plan](../v1.0/release-plan.md)；后续新功能只进候选池，不自动立项 |
+| 当前阶段 | **v1.1「故事圣经」已人工验收通过（2026-12-21）并关闭为内部试用就绪**：自动化门禁通过（Vitest 258 passed/10 skipped、coverage lines 86.94%、E2E 43/43、`STARDRAFT_PERF=1` 268/268、typecheck/lint/build、SB-EVAL 确定性 40 例零误报）；真实模型 SB-EVAL 已在所有者配置的 DeepSeek `deepseek-chat` + 5 章合成夹具实跑（成功 1 次完整流程：22 条证据有效候选、3 条 unverified 线索、1 份摘要草稿；6 次抽取 3 成功/3 验证失败；限制见 [sb-eval](../v1.1/sb-eval.md)）。未签名 `release/Stardraft-1.1.0-setup.exe` 已构建并通过打包产物冒烟；已按所有者指示中文提交并推送；**未对外公开发布**。详见 [test-report](../v1.1/test-report.md)、[release-note](../v1.1/release-note.md)、[release-plan](../v1.1/release-plan.md) |
+| 整体进度 | v0.1–v0.6、v1.0 与 v1.1 均已完成关闭（内部试用就绪）；v0.7 已移入 v1.x 及以后候选池；v1.2–v1.6 尚未立项 |
+| 下一个里程碑 | 由项目所有者按需内部试用分发 v1.1 并收集反馈；是否启动 v1.2 及后续版本由所有者决定。已知限制（真实模型稳定性/质量、候选类型边界、无障碍人工审计）保留在 v1.1 报告与发布说明中 |
+| 当前版本 | **v1.1 / 1.1.0 最新已验收**（内部试用就绪，未对外公开；未签名；应用内更新默认禁用）；上一已验收 v1.0 / 1.0.0 |
+| 下一次投入 | 等待所有者决定内部试用反馈处理或下一版本；不自动启动 v1.2+；不擅自启用更新/签名或对外发布。临时日志/测试产物已清理（运行中的 `pnpm dev` 仍可能在根目录生成 `debug.log`） |
 
 ---
 
@@ -74,6 +74,14 @@
 | v0.6 design 确认与 tech 草稿 | 2026-12-20 | 项目所有者确认「v0.6 design 通过」；[v0.6/tech.md](../v0.6/tech.md) 草稿提交：4 张新表与 0006（AI 服务商/模板/生成历史/应用回退证据）、纯 core 模板/上下文/SSE/diff、safeStorage 加密 Provider、按窗口 runtime 流式取消/事件、prepare 快照、应用/回退双端校验、测试与风险；待评审 |
 | v1.0 实现、测试与人工验收 | 2026-12-20 | PRD（含 US-07）、design、tech 通过；实现首页仓库/自愿赞助（两张本地原始码、等高对齐）、欢迎引导/只读示例、帮助/快捷键、更新服务默认禁用/fake E2E、v0.4–v0.6 升级夹具与性能；[v1.0 test-report](../v1.0/test-report.md)：Vitest 223 passed + 9 skipped、行覆盖 85.25%、性能开启 232/232、E2E 37/37、typecheck/lint/build 通过；所有者确认「人工验收通过」 |
 | v1.0 Stage 5 发布文档与内部试用包 | 2026-12-20 | [release-note](../v1.0/release-note.md)、[release-plan](../v1.0/release-plan.md) 已生成；未签名 `release/Stardraft-1.0.0-setup.exe` 140,253,775 字节，SHA-256 `B66073C74A994DF856DD898B392212744BFBBF9A495DA8CB9B2330EEA9A51B59`；内部试用就绪，未对外公开发布；应用内更新默认禁用，真实 HTTPS feed/签名/更新安装未验证 |
+| v1.x 后续版本规划草案 | 2026-12-21 | 所有者提出 AI 长篇共创方向及六项功能；[task-plan §九](./task-plan.md) 整理为 v1.1–v1.6（故事圣经→章节共创；Markdown 与批量替换；导入拆分与跨卷批量移动；关系图谱/思维导图；主题字体与提醒/番茄钟/实际写作时长字数），标注依赖、范围、不包含项、验收与 45–69 人日粗估；仅为草案待确认，未立项、未编码 |
+| v1.1 故事圣经 PRD 确认 | 2026-12-21 | 已生成 [docs/v1.1/prd.md](../v1.1/prd.md) 并据所有者反馈把原 80% 精度建议改为零误报/证据完整 100%/硬矛盾全检出的发布门禁。随后项目所有者回复「v1.1 PRD 通过」；PRD 已确认并记录，可进入 Stage 2 design 草稿。design/tech 尚未生成或评审，未编码、未新增依赖/迁移 |
+| v1.1 故事圣经交互设计草稿 | 2026-12-21 | 按确认 PRD 起草 [docs/v1.1/design.md](../v1.1/design.md)：工作台新增「故事圣经」一级视图与八个二级页签（总览/待确认/人物/事实与规则/时间线/伏笔与承诺/摘要与文风/审查报告）；候选收件箱与冲突裁决、双侧证据卡/定位原文、运行确认/进度/取消、摘要过期与文风档案、空错态/文案/零误报表述/键盘焦点/响应式与验收映射。状态为 design 草稿待评审，未进入 tech/编码 |
+| v1.1 故事圣经 design 确认 | 2026-12-21 | 所有者回复「v1.1 design 通过」，Stage 2 设计确认并记录在 [design.md](../v1.1/design.md)；下一步 Stage 3 tech，尚未起草/评审 tech，未编码、未新增依赖/迁移 |
+| v1.1 故事圣经技术方案草稿 | 2026-12-21 | 已起草 [docs/v1.1/tech.md](../v1.1/tech.md)：不新增依赖；0007 新表（story_entries/证据/候选/版本/摘要/文风/承诺扩展/运行/报告/finding/revision）、确定性规则只产 hard/risk、AI 仅待核对 unverified/候选、StoryBibleRuntime prepare-start-cancel、IPC 白名单、备份/作品包 v4、迁移/测试/性能与实施顺序。状态为 tech 草稿待评审，未编码、未生成迁移 |
+| v1.1 故事圣经 Stage 4 自动化门禁 | 2026-12-21 | 完成并实跑：typecheck/lint/build 通过；Vitest **258 passed/10 skipped**（36 files passed/6 skipped）；coverage lines **86.94%**、statements 80.41%；E2E **43/43**（v1.1 定向 6/6）；`STARDRAFT_PERF=1` **268/268**，v1.1 perf overview 58.5ms / entries 40.0ms / continuity 97.9ms / thread 123.2ms / reports 38.7ms；SB-EVAL 确定性 **40 例**（16 正例/24 负控）误报 0、precision 100%、证据完整率 100%、16/16 正例全检出；作品包 v4 roundtrip 与 v1–v3 旧包导入、备份恢复/重启 roundtrip、时间线 timeKind/叙述角色、承诺预期/逾期/缺证据规则与编辑 UI 通过；[test-report](../v1.1/test-report.md)、[release-note](../v1.1/release-note.md)、[release-plan](../v1.1/release-plan.md) 已生成（后两者为待验收草稿）。**人工验收未发生、无障碍人工审计未做；未提交/未打包/未发布** |
+| v1.1 真实模型 SB-EVAL | 2026-12-21 | 在所有者配置的 DeepSeek `deepseek-chat` 上对 5 章合成夹具 `sb-eval-real-1` 实跑（隔离复制 profile）：一次完整成功运行完成抽取 5 章→22 条 pending 候选（22/22 证据可定位、20/22 绑定预置实体、14/22 受控规则键 + 3 条 knowledge mode/proposition）、AI 线索 3 条均 `unverified`（2 条命中预置线索）、1 章摘要 draft；把 22 条真实候选经正式接受路径接受后，本地确定性规则只命中 c4/c5 两条 `life-status-acts/v1` hard，同章 c3 不报（修复了同章边界潜在误报风险；SB-EVAL 基准加入 3 条同章负控）。稳定性：6 次抽取尝试 3 完成/3 验证失败（无半写入、无自动重试）；加受控键约定后 3 次中 1 完成/2 失败；累计 usage 11,580 tokens，未取账单费用。详见 [sb-eval](../v1.1/sb-eval.md)。**限制：单模型/单样本/执行代理初评，非所有者人工验收** |
+| v1.1 人工验收、打包与发布关闭 | 2026-12-21 | 项目所有者回复「人工验收通过」并指示中文提交说明提交/推送、打包安装程序：`pnpm dist:win` 生成未签名 `release/Stardraft-1.1.0-setup.exe`（140,303,327 字节，SHA-256 `418C4312057B7A171E21F3CC3994A8801DC5FA1895987F45DC29CAC3341B7ABB`）；打包产物隔离 profile 冒烟通过（`app.getVersion()=1.1.0`、创建作品/保存正文/storyBible.overview/storyBible.audit.run 成功）；已中文 commit + push；v1.1 / 1.1.0 关闭为**内部试用就绪，未对外公开发布**，应用内更新默认禁用 |
 
 ---
 
@@ -158,3 +166,14 @@
 - **交付物：** [release-note.md](../v0.4/release-note.md)、[release-plan.md](../v0.4/release-plan.md)、`release/Stardraft-0.4.0-setup.exe`（未签名，139,581,725 字节，SHA-256 见 release-plan）。
 - **发布状态：** **v0.4 / 0.4.0 已验收，内部试用就绪；未对外公开发布，未配置自动更新或代码签名。**
 - **下一步：** 由项目所有者按需内部发放并收集反馈；v0.5 已完成关闭，后续 v0.6、v1.0 均已验收关闭，见 [v1.0 文档](../v1.0/).
+
+---
+
+## 十、v1.1 关闭摘要
+
+- **自动化：** typecheck/lint/build 通过；Vitest **258 passed / 10 skipped**；coverage lines **86.94%**、statements 80.41%；E2E **43/43**；`STARDRAFT_PERF=1` **268/268**；v1.1 perf overview 58.5ms / entries 40.0ms / continuity 97.9ms / thread 123.2ms / reports 38.7ms；SB-EVAL 确定性 40 例（16 正例/24 负控）误报 0、precision 100%、证据完整率 100%、16/16 正例全检出。
+- **真实模型：** DeepSeek `deepseek-chat` + 5 章合成夹具 `sb-eval-real-1`：一次完整成功运行产出 22 条证据有效候选、3 条 unverified AI 线索（2 条命中预置线索）、1 份摘要草稿；22 条候选经正式接受后本地规则只命中 c4/c5 两条 hard、同章 c3 不报；6 次抽取尝试 3 完成/3 验证失败（无半写入/无自动重试）；累计 usage 11,580 tokens；单模型/单样本/执行代理初评，非所有者人工质量验收。详见 [sb-eval.md](../v1.1/sb-eval.md)。
+- **人工验收：** 2026-12-21 项目所有者回复「人工验收通过」，并指示提交/推送/打包；记录见 [test-report.md](../v1.1/test-report.md) §七。
+- **交付物：** [test-report.md](../v1.1/test-report.md)、[test-cases.md](../v1.1/test-cases.md)、[sb-eval.md](../v1.1/sb-eval.md)、[release-note.md](../v1.1/release-note.md)、[release-plan.md](../v1.1/release-plan.md)；未签名 `release/Stardraft-1.1.0-setup.exe`（140,303,327 字节，SHA-256 `418C4312057B7A171E21F3CC3994A8801DC5FA1895987F45DC29CAC3341B7ABB`）；打包产物冒烟通过。
+- **发布状态：** **v1.1 / 1.1.0 已人工验收，内部试用就绪；未对外公开发布，未配置自动更新或代码签名；应用内更新默认禁用。** 已知限制（真实模型稳定性/质量、候选类型边界、无障碍人工审计）随发布说明保留。
+- **下一步：** 由项目所有者按需内部发放并收集反馈；v1.2–v1.6 未立项，不自动启动。

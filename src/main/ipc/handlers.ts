@@ -136,6 +136,23 @@ import {
 import { getWritingStats } from '../services/writingStats'
 import { getSampleWork, createWorkFromSample } from '../services/sampleWork'
 import type { UpdateService } from '../services/updates'
+import type { StoryRunRequest } from '@shared/story'
+import type { StoryBibleRuntime } from '../services/storyRuntime'
+import {
+  adoptStorySummaryDraft, createStoryEntry, deleteStorySummaryDraft, getStoryOverview, listStoryProposals,
+  listStoryReports, listStoryEntries, listStorySummaries, listStoryVoiceProfiles, resolveStoryProposals,
+  runLocalStoryAudit, saveStorySummary, saveStoryVoiceProfile, setStoryEntryStatus, updateStoryEntry,
+  updateStoryFindingStatus, addStoryVoiceSample, removeStoryVoiceSample,
+  addStoryCommitmentEvidence, listStoryCommitments, listStoryEntryRevisions, removeStoryCommitmentEvidence,
+  saveStoryCommitment,
+} from '../services/story'
+import {
+  storyAuditRunSchema, storyEntryInputSchema, storyEntryStatusSchema, storyEntryUpdateSchema, storyFindingStatusSchema,
+  storyIdSchema, storyProposalResolveSchema, storyProposalsListSchema, storyRunIdSchema, storyRunRequestSchema,
+  storySummarySaveSchema, storyVoiceSaveSchema, storyVoiceSampleAddSchema, storyVoiceSampleRemoveSchema, storyWorkIdSchema,
+  storyEntryRevisionListSchema, storyCommitmentSaveSchema, storyCommitmentEvidenceAddSchema, storyCommitmentEvidenceRemoveSchema,
+  storyRunStartSchema,
+} from '@shared/storySchemas'
 import {
   createMaterial,
   deleteMaterial,
@@ -244,6 +261,7 @@ export interface InvokeDependencies {
   logError?: ErrorLogger
   aiRuntime?: AiRuntime
   updateService?: UpdateService
+  storyRuntime?: StoryBibleRuntime
 }
 
 function currentUpdateStatus(deps: InvokeDependencies): UpdateStatus {
@@ -730,6 +748,112 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.aiApplyCommitRevert: {
       const request = parseRequest(aiCommitRevertRequestSchema, payload)
       return commitAiRevert(deps.db, request, deps.now())
+    }
+    case 'story:overview': {
+      const { workId } = parseRequest(storyWorkIdSchema, payload)
+      return getStoryOverview(deps.db, workId)
+    }
+    case 'story:entries:list': {
+      const { workId } = parseRequest(storyWorkIdSchema, payload)
+      return listStoryEntries(deps.db, workId)
+    }
+    case 'story:entries:create': {
+      const input = parseRequest(storyEntryInputSchema, payload) as Parameters<typeof createStoryEntry>[1]
+      return createStoryEntry(deps.db, input, deps.now())
+    }
+    case 'story:entries:update': {
+      const { id, expectedVersion, input } = parseRequest(storyEntryUpdateSchema, payload)
+      return updateStoryEntry(deps.db, id, expectedVersion, input as Parameters<typeof createStoryEntry>[1], deps.now())
+    }
+    case 'story:entries:status': {
+      const { id, expectedVersion, action } = parseRequest(storyEntryStatusSchema, payload)
+      return setStoryEntryStatus(deps.db, id, expectedVersion, action, deps.now())
+    }
+    case 'story:entries:revisions': {
+      const { entryId } = parseRequest(storyEntryRevisionListSchema, payload)
+      return listStoryEntryRevisions(deps.db, entryId)
+    }
+    case 'story:proposals:list': {
+      const { workId, status } = parseRequest(storyProposalsListSchema, payload)
+      return listStoryProposals(deps.db, workId, status)
+    }
+    case 'story:proposals:resolve': {
+      const { ids, decision } = parseRequest(storyProposalResolveSchema, payload)
+      return resolveStoryProposals(deps.db, ids, decision, deps.now())
+    }
+    case 'story:audit:run': {
+      const { workId, chapterIds, skill } = parseRequest(storyAuditRunSchema, payload)
+      return runLocalStoryAudit(deps.db, workId, chapterIds, deps.now(), skill)
+    }
+    case 'story:reports:list': {
+      const { workId } = parseRequest(storyWorkIdSchema, payload)
+      return listStoryReports(deps.db, workId)
+    }
+    case 'story:findings:status': {
+      const { id, status, note } = parseRequest(storyFindingStatusSchema, payload)
+      return updateStoryFindingStatus(deps.db, id, status, note, deps.now())
+    }
+    case 'story:summaries:list': {
+      const { workId } = parseRequest(storyWorkIdSchema, payload)
+      return listStorySummaries(deps.db, workId)
+    }
+    case 'story:summaries:save': {
+      const input = parseRequest(storySummarySaveSchema, payload)
+      return saveStorySummary(deps.db, input, deps.now())
+    }
+    case 'story:summaries:deleteDraft': {
+      const { id } = parseRequest(storyIdSchema, payload)
+      return deleteStorySummaryDraft(deps.db, id)
+    }
+    case 'story:summaries:adopt': {
+      const { id } = parseRequest(storyIdSchema, payload)
+      return adoptStorySummaryDraft(deps.db, id, deps.now())
+    }
+    case 'story:voice:list': {
+      const { workId } = parseRequest(storyWorkIdSchema, payload)
+      return listStoryVoiceProfiles(deps.db, workId)
+    }
+    case 'story:voice:save': {
+      const input = parseRequest(storyVoiceSaveSchema, payload)
+      return saveStoryVoiceProfile(deps.db, input as Parameters<typeof saveStoryVoiceProfile>[1], deps.now())
+    }
+    case 'story:voice:addSample': {
+      const input = parseRequest(storyVoiceSampleAddSchema, payload)
+      return addStoryVoiceSample(deps.db, input, deps.now())
+    }
+    case 'story:voice:removeSample': {
+      const { id } = parseRequest(storyVoiceSampleRemoveSchema, payload)
+      return removeStoryVoiceSample(deps.db, id)
+    }
+    case 'story:commitments:list': {
+      const { workId } = parseRequest(storyWorkIdSchema, payload)
+      return listStoryCommitments(deps.db, workId)
+    }
+    case 'story:commitments:save': {
+      const input = parseRequest(storyCommitmentSaveSchema, payload)
+      return saveStoryCommitment(deps.db, input, deps.now())
+    }
+    case 'story:commitments:addEvidence': {
+      const input = parseRequest(storyCommitmentEvidenceAddSchema, payload)
+      return addStoryCommitmentEvidence(deps.db, input, deps.now())
+    }
+    case 'story:commitments:removeEvidence': {
+      const { id } = parseRequest(storyCommitmentEvidenceRemoveSchema, payload)
+      return removeStoryCommitmentEvidence(deps.db, id)
+    }
+    case 'story:runs:prepare': {
+      if (deps.storyRuntime === undefined) throw new AppError('AI_NOT_CONFIGURED', '故事圣经 AI 运行时暂不可用。')
+      const input = parseRequest(storyRunRequestSchema, payload) as StoryRunRequest
+      return deps.storyRuntime.prepare(input)
+    }
+    case 'story:runs:start': {
+      if (deps.storyRuntime === undefined) throw new AppError('AI_NOT_CONFIGURED', '故事圣经 AI 运行时暂不可用。')
+      const input = parseRequest(storyRunStartSchema, payload)
+      return deps.storyRuntime.start(input)
+    }
+    case 'story:runs:cancel': {
+      const { runId } = parseRequest(storyRunIdSchema, payload)
+      return deps.storyRuntime?.cancel(runId) ?? false
     }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)
