@@ -29,10 +29,11 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
   await waitForSaved(window)
 
   await window.getByRole('tab', { name: '大纲', exact: true }).click()
+  await window.getByRole('textbox', { name: '章节大纲' }).fill('雪落埋下脚印伏笔')
+  await window.getByRole('button', { name: /^作品大纲/ }).click()
   const workOutline = window.getByRole('textbox', { name: '作品大纲' })
   await expect(workOutline).toBeVisible()
   await workOutline.fill('雪落之夜的秘密主线')
-  await window.getByRole('textbox', { name: '章节大纲' }).fill('雪落埋下脚印伏笔')
   await expect
     .poll(() => window.locator('.outline-view .outline-save-status').allTextContents())
     .toEqual(['已保存', '已保存'])
@@ -103,8 +104,9 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
   await expect(window.getByRole('button', { name: '打开作品：检索之书' })).toBeVisible()
   await window.getByRole('button', { name: '打开作品：检索之书' }).click()
   await window.getByRole('tab', { name: '大纲', exact: true }).click()
-  await expect(window.getByRole('textbox', { name: '作品大纲' })).toHaveValue('雪落之夜的秘密主线')
   await expect(window.getByRole('textbox', { name: '章节大纲' })).toHaveValue('雪落埋下脚印伏笔')
+  await window.getByRole('button', { name: /^作品大纲/ }).click()
+  await expect(window.getByRole('textbox', { name: '作品大纲' })).toHaveValue('雪落之夜的秘密主线')
 })
 
 test('chapter cards show outlines and status filters, allow same-volume drag sort, and open chapter outlines', async ({

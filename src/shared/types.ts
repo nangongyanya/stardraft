@@ -599,6 +599,7 @@ export type AiCapability =
   | 'polish'
   | 'names'
   | 'chapter_outline'
+  | 'chapter_body'
 
 export type AiContextSourceKey =
   | 'chapter'
@@ -608,6 +609,7 @@ export type AiContextSourceKey =
   | 'work_outline'
   | 'linked'
   | 'titles'
+  | 'previous_tail'
 
 export interface AiProviderSummary {
   id: string
@@ -676,7 +678,7 @@ export interface AiBodyTarget {
   kind: 'body'
   workId: string
   chapterId: string
-  mode: 'insert' | 'replace'
+  mode: 'insert' | 'replace' | 'replace_all'
   from: number
   to: number
   expectedText: string
@@ -808,6 +810,7 @@ export interface AiRevertPlan {
   from: number | null
   to: number | null
   beforeText: string
+  mode?: 'insert' | 'replace' | 'replace_all'
 }
 
 export interface AiCommitRevertRequest {

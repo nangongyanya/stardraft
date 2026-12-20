@@ -46,6 +46,7 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
   const [chapterDraft, setChapterDraftState] = useState(initialChapterOutline)
   const [chapterSaved, setChapterSavedState] = useState(initialChapterOutline)
   const [chapterStatus, setChapterStatus] = useState<SaveState>({ status: 'idle', message: null })
+  const [outlinePane, setOutlinePane] = useState<'chapter' | 'work'>('chapter')
   const workDraftRef = useRef(workDraft)
   const workSavedRef = useRef(workSaved)
   const chapterDraftRef = useRef(chapterDraft)
@@ -303,7 +304,18 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
 
   return (
     <div className="outline-view">
-      <section className="outline-panel" aria-label="作品大纲">
+      <div className="outline-switcher" role="group" aria-label="切换大纲">
+        <button type="button" className={`outline-switch-button${outlinePane === 'chapter' ? ' is-active' : ''}`} aria-pressed={outlinePane === 'chapter'} onClick={() => setOutlinePane('chapter')}>
+          <span>章节大纲</span>
+          <small>{currentChapter === null ? '当前作品暂无章节' : `${currentChapter.title} · ${formatNumber(Array.from(chapterDraft).length)} 字${chapterDirty ? ' · 未保存' : ''}`}</small>
+        </button>
+        <button type="button" className={`outline-switch-button${outlinePane === 'work' ? ' is-active' : ''}`} aria-pressed={outlinePane === 'work'} onClick={() => setOutlinePane('work')}>
+          <span>作品大纲</span>
+          <small>{formatNumber(Array.from(workDraft).length)} 字{workDirty ? ' · 未保存' : ''}</small>
+        </button>
+      </div>
+      <div className="outline-panels">
+      <section className="outline-panel" aria-label="作品大纲" hidden={outlinePane !== 'work'}>
         <div className="outline-panel-header">
           <div>
             <h2>作品大纲</h2>
@@ -328,7 +340,7 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
         <p className="outline-count">{formatNumber(Array.from(workDraft).length)} 字符</p>
       </section>
 
-      <section className="outline-panel" aria-label="章节大纲">
+      <section className="outline-panel" aria-label="章节大纲" hidden={outlinePane !== 'chapter'}>
         <div className="outline-panel-header">
           <div>
             <h2>章节大纲</h2>
@@ -378,6 +390,7 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
           </>
         )}
       </section>
+      </div>
     </div>
   )
 })

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or } from 'drizzle-orm'
 import type {
   AiCapability,
   AiContextSourceKey,
@@ -26,6 +26,7 @@ export const AI_SOURCE_LABELS: Record<AiContextSourceKey, string> = {
   work_outline: '作品大纲',
   linked: '关联设定与线索',
   titles: '作品与章节标题',
+  previous_tail: '上一章结尾',
 }
 
 const SOURCE_ORDER: readonly AiContextSourceKey[] = [
@@ -33,6 +34,7 @@ const SOURCE_ORDER: readonly AiContextSourceKey[] = [
   'cursor',
   'chapter',
   'chapter_outline',
+  'previous_tail',
   'work_outline',
   'linked',
   'titles',
@@ -60,7 +62,11 @@ interface ChapterInfo {
   workId: string
   workTitle: string
   workOutline: string
+  volumeSortOrder: number
+  chapterSortOrder: number
 }
+
+export const PREVIOUS_CHAPTER_TAIL_CHARS = 3000
 
 function loadChapterInfo(db: Db, workId: string, chapterId: string): ChapterInfo {
   const row = db
@@ -72,6 +78,8 @@ function loadChapterInfo(db: Db, workId: string, chapterId: string): ChapterInfo
       volumeWorkId: schema.volumes.workId,
       workTitle: schema.works.title,
       workOutline: schema.works.outline,
+      volumeSortOrder: schema.volumes.sortOrder,
+      chapterSortOrder: schema.chapters.sortOrder,
       workDeletedAt: schema.works.deletedAt,
       volumeDeletedAt: schema.volumes.deletedAt,
       chapterDeletedAt: schema.chapters.deletedAt,
@@ -92,7 +100,48 @@ function loadChapterInfo(db: Db, workId: string, chapterId: string): ChapterInfo
     workId,
     workTitle: row.workTitle,
     workOutline: row.workOutline,
+    volumeSortOrder: row.volumeSortOrder,
+    chapterSortOrder: row.chapterSortOrder,
   }
+}
+
+function previousChapterTail(db: Db, chapter: ChapterInfo): string {
+  const previous = db
+    .select({
+      title: schema.chapters.title,
+      contentJson: schema.chapters.contentJson,
+    })
+    .from(schema.chapters)
+    .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
+    .where(
+      and(
+        eq(schema.volumes.workId, chapter.workId),
+        isNull(schema.chapters.deletedAt),
+        isNull(schema.volumes.deletedAt),
+        or(
+          lt(schema.volumes.sortOrder, chapter.volumeSortOrder),
+          and(eq(schema.volumes.sortOrder, chapter.volumeSortOrder), lt(schema.chapters.sortOrder, chapter.chapterSortOrder)),
+        ),
+      ),
+    )
+    .orderBy(desc(schema.volumes.sortOrder), desc(schema.chapters.sortOrder))
+    .limit(1)
+    .get()
+  if (previous === undefined) return ''
+  let previousDoc: PmDoc
+  try {
+    const parsed = pmDocSchema.safeParse(JSON.parse(previous.contentJson) as unknown)
+    if (!parsed.success) throw new Error('invalid previous document')
+    previousDoc = parsed.data
+  } catch {
+    throw validation('上一章正文无法读取，未发送生成请求。')
+  }
+  const text = docToText(previousDoc)
+  if (text.trim().length === 0) return ''
+  const characters = Array.from(text)
+  const clipped = characters.length > PREVIOUS_CHAPTER_TAIL_CHARS
+  const tail = clipped ? characters.slice(-PREVIOUS_CHAPTER_TAIL_CHARS).join('') : text
+  return `上一章《${previous.title}》结尾${clipped ? `（最近 ${PREVIOUS_CHAPTER_TAIL_CHARS} 字）` : ''}：\n${tail}`
 }
 
 function loadWorkTitle(db: Db, workId: string): string {
@@ -148,6 +197,23 @@ function targetAndSelection(
     return {
       target: { kind: 'outline', workId: chapter.workId, chapterId: chapter.id, expectedOutline: chapter.outline },
       doc: null,
+      selectedText: '',
+    }
+  }
+  if (capability === 'chapter_body') {
+    const doc = parseSavedDoc(chapter.contentJson)
+    const beforeText = docToText(doc)
+    return {
+      target: {
+        kind: 'body',
+        workId: chapter.workId,
+        chapterId: chapter.id,
+        mode: 'replace_all',
+        from: 0,
+        to: proseMirrorContentSize(doc),
+        expectedText: beforeText,
+      },
+      doc,
       selectedText: '',
     }
   }
@@ -214,6 +280,7 @@ export function buildAiContext(
     work_outline: '',
     linked: '',
     titles: '',
+    previous_tail: '',
   }
   let beforeCursor = ''
   let afterCursor = ''
@@ -228,6 +295,7 @@ export function buildAiContext(
     raw.linked = linkedContext(db, chapter.id)
     const titleText = `作品：${chapter.workTitle}\n章节：${chapter.title}`
     raw.titles = titleText
+    if (selected.has('previous_tail')) raw.previous_tail = previousChapterTail(db, chapter)
     if (input.selection !== null) {
       const beforeOffset = flatOffsetForDocPosition(savedDoc, input.selection.from) ?? 0
       const afterOffset = flatOffsetForDocPosition(savedDoc, input.selection.to) ?? beforeOffset
@@ -269,6 +337,7 @@ export function buildAiContext(
     titles:
       (template.promptText.match(/\{\{\s*work_title\s*\}\}/gu) ?? []).length +
       (template.promptText.match(/\{\{\s*chapter_title\s*\}\}/gu) ?? []).length,
+    previous_tail: 0,
   }
   const direct = (key: AiContextSourceKey): boolean => rawVariableCounts[key] > 0
   for (const key of SOURCE_ORDER) {

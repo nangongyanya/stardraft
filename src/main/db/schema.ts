@@ -438,7 +438,7 @@ export const aiPromptTemplates = sqliteTable(
     check('ai_prompt_templates_name_length', sql`length(trim(${table.name})) BETWEEN 1 AND 60`),
     check(
       'ai_prompt_templates_capability',
-      sql`${table.capability} IN ('continue','expand','condense','polish','names','chapter_outline')`,
+      sql`${table.capability} IN ('continue','expand','condense','polish','names','chapter_outline','chapter_body')`,
     ),
     check(
       'ai_prompt_templates_prompt_length',
@@ -483,7 +483,7 @@ export const aiGenerations = sqliteTable(
     index('idx_ai_generations_work_created').on(table.workId, table.createdAt, table.id),
     check(
       'ai_generations_capability',
-      sql`${table.capability} IN ('continue','expand','condense','polish','names','chapter_outline')`,
+      sql`${table.capability} IN ('continue','expand','condense','polish','names','chapter_outline','chapter_body')`,
     ),
     check('ai_generations_status', sql`${table.status} IN ('running','completed','cancelled','failed')`),
     check('ai_generations_context_chars', sql`${table.contextChars} >= 0`),

@@ -374,3 +374,6 @@
 | 2026-12-20 | v0.6 tech 草稿 | PRD/design 已确认；起草无新依赖的实现方案：4 张新表/0006、纯 core 模板/上下文/SSE/diff、安全加密 Provider/Template 服务、每窗口 runtime 流式取消/事件、prepare 快照、主进程校验+renderer 编辑器应用/回退、历史 200/恢复、测试/性能/风险与实现顺序 | 待评审 |
 | 2026-12-20 | v0.6 tech 确认 | 项目所有者回复「v0.6 tech 通过」，确认全部方案与 §3.6 最小澄清，进入 Stage 4 | 已确认 · Rimon |
 | 2026-12-20 | v0.6 预设补充 | 按所有者反馈新增 `ai-provider-presets.ts`；Provider 表单选择预设后填 name/baseUrl，模型仅参考 placeholder；全部 URL 仍走原安全校验；不新增依赖/网络/机密 | 已实现 · 所有者直接需求 |
+| 2026-12-20 | v0.6 章节正文能力补充 | 能力 union/CHECK 增 `chapter_body`，新增 `builtin:chapter_body` 模板；target 为 `kind='body', mode='replace_all', from=0..doc.content.size, expectedText=docToText`；新增编辑器 `replaceAiChapter` 单次事务整章替换，apply/commit 接收 afterFrom=1，revert plan 携带 mode；已有正文需确认；不改依赖/网络/密钥边界 | 已实现 · 所有者直接需求 |
+| 2026-12-20 | v0.6 连续性上下文补充 | `AiContextSourceKey`/Zod 增 `previous_tail`（最多 8 项）；context 按卷/章 sortOrder 取当前之前最近一条未删除章节，读其已保存文档，从尾部取 `PREVIOUS_CHAPTER_TAIL_CHARS=3000` 个 Unicode 码点，带章名/截断提示作为一个来源；损坏上一章正文时阻断 prepare；内置 `chapter_body` 增承接规则；renderer 默认加入并显示，预算计入总上下文 | 已实现 · 所有者反馈 |
+| 2026-12-20 | v0.6 可读性改版 | `AiAssistantDialog` 增嵌套 Radix 预览弹窗展示 `renderedPrompt`（16px 等宽不适用，改 UI 字体 1.9 行距、只读复制、关闭返回）；复制采用 clipboard API 失败后用户手势 execCommand fallback（打包环境 clipboard 权限拒绝），修复历史/结果复制按钮。`OutlineView` 增 chapter/work 专注标签，两面板保持挂载用 hidden 切换以保留 refs/草稿/自动保存守卫；CSS 全宽 16px/1.9 文本区；v03 E2E 选择器随标签调整 | 已实现 · 所有者反馈 |

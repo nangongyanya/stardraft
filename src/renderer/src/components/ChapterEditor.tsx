@@ -25,6 +25,11 @@ export interface ChapterEditorHandle {
     | { ok: true; afterFrom: number; afterTo: number; appliedText: string }
     | { ok: false; error: string }
   matchesAiTarget: (target: { from: number; to: number; expectedText: string }) => boolean
+  replaceAiChapter: (
+    text: string,
+  ) =>
+    | { ok: true; afterFrom: number; afterTo: number; appliedText: string }
+    | { ok: false; error: string }
 }
 
 interface ChapterEditorProps {
@@ -203,6 +208,30 @@ export function ChapterEditor({
         if (editor === null) return false
         if (target.from < 0 || target.to < target.from || target.to > editor.state.doc.content.size) return false
         return editor.state.doc.textBetween(target.from, target.to, '\n') === target.expectedText
+      },
+      replaceAiChapter: (text) => {
+        if (editor === null) return { ok: false, error: '当前没有可写入的正文编辑器。' }
+        const size = editor.state.doc.content.size
+        const transaction =
+          text.length === 0
+            ? editor.chain().focus().clearContent(true).run()
+            : editor
+                .chain()
+                .focus()
+                .insertContentAt({ from: 0, to: size }, plainTextToParagraphs(text), { updateSelection: true })
+                .run()
+        if (!transaction) return { ok: false, error: 'AI 章节正文写入失败，原稿未改变。' }
+        if (text.length === 0) return { ok: true, afterFrom: 0, afterTo: 0, appliedText: '' }
+        const afterFrom = 1
+        let afterTo = editor.state.selection.to
+        let appliedText = editor.state.doc.textBetween(afterFrom, afterTo, '\n')
+        let guard = 0
+        while (appliedText !== text && appliedText.endsWith('\n') && afterTo > afterFrom && guard < 12) {
+          afterTo -= 1
+          appliedText = editor.state.doc.textBetween(afterFrom, afterTo, '\n')
+          guard += 1
+        }
+        return { ok: true, afterFrom, afterTo, appliedText }
       },
     }
     return () => {

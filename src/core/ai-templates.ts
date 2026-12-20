@@ -11,6 +11,7 @@ export const AI_CAPABILITIES = [
   'polish',
   'names',
   'chapter_outline',
+  'chapter_body',
 ] as const
 
 export type AiCapability = (typeof AI_CAPABILITIES)[number]
@@ -22,6 +23,7 @@ export const AI_CAPABILITY_LABELS: Readonly<Record<AiCapability, string>> = Obje
   polish: '润色',
   names: '起名',
   chapter_outline: '章节大纲',
+  chapter_body: '章节正文',
 })
 
 export const AI_PROMPT_VARIABLES = [
@@ -183,6 +185,29 @@ const BUILTIN_TEMPLATE_SEEDS: readonly BuiltinAiTemplate[] = [
       '{{instruction}}',
     ].join('\n'),
   },
+  {
+    id: 'builtin:chapter_body',
+    name: '章节正文（大纲成文）',
+    capability: 'chapter_body',
+    builtin: true,
+    promptText: [
+      '你是一位中文小说写作助手。请根据给出的章节大纲，将本章写成可直接阅读的完整正文。',
+      '',
+      '写作要求：',
+      '1. 只输出本章正文，不要标题、大纲编号、解释、致谢或 Markdown 代码块。',
+      '2. 逐项落实章节大纲中的关键事件、人物行动、因果与结尾钩子；不得遗漏核心情节。',
+      '3. 保持人物性格、称呼、叙事视角、世界设定和已给事实一致，不引入矛盾设定。',
+      '4. 用场景、动作、对白与必要的心理描写把大纲展开成连贯的叙事，不要逐条复述大纲。',
+      '5. 若上下文含「上一章结尾」，必须承接上一章最后的时间、地点、人物处境、动作与悬念，自然过渡到本章大纲事件；不要重复上一章已完成的收尾，也不要凭空跳转。若上一章结尾与本章大纲有冲突，以本章大纲为本章事件依据，并在正文中平滑处理过渡。',
+      '6. 若补充要求指定字数、节奏、视角或细节，请优先遵守。',
+      '',
+      '【上下文】',
+      '{{context}}',
+      '',
+      '【补充要求】',
+      '{{instruction}}',
+    ].join('\n'),
+  },
 ]
 
 /** Stable id convention for built-ins: `builtin:<capability>`. */
@@ -197,7 +222,7 @@ export const BUILTIN_AI_TEMPLATE_IDS: Readonly<Record<AiCapability, string>> = O
   >,
 )
 
-/** The six built-ins, one per capability, frozen at runtime as well as in types. */
+/** The seven built-ins, one per capability, frozen at runtime as well as in types. */
 export const BUILTIN_AI_TEMPLATES: readonly BuiltinAiTemplate[] = Object.freeze(
   BUILTIN_TEMPLATE_SEEDS.map((template) => Object.freeze({ ...template })),
 )

@@ -11,6 +11,7 @@ export function proseMirrorContentSize(doc: PmDoc): number {
 /** Maps a ProseMirror document position to a UTF-16 offset in docToText(doc). */
 export function flatOffsetForDocPosition(doc: PmDoc, position: number): number | null {
   const paragraphs = doc.content ?? []
+  if (position === 0) return 0
   let flat = 0
   let docPos = 0
   for (const paragraph of paragraphs) {

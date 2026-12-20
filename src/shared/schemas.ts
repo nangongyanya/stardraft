@@ -706,6 +706,7 @@ export const aiCapabilitySchema = z.enum([
   'polish',
   'names',
   'chapter_outline',
+  'chapter_body',
 ])
 
 export const aiContextSourceKeySchema = z.enum([
@@ -716,6 +717,7 @@ export const aiContextSourceKeySchema = z.enum([
   'work_outline',
   'linked',
   'titles',
+  'previous_tail',
 ])
 
 const aiNameSchema = z
@@ -774,7 +776,7 @@ export const aiPrepareRequestSchema = z
     chapterId: idSchema.nullable(),
     selection: z.object({ from: aiPositionSchema, to: aiPositionSchema }).strict().nullable(),
     instruction: aiTextLength(0, 2000, '补充要求不能超过 2000 个字符'),
-    sourceKeys: z.array(aiContextSourceKeySchema).max(7),
+    sourceKeys: z.array(aiContextSourceKeySchema).max(8),
     limitChars: z.number().int().min(1000).max(50_000),
     truncate: z.enum(['none', 'cursor-window']),
   })

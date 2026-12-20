@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm'
 import type { AiStreamEvent } from '@shared/types'
 import * as schema from '../../src/main/db/schema'
 import { createWork } from '../../src/main/services/works'
-import { saveDraft } from '../../src/main/services/chapters'
+import { createChapter, saveDraft } from '../../src/main/services/chapters'
 import { AiRuntime } from '../../src/main/services/ai/generation'
 import type { SecretCipher } from '../../src/main/services/ai/cipher'
 import { listAiProviders, removeAiProvider, saveAiProvider, setActiveAiProvider, validateAiBaseUrl } from '../../src/main/services/ai/providers'
@@ -140,7 +140,7 @@ describe('v0.6 providers, templates and security', () => {
   }
   it('lists six builtins and validates/customizes templates without changing builtin rows', () => {
     const all = listAiTemplates(testDb.db)
-    expect(all.filter((t) => t.builtin)).toHaveLength(6)
+    expect(all.filter((t) => t.builtin)).toHaveLength(7)
     const created = createAiTemplate(testDb.db, { name: '我的润色', capability: 'polish', promptText: '请润色：{{selection}}，要求 {{instruction}}' }, 20)
     expect(created.builtin).toBe(false)
     expect(listAiTemplates(testDb.db).some((t) => t.id === created.id)).toBe(true)
@@ -250,6 +250,66 @@ describe('v0.6 AiRuntime streaming, history and apply', () => {
     saveText(chapterId, '第一章', docWith('你好世界，新的正文'))
     expect(() => runtime.start({ requestId: randomUUID(), preparationId: prep.preparationId })).toThrow(/已变化|失效/)
     expect(requests).toHaveLength(0)
+    runtime.dispose()
+  })
+  it('generates whole chapter body from the chapter outline and supports replace-all apply/revert', async () => {
+    const { workId, chapterId } = setup()
+    saveText(chapterId, '第一章', docWith('旧正文'))
+    testDb.db.update(schema.chapters).set({ outline: '一、云舟发现异常\n二、炉火失控，留下悬念' }).where(eq(schema.chapters.id, chapterId)).run()
+    saveAiProvider(testDb.db, { name: 'local', baseUrl: baseUrl(), model: 'ok' }, 10, cipher)
+    const { runtime, terminal } = runtimeFor()
+    const prep = runtime.prepare({ capability: 'chapter_body', templateId: 'builtin:chapter_body', workId, chapterId, selection: null, instruction: '节奏紧凑', sourceKeys: ['chapter_outline', 'work_outline', 'linked', 'titles'], limitChars: 12000, truncate: 'none' })
+    expect(prep.canStart).toBe(true)
+    expect(prep.template.promptText).toContain('章节大纲')
+    expect(prep.target).toMatchObject({ kind: 'body', workId, chapterId, mode: 'replace_all', from: 0, to: 5, expectedText: '旧正文' })
+    expect(prep.contextChars).toBeGreaterThan(0)
+    const requestId = randomUUID()
+    const done = terminal()
+    runtime.start({ requestId, preparationId: prep.preparationId })
+    const final = await done
+    expect(final.type).toBe('completed')
+    expect(requests).toHaveLength(1)
+    const prompt = (requests[0]!.messages as Array<{ content: string }>)[0]!.content
+    expect(prompt).toContain('云舟发现异常')
+    expect(prompt).toContain('节奏紧凑')
+    saveText(chapterId, '第一章', docWith('你好，世界'))
+    const applied = commitAiApplication(testDb.db, { generationId: requestId, afterFrom: 1, afterTo: 6 }, 900)
+    expect(applied.applicationState).toBe('applied')
+    expect(applied.application?.beforeText).toBe('旧正文')
+    const plan = prepareAiRevert(testDb.db, requestId)
+    expect(plan).toMatchObject({ mode: 'replace_all', beforeText: '旧正文', from: 1, to: 6 })
+    saveText(chapterId, '第一章', docWith('旧正文'))
+    const reverted = commitAiRevert(testDb.db, { generationId: requestId, restoredFrom: 1, restoredTo: 4 }, 1000)
+    expect(reverted.applicationState).toBe('reverted')
+    runtime.dispose()
+  })
+  it('includes the immediately previous active chapter tail when requested and keeps chapter-body defaults continuous', async () => {
+    const { workId, volumeId, chapterId } = setup()
+    const earlyMarker = '【第一章开头不应进入结尾上下文】'
+    const ending = '【上一章最后一句：门在风中合上，灯影里有人低声念出云舟的名字。】'
+    saveText(chapterId, '第一章', docWith(`${earlyMarker}${'回忆'.repeat(1800)}${ending}`))
+    const nextTree = createChapter(testDb.db, volumeId, 300)
+    const secondId = nextTree.activeChapterId!
+    expect(secondId).not.toBe(chapterId)
+    saveText(secondId, '第二章', docWith(''))
+    testDb.db.update(schema.chapters).set({ outline: '一、云舟循着声音追到院中' }).where(eq(schema.chapters.id, secondId)).run()
+    saveAiProvider(testDb.db, { name: 'local', baseUrl: baseUrl(), model: 'ok' }, 10, cipher)
+    const { runtime } = runtimeFor()
+    const prep = runtime.prepare({ capability: 'chapter_body', templateId: 'builtin:chapter_body', workId, chapterId: secondId, selection: null, instruction: '', sourceKeys: ['chapter_outline', 'previous_tail', 'work_outline', 'linked', 'titles'], limitChars: 12000, truncate: 'none' })
+    expect(prep.canStart).toBe(true)
+    expect(prep.target).toMatchObject({ kind: 'body', chapterId: secondId, mode: 'replace_all', expectedText: '' })
+    const previousSource = prep.sources.find((source) => source.key === 'previous_tail')!
+    expect(previousSource.label).toBe('上一章结尾')
+    expect(previousSource.rawChars).toBeGreaterThan(1000)
+    expect(previousSource.rawChars).toBeLessThan(3200)
+    expect(previousSource.includedChars).toBe(previousSource.rawChars)
+    expect(prep.renderedPrompt).toContain('上一章《第一章》结尾（最近 3000 字）')
+    expect(prep.renderedPrompt).toContain(ending)
+    expect(prep.renderedPrompt).not.toContain(earlyMarker)
+    expect(prep.renderedPrompt).toContain('必须承接上一章最后的时间、地点、人物处境、动作与悬念')
+    const firstOnly = runtime.prepare({ capability: 'chapter_outline', templateId: 'builtin:chapter_outline', workId, chapterId, selection: null, instruction: '', sourceKeys: ['chapter_outline', 'previous_tail'], limitChars: 12000, truncate: 'none' })
+    expect(firstOnly.sources.find((source) => source.key === 'previous_tail')?.rawChars).toBe(0)
+    expect(firstOnly.renderedPrompt).not.toContain('上一章《')
     runtime.dispose()
   })
 })

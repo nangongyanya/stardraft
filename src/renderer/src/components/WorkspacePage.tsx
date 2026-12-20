@@ -327,10 +327,13 @@ export function WorkspacePage({
         return { ok: false, error: '当前章节已变化，请复制结果或重新生成。' }
       }
       const handle = editorHandleRef.current
-      if (handle === null || !handle.matchesAiTarget(target)) {
+      if (handle === null || (target.mode !== 'replace_all' && !handle.matchesAiTarget(target))) {
         return { ok: false, error: '原文已变化，无法按原选区应用。请复制结果或重新生成。' }
       }
-      const applied = handle.applyAiText({ from: target.from, to: target.to }, text)
+      const applied =
+        target.mode === 'replace_all'
+          ? handle.replaceAiChapter(text)
+          : handle.applyAiText({ from: target.from, to: target.to }, text)
       if (!applied.ok) return applied
       if (applied.appliedText !== text) {
         return { ok: false, error: `正文已写入编辑器，但写入范围校验不一致（${applied.afterFrom}-${applied.afterTo}：${JSON.stringify(applied.appliedText)}）。可用 Ctrl+Z 撤销。` }
@@ -395,7 +398,10 @@ export function WorkspacePage({
         if (activeIdRef.current !== plan.chapterId) return { ok: false, error: '无法打开目标章节，回退未执行。' }
         const handle = editorHandleRef.current
         if (handle === null) return { ok: false, error: '目标章节编辑器尚未准备好，请重试。' }
-        const applied = handle.applyAiText({ from: plan.from, to: plan.to }, plan.beforeText)
+        const applied =
+          plan.mode === 'replace_all'
+            ? handle.replaceAiChapter(plan.beforeText)
+            : handle.applyAiText({ from: plan.from, to: plan.to }, plan.beforeText)
         if (!applied.ok) return applied
         const saved = await controller.flush()
         if (!saved) return { ok: false, error: '已恢复到编辑器，但保存失败；内容仍在，可重试保存或按 Ctrl+Z。' }
@@ -448,7 +454,7 @@ export function WorkspacePage({
       canApplyBody: (target: AiBodyTarget) =>
         viewRef.current === 'write' &&
         activeIdRef.current === target.chapterId &&
-        (editorHandleRef.current?.matchesAiTarget(target) ?? false),
+        (target.mode === 'replace_all' ? editorHandleRef.current !== null : (editorHandleRef.current?.matchesAiTarget(target) ?? false)),
       applyBody,
       applyOutline,
       revert,

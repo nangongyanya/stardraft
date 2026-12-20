@@ -358,7 +358,7 @@
       "checkConstraints": {
         "ai_generations_capability": {
           "name": "ai_generations_capability",
-          "value": "\"ai_generations\".\"capability\" IN ('continue','expand','condense','polish','names','chapter_outline')"
+          "value": "\"ai_generations\".\"capability\" IN ('continue','expand','condense','polish','names','chapter_outline','chapter_body')"
         },
         "ai_generations_status": {
           "name": "ai_generations_status",
@@ -451,7 +451,7 @@
         },
         "ai_prompt_templates_capability": {
           "name": "ai_prompt_templates_capability",
-          "value": "\"ai_prompt_templates\".\"capability\" IN ('continue','expand','condense','polish','names','chapter_outline')"
+          "value": "\"ai_prompt_templates\".\"capability\" IN ('continue','expand','condense','polish','names','chapter_outline','chapter_body')"
         },
         "ai_prompt_templates_prompt_length": {
           "name": "ai_prompt_templates_prompt_length",

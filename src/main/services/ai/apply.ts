@@ -65,7 +65,8 @@ export function commitAiApplication(db: Db, request: AiApplyCommitRequest, nowMs
           .run()
       } else {
         if (request.afterFrom === null || request.afterTo === null) throw conflict('正文应用缺少实际写入范围。')
-        if (request.afterFrom !== target.from || request.afterTo <= request.afterFrom) throw conflict('正文定位与生成目标不一致，未记录应用。')
+        const expectedStart = target.mode === 'replace_all' ? 1 : target.from
+        if (request.afterFrom !== expectedStart || request.afterTo <= request.afterFrom) throw conflict('正文定位与生成目标不一致，未记录应用。')
         const actual = currentBodyText(chapter.contentJson, request.afterFrom, request.afterTo)
         if (actual !== row.outputText) throw conflict('已保存的正文与生成结果不一致，无法确认应用。请检查文本或重试保存，可用 Ctrl+Z 撤销。')
         tx.insert(schema.aiGenerationApplications)
@@ -109,6 +110,9 @@ export function prepareAiRevert(db: Db, generationId: string): AiRevertPlan {
     from: app.afterFrom,
     to: app.afterTo,
     beforeText: app.beforeText,
+    ...(parseTarget(row.targetJson)?.kind === 'body'
+      ? { mode: (parseTarget(row.targetJson) as Extract<AiGenerationTarget, { kind: 'body' }>).mode }
+      : {}),
   }
 }
 

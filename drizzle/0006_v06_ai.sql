@@ -46,7 +46,7 @@ CREATE TABLE `ai_generations` (
 	`completed_at` integer,
 	FOREIGN KEY (`work_id`) REFERENCES `works`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`chapter_id`) REFERENCES `chapters`(`id`) ON UPDATE no action ON DELETE set null,
-	CONSTRAINT "ai_generations_capability" CHECK("ai_generations"."capability" IN ('continue','expand','condense','polish','names','chapter_outline')),
+	CONSTRAINT "ai_generations_capability" CHECK("ai_generations"."capability" IN ('continue','expand','condense','polish','names','chapter_outline','chapter_body')),
 	CONSTRAINT "ai_generations_status" CHECK("ai_generations"."status" IN ('running','completed','cancelled','failed')),
 	CONSTRAINT "ai_generations_context_chars" CHECK("ai_generations"."context_chars" >= 0),
 	CONSTRAINT "ai_generations_context_limit" CHECK("ai_generations"."context_limit" >= 0),
@@ -66,7 +66,7 @@ CREATE TABLE `ai_prompt_templates` (
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	CONSTRAINT "ai_prompt_templates_name_length" CHECK(length(trim("ai_prompt_templates"."name")) BETWEEN 1 AND 60),
-	CONSTRAINT "ai_prompt_templates_capability" CHECK("ai_prompt_templates"."capability" IN ('continue','expand','condense','polish','names','chapter_outline')),
+	CONSTRAINT "ai_prompt_templates_capability" CHECK("ai_prompt_templates"."capability" IN ('continue','expand','condense','polish','names','chapter_outline','chapter_body')),
 	CONSTRAINT "ai_prompt_templates_prompt_length" CHECK(length(trim("ai_prompt_templates"."prompt_text")) BETWEEN 1 AND 8000)
 );
 --> statement-breakpoint

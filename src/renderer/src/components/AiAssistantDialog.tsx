@@ -51,10 +51,10 @@ interface AiAssistantDialogProps {
   onDirtyChange?: (dirty: boolean) => void
 }
 
-const SOURCE_ORDER: AiContextSourceKey[] = ['chapter', 'selection', 'cursor', 'chapter_outline', 'work_outline', 'linked', 'titles']
+const SOURCE_ORDER: AiContextSourceKey[] = ['chapter', 'selection', 'cursor', 'chapter_outline', 'previous_tail', 'work_outline', 'linked', 'titles']
 const SOURCE_LABELS: Record<AiContextSourceKey, string> = {
   chapter: '当前章节正文', selection: '当前选区', cursor: '光标前后文', chapter_outline: '当前章节大纲',
-  work_outline: '作品大纲', linked: '关联设定与线索', titles: '作品与章节标题',
+  work_outline: '作品大纲', linked: '关联设定与线索', titles: '作品与章节标题', previous_tail: '上一章结尾',
 }
 const EMPTY_USAGE: AiUsage = { promptTokens: null, completionTokens: null, totalTokens: null }
 
@@ -67,11 +67,38 @@ function emptyTemplateDraft(capability: AiCapability = 'continue'): AiTemplateIn
 function defaultSources(capability: AiCapability): AiContextSourceKey[] {
   if (capability === 'names') return []
   if (capability === 'expand' || capability === 'condense' || capability === 'polish') return ['selection']
-  if (capability === 'chapter_outline') return ['chapter_outline', 'work_outline', 'linked', 'titles']
+  if (capability === 'chapter_outline') return ['chapter_outline', 'previous_tail', 'work_outline', 'linked', 'titles']
+  if (capability === 'chapter_body') return ['chapter_outline', 'previous_tail', 'work_outline', 'linked', 'titles']
   return ['cursor', 'titles']
 }
 function errMessage(value: unknown, fallback = '操作失败，请重试。'): string {
   return value instanceof Error ? value.message : fallback
+}
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // Packaged renderer denies optional clipboard permission. A user-gesture
+    // execCommand fallback still copies to the OS clipboard without weakening it.
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    area.style.pointerEvents = 'none'
+    document.body.appendChild(area)
+    area.select()
+    let copied: boolean
+    try {
+      copied = document.execCommand('copy')
+    } catch {
+      area.remove()
+      return false
+    }
+    area.remove()
+    return copied
+  }
 }
 
 interface ResultState {
@@ -90,9 +117,11 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
   const [settingsTab, setSettingsTab] = useState<'providers' | 'templates'>('providers')
   const [localError, setLocalError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [promptPreviewOpen, setPromptPreviewOpen] = useState(false)
+  const [promptCopied, setPromptCopied] = useState(false)
   const dirtyRef = useRef(false)
   const pendingAction = useRef<(() => void) | null>(null)
-  const [confirmMode, setConfirmMode] = useState<'dirty' | 'stream' | 'delete-provider' | 'delete-template' | 'delete-history' | 'clear-history' | 'replace-outline' | null>(null)
+  const [confirmMode, setConfirmMode] = useState<'dirty' | 'stream' | 'delete-provider' | 'delete-template' | 'delete-history' | 'clear-history' | 'replace-outline' | 'replace-chapter' | null>(null)
   const contextRef = useRef(context)
   contextRef.current = context
   const activeResultRef = useRef<ResultState | null>(null)
@@ -148,6 +177,8 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
       setApplyMessage(null)
       setApplyBusy(false)
       setNotice(null)
+      setPromptPreviewOpen(false)
+      setPromptCopied(false)
       return
     }
     setNotice(null)
@@ -207,7 +238,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
       pendingAction.current = null
       setConfirmMode(null)
       action()
-    } else if (confirmMode === 'replace-outline') {
+    } else if (confirmMode === 'replace-outline' || confirmMode === 'replace-chapter') {
       setConfirmMode(null)
       await doApply()
     } else {
@@ -428,6 +459,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
     polish: context?.chapterId != null && context.view === 'write',
     names: true,
     chapter_outline: context?.chapterId != null,
+    chapter_body: context?.chapterId != null && context.view === 'write',
   }
   useEffect(() => {
     if (capability !== 'names' && !canUse[capability]) {
@@ -600,13 +632,13 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
   function clickApply(): void {
     const target = prepared?.target
     if (target?.kind === 'outline' && target.expectedOutline.trim().length > 0) setConfirmMode('replace-outline')
+    else if (target?.kind === 'body' && target.mode === 'replace_all' && target.expectedText.trim().length > 0) setConfirmMode('replace-chapter')
     else void doApply()
   }
   async function copyResult(text: string, message = '已复制结果。'): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text)
+    if (await copyText(text)) {
       setNotice(message)
-    } catch {
+    } else {
       setApplyMessage('复制失败，请重新选择文本复制。')
     }
   }
@@ -681,16 +713,18 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
     'delete-history': { title: '删除这条生成记录？', label: '删除记录', body: '不会影响已写入的正文和当前草稿。' },
     'clear-history': { title: '清空当前范围的生成历史？', label: '清空历史', body: '将移除当前范围的全部生成记录，不会改正文、模板或服务商配置。' },
     'replace-outline': { title: '替换当前章节大纲？', label: '替换章节大纲', body: '当前章节的大纲将被 AI 建议替换；生成历史保留前后快照，可在历史中回退。' },
+    'replace-chapter': { title: '替换当前章节全部正文？', label: '替换整章正文', body: '当前章节已有的全部正文将被 AI 生成的章节正文替换；原内容会保存为历史回退快照，应用后也可用 Ctrl+Z 撤销。' },
   }
   const c = confirmMode === null ? null : confirmText[confirmMode]
   const activeTemplate = templates.find((t) => t.id === viewingTemplateId) ?? null
   const selectedTemplateList = useMemo(() => templates.filter((t) => t.capability === capability), [templates, capability])
   const generated = result?.status === 'completed'
-  const isTransform = capability === 'expand' || capability === 'condense' || capability === 'polish'
+  const isTransform = capability === 'expand' || capability === 'condense' || capability === 'polish' || capability === 'chapter_body'
   const originalForDiff = prepared?.target?.kind === 'body' ? prepared.target.expectedText : ''
   const diff = isTransform && generated && result !== null ? diffAiText(originalForDiff, result.text) : null
   const target = prepared?.target ?? null
   const targetValid = target === null ? capability === 'names' : target.kind === 'outline' ? true : context !== null && context.canApplyBody(target)
+  const previewPrompt = prepared?.renderedPrompt ?? ''
 
   return (
     <>
@@ -808,7 +842,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         </button>
                       ))}
                     </div>
-                    <p className="field-help">{capability === 'names' ? '只生成候选名称；复制不会写入正文或设定。' : canUse[capability] ? (capability === 'chapter_outline' ? '只写入当前章节大纲，不改正文。' : capability === 'continue' ? '结果插入到发起时的光标/选区之后，不删除原文。' : '结果只替换发起时选中的正文范围。') : '请打开作品/章节或在正文选中文字后使用。'}</p>
+                    <p className="field-help">{capability === 'names' ? '只生成候选名称；复制不会写入正文或设定。' : canUse[capability] ? (capability === 'chapter_outline' ? '只写入当前章节大纲，不改正文。' : capability === 'chapter_body' ? '根据当前章大纲生成整章正文；确认后替换本章全部正文（已有内容会先确认，可用 Ctrl+Z 撤销）。' : capability === 'continue' ? '结果插入到发起时的光标/选区之后，不删除原文。' : '结果只替换发起时选中的正文范围。') : '请打开作品/章节或在正文选中文字后使用。'}</p>
                     <label className="field-label" htmlFor="ai-template-select">Prompt 模板</label>
                     <div className="ai-template-select-row">
                       <select id="ai-template-select" className="select" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setResult(null); activeResultRef.current = null }}>
@@ -844,7 +878,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         {prepared.sources.length > 0 ? <ul>{prepared.sources.map((s) => <li key={s.key}>{s.label}：{formatNumber(s.includedChars)} 字{s.truncated ? '（截取）' : ''}</li>)}</ul> : null}
                         {prepared.overLimit ? <p className="inline-error" role="alert">{prepared.blockers[0]}</p> : null}
                         {prepared.overLimit && prepared.target !== null && capability !== 'names' ? <button type="button" className="btn btn-secondary btn-small" onClick={() => setTruncate('cursor-window')}>仅保留光标附近</button> : null}
-                        <details><summary>查看实际发送内容</summary><pre className="ai-prompt-preview">{prepared.renderedPrompt}</pre></details>
+                        <button type="button" className="btn btn-secondary btn-small ai-open-prompt" aria-haspopup="dialog" onClick={() => { setPromptCopied(false); setPromptPreviewOpen(true) }}>放大查看实际发送内容（{formatNumber(prepared.promptChars)} 字）</button>
                       </div>
                     ) : null}
                     {applyMessage !== null ? <p className="inline-error" role="alert">{applyMessage}</p> : null}
@@ -868,7 +902,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         ) : <pre className="ai-result-text" aria-label="AI 生成结果">{result.text}</pre>}
                         {result.status === 'completed' ? (
                           <div className="ai-result-actions">
-                            {capability === 'names' ? null : targetValid ? <button type="button" className="btn btn-primary" disabled={applyBusy || result.applied} onClick={clickApply}>{applyBusy ? '正在写入…' : capability === 'continue' ? '插入到光标处' : capability === 'chapter_outline' ? '替换章节大纲' : '替换原选区'}</button> : <p className="inline-error">原文已变化，请复制结果或重新生成。</p>}
+                            {capability === 'names' ? null : targetValid ? <button type="button" className="btn btn-primary" disabled={applyBusy || result.applied} onClick={clickApply}>{applyBusy ? '正在写入…' : capability === 'continue' ? '插入到光标处' : capability === 'chapter_outline' ? '替换章节大纲' : capability === 'chapter_body' ? (target?.kind === 'body' && target.expectedText.trim().length > 0 ? '替换整章正文' : '写入整章正文') : '替换原选区'}</button> : <p className="inline-error">原文已变化，请复制结果或重新生成。</p>}
                             <button type="button" className="btn btn-secondary" onClick={() => void copyResult(result.text)}>复制结果</button>
                             <button type="button" className="btn btn-ghost" onClick={() => { setResult(null); activeResultRef.current = null; setPrepCycle((v) => v + 1) }}>重新生成</button>
                           </div>
@@ -915,6 +949,31 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                   </div>
                 </div>
               ) : null}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      <Dialog.Root open={promptPreviewOpen} onOpenChange={(next) => { setPromptPreviewOpen(next); if (!next) setPromptCopied(false) }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="dialog-overlay ai-preview-overlay" />
+          <Dialog.Content className="dialog-content ai-preview-dialog" aria-describedby="ai-preview-description">
+            <div className="ai-preview-head">
+              <div>
+                <Dialog.Title className="dialog-title">实际发送给模型的内容</Dialog.Title>
+                <Dialog.Description id="ai-preview-description" className="field-help">只读预览。这里就是点击“开始生成”时将发送的完整 Prompt，包含系统模板、所选上下文与补充要求；凭据不会出现在其中。</Dialog.Description>
+              </div>
+              <Dialog.Close asChild><button type="button" className="icon-button" aria-label="关闭发送内容预览"><X size={18} /></button></Dialog.Close>
+            </div>
+            {prepared !== null ? (
+              <div className="ai-preview-meta">
+                <span>{AI_CAPABILITY_LABELS[prepared.capability]} · {prepared.provider.name} / {prepared.provider.model}</span>
+                <span>{formatNumber(prepared.promptChars)} 字 · 上下文 {formatNumber(prepared.contextChars)} / {formatNumber(prepared.contextLimit)} 字</span>
+              </div>
+            ) : null}
+            <pre className="ai-full-prompt" tabIndex={0} aria-label="完整发送内容">{previewPrompt}</pre>
+            <div className="ai-preview-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => { void copyText(previewPrompt).then((copied) => setPromptCopied(copied)) }}>{promptCopied ? '已复制完整内容' : '复制完整内容'}</button>
+              <Dialog.Close asChild><button type="button" className="btn btn-primary">关闭预览</button></Dialog.Close>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

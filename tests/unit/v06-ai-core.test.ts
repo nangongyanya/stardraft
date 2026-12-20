@@ -9,14 +9,18 @@ import { AI_PROVIDER_PRESETS, findAiProviderPresetByBaseUrl, getAiProviderPreset
 import type { PmDoc } from '@shared/types'
 
 describe('v0.6 AI core', () => {
-  it('provides six read-only built-in templates, one per capability', () => {
-    expect(BUILTIN_AI_TEMPLATES).toHaveLength(6)
+  it('provides seven read-only built-in templates, one per capability, including outline-to-body', () => {
+    expect(BUILTIN_AI_TEMPLATES).toHaveLength(7)
     expect(new Set(BUILTIN_AI_TEMPLATES.map((t) => t.capability))).toEqual(new Set(AI_CAPABILITIES))
     for (const template of BUILTIN_AI_TEMPLATES) {
       expect(template.id).toBe(`builtin:${template.capability}`)
       expect(template.builtin).toBe(true)
       expect(validateAiPromptTemplate(template.promptText).valid).toBe(true)
     }
+    const body = BUILTIN_AI_TEMPLATES.find((template) => template.capability === 'chapter_body')
+    expect(body?.id).toBe('builtin:chapter_body')
+    expect(body?.promptText).toContain('根据给出的章节大纲')
+    expect(body?.promptText).toContain('完整正文')
   })
 
   it('validates unknown/malformed variables and expands once without recursion', () => {
