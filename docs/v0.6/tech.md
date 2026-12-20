@@ -346,7 +346,7 @@
 5. **数据增长与隐私。** 每作品 200 条含完整 prompt/output 会占用磁盘；上限、删除/清空、备份隐私与日志脱敏需覆盖；如需更小保留，请 PRD 变更确认，不在实现中悄悄缩减。生成历史不导出、不进作品包。
 6. **待确认的设计澄清：** §3.6 作品库起名的 `work_id=NULL` 历史在作品库「生成历史」可见（否则违反“每次真实请求可查看历史”）；请 tech 评审明确接受或给替代方案。
 7. **无真实服务账号时：** 自动测试全用本地假服务验证协议/流/错误；真实模型质量/相容性需所有者在人工验收时提供测试端点与 Key；不能用假测试证明真实服务可用。
-8. **版本顺序：** v0.5 人工验收仍未记录通过；本方案只讨论 v0.6，不改 v0.5 状态/发布文档；不依赖 v0.5 待验收项作为前提。
+8. **版本顺序：** 本方案只讨论 v0.6，不改动其他版本状态/发布文档；不依赖其他版本事项作为前提。
 9. **性能/工具：** Electron `net.fetch` 行为、safeStorage 与 Vitest/测试环境适配需在实现前做小验证；不引入 `openai` SDK、axios、event-source 等包，除非有新决策记录并评审。
 
 ---
@@ -354,7 +354,7 @@
 ## 十一、实现后需同步的文档
 
 - `docs/DATABASE.md`：登记 `ai_providers`（密文列）、`ai_prompt_templates`、`ai_generations`、`ai_generation_applications`、内部 `aiActiveProviderId`、生命周期/删除级联/备份与健康警告。
-- `docs/ARCHITECTURE.md`：AI 客户端网络边界、模块、术语（AI 服务商、Prompt 模板、上下文预算、生成历史、应用/回退）；更新当前状态仍标 Stage4/人工验收未完成直至证据。
+- `docs/ARCHITECTURE.md`：AI 客户端网络边界、模块、术语（AI 服务商、Prompt 模板、上下文预算、生成历史、应用/回退）；v0.6 关闭后当前状态已同步为人工验收通过。
 - `docs/specs/TECH_STACK.md`：无新依赖决策、Electron `net.fetch`/safeStorage 使用；如果引入包需决策记录。
 - `docs/v0.6/{test-cases,test-report}.md`：执行后填真实输出、覆盖率、性能数字、人工验收结果；不上调人工门控。
 - 版本/门控与 INDEX/progress 同步；未实现/未测试项如实列风险，不以模拟冒充实网/人工通过。
