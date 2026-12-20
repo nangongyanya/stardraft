@@ -4,7 +4,7 @@
 
 星尘手稿（Stardraft）把长篇创作从灵感、设定、大纲到成稿留在同一台电脑。作品、正文、历史快照、设定、素材与 AI 生成历史保存在本机 SQLite 数据库；不需要账号，核心写作可完全离线。AI 仅在你配置自己的 OpenAI 兼容服务并主动点击生成时联网。
 
-**当前版本：** 1.0.0（内部试用就绪，人工验收通过；Windows x64，未签名，未对外公开发布）
+**当前版本：** 1.0.0（Windows x64，Apache-2.0 开源）
 
 **项目仓库：** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft)
 
@@ -48,14 +48,14 @@
 - **创作中心**：全局素材库与光标插入、离线中文起名器、开书模板、发布前敏感词/格式检查与自定义词库、写作统计与每日目标历史。
 - **AI 辅助（v0.6，7 类）**：续写、扩写、缩写、润色、起名、章节大纲、章节正文（大纲成文）。支持常用服务商预设/自定义 OpenAI 兼容地址、多配置与系统安全存储加密 Key、只读内置与自定义 Prompt 模板、上下文来源与字数预算、上一章结尾承接（最近约 3000 字）、流式预览/取消、差异确认、Ctrl+Z 与历史回退。默认每次手动单次请求，无自动重试/整书自动生成；结果未确认不写稿。
 - **v1.0 发布体验**：全新空库欢迎引导（可跳过/重开）、本地只读示例《雪落之夜》（复制才进入作品与统计）、帮助与更新中心、首页 Gitee 仓库地址与复制/打开、轻松自愿的支付宝/微信赞助入口（默认折叠、本地静态收款码，无支付 SDK/解析/统计）、无障碍语义与焦点改进、reduced-motion。
-- **升级中心**：内置更新状态机与 `electron-updater`；**当前内部试用包默认禁用应用内自动更新**，不会发起更新请求。合规 HTTPS 更新源、签名策略与真实更新安装验证完成前不启用，后续升级请手动使用内部安装包与备份。
+- **升级中心**：内置更新状态机与 `electron-updater`；应用内自动更新默认关闭，需要在构建时配置合规 HTTPS 更新源与签名策略后才启用；未配置更新源的版本不会发起任何更新请求。
 
 ## 数据、隐私与网络
 
 - **本地优先**：无账号、无遥测、无远程字体/统计。正文、快照、设定、素材与 AI 历史只保存在本机；赞助图片与文案本地打包。
 - **数据位置**：默认 `%APPDATA%\Stardraft\`；备份在 `backups/`。卸载默认不删除数据。可在「设置 → 数据与安全」备份/恢复。
 - **AI 隐私**：只有配置服务商并明确点击生成，才把所选上下文与 Prompt 发送给你填写的 Base URL；远程必须 HTTPS、仅本机回环允许 HTTP；API Key 经 Electron `safeStorage` 加密、只写不读；错误脱敏；可随时取消，无自动重试。
-- **外部链接/更新**：首页仓库仅通过主进程打开固定 Gitee URL；更新构建需显式 HTTPS feed + required 签名策略，否则 disabled 零请求。当前发布包未启用真实更新。
+- **外部链接/更新**：首页仓库仅通过主进程打开固定 Gitee URL；更新构建需显式 HTTPS feed + required 签名策略，否则 disabled 零请求。当前版本未启用真实更新。
 - **升级**：提示先备份；迁移 forward-only，升级后不要用旧版本直接打开已迁移数据库；v1.0 不新增迁移。详见 [发布计划](./docs/v1.0/release-plan.md)。
 
 ## 技术栈
@@ -77,7 +77,7 @@ pnpm build
 pnpm dist:win
 ```
 
-`pnpm build` 输出 `out/`；`pnpm dist:win` 生成未签名 NSIS 到 `release/`。未配置更新源时生成的包默认禁用自动更新。
+`pnpm build` 输出 `out/`；`pnpm dist:win` 生成 NSIS 安装包到 `release/`。未配置更新源时应用内更新保持关闭。
 
 ```bash
 pnpm typecheck
@@ -90,12 +90,12 @@ STARDRAFT_PERF=1 pnpm test
 
 最终证据：typecheck/lint/build 通过；Vitest **223 passed / 9 skipped**；行覆盖 **85.25%**；性能开启 **232/232**；E2E **37/37**。详见 [v1.0 测试报告](./docs/v1.0/test-report.md)。
 
-## 升级与当前发布限制
+## 升级与已知限制
 
-- 内部试用安装包：`release/Stardraft-1.0.0-setup.exe`（未签名；指纹与回滚见 [v1.0 发布计划](./docs/v1.0/release-plan.md)）。未对外公开发布。
-- **真实自动更新未验证**：没有生产 HTTPS feed、Windows 签名证书与 1.0.1 更新包；当前包显示“此构建未启用应用内自动更新”。请不要把它当成自动更新已可用。
+- Windows 安装包：`release/Stardraft-1.0.0-setup.exe`（指纹与回滚见 [v1.0 发布计划](./docs/v1.0/release-plan.md)）。
+- **自动更新未启用**：暂无生产 HTTPS 更新源与 Windows 签名证书；当前版本显示"此构建未启用应用内自动更新"，不把它当成自动更新已可用。
 - **未单独测**：应用启动耗时、RSS 内存、长流 CPU；Narrator/125%/150% 缩放人工审计。已有 service 性能基准：100 万字/500 章打开目录最大 18.8ms、保存 8.8ms、搜索回归 23ms。
-- 未签名包可能触发 SmartScreen；仅从确认的内部渠道获取。赞助纯自愿，不影响功能、不卖会员；收款码为所有者提供原图，实际付款与退款由所有者线下处理。
+- 安装包可能触发 SmartScreen，请从官方仓库获取。赞助纯自愿，不影响功能、不卖会员；收款码为所有者提供原图，实际付款与退款由所有者线下处理。
 
 ## 项目结构
 
@@ -116,7 +116,6 @@ tests/          # Vitest 单元/集成/条件性能与 Playwright Electron E2E
 - [版本规划与门控](./docs/misc/task-plan.md) · [当前进度](./docs/misc/progress.md)
 - [架构](./docs/ARCHITECTURE.md) · [数据库](./docs/DATABASE.md) · [技术栈](./docs/specs/TECH_STACK.md) · [测试规范](./docs/specs/TEST_STANDARDS.md)
 - [v1.0 发布说明](./docs/v1.0/release-note.md) · [发布计划](./docs/v1.0/release-plan.md) · [测试报告](./docs/v1.0/test-report.md)
-- [项目介绍文案（Gitee 展示/分享用）](./PROJECT_INTRO.md)
 
 ## 贡献与许可
 

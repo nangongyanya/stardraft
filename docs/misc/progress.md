@@ -43,7 +43,7 @@
 | v0.2 自动化验证 | 2026-12-19 | Node/Web tsc 0；ESLint 0；Vitest 17 文件 114/114；行覆盖率 94.56%；E2E 18/18；构建、`Stardraft-0.2.0-setup.exe` 打包与打包产物冒烟通过 |
 | v0.2 人工验收 | 2026-12-19 | 项目所有者（Rimon）在对话中确认人工验收通过，确认记录见 [test-report.md](../v0.2/test-report.md) §四 |
 | v0.2 Stage 5 发布文档 | 2026-12-19 | [release-note.md](../v0.2/release-note.md)、[release-plan.md](../v0.2/release-plan.md) 已生成并登记；v0.2 可作为内部试用版交付，未对外公开发布 |
-| README 与 Gitee 项目介绍 | 2026-12-19 | 中英文 README 更新至 v0.2.0；[GITEE_PROJECT_INTRO.md](../GITEE_PROJECT_INTRO.md) 提供仓库简介与完整项目介绍文案 |
+| README 与 Gitee 项目介绍 | 2026-12-19 | 中英文 README 更新至 v0.2.0；配套仓库简介与完整项目介绍文案 |
 | v0.3 启动与 PRD 初稿 | 2026-12-19 | 项目所有者选择「启动 v0.3，先写 PRD 草稿」；[v0.3/prd.md](../v0.3/prd.md) 初稿已生成并提交 |
 | v0.3 PRD 确认 | 2026-12-19 | 项目所有者 Rimon 在对话中确认「v0.3 PRD 通过」；确认单章最长 50,000 字、性能基准约 100 万字 / 500 章，并进入 Stage 2 |
 | v0.3 design 初稿 | 2026-12-19 | [v0.3/design.md](../v0.3/design.md) 已生成：视图栏、搜索浮层、大纲视图、章节卡片/状态、情节线与伏笔视图、保存保护；后续已确认，见下行 |

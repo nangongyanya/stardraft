@@ -4,7 +4,7 @@
 
 Stardraft keeps long-form writing, planning, world-building and revision resources in one local workspace. Works, prose, snapshots, settings, materials and AI generation history live in a local SQLite database. No account is required and core writing works offline. AI connects only when you configure your own OpenAI-compatible service and explicitly start a generation.
 
-**Current version:** 1.0.0 (ready for internal trial; owner manual acceptance passed; Windows x64, unsigned, not publicly released)
+**Current version:** 1.0.0 (Windows x64, Apache-2.0 open source)
 
 **Open-source repository:** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft)
 
@@ -48,14 +48,14 @@ Stardraft keeps long-form writing, planning, world-building and revision resourc
 - **Creative Center**: Global material library with cursor insertion, offline Chinese name generator, work templates, pre-publish sensitive-word/format checks with a custom lexicon, writing statistics and daily-goal history.
 - **AI assistance (v0.6, seven capabilities)**: Continue, expand, condense, polish, names, chapter outline and chapter prose from outline. Presets/custom OpenAI-compatible URLs, multiple encrypted API-key profiles, read-only built-in and custom prompt templates, selectable context and budget, previous-chapter ending continuity (last ~3,000 characters), streaming preview/cancel, explicit diff/confirm, Ctrl+Z and history revert. One user-triggered request at a time; no automatic retry or whole-book automation; nothing is written without confirmation.
 - **v1.0 release experience**: First-run welcome for an empty library (skippable/reopenable), bundled read-only sample “雪落之夜” (only copied into works/stats on explicit action), Help & Updates settings, homepage Gitee repository link with copy/open, lighthearted voluntary Alipay/WeChat sponsor section (collapsed by default, local static QR images, no payment SDK/QR parsing/tracking), accessibility semantics/focus improvements and reduced-motion CSS.
-- **Update center**: Includes an updater state machine and `electron-updater`; **the current internal-trial build has in-app automatic updates disabled and makes no update requests**. It remains disabled until a compliant HTTPS feed, signing policy and real update-install validation are provided. Upgrade manually with a trusted internal installer and a backup for now.
+- **Update center**: Includes an updater state machine and `electron-updater`; in-app automatic updates are off by default and stay off until a compliant HTTPS feed, signing policy and real update-install validation are configured in the build. Without update configuration, no update request is made.
 
 ## Data, privacy and network
 
 - **Local-first**: No account, telemetry or remote fonts/analytics. Prose, snapshots, settings, materials and AI history stay local; sponsor images/copy are bundled.
 - **Data directory**: Default `%APPDATA%\Stardraft\`; backups under `backups/`. Uninstall keeps data. Back up/restore from Settings → Data Safety.
 - **AI privacy**: Only after you configure a provider and explicitly click generate is the selected context/prompt sent to your Base URL. Remote URLs require HTTPS; HTTP is allowed only for loopback. API keys are encrypted with Electron `safeStorage`, write-only and never shown again; errors are sanitized; requests are cancellable and never automatically retried.
-- **External links/updates**: The homepage repository opens only the fixed Gitee URL via the main process. Update builds require explicit HTTPS feed + required signing policy; otherwise disabled with zero requests. The current release does not enable real updates.
+- **External links/updates**: The homepage repository opens only the fixed Gitee URL via the main process. Update builds require explicit HTTPS feed + required signing policy; otherwise disabled with zero requests. The current version does not enable real updates.
 - **Upgrades**: Back up first. Migrations are forward-only; do not open a migrated database with an older version. v1.0 adds no migration. See the [release plan](./docs/v1.0/release-plan.md).
 
 ## Tech stack
@@ -77,7 +77,7 @@ pnpm build
 pnpm dist:win
 ```
 
-`pnpm build` writes `out/`; `pnpm dist:win` produces an unsigned NSIS installer under `release/`. Without update configuration, in-app updates stay disabled.
+`pnpm build` writes `out/`; `pnpm dist:win` produces an NSIS installer under `release/`. Without update configuration, in-app updates stay disabled.
 
 ```bash
 pnpm typecheck
@@ -90,12 +90,12 @@ STARDRAFT_PERF=1 pnpm test
 
 Final evidence: typecheck/lint/build passed; Vitest **223 passed / 9 skipped**; line coverage **85.25%**; all performance tests **232/232**; E2E **37/37**. See the [v1.0 test report](./docs/v1.0/test-report.md).
 
-## Current release limitations
+## Current limitations
 
-- Internal-trial installer: `release/Stardraft-1.0.0-setup.exe` (unsigned; fingerprint and rollback in the [v1.0 release plan](./docs/v1.0/release-plan.md)). Not publicly released.
-- **Real auto-update is not validated**: no production HTTPS feed, Windows signing certificate or 1.0.1 update package exists. The current build shows “in-app automatic updates are not enabled for this build”. Do not treat auto-update as available.
+- Windows installer: `release/Stardraft-1.0.0-setup.exe` (fingerprint and rollback in the [v1.0 release plan](./docs/v1.0/release-plan.md)).
+- **Auto-update is not enabled**: no production HTTPS feed or Windows signing certificate exists yet. The current build shows “in-app automatic updates are not enabled for this build”; do not treat auto-update as available.
 - **Not separately measured**: app startup time, RSS memory, long-stream CPU; Narrator and 125%/150% scaling audits. Existing service benchmarks: opening a 1,000,000-character / 500-chapter work max 18.8 ms, saving 8.8 ms, search regression 23 ms.
-- The unsigned installer may trigger SmartScreen; obtain it only from a trusted internal channel. Sponsorship is voluntary and unlocks nothing. Payment QR images are supplied by the owner; payments/refunds are handled offline by the owner.
+- The installer may trigger SmartScreen; get it only from the official repository. Sponsorship is voluntary and unlocks nothing. Payment QR images are supplied by the owner; payments/refunds are handled offline by the owner.
 
 ## Repository layout
 
@@ -116,7 +116,6 @@ tests/          # Vitest unit/integration/conditional performance and Playwright
 - [Roadmap and gates](./docs/misc/task-plan.md) · [Current progress](./docs/misc/progress.md)
 - [Architecture](./docs/ARCHITECTURE.md) · [Database](./docs/DATABASE.md) · [Tech stack](./docs/specs/TECH_STACK.md) · [Test standards](./docs/specs/TEST_STANDARDS.md)
 - [v1.0 release notes](./docs/v1.0/release-note.md) · [Release plan](./docs/v1.0/release-plan.md) · [Test report](./docs/v1.0/test-report.md)
-- [Project introduction copy (for Gitee/sharing)](./PROJECT_INTRO.md)
 
 ## Contributing and license
 

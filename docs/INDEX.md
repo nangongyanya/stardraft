@@ -128,8 +128,6 @@ v0.1、v0.2、v0.3、v0.4、v0.6 与 v1.0 均已完成实现、自动化验证�
 |------|------|----------|
 | [项目任务拆解与倒排计划](./misc/task-plan.md) | 版本清单、功能范围与验收、开发门控、成本控制规则 | 按版本开发、评估范围与排期 |
 | [当前进度与后续工作安排](./misc/progress.md) | 整体进度、下一步与风险 | 进度汇报、恢复上下文 |
-| [Gitee 项目介绍](./GITEE_PROJECT_INTRO.md) | 仓库简介、推荐项目介绍与完整介绍文案 | Gitee 仓库设置、项目主页/介绍 |
-| [项目介绍文案（根目录）](../PROJECT_INTRO.md) | 更紧凑的 Gitee/分享文案，含 6 张界面截图与当前限制 | 对外介绍摘要、复制到仓库简介 |
 
 ---
 
@@ -142,7 +140,6 @@ stardraft/
 │  ├─ ARCHITECTURE.md                # 系统架构与术语表
 │  ├─ DATABASE.md                    # 数据模型
 │  ├─ RUNBOOKS.md                    # 开发/构建/测试/发布手册
-│  ├─ GITEE_PROJECT_INTRO.md         # Gitee 仓库简介与项目介绍文案
 │  ├─ misc/task-plan.md              # 版本清单与开发计划
 │  ├─ misc/progress.md               # 当前进度
 │  ├─ v0.1/prd.md                    # v0.1 产品需求（已确认）
