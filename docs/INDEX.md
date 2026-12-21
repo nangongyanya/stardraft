@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v1.1 已人工验收关闭（内部试用就绪）· 最新已验收版本 v1.1 / 1.1.0
+**版本：** v1.1 已人工验收关闭（内部试用就绪）· v1.2 Stage 1 PRD 草稿待确认
 **更新：** 2026-12-21
 
 ---
@@ -28,6 +28,14 @@
 ## 版本交付文档
 
 v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自动化验证、人工验收与发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v1.1 / 1.1.0（内部试用就绪；未签名安装包 `release/Stardraft-1.1.0-setup.exe`，应用内自动更新默认禁用）。** v0.7 同步已按所有者要求移入 v1.x 及以后候选池。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
+
+### v1.2 — 章节共创（Stage 1：PRD 草稿，待项目所有者确认）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| [v1.2/prd.md](./v1.2/prd.md) | 🟡 草稿（2026-12-21，待确认；未编码） | Stage 1：受约束的引导式章节共创——卷/弧线规划、章节蓝图与场景计划、作者锁定、确定性上下文编译、分场景候选稿、Voice Guard/去 AI 腔审校、定向修订、作者定稿、记忆入账提案、下一章承接；8 个用户故事、AI 只提议/候选与正史隔离/作者确认；**不写代码、不生成迁移、不新增依赖，等待所有者「v1.2 PRD 通过」** |
+
+> v1.2 已按所有者「进入 v1.2 的开发」启动 Stage 1；当前只有 PRD 草稿，尚未确认，不能进入 design/tech/编码。
 
 ### v1.1 — 故事圣经（已人工验收，内部试用就绪；PRD/design/tech 已确认）
 
@@ -217,4 +225,4 @@ stardraft/
 └─ package.json                      # 依赖与脚本（版本 1.1.0，已人工验收内部试用就绪）
 ```
 
-> **当前阶段：** v1.1「故事圣经」已人工验收通过（2026-12-21）并关闭为**内部试用就绪**；自动化门禁通过；真实模型 `SB-EVAL` 已在 DeepSeek `deepseek-chat` 合成夹具上实跑（有限结果与限制，见 [sb-eval.md](./v1.1/sb-eval.md)）；已按所有者指示中文提交/推送、构建未签名 `release/Stardraft-1.1.0-setup.exe` 并通过打包产物冒烟；**未对外公开发布**，应用内更新默认禁用。最新已验收版本为 **v1.1 / 1.1.0**。v0.1–v0.6 与 v1.0 均已完成关闭；v0.7 同步已移入 v1.x 及以后候选池。详见 [v1.1 test-report](./v1.1/test-report.md)、[test-cases](./v1.1/test-cases.md)、[sb-eval](./v1.1/sb-eval.md)、[release-note](./v1.1/release-note.md)、[release-plan](./v1.1/release-plan.md)、[current progress](./misc/progress.md) 与 [ARCHITECTURE](./ARCHITECTURE.md)。
+> **当前阶段：** v1.2「章节共创」Stage 1 已启动，[PRD 草稿](./v1.2/prd.md)待项目所有者确认；确认前不写代码/迁移/依赖。最新已验收版本仍为 **v1.1 / 1.1.0**（已人工验收通过、内部试用就绪；未签名 `release/Stardraft-1.1.0-setup.exe`；未对外公开发布，应用内更新默认禁用）。v0.1–v0.6、v1.0 与 v1.1 均已完成关闭；v0.7 同步已移入 v1.x 及以后候选池。v1.2 PRD 确认后按门控进入 design 草稿。详见 [v1.2 PRD](./v1.2/prd.md)、[v1.1 test-report](./v1.1/test-report.md)、[sb-eval](./v1.1/sb-eval.md)、[current progress](./misc/progress.md)。
