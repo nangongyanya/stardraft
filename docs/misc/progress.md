@@ -11,11 +11,11 @@
 
 | 项 | 状态 |
 |---|---|
-| 当前阶段 | **v1.2「章节共创」Stage 4 实现/自动化自检中：全部自动门禁已跑过，但内部覆盖目标未达、CC-EVAL/新 perf 未做、人工验收未开始**。已实现 10 张 `creation_*` 表/0008 迁移、规划/上下文编译/候选/审校/定向修订/定稿/记忆提案/承接、CreationRuntime、IPC/preload、章节共创五页签 UI、作品包 v5；`pnpm typecheck`/`lint`/`build` 通过；Vitest **265 passed / 10 skipped**；E2E **44/44**；perf 开启 **275/275**；coverage 行 **84.69%**（项目门≥80 通过，但新 main 模块行覆盖 61–80% 未达 tech≥85% 目标）。**未人工验收、未打包、未发布**；详见 [v1.2 test-report](../v1.2/test-report.md) |
+| 当前阶段 | **v1.2「章节共创」Stage 4 实现/自动化自检中：全部项目自动门禁已通过，覆盖率目标与 v1.2 上下文 perf 已补齐；首轮 CC-EVAL 已执行但 review 因引句校验失败（见 cc-eval.md）、dirty 守卫已补并 E2E 验证、部分错误/键盘边界未补齐、人工验收未开始**。已实现 10 张 `creation_*` 表/0008 迁移、规划/上下文编译/候选/审校/定向修订/定稿/记忆提案/承接、CreationRuntime、IPC/preload、章节共创五页签 UI、作品包 v5；`pnpm typecheck`/`lint`/`build` 通过；Vitest **268 passed / 11 skipped**；E2E **44/44**；perf 开启 **279/279**（新 v1.2 context compile **56.1ms**，阈值≤300ms）；coverage 全项目行 **87.6%**，新增 creation 模块合计行 **91.79%**（个别文件 creationContext 68.75%/creationMemory 82.92% 低于 85%）。**未人工验收、未打包、未发布**；详见 [v1.2 test-report](../v1.2/test-report.md) |
 | 整体进度 | v0.1–v0.6、v1.0 与 v1.1 均已完成关闭（内部试用就绪）；v0.7 已移入 v1.x 及以后候选池；**v1.2 PRD/design/tech 已确认，Stage 4 实现与自检进行中（未关闭）**；v1.3–v1.6 未立项 |
-| 下一个里程碑 | 按 [v1.2 test-report §五](../v1.2/test-report.md) 补强新增代码测试到目标、增加 v1.2 perf、运行真实模型 CC-EVAL、补 dirty/键盘等边界；再全量门禁→打包→所有者人工验收。未完成前不得称 Stage 4 关闭或已验收；v1.1 内部试用可按需分发 |
+| 下一个里程碑 | 按 [v1.2 test-report §四/§五](../v1.2/test-report.md) 与 [cc-eval.md](../v1.2/cc-eval.md) 的失败/限制记录：决定是否改进 prompts/校验后重跑真实模型，并补取消/错误边界、键盘/窄屏等；再全量门禁→打包→所有者人工验收。未完成前不得称 Stage 4 关闭或已验收；v1.1 内部试用可按需分发 |
 | 当前版本 | **v1.1 / 1.1.0 最新已验收**（内部试用就绪，未对外公开；未签名；应用内更新默认禁用）；上一已验收 v1.0 / 1.0.0 |
-| 下一次投入 | 修复/补齐 v1.2 Stage 4 的测试与边界（覆盖目标、规划提案/取消/冲突/记忆 kind、v1.2 perf、真实模型 CC-EVAL、UI dirty 守卫）；通过后再打包与人工验收。不擅自启用更新/签名或对外发布 |
+| 下一次投入 | 补齐 v1.2 Stage 4 仍缺的取消/错误/键盘边界，并处理首轮 CC-EVAL 暴露的问题（真实模型审校失败/规划扩写等；是否重跑由所有者决定）；通过后再打包与人工验收。不擅自启用更新/签名或对外发布 |
 
 ---
 
@@ -89,7 +89,7 @@
 
 | 任务 | 负责人 | 预计完成 | 当前状态 |
 |---|---|---|---|
-| v1.2「章节共创」Stage 4 测试与实现 | 项目所有者确认 / 执行者自检 | 未排期 | [PRD](../v1.2/prd.md)/[design](../v1.2/design.md)/[tech](../v1.2/tech.md) 已确认；实现已到可运行、自动门禁通过；**未达内部新模块覆盖目标、CC-EVAL/新 perf/部分边界未补齐、未人工验收**；记录见 [test-report](../v1.2/test-report.md) |
+| v1.2「章节共创」Stage 4 测试与实现 | 项目所有者确认 / 执行者自检 | 未排期 | [PRD](../v1.2/prd.md)/[design](../v1.2/design.md)/[tech](../v1.2/tech.md) 已确认；实现已到可运行、自动门禁通过；**首轮 CC-EVAL 已执行但 review failed（见 cc-eval.md）、dirty 守卫已补并 E2E 验证、部分错误/键盘边界未补齐、未人工验收**（覆盖率合计目标与 context perf 已达标）；记录见 [test-report](../v1.2/test-report.md) |
 | v0.2 内部试用发放与反馈收集 | 项目所有者 | 由所有者决定 | [release-note.md](../v0.2/release-note.md) 与 [release-plan.md](../v0.2/release-plan.md) 已就绪；不自动对外发布 |
 | v0.3 内部试用发放与反馈收集 | 项目所有者 | 由所有者决定 | 可按 [release-plan.md](../v0.3/release-plan.md) 内部发放；未对外发布；有反馈时按实际影响决定补丁或后续版本 |
 | v0.4 内部试用发放与反馈收集 | 项目所有者 | 由所有者决定 | 已验收关闭；按 [release-plan.md](../v0.4/release-plan.md) 内部发放，不自动对外发布；有反馈按补丁或后续版本另行评估 |

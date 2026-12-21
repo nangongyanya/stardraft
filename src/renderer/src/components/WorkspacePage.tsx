@@ -65,7 +65,7 @@ import { ChapterCluesPopover } from './ChapterCluesPopover'
 import { WorkspaceViewBar, type WorkspaceView } from './WorkspaceViewBar'
 import { SettingLibraryView, type SettingLibraryViewHandle } from './SettingLibraryView'
 import { StoryBibleView } from './StoryBibleView'
-import { ChapterCreationView } from './ChapterCreationView'
+import { ChapterCreationView, type ChapterCreationViewHandle } from './ChapterCreationView'
 import { SettingQuickLookup } from './SettingQuickLookup'
 import {
   CreativeCenterDialog,
@@ -222,6 +222,7 @@ export function WorkspacePage({
   const outlineRef = useRef<OutlineViewHandle | null>(null)
   const threadsRef = useRef<PlotThreadsViewHandle | null>(null)
   const settingsRef = useRef<SettingLibraryViewHandle | null>(null)
+  const creationRef = useRef<ChapterCreationViewHandle | null>(null)
   const [quickLookupOpen, setQuickLookupOpen] = useState(false)
   const [creatorCenter, setCreatorCenter] = useState<{
     open: boolean
@@ -517,7 +518,7 @@ export function WorkspacePage({
     if (viewRef.current === next) return true
     if (
       (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) ||
-      (viewRef.current === 'settings' && settingsRef.current?.hasDirty())
+      (viewRef.current === 'settings' && settingsRef.current?.hasDirty()) || (viewRef.current === 'coCreation' && creationRef.current?.hasDirty())
     ) {
       setPendingLeave(next)
       return false
@@ -543,6 +544,7 @@ export function WorkspacePage({
   function completePendingLeave(): void {
     const target = pendingLeave
     setPendingLeave(null)
+    creationRef.current?.discardDirty()
     if (target === null) return
     if (target === 'back') {
       onBack()
@@ -676,6 +678,21 @@ export function WorkspacePage({
     }
   }
 
+  async function reloadAfterCreationChange(): Promise<void> {
+    try {
+      const treeResult = await window.stardraft.workspace.get(workId)
+      if (!treeResult.ok) { setActionError(treeResult.error.message); return }
+      const loadedTree = treeResult.data
+      applyTree(loadedTree)
+      if (loadedTree.activeChapterId === null) { clearActiveChapter(); return }
+      const chapterResult = await window.stardraft.chapters.get(loadedTree.activeChapterId)
+      if (!chapterResult.ok) { setActionError(chapterResult.error.message); return }
+      applyLoadedChapter(chapterResult.data, false)
+    } catch {
+      setActionError('正文已定稿，但重新读取工作区失败；请切换到写作视图后重试。')
+    }
+  }
+
   useEffect(() => {
     let cancelled = false
 
@@ -754,7 +771,7 @@ export function WorkspacePage({
       const currentView = viewRef.current
       if (
         (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
-        (currentView === 'settings' && settingsRef.current?.hasDirty())
+        (currentView === 'settings' && settingsRef.current?.hasDirty()) || (currentView === 'coCreation' && creationRef.current?.hasDirty())
       ) {
         setCloseThreadGuard(true)
         return
@@ -922,7 +939,7 @@ export function WorkspacePage({
     try {
       if (
         (viewRef.current === 'threads' && threadsRef.current?.hasDirty()) ||
-        (viewRef.current === 'settings' && settingsRef.current?.hasDirty())
+        (viewRef.current === 'settings' && settingsRef.current?.hasDirty()) || (viewRef.current === 'coCreation' && creationRef.current?.hasDirty())
       ) {
         setPendingLeave('back')
         return
@@ -1363,7 +1380,7 @@ export function WorkspacePage({
 
   flushCurrentContentRef.current = flushCurrentContent
   openSearchRef.current = () => {
-    if (viewRef.current === 'settings' && settingsRef.current?.hasDirty()) {
+    if ((viewRef.current === 'settings' && settingsRef.current?.hasDirty()) || (viewRef.current === 'coCreation' && creationRef.current?.hasDirty())) {
       setPendingLeave('search')
       return
     }
@@ -1917,7 +1934,7 @@ export function WorkspacePage({
             />
           ) : (
             view === 'coCreation' ? (
-              <ChapterCreationView workId={workId} tree={currentTree} activeChapterId={activeChapterId} />
+              <ChapterCreationView ref={creationRef} workId={workId} tree={currentTree} activeChapterId={activeChapterId} onDataChanged={() => void reloadAfterCreationChange()} />
             ) : view === 'storyBible' ? (
               <StoryBibleView workId={workId} tree={currentTree} activeChapterId={activeChapterId} />
             ) : (
@@ -2080,7 +2097,7 @@ export function WorkspacePage({
           const currentView = viewRef.current
           if (
             (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
-            (currentView === 'settings' && settingsRef.current?.hasDirty())
+            (currentView === 'settings' && settingsRef.current?.hasDirty()) || (currentView === 'coCreation' && creationRef.current?.hasDirty())
           ) {
             setCloseThreadGuard(true)
             return
@@ -2111,7 +2128,7 @@ export function WorkspacePage({
           const currentView = viewRef.current
           if (
             (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
-            (currentView === 'settings' && settingsRef.current?.hasDirty())
+            (currentView === 'settings' && settingsRef.current?.hasDirty()) || (currentView === 'coCreation' && creationRef.current?.hasDirty())
           ) {
             setCloseThreadGuard(true)
             return

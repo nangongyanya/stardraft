@@ -57,6 +57,13 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await expect(window.getByRole('heading', { name: '章节共创' })).toBeVisible()
 
   // 1) 手工规划、保存并锁定
+  await window.getByLabel('弧线目标').fill('未保存的草稿')
+  await window.getByRole('tab', { name: '写作', exact: true }).click()
+  const leaveGuard = window.getByRole('alertdialog', { name: '放弃未保存的修改？' })
+  await expect(leaveGuard).toBeVisible()
+  await leaveGuard.getByRole('button', { name: '取消' }).click()
+  await expect(window.getByRole('heading', { name: '章节共创' })).toBeVisible()
+  await expect(window.getByLabel('弧线目标')).toHaveValue('未保存的草稿')
   await window.getByLabel('弧线目标').fill('查明钟楼之灯')
   await window.getByRole('button', { name: '保存弧线规划' }).click()
   await expect(window.getByRole('button', { name: '锁定规划' })).toBeVisible()
@@ -148,4 +155,8 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await expect(window.getByText(/已接受 1 项/)).toBeVisible()
   await expect(window.getByText('下一章承接')).toBeVisible()
   await expect(window.getByText('楼梯上的脚步声来自谁？')).toBeVisible()
+
+  // 定稿后切回写作视图，工作区必须重新读取新正文，而不是继续显示旧的编辑器缓存。
+  await window.getByRole('tab', { name: '写作', exact: true }).click()
+  await expect(window.locator('.ProseMirror')).toContainText('林晚轻轻推开了钟楼的门', { timeout: 10000 })
 })

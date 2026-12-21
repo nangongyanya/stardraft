@@ -37,9 +37,10 @@ v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自
 | [v1.2/design.md](./v1.2/design.md) | 已评审通过（2026-12-21，项目所有者「v1.2 design 通过」） | Stage 2：工作台新增「章节共创」全宽居中视图，五个步骤页签（规划/上下文/候选稿/审校/定稿与承接）；蓝图与场景表单、来源分组与预算/超限/过期、场景候选与版本、审校线索与选区定向修订、定稿 diff/快照回退、记忆提案与冲突、下一章承接、运行确认/取消/失败/费用、dirty 守卫、状态文案与可访问性/响应式；等待 tech 确认后编码 |
 | [v1.2/tech.md](./v1.2/tech.md) | 已确认（2026-12-21，项目所有者「v1.2 tech 通过」） | Stage 3：新 `creation_*` 表与 0008 迁移、确定性上下文编译器、`CreationRuntime`、逐 Skill 严格输出校验、候选/定稿事务、记忆提案、承接包、作品包 v5、IPC/preload、测试/性能/CC-EVAL 口径；授权进入 Stage 4 |
 | [v1.2/test-cases.md](./v1.2/test-cases.md) | 已编写；执行中（未人工验收） | Stage 4 测试用例：core、迁移/隔离、规划/上下文/候选/定稿/记忆/承接、runtime、UI E2E、性能、CC-EVAL 与人工验收清单 |
-| [v1.2/test-report.md](./v1.2/test-report.md) | Stage 4 实现/自检记录（**未人工验收、未发布**） | 已执行 typecheck/lint/build、Vitest 265 passed/10 skipped、E2E 44/44、perf 275/275、作品包 v5 roundtrip；**未达内部新模块覆盖目标**、v1.2 专属 perf 与真实模型 CC-EVAL 未执行；见报告 §一/§四 |
+| [v1.2/test-report.md](./v1.2/test-report.md) | Stage 4 实现/自检记录（**未人工验收、未发布**） | 已执行 typecheck/lint/build、Vitest **268 passed/11 skipped**、E2E **44/44**、perf **279/279**、coverage 全项目行 **87.6%**（新增 creation 模块合计 **91.79%**）、v1.2 context 性能 **56.1ms**、作品包 v5 roundtrip；真实模型 CC-EVAL 与部分 UI/错误边界未完成；见报告 §一/§四 |
+| [v1.2/cc-eval.md](./v1.2/cc-eval.md) | 已执行首轮（有限/有失败，**非质量验收**） | DeepSeek `deepseek-chat` 单模型/单合成夹具：chapter-planner completed（3 条 pending 规划建议，含超出作者锁定的扩写）；scene-drafter completed（2 场景候选 700/685 字符，超过预计 550/场景）；组装章节候选 1,387 字符；review **failed**（processed 1/2，模型引句无法逐字定位，零 finding）；后续真实模型 targeted-reviser/定稿/记忆/承接未执行；usage/费用未读取 |
 
-> v1.2 PRD、design、tech 已于 2026-12-21 确认（「v1.2 PRD 通过」「v1.2 design 通过」「v1.2 tech 通过」）；Stage 4 实现与自动化自检进行中。**未人工验收、未打包发布**；报告 §一列出的内部覆盖目标/CC-EVAL/新 perf/部分边界尚未补齐，不能宣称 Stage 4 关闭。
+> v1.2 PRD、design、tech 已于 2026-12-21 确认（「v1.2 PRD 通过」「v1.2 design 通过」「v1.2 tech 通过」）；Stage 4 实现与自动化自检进行中。**未人工验收、未打包发布**；报告 §一列出的 CC-EVAL 限制与部分 UI/错误边界仍未补齐，不能宣称 Stage 4 关闭。
 
 ### v1.1 — 故事圣经（已人工验收，内部试用就绪；PRD/design/tech 已确认）
 

@@ -315,7 +315,7 @@
 | [docs/v1.2/prd.md](../v1.2/prd.md) | ✅ 已确认（2026-12-21，「v1.2 PRD 通过」） | Stage 1：卷/弧线规划、章节蓝图/场景计划与锁定、上下文编译器、`arc-planner`/`chapter-planner`/`scene-drafter`/`voice-guardian`/`de-ai-prose-editor`/`targeted-reviser`/`memory-steward`、候选与正史隔离、作者定稿、记忆入账提案与下一章承接；8 个用户故事与 8 项产品取舍已确认；进入 Stage 2 design 草稿（需评审） |
 | [docs/v1.2/design.md](../v1.2/design.md) | ✅ 已评审通过（2026-12-21，「v1.2 design 通过」） | Stage 2：「章节共创」全宽居中视图与五步骤页签（规划/上下文/候选稿/审校/定稿与承接）；蓝图/场景锁定、来源分组与预算/超限/过期、候选版本与组装、审校线索与选区定向修订、定稿差异/快照回退、记忆提案/冲突/下一章承接、运行确认/取消/失败/费用、dirty 守卫、状态文案、可访问性与验收映射；进入 Stage 3 tech 草稿 |
 | [docs/v1.2/tech.md](../v1.2/tech.md) | ✅ 已确认（2026-12-21，「v1.2 tech 通过」） | Stage 3：新增 10 张 `creation_*` 表/0008 迁移（不动 v1.1 canon 表）、确定性上下文编译（默认 12,000 字、2,000–50,000 可调、必选不截断）、`CreationRuntime`（prepare/start/cancel/事件/逐 Skill 请求与严格 schema）、候选版本/组装/定稿事务与快照、记忆提案按 kind 走 v1.1 服务、承接包、作品包 v5（仅规划数据）、IPC/preload、测试/性能/CC-EVAL 与确认取舍；授权进入 Stage 4 |
-| [docs/v1.2/test-cases.md](../v1.2/test-cases.md) · [test-report.md](../v1.2/test-report.md) | 🟡 Stage 4 执行中 · 未人工验收 | 已实现并跑过 typecheck/lint/build、Vitest 265 passed/10 skipped、E2E 44/44、perf 275/275、coverage 84.69%、作品包 v5 roundtrip；**内部新模块覆盖目标未达、v1.2 perf/CC-EVAL/部分边界未做**；未打包、未人工验收，不能关闭 |
+| [docs/v1.2/test-cases.md](../v1.2/test-cases.md) · [test-report.md](../v1.2/test-report.md) | 🟡 Stage 4 执行中 · 未人工验收 | 已实现并跑过 typecheck/lint/build、Vitest **268 passed/11 skipped**、E2E **44/44**、perf **279/279**、coverage 全项目行 **87.6%**（creation 模块合计 **91.79%**）、新 v1.2 context perf **56.1ms**、作品包 v5 roundtrip；**首轮真实模型 CC-EVAL 已执行但 review 失败（见 cc-eval.md）、dirty 守卫已补并 E2E 验证、部分错误/键盘边界未补齐、个别文件覆盖<85%**；未打包、未人工验收，不能关闭 |
 
 ### v1.1 关闭记录
 

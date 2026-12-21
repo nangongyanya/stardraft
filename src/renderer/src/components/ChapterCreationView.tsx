@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { WorkTree } from '@shared/types'
 import type {
   CreationArcPlanGetView, CreationCandidateView, CreationCarryItem, CreationCarryView, CreationChapterPlanGetView,
@@ -7,7 +7,8 @@ import type {
 } from '@shared/creation'
 import { diffAiText } from '@core/ai-text'
 
-interface Props { workId: string; tree: WorkTree; activeChapterId: string | null }
+interface Props { workId: string; tree: WorkTree; activeChapterId: string | null; onDataChanged?: () => void }
+export interface ChapterCreationViewHandle { hasDirty(): boolean; discardDirty(): void }
 type Tab = 'plan' | 'context' | 'candidates' | 'review' | 'finalize'
 type PrepareFn = (request: CreationPrepareRequest) => Promise<void>
 type ResultLike<T> = { ok: true; data: T } | { ok: false; error: { message: string } }
@@ -74,7 +75,7 @@ function RunDialog({ prepared, onCancel, onStart }: { prepared: CreationRunPrepa
   )
 }
 
-export function ChapterCreationView({ workId, tree, activeChapterId }: Props): React.JSX.Element {
+export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(function ChapterCreationView({ workId, tree, activeChapterId, onDataChanged }, ref): React.JSX.Element {
   const chapters = useMemo(() => tree.volumes.flatMap((volume) => volume.chapters.map((chapter) => ({
     id: chapter.id, title: chapter.title, volumeId: volume.id, volumeTitle: volume.title, wordCount: chapter.wordCount,
   }))), [tree])
@@ -87,7 +88,33 @@ export function ChapterCreationView({ workId, tree, activeChapterId }: Props): R
   const [run, setRun] = useState<CreationRunView | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const dirtyRef = useRef(false)
+  const [dirtyState, setDirtyState] = useState(false)
   const current = chapters.find((item) => item.id === chapterId) ?? null
+  const markDirty = useCallback((value: boolean): void => {
+    dirtyRef.current = value
+    setDirtyState(value)
+  }, [])
+  void dirtyState
+  useImperativeHandle(ref, () => ({
+    hasDirty: () => dirtyRef.current,
+    discardDirty: () => markDirty(false),
+  }), [markDirty])
+
+  const changeTab = (next: Tab): void => {
+    if (next === tab) return
+    if (dirtyRef.current && !window.confirm('当前页有未保存的修改，切换后会丢失，继续吗？')) return
+    markDirty(false)
+    setTab(next)
+  }
+
+  const changeChapter = (next: string): void => {
+    if (next === chapterId) return
+    if (dirtyRef.current && !window.confirm('当前章节有未保存的修改，切换后会丢失，继续吗？')) return
+    markDirty(false)
+    setChapterId(next)
+    setTab('plan')
+  }
 
   useEffect(() => {
     if (current === null) {
@@ -97,12 +124,13 @@ export function ChapterCreationView({ workId, tree, activeChapterId }: Props): R
   }, [activeChapterId, chapterId, chapters, current])
 
   useEffect(() => {
+    markDirty(false)
     setSelectedCandidateId(null)
     setPrepared(null)
     setRun(null)
     setMessage(null)
     setError(null)
-  }, [chapterId])
+  }, [chapterId, markDirty])
 
   useEffect(() => window.stardraft.coCreation.runs.onEvent((event) => {
     if (event.workId !== workId) return
@@ -146,7 +174,7 @@ export function ChapterCreationView({ workId, tree, activeChapterId }: Props): R
     event.preventDefault()
     const index = TABS.findIndex((item) => item.id === tab)
     const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length
-    setTab(TABS[nextIndex]!.id)
+    changeTab(TABS[nextIndex]!.id)
   }
 
   return (
@@ -164,7 +192,7 @@ export function ChapterCreationView({ workId, tree, activeChapterId }: Props): R
         <>
           <div className="cc-chapter-row">
             <label className="field-label" htmlFor="cc-chapter-select">当前章节</label>
-            <select id="cc-chapter-select" className="select" value={chapterId} onChange={(event) => { setChapterId(event.target.value); setTab('plan') }}>
+            <select id="cc-chapter-select" className="select" value={chapterId} onChange={(event) => changeChapter(event.target.value)}>
               {chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.volumeTitle} / {chapter.title}</option>)}
             </select>
             {current !== null ? <span className="cc-muted">本章 {current.wordCount} 字</span> : null}
@@ -179,24 +207,24 @@ export function ChapterCreationView({ workId, tree, activeChapterId }: Props): R
           {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
           <div className="sb-tabs" role="tablist" aria-label="章节共创步骤" onKeyDown={handleTabKeyDown}>
             {TABS.map((item) => (
-              <button key={item.id} id={`cc-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`cc-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1} className={`sb-tab${tab === item.id ? ' is-active' : ''}`} onClick={() => setTab(item.id)}>
+              <button key={item.id} id={`cc-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`cc-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1} className={`sb-tab${tab === item.id ? ' is-active' : ''}`} onClick={() => changeTab(item.id)}>
                 {item.label}
               </button>
             ))}
           </div>
           <div id={`cc-panel-${tab}`} role="tabpanel" aria-labelledby={`cc-tab-${tab}`}>
-            {current !== null && tab === 'plan' ? <PlanTab key={`plan-${chapterId}`} workId={workId} chapterId={chapterId} volumeId={current.volumeId} refreshKey={refreshKey} onPrepare={prepareRun} /> : null}
-            {current !== null && tab === 'context' ? <ContextTab key={`context-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onTab={setTab} /> : null}
-            {current !== null && tab === 'candidates' ? <CandidatesTab key={`candidates-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} onTab={setTab} /> : null}
+            {current !== null && tab === 'plan' ? <PlanTab key={`plan-${chapterId}`} workId={workId} chapterId={chapterId} volumeId={current.volumeId} refreshKey={refreshKey} onPrepare={prepareRun} onDirtyChange={markDirty} /> : null}
+            {current !== null && tab === 'context' ? <ContextTab key={`context-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onTab={changeTab} /> : null}
+            {current !== null && tab === 'candidates' ? <CandidatesTab key={`candidates-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} onTab={changeTab} /> : null}
             {current !== null && tab === 'review' ? <ReviewTab key={`review-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} /> : null}
-            {current !== null && tab === 'finalize' ? <FinalizeTab key={`finalize-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onRefresh={() => setRefreshKey((key) => key + 1)} /> : null}
+            {current !== null && tab === 'finalize' ? <FinalizeTab key={`finalize-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onRefresh={() => setRefreshKey((key) => key + 1)} onDataChanged={onDataChanged} onDirtyChange={markDirty} /> : null}
           </div>
         </>
       )}
       {prepared !== null ? <RunDialog prepared={prepared} onCancel={() => setPrepared(null)} onStart={() => void startRun()} /> : null}
     </div>
   )
-}
+})
 
 interface ArcDraft { goal: string; conflict: string; turns: string; threads: string; taboos: string }
 interface SceneDraft { id?: string; title: string; goal: string; obstacle: string; turn: string; result: string; targetWords: string; entityIds: string; threads: string }
@@ -204,7 +232,7 @@ interface ChapterDraft { goal: string; pov: string; timeLabel: string; place: st
 
 const EMPTY_SCENE: SceneDraft = { title: '', goal: '', obstacle: '', turn: '', result: '', targetWords: '', entityIds: '', threads: '' }
 
-function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare }: { workId: string; chapterId: string; volumeId: string; refreshKey: number; onPrepare: PrepareFn }): React.JSX.Element {
+function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyChange }: { workId: string; chapterId: string; volumeId: string; refreshKey: number; onPrepare: PrepareFn; onDirtyChange?: (dirty: boolean) => void }): React.JSX.Element {
   const [arcView, setArcView] = useState<CreationArcPlanGetView | null>(null)
   const [chapterView, setChapterView] = useState<CreationChapterPlanGetView | null>(null)
   const [proposals, setProposals] = useState<CreationPlanProposalView[]>([])
@@ -227,7 +255,8 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare }: { workI
       threads: threadsToText(chapter.plan.threads), endHook: chapter.plan.endHook,
       scenes: chapter.scenes.map((scene) => ({ id: scene.id, title: scene.title, goal: scene.goal, obstacle: scene.obstacle, turn: scene.turn, result: scene.result, targetWords: scene.targetWords === null ? '' : String(scene.targetWords), entityIds: scene.entityIds.join(','), threads: threadsToText(scene.threads) })),
     })
-  }, [chapterId, volumeId, workId])
+    onDirtyChange?.(false)
+  }, [chapterId, volumeId, workId, onDirtyChange])
   useEffect(() => { void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey])
   const arcLocked = arcView?.plan?.status === 'locked'
   const chapterLocked = chapterView?.plan?.status === 'locked'
@@ -264,7 +293,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare }: { workI
     return { ...value, scenes }
   })
   return (
-    <>
+    <div className="cc-plan" onChangeCapture={() => onDirtyChange?.(true)}>
       {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
       {currentProposals.length > 0 ? (
         <section className="sb-card">
@@ -350,7 +379,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare }: { workI
           </div>
         )}
       </section>
-    </>
+    </div>
   )
 }
 
@@ -436,7 +465,7 @@ function SourceRow({ source, checked, onToggle }: { source: CreationContextSourc
   )
 }
 
-function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelectCandidate, onPrepare, onTab }: { workId: string; chapterId: string; refreshKey: number; selectedCandidateId: string | null; onSelectCandidate: (id: string | null) => void; onPrepare: PrepareFn; onTab: (tab: Tab) => void }): React.JSX.Element {
+function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelectCandidate, onPrepare, onTab, onDirtyChange }: { workId: string; chapterId: string; refreshKey: number; selectedCandidateId: string | null; onSelectCandidate: (id: string | null) => void; onPrepare: PrepareFn; onTab: (tab: Tab) => void; onDirtyChange?: (dirty: boolean) => void }): React.JSX.Element {
   const [candidates, setCandidates] = useState<CreationCandidateView[]>([])
   const [scenes, setScenes] = useState<Array<{ id: string; title: string }>>([])
   const [picks, setPicks] = useState<Record<string, string>>({})
@@ -456,6 +485,8 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
       return next
     })
   }, [chapterId, workId])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { onDirtyChange?.(false) }, [chapterId])
   useEffect(() => { void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey])
   const run = async (task: () => Promise<void>): Promise<void> => { setBusy(true); setError(null); setMessage(null); try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) } }
   const sceneCandidates = candidates.filter((candidate) => candidate.kind === 'scene')
@@ -473,7 +504,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
     const old = candidates.find((candidate) => candidate.id === editing.id)
     if (old === undefined) return
     const created = await unwrap(window.stardraft.coCreation.candidates.edit(editing.id, old.updatedAt, editing.text))
-    setEditing(null); onSelectCandidate(created.id); setMessage(`已保存为新候选版本 V${created.version}，旧版本保留。`); await load()
+    setEditing(null); onDirtyChange?.(false); onSelectCandidate(created.id); setMessage(`已保存为新候选版本 V${created.version}，旧版本保留。`); await load()
   })
   const remove = (candidate: CreationCandidateView): Promise<void> => run(async () => {
     if (!window.confirm(`删除候选稿 V${candidate.version}？只删除这份候选，不改正文或正史。`)) return
@@ -502,7 +533,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
                     <button type="button" className="btn btn-ghost btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('review') }}>送去审校</button>
                     <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void remove(candidate)}>删除…</button>
                   </div>
-                  {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => setEditing({ id: candidate.id, text: event.target.value })} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing(null)}>取消</button></div></div> : null}
+                  {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => { setEditing({ id: candidate.id, text: event.target.value }); onDirtyChange?.(true) }} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => { setEditing(null); onDirtyChange?.(false) }}>取消</button></div></div> : null}
                 </div>
               ))}
             </div>
@@ -533,7 +564,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
                 <button type="button" className="btn btn-primary btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('finalize') }}>去定稿</button>
                 <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void remove(candidate)}>删除…</button>
               </div>
-              {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => setEditing({ id: candidate.id, text: event.target.value })} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing(null)}>取消</button></div></div> : null}
+              {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => { setEditing({ id: candidate.id, text: event.target.value }); onDirtyChange?.(true) }} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => { setEditing(null); onDirtyChange?.(false) }}>取消</button></div></div> : null}
             </div>
           ))}
         </> : <p className="cc-muted">还没有章节候选。选择各场景候选版本后点击「组装所选场景」。</p>}
@@ -618,7 +649,7 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
   )
 }
 
-function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh }: { workId: string; chapterId: string; refreshKey: number; onPrepare: PrepareFn; onRefresh: () => void }): React.JSX.Element {
+function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDataChanged, onDirtyChange }: { workId: string; chapterId: string; refreshKey: number; onPrepare: PrepareFn; onRefresh: () => void; onDataChanged?: () => void; onDirtyChange?: (dirty: boolean) => void }): React.JSX.Element {
   const [candidates, setCandidates] = useState<CreationCandidateView[]>([])
   const [candidateId, setCandidateId] = useState('')
   const [preview, setPreview] = useState<CreationFinalizePreview | null>(null)
@@ -638,7 +669,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh }: { 
     setCandidates(list); setProposals(memories); setCarry(carryView); setCarryItems(carryView?.items.map((item) => ({ ...item, sourceRefs: [...item.sourceRefs] })) ?? [])
     setCandidateId((old) => list.some((candidate) => candidate.kind === 'chapter' && candidate.id === old) ? old : (list.find((candidate) => candidate.kind === 'chapter')?.id ?? ''))
   }, [chapterId])
-  useEffect(() => { setPreview(null); void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey])
+  useEffect(() => { setPreview(null); onDirtyChange?.(false); void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey, onDirtyChange])
   const run = async (task: () => Promise<void>): Promise<void> => { setBusy(true); setError(null); setMessage(null); try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) } }
   const loadPreview = (): Promise<void> => run(async () => {
     if (candidateId === '') throw new Error('请先选择章节候选稿。')
@@ -649,7 +680,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh }: { 
     if (preview === null) return
     if (!window.confirm('将把此候选写入本章正文并创建定稿前快照。候选是纯文本，正文现有的加粗/斜体等富文本格式不会保留（旧稿可从快照恢复）。确认定稿？')) return
     const saved = await unwrap(window.stardraft.coCreation.finalize.commit(preview.candidateId, preview.baseChapterHash, preview.baseChapterUpdatedAt, preview.candidateHash))
-    setPreview(null); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存。`); onRefresh()
+    setPreview(null); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存。`); onRefresh(); onDataChanged?.()
   })
   const generateMemory = (): Promise<void> => run(async () => { await onPrepare({ kind: 'memory-steward', workId, chapterId }) })
   const resolveProposals = (decision: 'accept' | 'reject'): Promise<void> => run(async () => {
@@ -660,7 +691,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh }: { 
   })
   const saveCarry = (): Promise<void> => run(async () => {
     const saved = await unwrap(window.stardraft.coCreation.carry.save(chapterId, carryItems, carry?.version ?? null))
-    setCarry(saved); setCarryItems(saved.items); setMessage('承接包已保存。'); onRefresh()
+    setCarry(saved); setCarryItems(saved.items); onDirtyChange?.(false); setMessage('承接包已保存。'); onRefresh()
   })
   const chapterCandidates = candidates.filter((candidate) => candidate.kind === 'chapter')
   const pendingProposals = proposals.filter((proposal) => proposal.status === 'pending')
@@ -698,8 +729,8 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh }: { 
             {carry.stale ? <p className="inline-error">来源章节已变化，承接包可能已过期，请重新生成或确认。</p> : null}
             {carryItems.map((item, index) => (
               <div key={item.id} className="sb-item">
-                <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={item.include} onChange={(event) => setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, include: event.target.checked, edited: true } : entry))} aria-label={`包含承接项：${item.text.slice(0, 30)}`} /> <span className="sb-badge">{item.kind}</span></label>{item.edited ? <span className="cc-muted">已编辑</span> : null}</div>
-                <textarea className="textarea" aria-label={`承接项 ${index + 1}`} rows={2} value={item.text} onChange={(event) => setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry))} />
+                <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={item.include} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, include: event.target.checked, edited: true } : entry)); onDirtyChange?.(true) }} aria-label={`包含承接项：${item.text.slice(0, 30)}`} /> <span className="sb-badge">{item.kind}</span></label>{item.edited ? <span className="cc-muted">已编辑</span> : null}</div>
+                <textarea className="textarea" aria-label={`承接项 ${index + 1}`} rows={2} value={item.text} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry)); onDirtyChange?.(true) }} />
               </div>
             ))}
             <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveCarry()}>保存承接包</button></div>

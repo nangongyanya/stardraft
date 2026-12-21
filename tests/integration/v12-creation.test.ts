@@ -12,15 +12,16 @@ import { countDoc } from '@core/word-count'
 import { plainTextToPmDoc } from '@core/creation-text'
 import { CreationRuntime } from '../../src/main/services/creationRuntime'
 import {
-  assembleCandidate, getCarry, getChapterPlanView, listCandidates, listFindings,
-  previewFinalize, saveChapterPlan, saveArcPlan, setChapterPlanLock, setArcPlanLock, updateFindingStatus,
+  assembleCandidate, commitFinalize, deleteCandidate, editCandidate, getCarry, getChapterPlanView, listCandidates, listFindings, listPlanProposals,
+  previewFinalize, resolvePlanProposals, saveChapterPlan, saveArcPlan, setChapterPlanLock, setArcPlanLock, updateFindingStatus,
 } from '../../src/main/services/creation'
 import { buildCreationContext } from '../../src/main/services/creationContext'
 import { listMemoryProposals, resolveMemoryProposals } from '../../src/main/services/creationMemory'
+import { handleCreationRequest } from '../../src/main/services/creationHandlers'
 import { createStoryEntry, listStorySummaries, setStoryEntryStatus } from '../../src/main/services/story'
 import { buildWorkPackageForExport, commitWorkPackageImport, createWorkPackageBatchFromFile } from '../../src/main/services/workPackages'
 import { parseWorkPackage } from '@core/work-package'
-import type { CreationPrepareRequest, CreationRunView } from '@shared/creation'
+import type { CreationInvokeRequest, CreationPrepareRequest, CreationRunView } from '@shared/creation'
 
 let testDb: TestDatabase
 let server: Server | null = null
@@ -166,7 +167,6 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(preview.afterWordCount).toBe(countDoc(plainTextToPmDoc(afterRevision.contentText)))
     const snapshotsBefore = testDb.db.select().from(schema.chapterSnapshots).all().length
     // import inside the test file keeps the finalize call local for clarity
-    const { commitFinalize } = await import('../../src/main/services/creation')
     const finalized = commitFinalize(testDb.db, afterRevision.id, preview.baseChapterHash, preview.baseChapterUpdatedAt, preview.candidateHash, NOW + 20)
     expect(finalized.wordCount).toBe(preview.afterWordCount)
     expect(testDb.db.select().from(schema.chapterSnapshots).all().length).toBe(snapshotsBefore + 1)
@@ -254,5 +254,132 @@ describe('v1.2 章节共创服务与运行', () => {
       expect(threads.some((thread) => thread.id === threadRefs[0]?.threadId)).toBe(true)
       expect(fresh.db.select().from(schema.creationCandidates).all()).toHaveLength(0)
     } finally { fresh.close() }
+  })
+
+  it('accepts/rejects AI planning proposals only while unlocked and refuses locked targets', async () => {
+    const ctx = await prepared()
+    installProvider(await startFakeSequence([
+      JSON.stringify({ schemaVersion: 1, proposals: [{ field: 'goal', value: '新的弧线目标', rationale: '更聚焦' }, { field: 'taboos', value: ['新禁忌'], rationale: '更明确' }] }),
+      JSON.stringify({ schemaVersion: 1, proposals: [{ field: 'goal', value: '新的章节目标', rationale: '更清晰' }, { field: 'scenes', value: [{ title: '新场景', goal: '新目标', obstacle: '', turn: '', result: '', targetWords: null, entityIds: [], threads: [] }], rationale: '缩成一个场景' }] }),
+    ]))
+    const arcRow = testDb.db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, ctx.volumeId)).get()!
+    setArcPlanLock(testDb.db, ctx.workId, ctx.volumeId, false, arcRow.version, NOW + 30)
+    const chapterRow = testDb.db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.chapterId, ctx.chapterId)).get()!
+    setChapterPlanLock(testDb.db, ctx.workId, ctx.chapterId, false, chapterRow.version, NOW + 31)
+    const arcRun = await startRun(ctx, { kind: 'arc-planner', workId: ctx.workId, volumeId: ctx.volumeId })
+    expect(arcRun.status).toBe('completed')
+    const arcProposals = listPlanProposals(testDb.db, ctx.workId, 'pending').filter((item) => item.targetKind === 'arc')
+    expect(arcProposals).toHaveLength(2)
+    const goalProposal = arcProposals.find((item) => item.field === 'goal')!
+    const tabooProposal = arcProposals.find((item) => item.field === 'taboos')!
+    expect(resolvePlanProposals(testDb.db, [goalProposal.id], 'accept', NOW + 32)).toEqual({ accepted: 1, rejected: 0 })
+    expect(resolvePlanProposals(testDb.db, [tabooProposal.id], 'reject', NOW + 33)).toEqual({ accepted: 0, rejected: 1 })
+    let arcAfter = testDb.db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, ctx.volumeId)).get()!
+    expect(arcAfter.goal).toBe('新的弧线目标')
+    expect(JSON.parse(arcAfter.taboosJson)).toEqual(['暂不揭示守门人身份'])
+    expect(arcAfter.status).toBe('draft')
+    const chapterRun = await startRun(ctx, { kind: 'chapter-planner', workId: ctx.workId, chapterId: ctx.chapterId })
+    expect(chapterRun.status).toBe('completed')
+    const chapterProposals = listPlanProposals(testDb.db, ctx.workId, 'pending').filter((item) => item.targetKind === 'chapter')
+    expect(chapterProposals.length).toBeGreaterThanOrEqual(2)
+    const chapterGoal = chapterProposals.find((item) => item.field === 'goal')!
+    const scenesProposal = chapterProposals.find((item) => item.field === 'scenes')!
+    expect(resolvePlanProposals(testDb.db, [chapterGoal.id, scenesProposal.id], 'accept', NOW + 34)).toEqual({ accepted: 2, rejected: 0 })
+    const chapterAfter = getChapterPlanView(testDb.db, ctx.workId, ctx.chapterId)
+    expect(chapterAfter.plan?.goal).toBe('新的章节目标')
+    expect(chapterAfter.scenes).toHaveLength(1)
+    expect(chapterAfter.scenes[0]).toMatchObject({ title: '新场景', goal: '新目标' })
+    // Once locked, accepting a pending proposal must fail without changing the proposal or the plan.
+    const lockedArc = testDb.db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, ctx.volumeId)).get()!
+    setArcPlanLock(testDb.db, ctx.workId, ctx.volumeId, true, lockedArc.version, NOW + 35)
+    const pendingId = randomUUID()
+    testDb.db.insert(schema.creationPlanProposals).values({
+      id: pendingId, workId: ctx.workId, runId: arcRun.id, targetKind: 'arc', targetId: ctx.volumeId, field: 'conflict',
+      valueJson: JSON.stringify('新的冲突'), status: 'pending', createdAt: NOW + 36,
+    }).run()
+    expect(() => resolvePlanProposals(testDb.db, [pendingId], 'accept', NOW + 37)).toThrow(/锁定/)
+    expect(testDb.db.select().from(schema.creationPlanProposals).where(eq(schema.creationPlanProposals.id, pendingId)).get()!.status).toBe('pending')
+    arcAfter = testDb.db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, ctx.volumeId)).get()!
+    expect(arcAfter.conflict).toBe('守门人隐瞒')
+  })
+
+  it('edits/deletes candidates without touching正文, rejects stale finalize commits, and accepts timeline/commitment memory proposals while rejecting summary', async () => {
+    const ctx = await prepared()
+    const chapterBefore = testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!
+    const candidateId = randomUUID()
+    testDb.db.insert(schema.creationCandidates).values({
+      id: candidateId, workId: ctx.workId, chapterId: ctx.chapterId, kind: 'chapter', version: 1,
+      contentText: '新的候选正文\n\n第二段', originSkill: 'manual', status: 'active', createdAt: NOW + 50, updatedAt: NOW + 50,
+    }).run()
+    const edited = editCandidate(testDb.db, candidateId, NOW + 50, '编辑后的候选正文', NOW + 51)
+    expect(edited).toMatchObject({ version: 2, parentCandidateId: candidateId, originSkill: 'manual', contentText: '编辑后的候选正文' })
+    expect(testDb.db.select().from(schema.creationCandidates).where(eq(schema.creationCandidates.id, candidateId)).get()!.status).toBe('active')
+    deleteCandidate(testDb.db, edited.id, NOW + 52)
+    expect(testDb.db.select().from(schema.creationCandidates).where(eq(schema.creationCandidates.id, edited.id)).get()!.status).toBe('deleted')
+    expect(testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!.contentJson).toBe(chapterBefore.contentJson)
+    const preview = previewFinalize(testDb.db, candidateId)
+    testDb.db.update(schema.chapters).set({ contentJson: JSON.stringify(plainTextToPmDoc('作者刚刚又改过的正文')), updatedAt: preview.baseChapterUpdatedAt + 1 }).where(eq(schema.chapters.id, ctx.chapterId)).run()
+    expect(() => commitFinalize(testDb.db, candidateId, preview.baseChapterHash, preview.baseChapterUpdatedAt, preview.candidateHash, NOW + 53)).toThrow(/正文已变化/)
+    expect(testDb.db.select().from(schema.creationCandidates).where(eq(schema.creationCandidates.id, candidateId)).get()!.status).toBe('active')
+    expect(plainTextFromPm(JSON.parse(testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!.contentJson))).toBe('作者刚刚又改过的正文')
+    // Reset正文 for the rest of this test's independent memory proposals.
+    const currentChapter = testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!
+    const runId = randomUUID()
+    testDb.db.insert(schema.creationRuns).values({
+      id: runId, workId: ctx.workId, skill: 'memory-steward', status: 'completed', stage: '测试', processed: 2, total: 2,
+      scopeJson: '{}', createdAt: NOW + 60, updatedAt: NOW + 60,
+    }).run()
+    const insertProposal = (kind: string, operation: string, payload: unknown, targetId: string | null = null): string => {
+      const id = randomUUID()
+      testDb.db.insert(schema.creationMemoryProposals).values({
+        id, workId: ctx.workId, chapterId: ctx.chapterId, runId, kind, operation, targetId,
+        payloadJson: JSON.stringify(payload), evidenceJson: '[]', rationale: '边界测试', sourceChapterUpdatedAt: currentChapter.updatedAt,
+        status: 'pending', createdAt: NOW + 61, updatedAt: NOW + 61,
+      }).run()
+      return id
+    }
+    const summaryId = insertProposal('summary', 'create', { content: '不能自动接受的摘要' })
+    const timelineId = insertProposal('timeline', 'create', { title: '新时间线事件', timeLabel: '当夜', description: '雨夜事件', chapterIds: [ctx.chapterId] })
+    const commitmentId = insertProposal('commitment', 'update', { trackingState: 'resolved', expectedFromChapterId: null, expectedToChapterId: null, lastProgressChapterId: ctx.chapterId, resolvedChapterId: ctx.chapterId, reason: '本提案回收' }, ctx.threadId)
+    expect(resolveMemoryProposals(testDb.db, [summaryId], 'reject', NOW + 62)).toMatchObject({ accepted: 0, rejected: 1 })
+    expect(listMemoryProposals(testDb.db, ctx.chapterId).find((item) => item.id === summaryId)?.status).toBe('rejected')
+    expect(resolveMemoryProposals(testDb.db, [timelineId, commitmentId], 'accept', NOW + 63)).toMatchObject({ accepted: 2, skipped: [] })
+    const timeline = testDb.db.select().from(schema.timelineEvents).all().find((row) => row.title === '新时间线事件')
+    expect(timeline).toBeDefined()
+    expect(testDb.db.select().from(schema.storyCommitments).where(eq(schema.storyCommitments.threadId, ctx.threadId)).get()).toMatchObject({ trackingState: 'resolved' })
+  })
+
+  it('dispatches every typed coCreation operation through the main creation handler (invalid/missing ids still return a stable error)', async () => {
+    const ctx = await prepared()
+    const call = (request: CreationInvokeRequest): unknown => handleCreationRequest(testDb.db, request, NOW + 100, ctx.runtime)
+    const missing = '00000000-0000-4000-8000-000000000000'
+    expect(() => handleCreationRequest(testDb.db, { op: 'runs.list', workId: ctx.workId }, NOW, undefined)).toThrow(/运行时暂不可用/)
+    expect(call({ op: 'plans.arcGet', workId: ctx.workId, volumeId: ctx.volumeId })).toBeTruthy()
+    expect(() => call({ op: 'plans.arcSave', input: { workId: ctx.workId, volumeId: ctx.volumeId, expectedVersion: null, goal: 'x', conflict: '', turns: [], threads: [], taboos: [] } })).toThrow(/锁定/)
+    expect(call({ op: 'plans.arcSetLock', workId: ctx.workId, volumeId: ctx.volumeId, locked: false, expectedVersion: testDb.db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, ctx.volumeId)).get()!.version })).toBeTruthy()
+    expect(call({ op: 'plans.chapterGet', workId: ctx.workId, chapterId: ctx.chapterId })).toBeTruthy()
+    expect(() => call({ op: 'plans.chapterSave', input: { workId: ctx.workId, chapterId: ctx.chapterId, expectedVersion: null, goal: 'x', pov: '', timeLabel: '', place: '', entryState: '', targetWords: null, mustHappen: [], mustNotHappen: [], threads: [], endHook: '', scenes: [] } })).toThrow(/锁定/)
+    expect(call({ op: 'plans.chapterSetLock', workId: ctx.workId, chapterId: ctx.chapterId, locked: false, expectedVersion: testDb.db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.chapterId, ctx.chapterId)).get()!.version })).toBeTruthy()
+    expect(call({ op: 'planProposals.list', workId: ctx.workId })).toEqual([])
+    expect(() => call({ op: 'planProposals.resolve', ids: [missing], decision: 'reject' })).toThrow()
+    expect(call({ op: 'context.preview', request: { workId: ctx.workId, chapterId: ctx.chapterId } })).toBeTruthy()
+    expect(() => call({ op: 'runs.prepare', request: { kind: 'chapter-planner', workId: ctx.workId, chapterId: ctx.chapterId } })).toThrow(/尚未配置/)
+    expect(() => call({ op: 'runs.start', token: 'missing-token' })).toThrow(/失效/)
+    expect(call({ op: 'runs.cancel', runId: missing })).toBe(false)
+    expect(() => call({ op: 'runs.get', runId: missing })).toThrow(/不存在/)
+    expect(call({ op: 'runs.list', workId: ctx.workId })).toEqual([])
+    expect(call({ op: 'candidates.list', chapterId: ctx.chapterId })).toEqual([])
+    expect(() => call({ op: 'candidates.get', id: missing })).toThrow(/不存在/)
+    expect(() => call({ op: 'candidates.edit', candidateId: missing, expectedUpdatedAt: 1, text: 'x' })).toThrow(/不存在/)
+    expect(() => call({ op: 'candidates.delete', candidateId: missing })).toThrow(/不存在/)
+    expect(() => call({ op: 'candidates.assemble', chapterId: ctx.chapterId, picks: [{ sceneId: ctx.scenes[0]!.id, sceneCandidateId: missing }] })).toThrow()
+    expect(() => call({ op: 'review.findings.list', candidateId: missing })).toThrow(/不存在/)
+    expect(() => call({ op: 'review.findings.updateStatus', id: missing, status: 'ignored' })).toThrow(/不存在/)
+    expect(call({ op: 'memory.proposals.list', chapterId: ctx.chapterId })).toEqual([])
+    expect(() => call({ op: 'memory.proposals.resolve', ids: [missing], decision: 'reject' })).toThrow(/不存在/)
+    expect(call({ op: 'carry.get', chapterId: ctx.chapterId })).toBeNull()
+    expect(call({ op: 'carry.save', chapterId: ctx.chapterId, items: [], expectedVersion: null })).toMatchObject({ version: 1, items: [] })
+    expect(() => call({ op: 'finalize.preview', candidateId: missing })).toThrow(/不存在/)
+    expect(() => call({ op: 'finalize.commit', candidateId: missing, expectedChapterHash: '0'.repeat(64), expectedChapterUpdatedAt: 0, expectedCandidateHash: '0'.repeat(64) })).toThrow(/不存在/)
   })
 })
