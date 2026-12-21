@@ -875,6 +875,13 @@ export type ErrorCode =
   | 'AI_ENCRYPTION_UNAVAILABLE'
   | 'UPDATE_FAILED'
   | 'INTERNAL_ERROR'
+  | 'STALE_PREPARE'
+  | 'OVER_BUDGET'
+  | 'LOCKED_TARGET'
+  | 'STALE_TARGET'
+  | 'STALE_SOURCE'
+  | 'BUSY'
+  | 'CANCELLED'
 
 export interface AppErrorPayload {
   code: ErrorCode

@@ -1,6 +1,6 @@
-import { BookOpenCheck, LayoutGrid, Library, ListChecks, NotebookPen, PenLine, Search, Waypoints } from 'lucide-react'
+import { BookOpenCheck, Feather, LayoutGrid, Library, ListChecks, NotebookPen, PenLine, Search, Waypoints } from 'lucide-react'
 
-export type WorkspaceView = 'write' | 'cards' | 'outline' | 'threads' | 'settings' | 'storyBible'
+export type WorkspaceView = 'write' | 'cards' | 'outline' | 'threads' | 'settings' | 'storyBible' | 'coCreation'
 
 interface WorkspaceViewBarProps {
   view: WorkspaceView
@@ -16,6 +16,7 @@ const TABS: Array<{ value: Exclude<WorkspaceView, 'write'>; label: string; Icon:
   { value: 'threads', label: '情节线与伏笔', Icon: Waypoints },
   { value: 'settings', label: '设定', Icon: Library },
   { value: 'storyBible', label: '故事圣经', Icon: BookOpenCheck },
+  { value: 'coCreation', label: '章节共创', Icon: Feather },
 ]
 
 export function WorkspaceViewBar({ view, disabled, onSelect, onOpenSearch, onOpenPreflight }: WorkspaceViewBarProps) {

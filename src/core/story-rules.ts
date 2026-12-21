@@ -107,7 +107,7 @@ function isActive(entry: RuleEntrySnapshot): boolean {
  * Such an entry stays readable and manually useful but never proves a hard/risk conclusion.
  * An observation belongs to the chapter where the author recorded it.
  */
-function appliesAt(entry: RuleEntrySnapshot, chapterId: string, order: Map<string, number>): boolean {
+export function appliesAt(entry: Pick<RuleEntrySnapshot, 'kind' | 'scopeFromChapterId' | 'scopeToChapterId'>, chapterId: string, order: Map<string, number>): boolean {
   const current = order.get(chapterId)
   if (current === undefined) return false
   if (entry.kind === 'observation') {

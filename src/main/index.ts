@@ -75,6 +75,7 @@ import { readUpdateBuildConfig } from './services/updateConfig'
 import { FakeUpdaterAdapter } from './services/testUpdaterAdapter'
 import { AiRuntime } from './services/ai/generation'
 import { StoryBibleRuntime } from './services/storyRuntime'
+import { CreationRuntime } from './services/creationRuntime'
 import { recoverInterruptedAiGenerations } from './services/ai/history'
 import {
   applyTheme,
@@ -88,6 +89,8 @@ let aiRuntime: AiRuntime | null = null
 let aiRuntimeDb: Db | null = null
 let storyRuntime: StoryBibleRuntime | null = null
 let storyRuntimeDb: Db | null = null
+let creationRuntime: CreationRuntime | null = null
+let creationRuntimeDb: Db | null = null
 let updateService: UpdateService | null = null
 let pendingUpdateInstall = false
 let testUpdater: FakeUpdaterAdapter | null = null
@@ -633,9 +636,27 @@ function ensureStoryRuntime(db: Db): StoryBibleRuntime {
   return storyRuntime
 }
 
+function ensureCreationRuntime(db: Db): CreationRuntime {
+  if (creationRuntime === null || creationRuntimeDb !== db) {
+    creationRuntime?.dispose()
+    creationRuntime = new CreationRuntime(db, {
+      send: (event) => {
+        if (mainWindow !== null && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.coCreationRunEvent, event)
+        }
+      },
+      fetchImpl: (url, init) => net.fetch(url, init),
+    })
+    creationRuntime.recoverInterrupted(Date.now())
+    creationRuntimeDb = db
+  }
+  return creationRuntime
+}
+
 function makeDependencies(db: Db): InvokeDependencies {
   const runtime = mainWindow !== null ? ensureAiRuntime(db) : null
   const stories = mainWindow !== null ? ensureStoryRuntime(db) : null
+  const creations = mainWindow !== null ? ensureCreationRuntime(db) : null
   return {
     db,
     now: () => Date.now(),
@@ -671,6 +692,7 @@ function makeDependencies(db: Db): InvokeDependencies {
     logError: (error, channel) => logger.error(`[${channel}]`, error),
     ...(runtime === null ? {} : { aiRuntime: runtime }),
     ...(stories === null ? {} : { storyRuntime: stories }),
+    ...(creations === null ? {} : { creationRuntime: creations }),
     ...(updateService === null ? {} : { updateService }),
   }
 }
@@ -755,6 +777,9 @@ async function startup(): Promise<void> {
     storyRuntime?.dispose()
     storyRuntime = null
     storyRuntimeDb = null
+    creationRuntime?.dispose()
+    creationRuntime = null
+    creationRuntimeDb = null
     mainWindow = null
     coordinator = null
   })
@@ -766,6 +791,9 @@ async function startup(): Promise<void> {
       storyRuntime?.dispose()
       storyRuntime = null
       storyRuntimeDb = null
+      creationRuntime?.dispose()
+      creationRuntime = null
+      creationRuntimeDb = null
     }
   })
 

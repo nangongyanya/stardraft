@@ -403,3 +403,22 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 - `story_proposals.run_id`、`story_reports.parent_report_id` 等 FK 与 CHECK 定义在 `src/main/db/schema.ts`；`story_findings_authority` CHECK 是应用层权威分层的数据库后备。`story_entry_revisions`、`story_commitment*` 属于 v1.1 新增；`story_proposals.kind` 枚举包含未来可用的 entity/timeline/commitment/voice，但当前运行时只产生/接受条目五类候选（见 v1.1 test-report 已知限制）。
 - 既有 `timeline_events.time_kind` 与 `timeline_event_chapters.narrative_role` 的默认值保持旧数据“未知/当前发生”语义；时间线/情节线/实体服务的写入会在同一事务 bump `story_work_revisions`。删除设置实体/章节/回收站恢复等生命周期在服务层与对应测试中覆盖，不由数据库触发器隐式处理。
 - 作品永久删除级联清空 story_* 与承诺扩展；作品软删保留；章节软删保留证据快照但 `evidenceCurrent=false`，硬删令引用 SET NULL，删实体令主体 SET NULL。作品包 v4 导出 confirmed/locked/void entries+证据、承诺+证据、时间线扩展、文风+样段、confirmed+draft 摘要（保留 stale 标记），不导出候选/运行/报告/发现；v1/v2/v3 旧包导入后故事圣经为空。代码：`src/main/db/schema.ts`、`drizzle/0007_v11_story_bible.sql`、`src/main/services/{story,storyRuntime,storyRevision,workPackages}.ts`、`src/core/{story-rules,story-evidence,work-package}.ts`。
+
+## 十一、v1.2 章节共创表（`0008_v12_chapter_creation.sql`）
+
+迁移由 Drizzle 生成，**只新增表/索引/CHECK/FK，不修改/重建 v1.1 或更早既有表，不回填旧作品**。所有 `creation_*` 随 `works` 级联；未在本节展开的列/CHECK 以 `src/main/db/schema.ts` 与迁移为准确来源。
+
+| 表 | 关键字段 | 用途 |
+|---|---|---|
+| `creation_arc_plans` | `id` PK、`work_id`/`volume_id` FK cascade、`volume_id` 唯一、`goal/conflict`、`turns_json`、`threads_json`、`taboos_json`、`status CHECK draft/locked`、`version`、`created_at/updated_at/locked_at` | 每卷弧线规划；作者锁定；AI 仅候选 |
+| `creation_chapter_plans` | `id` PK、`work_id`/`chapter_id` FK cascade、`chapter_id` 唯一、`goal/pov/time_label/place/entry_state/end_hook`、`target_words`、`must_happen_json/must_not_happen_json/threads_json`、`status`、`version`、时间戳 | 每章结构化蓝图；锁定由服务层拦截修改 |
+| `creation_scenes` | `id` PK、`chapter_plan_id` FK cascade、`work_id`/`chapter_id` FK cascade、`title/goal/obstacle/turn/result`、`target_words`、`entity_ids_json`、`threads_json`、`sort_order`、`deleted_at` nullable、时间戳 | 场景计划；删除做软删以保留候选来源快照 |
+| `creation_runs` | `id` PK、`work_id` FK cascade、`skill CHECK arc-planner/chapter-planner/scene-drafter/review/targeted-reviser/memory-steward`、`status running/completed/cancelled/failed`、`stage`、`processed/total`、`scope_json`、`context_fingerprint/context_manifest_json/context_chars/budget_chars`、provider/model、usage tokens、error/interrupted、时间戳 | 章节共创 AI 运行与上下文来源快照；中断启动置 failed(interrupted)；不保存 Key |
+| `creation_candidates` | `id` PK、`work_id/chapter_id` FK cascade、`kind CHECK scene/chapter`、`scene_id`、`scene_title_snapshot`、`version`、`content_text`、`origin_skill CHECK scene-drafter/targeted-reviser/manual/assemble`、`status CHECK active/applied/deleted`、`run_id` SET NULL、`parent_candidate_id`、`plan_version`、`context_fingerprint`、provider/model、`created_at/updated_at/applied_at` | 候选稿版本，与正文隔离；只有定稿将 chapter 候选置 applied；删除只软删 active |
+| `creation_candidate_scenes` | 主键 `(chapter_candidate_id, scene_id)`、`scene_candidate_id`、`sort_order`、`scene_title_snapshot` | 组装章节候选时逐场景来源版本（旧版本仍保留） |
+| `creation_plan_proposals` | `id` PK、`work_id` FK cascade、`run_id` FK cascade、`target_kind CHECK arc/chapter`、`target_id`、`field`、`value_json`、`rationale`、`status CHECK pending/accepted/rejected`、`created_at/decided_at` | AI 规划建议；接受需目标已解锁且 schema 校验通过 |
+| `creation_review_findings` | `id` PK、`work_id/chapter_id` FK cascade、`candidate_id` FK cascade、`run_id` FK cascade、`skill CHECK voice-guardian/de-ai-prose-editor`、category/title/explanation/suggestion、`quote_text/quote_start/quote_end`、`status CHECK open/handled/ignored/false_positive`、note、时间戳 | 只属于候选稿的 AI 待核对线索（unverified），不进 v1.1 hard/risk 或 story_findings |
+| `creation_memory_proposals` | `id` PK、`work_id/chapter_id` FK cascade、`run_id` FK cascade、`kind CHECK summary/entry/timeline/commitment`、`operation create/update`、`target_id`、`payload_json/base_snapshot_json/evidence_json`、`rationale`、`source_chapter_updated_at`、`status pending/accepted/rejected`、`accepted_target_id/conflict_code`、`decided_at/created_at/updated_at` | 定稿后待确认记忆提案；接受时经 v1.1 服务写 canon，锁定/版本/来源变化记冲突并跳过 |
+| `creation_carry_packs` | `id` PK、`work_id` FK cascade、`source_chapter_id` FK cascade（唯一）、`run_id` SET NULL、`items_json`、`version`、`source_chapter_updated_at`、时间戳 | 定稿后下一章承接包；来源章节变化读时 stale |
+
+**生命周期与作品包：** 本地 DB/备份/恢复自动包含全部 `creation_*`；回收站软删保留，作品/章节永久删除按 FK 级联。作品包升级为 **v5**，仅导出规划数据（弧线规划、章节蓝图、场景；线程/实体引用重映射），不导出候选、AI 线索、规划/记忆提案、运行上下文与承接包。v1–v4 包继续可导入；导入 v5 在事务中校验引用并重建规划表。代码：`src/main/db/schema.ts`、`drizzle/0008_v12_chapter_creation.sql`、`src/core/creation-{context,text}.ts`、`src/main/services/creation*.ts`、`src/shared/creation*.ts`、`src/renderer/src/components/ChapterCreationView.tsx`。

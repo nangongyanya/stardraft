@@ -57,6 +57,13 @@
       "when": 1797791304404,
       "tag": "0007_v11_story_bible",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797829192048,
+      "tag": "0008_v12_chapter_creation",
+      "breakpoints": true
     }
   ]
 }

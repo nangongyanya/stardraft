@@ -1,0 +1,151 @@
+import { createServer, type Server } from 'node:http'
+import { expect } from '@playwright/test'
+import { test } from './fixtures'
+import type { StardraftApi } from '../../src/shared/api'
+import type { PmDoc } from '../../src/shared/types'
+
+let server: Server
+let port = 0
+const TEXT_1 = '雨夜里，林晚推开了钟楼的门。\n\n她看见桌上留着一盏灯。'
+const TEXT_2 = '楼梯上传来脚步声。\n\n林晚握紧了手里的钥匙。'
+
+test.beforeAll(async () => {
+  let index = 0
+  const outputs = [
+    JSON.stringify({ schemaVersion: 1, text: TEXT_1 }),
+    JSON.stringify({ schemaVersion: 1, text: TEXT_2 }),
+    JSON.stringify({ schemaVersion: 1, findings: [{ category: 'voice', title: '口吻略生硬', explanation: '句子偏硬', suggestion: '稍微放柔', quote: '林晚推开了钟楼的门' }] }),
+    JSON.stringify({ schemaVersion: 1, findings: [] }),
+    JSON.stringify({ schemaVersion: 1, replacement: '林晚轻轻推开了钟楼的门' }),
+    JSON.stringify({ schemaVersion: 1, summary: '林晚在雨夜进入钟楼，发现桌上的灯并听见脚步声。' }),
+    JSON.stringify({ schemaVersion: 1, proposals: [{ kind: 'entry', operation: 'create', payload: { entryKind: 'fact', subjectEntityId: null, predicateKey: 'custom:door', valueText: '打开', statement: '林晚在雨夜推开了钟楼的门。', payload: {}, scopeFromChapterId: null, scopeToChapterId: null, storyTimeText: '', notes: '' }, rationale: '本章发生了推门', quotes: ['林晚轻轻推开了钟楼的门'] }], carry: [{ kind: 'hook', text: '楼梯上的脚步声来自谁？', sourceRefs: ['钟楼的灯'] }] }),
+  ]
+  server = createServer((_req, res) => {
+    const output = outputs[index++] ?? JSON.stringify({ schemaVersion: 1, error: 'unexpected request' })
+    res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache' })
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: output.slice(0, 15) } }] })}\n\n`)
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: output.slice(15) }, finish_reason: 'stop' }] })}\n\n`)
+    res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 120, completion_tokens: 30, total_tokens: 150 } })}\n\n`)
+    res.end('data: [DONE]\n\n')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (address === null || typeof address === 'string') throw new Error('no fake server port')
+  port = address.port
+})
+test.afterAll(async () => { await new Promise<void>((resolve) => server.close(() => resolve())) })
+
+test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 → 审校/定向修订 → 定稿 → 记忆提案', async ({ window }) => {
+  await window.evaluate(async (baseUrl) => {
+    const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
+    const created = await api.works.create({ title: '章节共创验收稿', genre: '悬疑', synopsis: '', targetWords: null })
+    if (!created.ok) throw new Error(created.error.message)
+    const workId = created.data.work.id
+    const chapterId = created.data.activeChapterId!
+    const doc: PmDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '原来的第一章正文，尚待共创。' }] }] }
+    const saved = await api.chapters.saveDraft({ chapterId, title: '第一章 钟楼', content: doc })
+    if (!saved.ok) throw new Error(saved.error.message)
+    await api.storyBible.entries.create({ workId, kind: 'fact', subjectEntityId: null, predicateKey: 'custom:habit', valueText: '雨夜巡查', payload: {}, statement: '林晚习惯在雨夜巡查钟楼。', scopeFromChapterId: chapterId, scopeToChapterId: null, storyTimeText: '', notes: '', evidence: [{ chapterId, quoteText: '原来的第一章正文' }] })
+    const savedProvider = await api.ai.providers.save({ name: '章节共创本地测试', baseUrl, model: 'fake-creation', apiKey: 'sk-e2e' })
+    if (!savedProvider.ok) throw new Error(savedProvider.error.message)
+    const active = await api.ai.providers.setActive(savedProvider.data.id)
+    if (!active.ok) throw new Error(active.error.message)
+  }, `http://127.0.0.1:${port}/v1`)
+  await window.reload({ waitUntil: 'domcontentloaded' })
+  await window.getByRole('button', { name: '打开作品：章节共创验收稿' }).click()
+  await window.getByRole('tab', { name: '章节共创' }).click()
+  await expect(window.getByRole('heading', { name: '章节共创' })).toBeVisible()
+
+  // 1) 手工规划、保存并锁定
+  await window.getByLabel('弧线目标').fill('查明钟楼之灯')
+  await window.getByRole('button', { name: '保存弧线规划' }).click()
+  await expect(window.getByRole('button', { name: '锁定规划' })).toBeVisible()
+  await window.getByRole('button', { name: '锁定规划' }).click()
+  await expect(window.getByRole('button', { name: '解锁' }).first()).toBeVisible()
+  await window.getByLabel('章节目标').fill('林晚进入钟楼')
+  await window.getByRole('button', { name: '添加场景' }).click()
+  await window.getByLabel('场景标题').first().fill('推门')
+  await window.getByLabel('场景目标').first().fill('进入钟楼')
+  await window.getByRole('button', { name: '添加场景' }).click()
+  await window.getByLabel('场景标题').nth(1).fill('灯下')
+  await window.getByLabel('场景目标').nth(1).fill('查看灯')
+  await window.getByRole('button', { name: '保存蓝图草稿' }).click()
+  await expect(window.getByRole('button', { name: '锁定蓝图' })).toBeVisible()
+  await window.getByRole('button', { name: '锁定蓝图' }).click()
+  await expect(window.getByText('已锁定').first()).toBeVisible()
+
+  // 2) 上下文确认与分场景候选
+  await window.getByRole('tab', { name: /上下文/ }).click()
+  await expect(window.getByText(/已确认 \/ 锁定的故事记忆|已确认 \/ 锁定/).first()).toBeVisible()
+  await window.getByRole('button', { name: '确认本次生成…' }).click()
+  const runDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
+  await expect(runDialog).toBeVisible()
+  await expect(runDialog).toContainText('预计请求数：2 个')
+  await runDialog.getByRole('button', { name: '确认开始' }).click()
+  await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
+  await window.getByRole('tab', { name: /候选稿/ }).click()
+  await expect(window.getByRole('heading', { name: '场景候选' })).toBeVisible()
+  await expect(window.getByText('候选 V1').first()).toBeVisible()
+  await window.getByRole('button', { name: '组装所选场景' }).click()
+  await expect(window.getByText('已组装章节候选 V1；它仍是候选，不会自动写正文。')).toBeVisible()
+  const chapterCard = window.locator('.cc-candidate').filter({ hasText: '章节候选 V1' })
+  await chapterCard.getByRole('button', { name: '送去审校' }).click()
+
+  // 3) 审校 → 定向修订（新候选版本）
+  await expect(window.getByRole('heading', { name: '候选稿审校' })).toBeVisible()
+  await window.getByRole('button', { name: '运行审校…' }).click()
+  const reviewDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
+  await expect(reviewDialog).toContainText('预计请求数：2 个')
+  await reviewDialog.getByRole('button', { name: '确认开始' }).click()
+  await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
+  await expect(window.getByText('口吻略生硬')).toBeVisible()
+  await window.getByRole('button', { name: '用此引句作为选区' }).click()
+  await window.getByRole('button', { name: '确认并生成修订候选…' }).click()
+  const revisionDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
+  await expect(revisionDialog).toContainText('预计请求数：1 个')
+  await revisionDialog.getByRole('button', { name: '确认开始' }).click()
+  await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
+  await expect(window.getByRole('tab', { name: /定稿与承接/ })).toBeVisible()
+
+  // 4) 定稿：差异预览、确认、快照与正文更新
+  await window.getByRole('tab', { name: /定稿与承接/ }).click()
+  await expect(window.getByRole('heading', { name: '作者定稿' })).toBeVisible()
+  const finalSelect = window.getByLabel('定稿来源（章节候选）')
+  await expect(finalSelect.locator('option')).toHaveCount(3, { timeout: 5000 })
+  await expect(finalSelect).toContainText('章节候选 V2')
+  const v2Value = await finalSelect.locator('option').filter({ hasText: '章节候选 V2' }).getAttribute('value')
+  expect(v2Value).not.toBeNull()
+  await finalSelect.selectOption(v2Value!)
+  await window.getByRole('button', { name: '预览定稿差异' }).click()
+  await expect(window.getByText('定稿后候选')).toBeVisible()
+  window.once('dialog', (dialog) => void dialog.accept())
+  await window.getByRole('button', { name: '定稿并写入正文…' }).click()
+  await expect(window.getByText(/已定稿：《第一章 钟楼》正文已更新/)).toBeVisible({ timeout: 10000 })
+  const savedText = await window.evaluate(async () => {
+    const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
+    const bootstrap = await api.bootstrap()
+    if (!bootstrap.ok) throw new Error(bootstrap.error.message)
+    const work = bootstrap.data.works.find((item) => item.title === '章节共创验收稿')
+    if (work === undefined) throw new Error('work not found')
+    const workspace = await api.workspace.get(work.id)
+    if (!workspace.ok) throw new Error(workspace.error.message)
+    const chapterId = workspace.data.activeChapterId!
+    const content = await api.chapters.get(chapterId)
+    if (!content.ok) throw new Error(content.error.message)
+    return (content.data.content.content ?? []).map((paragraph) => (paragraph.content ?? []).map((node) => node.text ?? '').join('')).join('\n')
+  })
+  expect(savedText).toContain('林晚轻轻推开了钟楼的门')
+
+  // 5) 定稿后才生成记忆提案；接受前是 pending，接受后写入故事圣经
+  await window.getByRole('button', { name: '生成记忆提案…' }).click()
+  const memoryDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
+  await expect(memoryDialog).toContainText('预计请求数：2 个')
+  await memoryDialog.getByRole('button', { name: '确认开始' }).click()
+  await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
+  await expect(window.getByText(/定稿后的记忆提案 · 2 项待确认/)).toBeVisible({ timeout: 10000 })
+  await window.getByRole('checkbox', { name: '选择记忆提案：summary' }).check()
+  await window.getByRole('button', { name: '接受所选' }).click()
+  await expect(window.getByText(/已接受 1 项/)).toBeVisible()
+  await expect(window.getByText('下一章承接')).toBeVisible()
+  await expect(window.getByText('楼梯上的脚步声来自谁？')).toBeVisible()
+})

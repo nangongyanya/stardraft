@@ -862,6 +862,284 @@ export const storyCommitmentEvidence = sqliteTable(
   ],
 )
 
+// v1.2 章节共创
+export const creationArcPlans = sqliteTable(
+  'creation_arc_plans',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    volumeId: text('volume_id').notNull().references(() => volumes.id, { onDelete: 'cascade' }),
+    goal: text('goal').notNull().default(''),
+    conflict: text('conflict').notNull().default(''),
+    turnsJson: text('turns_json').notNull().default('[]'),
+    threadsJson: text('threads_json').notNull().default('[]'),
+    taboosJson: text('taboos_json').notNull().default('[]'),
+    status: text('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    lockedAt: integer('locked_at'),
+  },
+  (table) => [
+    uniqueIndex('idx_creation_arc_plans_volume').on(table.volumeId),
+    index('idx_creation_arc_plans_work').on(table.workId),
+    check('creation_arc_plans_status', sql`${table.status} IN ('draft','locked')`),
+    check('creation_arc_plans_version', sql`${table.version} >= 1`),
+    check('creation_arc_plans_json', sql`json_valid(${table.turnsJson}) AND json_valid(${table.threadsJson}) AND json_valid(${table.taboosJson})`),
+  ],
+)
+
+export const creationChapterPlans = sqliteTable(
+  'creation_chapter_plans',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+    goal: text('goal').notNull().default(''),
+    pov: text('pov').notNull().default(''),
+    timeLabel: text('time_label').notNull().default(''),
+    place: text('place').notNull().default(''),
+    entryState: text('entry_state').notNull().default(''),
+    targetWords: integer('target_words'),
+    mustHappenJson: text('must_happen_json').notNull().default('[]'),
+    mustNotHappenJson: text('must_not_happen_json').notNull().default('[]'),
+    threadsJson: text('threads_json').notNull().default('[]'),
+    endHook: text('end_hook').notNull().default(''),
+    status: text('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    lockedAt: integer('locked_at'),
+  },
+  (table) => [
+    uniqueIndex('idx_creation_chapter_plans_chapter').on(table.chapterId),
+    index('idx_creation_chapter_plans_work').on(table.workId),
+    check('creation_chapter_plans_status', sql`${table.status} IN ('draft','locked')`),
+    check('creation_chapter_plans_version', sql`${table.version} >= 1 AND (${table.targetWords} IS NULL OR ${table.targetWords} >= 0)`),
+    check('creation_chapter_plans_json', sql`json_valid(${table.mustHappenJson}) AND json_valid(${table.mustNotHappenJson}) AND json_valid(${table.threadsJson})`),
+  ],
+)
+
+export const creationScenes = sqliteTable(
+  'creation_scenes',
+  {
+    id: text('id').primaryKey().notNull(),
+    chapterPlanId: text('chapter_plan_id').notNull().references(() => creationChapterPlans.id, { onDelete: 'cascade' }),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default(''),
+    goal: text('goal').notNull().default(''),
+    obstacle: text('obstacle').notNull().default(''),
+    turn: text('turn').notNull().default(''),
+    result: text('result').notNull().default(''),
+    targetWords: integer('target_words'),
+    entityIdsJson: text('entity_ids_json').notNull().default('[]'),
+    threadsJson: text('threads_json').notNull().default('[]'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at'),
+  },
+  (table) => [
+    index('idx_creation_scenes_plan_order').on(table.chapterPlanId, table.sortOrder),
+    index('idx_creation_scenes_chapter').on(table.chapterId),
+    check('creation_scenes_order_non_negative', sql`${table.sortOrder} >= 0`),
+    check('creation_scenes_json', sql`json_valid(${table.entityIdsJson}) AND json_valid(${table.threadsJson})`),
+  ],
+)
+
+export const creationRuns = sqliteTable(
+  'creation_runs',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    skill: text('skill').notNull(),
+    status: text('status').notNull().default('running'),
+    stage: text('stage').notNull().default(''),
+    processed: integer('processed').notNull().default(0),
+    total: integer('total').notNull().default(0),
+    scopeJson: text('scope_json').notNull(),
+    planVersion: integer('plan_version'),
+    storyRevision: integer('story_revision'),
+    contextFingerprint: text('context_fingerprint'),
+    contextManifestJson: text('context_manifest_json'),
+    contextChars: integer('context_chars'),
+    budgetChars: integer('budget_chars'),
+    providerName: text('provider_name'),
+    model: text('model'),
+    estimatedRequests: integer('estimated_requests'),
+    usagePromptTokens: integer('usage_prompt_tokens'),
+    usageCompletionTokens: integer('usage_completion_tokens'),
+    usageTotalTokens: integer('usage_total_tokens'),
+    errorCode: text('error_code'),
+    errorMessage: text('error_message'),
+    interrupted: integer('interrupted').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    finishedAt: integer('finished_at'),
+  },
+  (table) => [
+    index('idx_creation_runs_work_status').on(table.workId, table.status),
+    check('creation_runs_skill', sql`${table.skill} IN ('arc-planner','chapter-planner','scene-drafter','review','targeted-reviser','memory-steward')`),
+    check('creation_runs_status', sql`${table.status} IN ('running','completed','cancelled','failed')`),
+    check('creation_runs_json', sql`json_valid(${table.scopeJson}) AND (${table.contextManifestJson} IS NULL OR json_valid(${table.contextManifestJson}))`),
+    check('creation_runs_counts', sql`${table.processed} >= 0 AND ${table.total} >= 0 AND (${table.estimatedRequests} IS NULL OR ${table.estimatedRequests} >= 0)`),
+  ],
+)
+
+export const creationCandidates = sqliteTable(
+  'creation_candidates',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    sceneId: text('scene_id'),
+    sceneTitleSnapshot: text('scene_title_snapshot').notNull().default(''),
+    version: integer('version').notNull(),
+    contentText: text('content_text').notNull(),
+    originSkill: text('origin_skill').notNull(),
+    status: text('status').notNull().default('active'),
+    runId: text('run_id').references(() => creationRuns.id, { onDelete: 'set null' }),
+    parentCandidateId: text('parent_candidate_id'),
+    planVersion: integer('plan_version'),
+    contextFingerprint: text('context_fingerprint'),
+    providerName: text('provider_name'),
+    model: text('model'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    appliedAt: integer('applied_at'),
+  },
+  (table) => [
+    index('idx_creation_candidates_chapter_status').on(table.chapterId, table.kind, table.status),
+    index('idx_creation_candidates_scene').on(table.sceneId),
+    check('creation_candidates_kind', sql`${table.kind} IN ('scene','chapter')`),
+    check('creation_candidates_origin', sql`${table.originSkill} IN ('scene-drafter','targeted-reviser','manual','assemble')`),
+    check('creation_candidates_status', sql`${table.status} IN ('active','applied','deleted')`),
+    check('creation_candidates_version', sql`${table.version} >= 1`),
+    check('creation_candidates_length', sql`length(${table.contentText}) BETWEEN 1 AND 200000`),
+  ],
+)
+
+export const creationCandidateScenes = sqliteTable(
+  'creation_candidate_scenes',
+  {
+    chapterCandidateId: text('chapter_candidate_id').notNull().references(() => creationCandidates.id, { onDelete: 'cascade' }),
+    sceneId: text('scene_id').notNull(),
+    sceneCandidateId: text('scene_candidate_id').notNull().references(() => creationCandidates.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    sceneTitleSnapshot: text('scene_title_snapshot').notNull().default(''),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chapterCandidateId, table.sceneId] }),
+    index('idx_creation_candidate_scenes_source').on(table.sceneCandidateId),
+    check('creation_candidate_scenes_order', sql`${table.sortOrder} >= 0`),
+  ],
+)
+
+export const creationPlanProposals = sqliteTable(
+  'creation_plan_proposals',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull().references(() => creationRuns.id, { onDelete: 'cascade' }),
+    targetKind: text('target_kind').notNull(),
+    targetId: text('target_id').notNull(),
+    field: text('field').notNull(),
+    valueJson: text('value_json').notNull(),
+    rationale: text('rationale').notNull().default(''),
+    status: text('status').notNull().default('pending'),
+    createdAt: integer('created_at').notNull(),
+    decidedAt: integer('decided_at'),
+  },
+  (table) => [
+    index('idx_creation_plan_proposals_work_status').on(table.workId, table.status),
+    check('creation_plan_proposals_target', sql`${table.targetKind} IN ('arc','chapter')`),
+    check('creation_plan_proposals_status', sql`${table.status} IN ('pending','accepted','rejected')`),
+    check('creation_plan_proposals_json', sql`json_valid(${table.valueJson})`),
+  ],
+)
+
+export const creationReviewFindings = sqliteTable(
+  'creation_review_findings',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+    candidateId: text('candidate_id').notNull().references(() => creationCandidates.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull().references(() => creationRuns.id, { onDelete: 'cascade' }),
+    skill: text('skill').notNull(),
+    category: text('category').notNull(),
+    title: text('title').notNull(),
+    explanation: text('explanation').notNull(),
+    suggestion: text('suggestion').notNull().default(''),
+    quoteText: text('quote_text').notNull(),
+    quoteStart: integer('quote_start'),
+    quoteEnd: integer('quote_end'),
+    status: text('status').notNull().default('open'),
+    note: text('note').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_creation_review_findings_candidate_status').on(table.candidateId, table.status),
+    check('creation_review_findings_skill', sql`${table.skill} IN ('voice-guardian','de-ai-prose-editor')`),
+    check('creation_review_findings_status', sql`${table.status} IN ('open','handled','ignored','false_positive')`),
+    check('creation_review_findings_quote', sql`length(trim(${table.quoteText})) BETWEEN 1 AND 5000`),
+  ],
+)
+
+export const creationMemoryProposals = sqliteTable(
+  'creation_memory_proposals',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull().references(() => creationRuns.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    operation: text('operation').notNull(),
+    targetId: text('target_id'),
+    payloadJson: text('payload_json').notNull(),
+    baseSnapshotJson: text('base_snapshot_json'),
+    evidenceJson: text('evidence_json').notNull(),
+    rationale: text('rationale').notNull().default(''),
+    sourceChapterUpdatedAt: integer('source_chapter_updated_at').notNull(),
+    status: text('status').notNull().default('pending'),
+    acceptedTargetId: text('accepted_target_id'),
+    conflictCode: text('conflict_code'),
+    decidedAt: integer('decided_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_creation_memory_proposals_chapter_status').on(table.chapterId, table.status),
+    check('creation_memory_proposals_kind', sql`${table.kind} IN ('summary','entry','timeline','commitment')`),
+    check('creation_memory_proposals_operation', sql`${table.operation} IN ('create','update')`),
+    check('creation_memory_proposals_status', sql`${table.status} IN ('pending','accepted','rejected')`),
+    check('creation_memory_proposals_json', sql`json_valid(${table.payloadJson}) AND json_valid(${table.evidenceJson}) AND (${table.baseSnapshotJson} IS NULL OR json_valid(${table.baseSnapshotJson}))`),
+  ],
+)
+
+export const creationCarryPacks = sqliteTable(
+  'creation_carry_packs',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+    sourceChapterId: text('source_chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+    runId: text('run_id').references(() => creationRuns.id, { onDelete: 'set null' }),
+    itemsJson: text('items_json').notNull(),
+    version: integer('version').notNull().default(1),
+    sourceChapterUpdatedAt: integer('source_chapter_updated_at').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_creation_carry_packs_source').on(table.sourceChapterId),
+    check('creation_carry_packs_version', sql`${table.version} >= 1`),
+    check('creation_carry_packs_json', sql`json_valid(${table.itemsJson})`),
+  ],
+)
+
 export type WorkRow = typeof works.$inferSelect
 export type VolumeRow = typeof volumes.$inferSelect
 export type ChapterRow = typeof chapters.$inferSelect
@@ -894,3 +1172,13 @@ export type StoryVoiceSampleRow = typeof storyVoiceSamples.$inferSelect
 export type StoryEntryRevisionRow = typeof storyEntryRevisions.$inferSelect
 export type StoryCommitmentRow = typeof storyCommitments.$inferSelect
 export type StoryCommitmentEvidenceRow = typeof storyCommitmentEvidence.$inferSelect
+export type CreationArcPlanRow = typeof creationArcPlans.$inferSelect
+export type CreationChapterPlanRow = typeof creationChapterPlans.$inferSelect
+export type CreationSceneRow = typeof creationScenes.$inferSelect
+export type CreationRunRow = typeof creationRuns.$inferSelect
+export type CreationCandidateRow = typeof creationCandidates.$inferSelect
+export type CreationCandidateSceneRow = typeof creationCandidateScenes.$inferSelect
+export type CreationPlanProposalRow = typeof creationPlanProposals.$inferSelect
+export type CreationReviewFindingRow = typeof creationReviewFindings.$inferSelect
+export type CreationMemoryProposalRow = typeof creationMemoryProposals.$inferSelect
+export type CreationCarryPackRow = typeof creationCarryPacks.$inferSelect

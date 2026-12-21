@@ -595,7 +595,7 @@ export const createWorkFromTemplateRequestSchema = z
 export const workPackageManifestSchema = z
   .object({
     format: z.literal('stardraft-work-package'),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     exportedAt: z.number(),
     appVersion: z.string(),
   })
@@ -862,6 +862,75 @@ export const workPackageV4PayloadSchema = z
     storyEntries: z.array(workPackageV4StoryEntrySchema).max(20000),
     storySummaries: z.array(workPackageV4SummarySchema).max(10000),
     storyVoiceProfiles: z.array(workPackageV4VoiceProfileSchema).max(2000),
+  })
+  .strict()
+
+const workPackageCreationThreadSchema = z
+  .object({ threadKey: z.string(), intent: z.enum(['advance', 'resolve']), note: z.string().optional() })
+  .strict()
+
+const workPackageCreationArcPlanSchema = z
+  .object({
+    volumeKey: z.string(),
+    goal: z.string().max(4000),
+    conflict: z.string().max(4000),
+    turns: z.array(z.string()).max(100),
+    threads: z.array(workPackageCreationThreadSchema).max(100),
+    taboos: z.array(z.string()).max(100),
+    status: z.enum(['draft', 'locked']),
+    version: z.number().int().positive(),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    lockedAt: z.number().nullable(),
+  })
+  .strict()
+
+const workPackageCreationSceneSchema = z
+  .object({
+    title: z.string().max(120),
+    goal: z.string().max(2000),
+    obstacle: z.string().max(2000),
+    turn: z.string().max(2000),
+    result: z.string().max(2000),
+    targetWords: z.number().int().min(0).nullable(),
+    entityKeys: z.array(z.string()).max(100),
+    threads: z.array(workPackageCreationThreadSchema).max(100),
+    sortOrder: z.number().int().min(0),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+  })
+  .strict()
+
+const workPackageCreationChapterPlanSchema = z
+  .object({
+    chapterKey: z.string(),
+    goal: z.string().max(4000),
+    pov: z.string().max(500),
+    timeLabel: z.string().max(500),
+    place: z.string().max(500),
+    entryState: z.string().max(4000),
+    targetWords: z.number().int().min(0).nullable(),
+    mustHappen: z.array(z.string()).max(100),
+    mustNotHappen: z.array(z.string()).max(100),
+    threads: z.array(workPackageCreationThreadSchema).max(100),
+    endHook: z.string().max(4000),
+    status: z.enum(['draft', 'locked']),
+    version: z.number().int().positive(),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    lockedAt: z.number().nullable(),
+    scenes: z.array(workPackageCreationSceneSchema).max(60),
+  })
+  .strict()
+
+export const workPackageV5PayloadSchema = workPackageV4PayloadSchema
+  .extend({
+    creationPlans: z
+      .object({
+        arcPlans: z.array(workPackageCreationArcPlanSchema).max(500),
+        chapterPlans: z.array(workPackageCreationChapterPlanSchema).max(5000),
+      })
+      .strict(),
   })
   .strict()
 

@@ -6,22 +6,25 @@ import {
   workPackageV2PayloadSchema,
   workPackageV3PayloadSchema,
   workPackageV4PayloadSchema,
+  workPackageV5PayloadSchema,
 } from '@shared/schemas'
 
 export type WorkPackageV1Payload = z.infer<typeof workPackagePayloadSchema>
 export type WorkPackageV2Payload = z.infer<typeof workPackageV2PayloadSchema>
 export type WorkPackageV3Payload = z.infer<typeof workPackageV3PayloadSchema>
 export type WorkPackageV4Payload = z.infer<typeof workPackageV4PayloadSchema>
-export type WorkPackagePayload = WorkPackageV4Payload
+export type WorkPackageV5Payload = z.infer<typeof workPackageV5PayloadSchema>
+export type WorkPackagePayload = WorkPackageV5Payload
 
 export type ParsedWorkPackage =
   | { version: 1; payload: WorkPackageV1Payload }
   | { version: 2; payload: WorkPackageV2Payload }
   | { version: 3; payload: WorkPackageV3Payload }
   | { version: 4; payload: WorkPackageV4Payload }
+  | { version: 5; payload: WorkPackageV5Payload }
 
 export const WORK_PACKAGE_FORMAT = 'stardraft-work-package'
-export const WORK_PACKAGE_VERSION = 4
+export const WORK_PACKAGE_VERSION = 5
 export const WORK_PACKAGE_EXTENSION = '.stardraft'
 export const WORK_PACKAGE_MAX_BYTES = 20 * 1024 * 1024
 export const WORK_PACKAGE_MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
@@ -55,7 +58,7 @@ export function buildWorkPackage(
   )
 }
 
-function validateBaseLinks(payload: WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload): Set<string> {
+function validateBaseLinks(payload: WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload | WorkPackageV5Payload): Set<string> {
   const chapterKeys = new Set<string>()
   for (const volume of payload.volumes) {
     for (const chapter of volume.chapters) {
@@ -193,6 +196,25 @@ function validateV4(payload: WorkPackageV4Payload, chapterKeys: Set<string>): vo
   }
 }
 
+function validateV5Creation(payload: WorkPackageV5Payload): void {
+  const volumeKeys = new Set(payload.volumes.map((volume) => volume.key))
+  const chapterKeys = new Set(payload.volumes.flatMap((volume) => volume.chapters.map((chapter) => chapter.key)))
+  const threadKeys = new Set(payload.plotThreads.map((thread) => thread.key))
+  const entityKeys = new Set(payload.settingEntities.map((entity) => entity.key))
+  for (const plan of payload.creationPlans.arcPlans) {
+    if (!volumeKeys.has(plan.volumeKey)) throw new WorkPackageError('无法读取作品包：弧线规划引用了不存在的卷。')
+    for (const thread of plan.threads) if (!threadKeys.has(thread.threadKey)) throw new WorkPackageError('无法读取作品包：弧线规划引用了不存在的情节线。')
+  }
+  for (const plan of payload.creationPlans.chapterPlans) {
+    if (!chapterKeys.has(plan.chapterKey)) throw new WorkPackageError('无法读取作品包：章节蓝图引用了不存在的章节。')
+    for (const thread of plan.threads) if (!threadKeys.has(thread.threadKey)) throw new WorkPackageError('无法读取作品包：章节蓝图引用了不存在的情节线。')
+    for (const scene of plan.scenes) {
+      for (const entity of scene.entityKeys) if (!entityKeys.has(entity)) throw new WorkPackageError('无法读取作品包：场景计划引用了不存在的设定实体。')
+      for (const thread of scene.threads) if (!threadKeys.has(thread.threadKey)) throw new WorkPackageError('无法读取作品包：场景计划引用了不存在的情节线。')
+    }
+  }
+}
+
 export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
   if (bytes.length > WORK_PACKAGE_MAX_BYTES) {
     throw new WorkPackageError('作品包文件过大，无法导入。')
@@ -223,8 +245,8 @@ export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
   const manifest = workPackageManifestSchema.safeParse(manifestJson)
   if (!manifest.success) throw new WorkPackageError('无法读取作品包：文件格式或版本不受支持。')
 
-  let version: 1 | 2 | 3 | 4
-  let parsed: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload
+  let version: 1 | 2 | 3 | 4 | 5
+  let parsed: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload | WorkPackageV5Payload
   if (manifest.data.version === 1) {
     const result = workPackagePayloadSchema.safeParse(payloadJson)
     if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
@@ -243,12 +265,20 @@ export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
     validateV3(result.data, chapterKeys)
     version = 3
     parsed = result.data
-  } else {
+  } else if (manifest.data.version === 4) {
     const result = workPackageV4PayloadSchema.safeParse(payloadJson)
     if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
     const chapterKeys = validateBaseLinks(result.data)
     validateV4(result.data, chapterKeys)
     version = 4
+    parsed = result.data
+  } else {
+    const result = workPackageV5PayloadSchema.safeParse(payloadJson)
+    if (!result.success) throw new WorkPackageError('无法读取作品包：内容格式不正确。')
+    const chapterKeys = validateBaseLinks(result.data)
+    validateV4(result.data, chapterKeys)
+    validateV5Creation(result.data)
+    version = 5
     parsed = result.data
   }
 
@@ -262,5 +292,6 @@ export function parseWorkPackage(bytes: Uint8Array): ParsedWorkPackage {
   if (version === 1) return { version: 1, payload: parsed as WorkPackageV1Payload }
   if (version === 2) return { version: 2, payload: parsed as WorkPackageV2Payload }
   if (version === 3) return { version: 3, payload: parsed as WorkPackageV3Payload }
-  return { version: 4, payload: parsed as WorkPackageV4Payload }
+  if (version === 4) return { version: 4, payload: parsed as WorkPackageV4Payload }
+  return { version: 5, payload: parsed as WorkPackageV5Payload }
 }

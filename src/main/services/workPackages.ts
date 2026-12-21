@@ -18,6 +18,7 @@ import {
   type WorkPackageV2Payload,
   type WorkPackageV3Payload,
   type WorkPackageV4Payload,
+  type WorkPackageV5Payload,
 } from '@core/work-package'
 import * as schema from '../db/schema'
 import { getChapterRow, getWorkSummary, getWorkTree, type Db } from '../db/repositories'
@@ -60,6 +61,7 @@ export function buildWorkPackageForExport(
   const volumeIds = new Set(tree.volumes.map((volume) => volume.id))
   const chapterIds = new Set(tree.volumes.flatMap((volume) => volume.chapters.map((chapter) => chapter.id)))
   const threads = listPlotThreads(db, { workId }).map((thread) => getPlotThread(db, thread.id))
+  const threadIds = new Set(threads.map((thread) => thread.id))
   const settingEntities = listSettingEntities(db, workId).map((entity) => getSettingEntity(db, entity.id))
   const relationships = listCharacterRelationships(db, workId)
   const timelineEvents = listTimelineEvents(db, workId)
@@ -70,7 +72,11 @@ export function buildWorkPackageForExport(
     summary.status !== 'superseded' &&
     (summary.targetKind === 'chapter' ? chapterIds.has(summary.targetId) : volumeIds.has(summary.targetId)))
   const voices = listStoryVoiceProfiles(db, workId)
-  const payload: WorkPackageV4Payload = {
+  const arcPlanRows = db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.workId, workId)).all()
+  const chapterPlanRows = db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.workId, workId)).all()
+  const sceneRows = db.select().from(schema.creationScenes).where(eq(schema.creationScenes.workId, workId)).all()
+  const packageThreads = (value: string) => (JSON.parse(value) as Array<{ threadId: string; intent: 'advance' | 'resolve'; note?: string }>).filter((item) => threadIds.has(item.threadId)).map((item) => ({ threadKey: item.threadId, intent: item.intent, ...(item.note ? { note: item.note } : {}) }))
+  const payload: WorkPackageV5Payload = {
     title: tree.work.title,
     genre: tree.work.genre,
     synopsis: tree.work.synopsis,
@@ -209,6 +215,24 @@ export function buildWorkPackageForExport(
         createdAt: profile.updatedAt,
       })),
     })),
+    creationPlans: {
+      arcPlans: arcPlanRows.filter((plan) => volumeIds.has(plan.volumeId)).map((plan) => ({
+        volumeKey: plan.volumeId, goal: plan.goal, conflict: plan.conflict, turns: JSON.parse(plan.turnsJson) as string[],
+        threads: packageThreads(plan.threadsJson), taboos: JSON.parse(plan.taboosJson) as string[], status: plan.status as 'draft' | 'locked',
+        version: plan.version, createdAt: plan.createdAt, updatedAt: plan.updatedAt, lockedAt: plan.lockedAt,
+      })),
+      chapterPlans: chapterPlanRows.filter((plan) => chapterIds.has(plan.chapterId)).map((plan) => ({
+        chapterKey: plan.chapterId, goal: plan.goal, pov: plan.pov, timeLabel: plan.timeLabel, place: plan.place, entryState: plan.entryState,
+        targetWords: plan.targetWords, mustHappen: JSON.parse(plan.mustHappenJson) as string[], mustNotHappen: JSON.parse(plan.mustNotHappenJson) as string[],
+        threads: packageThreads(plan.threadsJson), endHook: plan.endHook, status: plan.status as 'draft' | 'locked', version: plan.version,
+        createdAt: plan.createdAt, updatedAt: plan.updatedAt, lockedAt: plan.lockedAt,
+        scenes: sceneRows.filter((scene) => scene.chapterPlanId === plan.id && scene.deletedAt === null).sort((a, b) => a.sortOrder - b.sortOrder).map((scene) => ({
+          title: scene.title, goal: scene.goal, obstacle: scene.obstacle, turn: scene.turn, result: scene.result, targetWords: scene.targetWords,
+          entityKeys: (JSON.parse(scene.entityIdsJson) as string[]).filter((id) => entityIds.has(id)), threads: packageThreads(scene.threadsJson),
+          sortOrder: scene.sortOrder, createdAt: scene.createdAt, updatedAt: scene.updatedAt,
+        })),
+      })),
+    },
   }
   return {
     data: buildWorkPackage(payload, nowMs, appVersion),
@@ -217,7 +241,7 @@ export function buildWorkPackageForExport(
 }
 
 function previewOf(
-  payload: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload,
+  payload: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload | WorkPackageV5Payload,
 ): WorkPackagePreview {
   let chapterCount = 0
   let wordCount = 0
@@ -287,7 +311,8 @@ export function commitWorkPackageImport(
   const { payload } = parsed
   const isV2Plus = parsed.version >= 2
   const v2Payload = isV2Plus ? (payload as WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload) : null
-  const v4Payload: WorkPackageV4Payload | null = parsed.version === 4 ? (payload as WorkPackageV4Payload) : null
+  const v4Payload: WorkPackageV4Payload | null = parsed.version >= 4 ? (payload as WorkPackageV4Payload) : null
+  const v5Payload: WorkPackageV5Payload | null = parsed.version === 5 ? (payload as WorkPackageV5Payload) : null
   const workId = randomUUID()
   const chapterIdByKey = new Map<string, string>()
   const volumeIdByKey = new Map<string, string>()
@@ -554,6 +579,39 @@ export function commitWorkPackageImport(
               id: randomUUID(), profileId, chapterId, chapterTitleSnapshot: sample.chapterTitle, quoteText: quote,
               quoteStart: found?.start ?? null, quoteEnd: found?.end ?? null, quoteDigest: sha256Hex(quote), note: sample.note, createdAt: sample.createdAt,
             }).run()
+          }
+        }
+        if (v5Payload !== null) {
+          const remapThreads = (refs: Array<{ threadKey: string; intent: string; note?: string }>) => refs.flatMap((ref) => {
+            const threadId = threadIdByKey.get(ref.threadKey)
+            return threadId === undefined ? [] : [{ threadId, intent: ref.intent, ...(ref.note ? { note: ref.note } : {}) }]
+          })
+          for (const plan of v5Payload.creationPlans.arcPlans) {
+            const volumeId = volumeIdByKey.get(plan.volumeKey)
+            if (volumeId === undefined) continue
+            tx.insert(schema.creationArcPlans).values({
+              id: randomUUID(), workId, volumeId, goal: plan.goal, conflict: plan.conflict, turnsJson: JSON.stringify(plan.turns),
+              threadsJson: JSON.stringify(remapThreads(plan.threads)), taboosJson: JSON.stringify(plan.taboos), status: plan.status,
+              version: plan.version, createdAt: plan.createdAt, updatedAt: plan.updatedAt, lockedAt: plan.lockedAt,
+            }).run()
+          }
+          for (const plan of v5Payload.creationPlans.chapterPlans) {
+            const chapterId = chapterIdByKey.get(plan.chapterKey)
+            if (chapterId === undefined) continue
+            const planId = randomUUID()
+            tx.insert(schema.creationChapterPlans).values({
+              id: planId, workId, chapterId, goal: plan.goal, pov: plan.pov, timeLabel: plan.timeLabel, place: plan.place, entryState: plan.entryState,
+              targetWords: plan.targetWords, mustHappenJson: JSON.stringify(plan.mustHappen), mustNotHappenJson: JSON.stringify(plan.mustNotHappen),
+              threadsJson: JSON.stringify(remapThreads(plan.threads)), endHook: plan.endHook, status: plan.status, version: plan.version,
+              createdAt: plan.createdAt, updatedAt: plan.updatedAt, lockedAt: plan.lockedAt,
+            }).run()
+            for (const scene of plan.scenes) {
+              tx.insert(schema.creationScenes).values({
+                id: randomUUID(), chapterPlanId: planId, workId, chapterId, title: scene.title, goal: scene.goal, obstacle: scene.obstacle, turn: scene.turn,
+                result: scene.result, targetWords: scene.targetWords, entityIdsJson: JSON.stringify(scene.entityKeys.flatMap((key) => entityIdByKey.get(key) ?? [])),
+                threadsJson: JSON.stringify(remapThreads(scene.threads)), sortOrder: scene.sortOrder, createdAt: scene.createdAt, updatedAt: scene.updatedAt,
+              }).run()
+            }
           }
         }
         bumpStoryRevision(tx as unknown as Db, workId, nowMs)

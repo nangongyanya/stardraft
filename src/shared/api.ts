@@ -1,3 +1,4 @@
+import type { CreationApi } from './creation'
 import type {
   AiApplyCommitRequest,
   AiCommitRevertRequest,
@@ -288,6 +289,7 @@ export interface StardraftApi {
       onEvent(listener: (event: StoryRunEvent) => void): () => void
     }
   }
+  coCreation: CreationApi
   app: {
     startupStatus(): Promise<Result<StartupStatus>>
     openDataDir(): Promise<Result<null>>

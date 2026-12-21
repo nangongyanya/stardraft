@@ -69,8 +69,8 @@ describe('v1.1 work package v4 and legacy regression', () => {
 
     const exported = buildWorkPackageForExport(testDb.db, workId, NOW + 14, '1.1.0')
     const parsed = parseWorkPackage(exported.data)
-    expect(parsed.version).toBe(4)
-    if (parsed.version !== 4) throw new Error('expected v4 package')
+    expect(parsed.version).toBe(5)
+    if (parsed.version !== 5) throw new Error('expected v5 package')
     expect(parsed.payload.storyEntries.map((entry) => entry.status).sort()).toEqual(['confirmed', 'locked', 'void'])
     expect(parsed.payload.storyEntries.flatMap((entry) => entry.evidence)).toHaveLength(3)
     expect(parsed.payload.timelineEvents[0]).toMatchObject({ key: timeline.id, timeKind: 'ordered' })

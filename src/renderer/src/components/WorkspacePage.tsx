@@ -65,6 +65,7 @@ import { ChapterCluesPopover } from './ChapterCluesPopover'
 import { WorkspaceViewBar, type WorkspaceView } from './WorkspaceViewBar'
 import { SettingLibraryView, type SettingLibraryViewHandle } from './SettingLibraryView'
 import { StoryBibleView } from './StoryBibleView'
+import { ChapterCreationView } from './ChapterCreationView'
 import { SettingQuickLookup } from './SettingQuickLookup'
 import {
   CreativeCenterDialog,
@@ -1915,7 +1916,9 @@ export function WorkspacePage({
               onThreadsChanged={refreshThreadDetails}
             />
           ) : (
-            view === 'storyBible' ? (
+            view === 'coCreation' ? (
+              <ChapterCreationView workId={workId} tree={currentTree} activeChapterId={activeChapterId} />
+            ) : view === 'storyBible' ? (
               <StoryBibleView workId={workId} tree={currentTree} activeChapterId={activeChapterId} />
             ) : (
               <SettingLibraryView ref={settingsRef} workId={workId} tree={currentTree} />

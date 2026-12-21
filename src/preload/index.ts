@@ -3,10 +3,15 @@ import type { StardraftApi } from '@shared/api'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type { AiStreamEvent, Result, UpdateStatus } from '@shared/types'
 import type { StoryRunEvent } from '@shared/story'
+import type { CreationInvokeRequest, CreationResultMap, CreationRunView } from '@shared/creation'
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   const result: unknown = ipcRenderer.invoke(channel, payload)
   return result as Promise<Result<T>>
+}
+
+function invokeCreation<K extends CreationInvokeRequest['op']>(request: Extract<CreationInvokeRequest, { op: K }>): Promise<Result<CreationResultMap[K]>> {
+  return invoke<CreationResultMap[K]>('creation:invoke', request)
 }
 
 const api: StardraftApi = {
@@ -234,6 +239,60 @@ const api: StardraftApi = {
         ipcRenderer.on('story:runs:event', wrapped)
         return () => { ipcRenderer.removeListener('story:runs:event', wrapped) }
       },
+    },
+  },
+  coCreation: {
+    plans: {
+      arcGet: (workId, volumeId) => invokeCreation({ op: 'plans.arcGet', workId, volumeId }),
+      arcSave: (input) => invokeCreation({ op: 'plans.arcSave', input }),
+      arcSetLock: (workId, volumeId, locked, expectedVersion) => invokeCreation({ op: 'plans.arcSetLock', workId, volumeId, locked, expectedVersion }),
+      chapterGet: (workId, chapterId) => invokeCreation({ op: 'plans.chapterGet', workId, chapterId }),
+      chapterSave: (input) => invokeCreation({ op: 'plans.chapterSave', input }),
+      chapterSetLock: (workId, chapterId, locked, expectedVersion) => invokeCreation({ op: 'plans.chapterSetLock', workId, chapterId, locked, expectedVersion }),
+    },
+    planProposals: {
+      list: (workId, status) => invokeCreation({ op: 'planProposals.list', workId, ...(status === undefined ? {} : { status }) }),
+      resolve: (ids, decision) => invokeCreation({ op: 'planProposals.resolve', ids, decision }),
+    },
+    context: { preview: (request) => invokeCreation({ op: 'context.preview', request }) },
+    runs: {
+      prepare: (request) => invokeCreation({ op: 'runs.prepare', request }),
+      start: (token) => invokeCreation({ op: 'runs.start', token }),
+      cancel: (runId) => invokeCreation({ op: 'runs.cancel', runId }),
+      get: (runId) => invokeCreation({ op: 'runs.get', runId }),
+      list: (workId) => invokeCreation({ op: 'runs.list', workId }),
+      onEvent: (listener) => {
+        const wrapped = (_event: Electron.IpcRendererEvent, payload: CreationRunView): void => listener(payload)
+        ipcRenderer.on('creation:runs:event', wrapped)
+        return () => { ipcRenderer.removeListener('creation:runs:event', wrapped) }
+      },
+    },
+    candidates: {
+      list: (chapterId) => invokeCreation({ op: 'candidates.list', chapterId }),
+      get: (id) => invokeCreation({ op: 'candidates.get', id }),
+      edit: (candidateId, expectedUpdatedAt, text) => invokeCreation({ op: 'candidates.edit', candidateId, expectedUpdatedAt, text }),
+      delete: (candidateId) => invokeCreation({ op: 'candidates.delete', candidateId }),
+      assemble: (chapterId, picks) => invokeCreation({ op: 'candidates.assemble', chapterId, picks }),
+    },
+    review: {
+      findings: {
+        list: (candidateId, status) => invokeCreation({ op: 'review.findings.list', candidateId, ...(status === undefined ? {} : { status }) }),
+        updateStatus: (id, status, note) => invokeCreation({ op: 'review.findings.updateStatus', id, status, ...(note === undefined ? {} : { note }) }),
+      },
+    },
+    memory: {
+      proposals: {
+        list: (chapterId, status) => invokeCreation({ op: 'memory.proposals.list', chapterId, ...(status === undefined ? {} : { status }) }),
+        resolve: (ids, decision) => invokeCreation({ op: 'memory.proposals.resolve', ids, decision }),
+      },
+    },
+    carry: {
+      get: (chapterId) => invokeCreation({ op: 'carry.get', chapterId }),
+      save: (chapterId, items, expectedVersion) => invokeCreation({ op: 'carry.save', chapterId, items, expectedVersion }),
+    },
+    finalize: {
+      preview: (candidateId) => invokeCreation({ op: 'finalize.preview', candidateId }),
+      commit: (candidateId, expectedChapterHash, expectedChapterUpdatedAt, expectedCandidateHash) => invokeCreation({ op: 'finalize.commit', candidateId, expectedChapterHash, expectedChapterUpdatedAt, expectedCandidateHash }),
     },
   },
   app: {

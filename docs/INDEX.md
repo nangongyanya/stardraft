@@ -2,7 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术文档体系
 
-**版本：** v1.1 已人工验收关闭（内部试用就绪）· v1.2 Stage 3 tech 草稿待确认（PRD/design 已确认）
+**版本：** v1.1 已人工验收关闭（内部试用就绪）· v1.2 Stage 4 实现/自动化自检中（未人工验收）
 **更新：** 2026-12-21
 
 ---
@@ -29,15 +29,17 @@
 
 v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自动化验证、人工验收与发布文档，可作为内部试用版交付（未对外发布）。**当前最新已验收版本为 v1.1 / 1.1.0（内部试用就绪；未签名安装包 `release/Stardraft-1.1.0-setup.exe`，应用内自动更新默认禁用）。** v0.7 同步已按所有者要求移入 v1.x 及以后候选池。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v1.2 — 章节共创（Stage 3：tech 草稿待确认；PRD/design 已确认）
+### v1.2 — 章节共创（Stage 4：实现/自动化自检中；PRD/design/tech 已确认；未人工验收）
 
 | 文档 | 状态 | 说明 |
 |---|---|---|
 | [v1.2/prd.md](./v1.2/prd.md) | 已确认（2026-12-21，项目所有者「v1.2 PRD 通过」） | Stage 1：受约束的引导式章节共创——卷/弧线规划、章节蓝图与场景计划、作者锁定、确定性上下文编译、分场景候选稿、Voice Guard/去 AI 腔审校、定向修订、作者定稿、记忆入账提案、下一章承接；8 个用户故事、AI 只提议/候选与正史隔离/作者确认；Stage 1 关闭，设计/技术确认前不编码 |
 | [v1.2/design.md](./v1.2/design.md) | 已评审通过（2026-12-21，项目所有者「v1.2 design 通过」） | Stage 2：工作台新增「章节共创」全宽居中视图，五个步骤页签（规划/上下文/候选稿/审校/定稿与承接）；蓝图与场景表单、来源分组与预算/超限/过期、场景候选与版本、审校线索与选区定向修订、定稿 diff/快照回退、记忆提案与冲突、下一章承接、运行确认/取消/失败/费用、dirty 守卫、状态文案与可访问性/响应式；等待 tech 确认后编码 |
-| [v1.2/tech.md](./v1.2/tech.md) | 🟡 草稿（2026-12-21，待项目所有者确认；未编码） | Stage 3：新 `creation_*` 表与 0008 迁移（不动 v1.1 表）、确定性上下文编译器/预算/指纹、`CreationRuntime` prepare/start/cancel/事件与逐 Skill 严格输出校验、候选版本/组装/定稿事务与快照、记忆提案走 v1.1 服务、承接包、作品包 v5（仅规划数据）、IPC/preload、测试/性能/CC-EVAL 与待确认取舍；等待「v1.2 tech 通过」 |
+| [v1.2/tech.md](./v1.2/tech.md) | 已确认（2026-12-21，项目所有者「v1.2 tech 通过」） | Stage 3：新 `creation_*` 表与 0008 迁移、确定性上下文编译器、`CreationRuntime`、逐 Skill 严格输出校验、候选/定稿事务、记忆提案、承接包、作品包 v5、IPC/preload、测试/性能/CC-EVAL 口径；授权进入 Stage 4 |
+| [v1.2/test-cases.md](./v1.2/test-cases.md) | 已编写；执行中（未人工验收） | Stage 4 测试用例：core、迁移/隔离、规划/上下文/候选/定稿/记忆/承接、runtime、UI E2E、性能、CC-EVAL 与人工验收清单 |
+| [v1.2/test-report.md](./v1.2/test-report.md) | Stage 4 实现/自检记录（**未人工验收、未发布**） | 已执行 typecheck/lint/build、Vitest 265 passed/10 skipped、E2E 44/44、perf 275/275、作品包 v5 roundtrip；**未达内部新模块覆盖目标**、v1.2 专属 perf 与真实模型 CC-EVAL 未执行；见报告 §一/§四 |
 
-> v1.2 PRD（「v1.2 PRD 通过」）与 design（「v1.2 design 通过」）已于 2026-12-21 确认；当前 tech 草稿待所有者确认。tech 确认前不写代码、不生成迁移、不新增依赖、不升版本号。
+> v1.2 PRD、design、tech 已于 2026-12-21 确认（「v1.2 PRD 通过」「v1.2 design 通过」「v1.2 tech 通过」）；Stage 4 实现与自动化自检进行中。**未人工验收、未打包发布**；报告 §一列出的内部覆盖目标/CC-EVAL/新 perf/部分边界尚未补齐，不能宣称 Stage 4 关闭。
 
 ### v1.1 — 故事圣经（已人工验收，内部试用就绪；PRD/design/tech 已确认）
 
@@ -227,4 +229,4 @@ stardraft/
 └─ package.json                      # 依赖与脚本（版本 1.1.0，已人工验收内部试用就绪）
 ```
 
-> **当前阶段：** v1.2「章节共创」Stage 3：[PRD](./v1.2/prd.md) 与 [design](./v1.2/design.md) 已确认，[tech 草稿](./v1.2/tech.md)待项目所有者确认；tech 确认前不写代码/迁移/依赖。最新已验收版本仍为 **v1.1 / 1.1.0**（已人工验收通过、内部试用就绪；未签名 `release/Stardraft-1.1.0-setup.exe`；未对外公开发布，应用内更新默认禁用）。v0.1–v0.6、v1.0 与 v1.1 均已完成关闭；v0.7 同步已移入 v1.x 及以后候选池。详见 [v1.2 PRD](./v1.2/prd.md)、[v1.2 design](./v1.2/design.md)、[v1.2 tech](./v1.2/tech.md)、[v1.1 test-report](./v1.1/test-report.md)、[current progress](./misc/progress.md)。
+> **当前阶段：** v1.2「章节共创」Stage 4 实现/自动化自检中；[PRD](./v1.2/prd.md)、[design](./v1.2/design.md)、[tech](./v1.2/tech.md) 已确认，[test-report](./v1.2/test-report.md) 记录已通过的门控与未达标/待办项；**未人工验收、未发布**。最新已验收版本仍为 **v1.1 / 1.1.0**（已人工验收通过、内部试用就绪；未签名 `release/Stardraft-1.1.0-setup.exe`；未对外公开发布，应用内更新默认禁用）。v0.1–v0.6、v1.0 与 v1.1 均已完成关闭；v0.7 同步已移入 v1.x 及以后候选池。详见 [v1.2 test-report](./v1.2/test-report.md)、[current progress](./misc/progress.md)。

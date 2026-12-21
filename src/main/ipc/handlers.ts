@@ -138,6 +138,8 @@ import { getSampleWork, createWorkFromSample } from '../services/sampleWork'
 import type { UpdateService } from '../services/updates'
 import type { StoryRunRequest } from '@shared/story'
 import type { StoryBibleRuntime } from '../services/storyRuntime'
+import type { CreationRuntime } from '../services/creationRuntime'
+import { handleCreationRequest } from '../services/creationHandlers'
 import {
   adoptStorySummaryDraft, createStoryEntry, deleteStorySummaryDraft, getStoryOverview, listStoryProposals,
   listStoryReports, listStoryEntries, listStorySummaries, listStoryVoiceProfiles, resolveStoryProposals,
@@ -153,6 +155,7 @@ import {
   storyEntryRevisionListSchema, storyCommitmentSaveSchema, storyCommitmentEvidenceAddSchema, storyCommitmentEvidenceRemoveSchema,
   storyRunStartSchema,
 } from '@shared/storySchemas'
+import { creationInvokeRequestSchema } from '@shared/creationSchemas'
 import {
   createMaterial,
   deleteMaterial,
@@ -262,6 +265,7 @@ export interface InvokeDependencies {
   aiRuntime?: AiRuntime
   updateService?: UpdateService
   storyRuntime?: StoryBibleRuntime
+  creationRuntime?: CreationRuntime
 }
 
 function currentUpdateStatus(deps: InvokeDependencies): UpdateStatus {
@@ -854,6 +858,10 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case 'story:runs:cancel': {
       const { runId } = parseRequest(storyRunIdSchema, payload)
       return deps.storyRuntime?.cancel(runId) ?? false
+    }
+    case IPC_CHANNELS.coCreationInvoke: {
+      const request = parseRequest(creationInvokeRequestSchema, payload)
+      return handleCreationRequest(deps.db, request, deps.now(), deps.creationRuntime)
     }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)

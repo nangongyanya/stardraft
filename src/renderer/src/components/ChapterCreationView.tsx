@@ -1,0 +1,726 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { WorkTree } from '@shared/types'
+import type {
+  CreationArcPlanGetView, CreationCandidateView, CreationCarryItem, CreationCarryView, CreationChapterPlanGetView,
+  CreationContextManifest, CreationContextSourceView, CreationFinalizePreview, CreationMemoryProposalView, CreationPlanProposalView,
+  CreationPrepareRequest, CreationReviewFindingView, CreationRunPrepared, CreationRunView,
+} from '@shared/creation'
+import { diffAiText } from '@core/ai-text'
+
+interface Props { workId: string; tree: WorkTree; activeChapterId: string | null }
+type Tab = 'plan' | 'context' | 'candidates' | 'review' | 'finalize'
+type PrepareFn = (request: CreationPrepareRequest) => Promise<void>
+type ResultLike<T> = { ok: true; data: T } | { ok: false; error: { message: string } }
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'plan', label: '① 规划' }, { id: 'context', label: '② 上下文' }, { id: 'candidates', label: '③ 候选稿' },
+  { id: 'review', label: '④ 审校' }, { id: 'finalize', label: '⑤ 定稿与承接' },
+]
+const DEFAULT_BUDGET = 12000
+
+async function unwrap<T>(promise: Promise<ResultLike<T>>): Promise<T> {
+  const result = await promise
+  if (!result.ok) throw new Error(result.error.message)
+  return result.data
+}
+
+function textLines(value: string): string[] {
+  return value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+}
+
+function threadsToText(threads: Array<{ threadId: string; intent: 'advance' | 'resolve'; note?: string }>): string {
+  return threads.map((item) => `${item.threadId}${item.intent === 'resolve' ? '|resolve' : ''}${item.note ? `|${item.note}` : ''}`).join('\n')
+}
+
+function parseThreadsText(value: string): Array<{ threadId: string; intent: 'advance' | 'resolve'; note?: string }> {
+  return textLines(value).map((line) => {
+    const [threadId = '', intent = 'advance', ...rest] = line.split('|')
+    const note = rest.join('|').trim()
+    return { threadId: threadId.trim(), intent: intent.trim() === 'resolve' ? 'resolve' : 'advance' as 'advance' | 'resolve', ...(note ? { note } : {}) }
+  }).filter((item) => item.threadId !== '')
+}
+
+function parseOptionalWords(value: string): number | null {
+  if (value.trim() === '') return null
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 0) throw new Error('预计字数必须是 0 或正整数，或留空。')
+  return parsed
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '操作失败，请重试。'
+}
+
+function RunDialog({ prepared, onCancel, onStart }: { prepared: CreationRunPrepared; onCancel: () => void; onStart: () => void }): React.JSX.Element {
+  return (
+    <div className="cc-modal-overlay" role="presentation">
+      <div className="cc-modal" role="dialog" aria-modal="true" aria-labelledby="cc-run-dialog-title">
+        <h2 id="cc-run-dialog-title">确认本次 AI 运行</h2>
+        <p className="cc-muted">AI 只返回候选、待核对线索或待确认提案，不会自动写正文或正史。</p>
+        <ul className="cc-detail-list">
+          <li>目标：{prepared.targetLabel}</li>
+          <li>服务商 / 模型：{prepared.providerName} / {prepared.model}</li>
+          <li>上下文：{prepared.contextChars} 字（预算 {prepared.budgetChars} 字）</li>
+          <li>预计请求数：{prepared.requestCount} 个</li>
+          <li>费用：由你配置的模型服务商计费，以服务商账单为准。</li>
+        </ul>
+        {prepared.notes.map((note) => <p key={note} className="cc-muted">ⓘ {note}</p>)}
+        <div className="sb-row cc-dialog-actions">
+          <button type="button" className="btn btn-secondary" onClick={onCancel}>取消</button>
+          <button type="button" className="btn btn-primary" onClick={onStart}>确认开始</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ChapterCreationView({ workId, tree, activeChapterId }: Props): React.JSX.Element {
+  const chapters = useMemo(() => tree.volumes.flatMap((volume) => volume.chapters.map((chapter) => ({
+    id: chapter.id, title: chapter.title, volumeId: volume.id, volumeTitle: volume.title, wordCount: chapter.wordCount,
+  }))), [tree])
+  const initialChapter = activeChapterId !== null && chapters.some((item) => item.id === activeChapterId) ? activeChapterId : chapters[0]?.id ?? ''
+  const [chapterId, setChapterId] = useState(initialChapter)
+  const [tab, setTab] = useState<Tab>('plan')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null)
+  const [prepared, setPrepared] = useState<CreationRunPrepared | null>(null)
+  const [run, setRun] = useState<CreationRunView | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const current = chapters.find((item) => item.id === chapterId) ?? null
+
+  useEffect(() => {
+    if (current === null) {
+      const next = activeChapterId !== null && chapters.some((item) => item.id === activeChapterId) ? activeChapterId : chapters[0]?.id ?? ''
+      if (next !== chapterId) setChapterId(next)
+    }
+  }, [activeChapterId, chapterId, chapters, current])
+
+  useEffect(() => {
+    setSelectedCandidateId(null)
+    setPrepared(null)
+    setRun(null)
+    setMessage(null)
+    setError(null)
+  }, [chapterId])
+
+  useEffect(() => window.stardraft.coCreation.runs.onEvent((event) => {
+    if (event.workId !== workId) return
+    setRun(event)
+    if (event.status !== 'running') {
+      setRefreshKey((key) => key + 1)
+      if (event.status === 'failed') setError(event.errorMessage ?? 'AI 任务失败，本次未保存任何内容。')
+      if (event.status === 'cancelled') setMessage('任务已取消，本次没有保存任何候选、线索或提案。')
+      if (event.status === 'completed') setMessage('AI 任务完成，请查看本次生成的候选或提案。')
+    }
+  }), [workId])
+
+  const prepareRun = useCallback(async (request: CreationPrepareRequest): Promise<void> => {
+    setError(null)
+    setMessage(null)
+    try {
+      const next = await unwrap(window.stardraft.coCreation.runs.prepare(request))
+      setPrepared(next)
+    } catch (reason) { setError(errorMessage(reason)) }
+  }, [])
+
+  const startRun = useCallback(async (): Promise<void> => {
+    if (prepared === null) return
+    const token = prepared.token
+    setPrepared(null)
+    setError(null)
+    try {
+      const started = await unwrap(window.stardraft.coCreation.runs.start(token))
+      setRun(started)
+      setMessage('AI 任务正在运行，可随时取消；候选/提案只会在全部成功后出现。')
+    } catch (reason) { setError(errorMessage(reason)) }
+  }, [prepared])
+
+  const cancelRun = useCallback(async (): Promise<void> => {
+    if (run === null || run.status !== 'running') return
+    try { await unwrap(window.stardraft.coCreation.runs.cancel(run.id)) } catch (reason) { setError(errorMessage(reason)) }
+  }, [run])
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const index = TABS.findIndex((item) => item.id === tab)
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length
+    setTab(TABS[nextIndex]!.id)
+  }
+
+  return (
+    <div className="story-bible-page cc-view">
+      <div className="sb-head">
+        <div>
+          <h1>章节共创</h1>
+          <p>先规划并锁定蓝图，再让 AI 按场景写候选。候选不会自动成为正文或正史。</p>
+        </div>
+        <div className="sb-head-actions"><span className="sb-badge">章节共创</span></div>
+      </div>
+      {chapters.length === 0 ? (
+        <div className="sb-card"><h2>还没有章节</h2><p>先写一章或导入正文，再开始章节共创。</p></div>
+      ) : (
+        <>
+          <div className="cc-chapter-row">
+            <label className="field-label" htmlFor="cc-chapter-select">当前章节</label>
+            <select id="cc-chapter-select" className="select" value={chapterId} onChange={(event) => { setChapterId(event.target.value); setTab('plan') }}>
+              {chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.volumeTitle} / {chapter.title}</option>)}
+            </select>
+            {current !== null ? <span className="cc-muted">本章 {current.wordCount} 字</span> : null}
+          </div>
+          {run !== null ? (
+            <div className={`cc-run-status${run.status === 'failed' ? ' cc-run-failed' : ''}`} role={run.status === 'failed' ? 'alert' : 'status'}>
+              <span>{run.status === 'running' ? `正在运行：${run.stage || '准备中'}（${run.processed}/${run.total}）` : run.status === 'completed' ? '最近一次运行：已完成' : run.status === 'cancelled' ? '最近一次运行：已取消' : `最近一次运行失败：${run.errorMessage ?? '未知错误'}`}</span>
+              {run.status === 'running' ? <button type="button" className="btn btn-secondary btn-small" onClick={() => void cancelRun()}>取消任务</button> : null}
+            </div>
+          ) : null}
+          {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+          {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
+          <div className="sb-tabs" role="tablist" aria-label="章节共创步骤" onKeyDown={handleTabKeyDown}>
+            {TABS.map((item) => (
+              <button key={item.id} id={`cc-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls={`cc-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1} className={`sb-tab${tab === item.id ? ' is-active' : ''}`} onClick={() => setTab(item.id)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div id={`cc-panel-${tab}`} role="tabpanel" aria-labelledby={`cc-tab-${tab}`}>
+            {current !== null && tab === 'plan' ? <PlanTab key={`plan-${chapterId}`} workId={workId} chapterId={chapterId} volumeId={current.volumeId} refreshKey={refreshKey} onPrepare={prepareRun} /> : null}
+            {current !== null && tab === 'context' ? <ContextTab key={`context-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onTab={setTab} /> : null}
+            {current !== null && tab === 'candidates' ? <CandidatesTab key={`candidates-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} onTab={setTab} /> : null}
+            {current !== null && tab === 'review' ? <ReviewTab key={`review-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} /> : null}
+            {current !== null && tab === 'finalize' ? <FinalizeTab key={`finalize-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onRefresh={() => setRefreshKey((key) => key + 1)} /> : null}
+          </div>
+        </>
+      )}
+      {prepared !== null ? <RunDialog prepared={prepared} onCancel={() => setPrepared(null)} onStart={() => void startRun()} /> : null}
+    </div>
+  )
+}
+
+interface ArcDraft { goal: string; conflict: string; turns: string; threads: string; taboos: string }
+interface SceneDraft { id?: string; title: string; goal: string; obstacle: string; turn: string; result: string; targetWords: string; entityIds: string; threads: string }
+interface ChapterDraft { goal: string; pov: string; timeLabel: string; place: string; entryState: string; targetWords: string; mustHappen: string; mustNotHappen: string; threads: string; endHook: string; scenes: SceneDraft[] }
+
+const EMPTY_SCENE: SceneDraft = { title: '', goal: '', obstacle: '', turn: '', result: '', targetWords: '', entityIds: '', threads: '' }
+
+function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare }: { workId: string; chapterId: string; volumeId: string; refreshKey: number; onPrepare: PrepareFn }): React.JSX.Element {
+  const [arcView, setArcView] = useState<CreationArcPlanGetView | null>(null)
+  const [chapterView, setChapterView] = useState<CreationChapterPlanGetView | null>(null)
+  const [proposals, setProposals] = useState<CreationPlanProposalView[]>([])
+  const [arcDraft, setArcDraft] = useState<ArcDraft>({ goal: '', conflict: '', turns: '', threads: '', taboos: '' })
+  const [draft, setDraft] = useState<ChapterDraft>({ goal: '', pov: '', timeLabel: '', place: '', entryState: '', targetWords: '', mustHappen: '', mustNotHappen: '', threads: '', endHook: '', scenes: [] })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const load = useCallback(async (): Promise<void> => {
+    if (volumeId === '') return
+    const [arc, chapter, pending] = await Promise.all([
+      unwrap(window.stardraft.coCreation.plans.arcGet(workId, volumeId)),
+      unwrap(window.stardraft.coCreation.plans.chapterGet(workId, chapterId)),
+      unwrap(window.stardraft.coCreation.planProposals.list(workId, 'pending')),
+    ])
+    setArcView(arc); setChapterView(chapter); setProposals(pending)
+    setArcDraft(arc.plan === null ? { goal: '', conflict: '', turns: '', threads: '', taboos: '' } : { goal: arc.plan.goal, conflict: arc.plan.conflict, turns: arc.plan.turns.join('\n'), threads: threadsToText(arc.plan.threads), taboos: arc.plan.taboos.join('\n') })
+    setDraft(chapter.plan === null ? { goal: '', pov: '', timeLabel: '', place: '', entryState: '', targetWords: '', mustHappen: '', mustNotHappen: '', threads: '', endHook: '', scenes: [] } : {
+      goal: chapter.plan.goal, pov: chapter.plan.pov, timeLabel: chapter.plan.timeLabel, place: chapter.plan.place, entryState: chapter.plan.entryState,
+      targetWords: chapter.plan.targetWords === null ? '' : String(chapter.plan.targetWords), mustHappen: chapter.plan.mustHappen.join('\n'), mustNotHappen: chapter.plan.mustNotHappen.join('\n'),
+      threads: threadsToText(chapter.plan.threads), endHook: chapter.plan.endHook,
+      scenes: chapter.scenes.map((scene) => ({ id: scene.id, title: scene.title, goal: scene.goal, obstacle: scene.obstacle, turn: scene.turn, result: scene.result, targetWords: scene.targetWords === null ? '' : String(scene.targetWords), entityIds: scene.entityIds.join(','), threads: threadsToText(scene.threads) })),
+    })
+  }, [chapterId, volumeId, workId])
+  useEffect(() => { void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey])
+  const arcLocked = arcView?.plan?.status === 'locked'
+  const chapterLocked = chapterView?.plan?.status === 'locked'
+  const run = async (task: () => Promise<void>): Promise<void> => {
+    setBusy(true); setError(null)
+    try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) }
+  }
+  const saveArc = (): Promise<void> => run(async () => {
+    if (arcView === null) return
+    await unwrap(window.stardraft.coCreation.plans.arcSave({ workId, volumeId, expectedVersion: arcView.plan?.version ?? null, goal: arcDraft.goal, conflict: arcDraft.conflict, turns: textLines(arcDraft.turns), threads: parseThreadsText(arcDraft.threads), taboos: textLines(arcDraft.taboos) }))
+    await load()
+  })
+  const saveChapter = (): Promise<void> => run(async () => {
+    if (chapterView === null) return
+    await unwrap(window.stardraft.coCreation.plans.chapterSave({
+      workId, chapterId, expectedVersion: chapterView.plan?.version ?? null, goal: draft.goal, pov: draft.pov, timeLabel: draft.timeLabel, place: draft.place, entryState: draft.entryState,
+      targetWords: parseOptionalWords(draft.targetWords), mustHappen: textLines(draft.mustHappen), mustNotHappen: textLines(draft.mustNotHappen), threads: parseThreadsText(draft.threads), endHook: draft.endHook,
+      scenes: draft.scenes.map((scene) => ({ ...(scene.id === undefined ? {} : { id: scene.id }), title: scene.title, goal: scene.goal, obstacle: scene.obstacle, turn: scene.turn, result: scene.result, targetWords: parseOptionalWords(scene.targetWords), entityIds: scene.entityIds.split(',').map((id) => id.trim()).filter(Boolean), threads: parseThreadsText(scene.threads) })),
+    }))
+    await load()
+  })
+  const toggleArcLock = (locked: boolean): Promise<void> => run(async () => { if (arcView?.plan) { await unwrap(window.stardraft.coCreation.plans.arcSetLock(workId, volumeId, locked, arcView.plan.version)); await load() } })
+  const toggleChapterLock = (locked: boolean): Promise<void> => run(async () => { if (chapterView?.plan) { await unwrap(window.stardraft.coCreation.plans.chapterSetLock(workId, chapterId, locked, chapterView.plan.version)); await load() } })
+  const resolveProposal = (id: string, decision: 'accept' | 'reject'): Promise<void> => run(async () => { await unwrap(window.stardraft.coCreation.planProposals.resolve([id], decision)); await load() })
+  const editable = busy ? false : true
+  const currentProposals = proposals.filter((proposal) => (proposal.targetKind === 'arc' && proposal.targetId === volumeId) || (proposal.targetKind === 'chapter' && proposal.targetId === chapterId))
+  const setScene = (index: number, patch: Partial<SceneDraft>): void => setDraft((value) => ({ ...value, scenes: value.scenes.map((scene, itemIndex) => itemIndex === index ? { ...scene, ...patch } : scene) }))
+  const moveScene = (index: number, direction: -1 | 1): void => setDraft((value) => {
+    const target = index + direction
+    if (target < 0 || target >= value.scenes.length) return value
+    const scenes = [...value.scenes]
+    const [item] = scenes.splice(index, 1)
+    scenes.splice(target, 0, item!)
+    return { ...value, scenes }
+  })
+  return (
+    <>
+      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      {currentProposals.length > 0 ? (
+        <section className="sb-card">
+          <h2>AI 规划候选 · {currentProposals.length}</h2>
+          <p className="cc-muted">AI 只提出建议；逐项采用后才写入蓝图草稿，锁定蓝图需先解锁。</p>
+          {currentProposals.map((proposal) => (
+            <div key={proposal.id} className="sb-item">
+              <div className="sb-row"><span className="sb-badge">{proposal.targetKind === 'arc' ? '弧线' : '蓝图'} · {proposal.field}</span><span className="cc-muted">待确认</span></div>
+              <pre className="cc-pre">{typeof proposal.value === 'string' ? proposal.value : JSON.stringify(proposal.value, null, 2)}</pre>
+              {proposal.rationale ? <p className="cc-muted">理由：{proposal.rationale}</p> : null}
+              <div className="sb-row">
+                <button type="button" className="btn btn-primary btn-small" disabled={busy || (proposal.targetKind === 'arc' ? arcLocked : chapterLocked)} onClick={() => void resolveProposal(proposal.id, 'accept')}>采用这一项</button>
+                <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => void resolveProposal(proposal.id, 'reject')}>拒绝</button>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
+      <section className="sb-card">
+        <div className="sb-row"><h2>卷 / 弧线规划 · {arcView?.volumeTitle ?? '读取中'}</h2><span className={`sb-badge ${arcLocked ? 'sb-locked' : ''}`}>{arcView?.plan === null ? '未规划' : arcLocked ? '已锁定' : '草稿'}</span></div>
+        {arcView === null ? <p className="cc-muted">正在读取弧线规划…</p> : (
+          <div className="sb-form">
+            <label className="field-label" htmlFor="cc-arc-goal">弧线目标</label>
+            <textarea id="cc-arc-goal" className="textarea" rows={2} value={arcDraft.goal} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, goal: event.target.value })} />
+            <label className="field-label" htmlFor="cc-arc-conflict">主要冲突</label>
+            <textarea id="cc-arc-conflict" className="textarea" rows={2} value={arcDraft.conflict} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, conflict: event.target.value })} />
+            <label className="field-label" htmlFor="cc-arc-turns">关键转折（每行一项）</label>
+            <textarea id="cc-arc-turns" className="textarea" rows={2} value={arcDraft.turns} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, turns: event.target.value })} />
+            <label className="field-label" htmlFor="cc-arc-threads">需推进 / 回收的伏笔与承诺（每行一项：threadId 或 threadId|resolve）</label>
+            <textarea id="cc-arc-threads" className="textarea" rows={2} value={arcDraft.threads} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, threads: event.target.value })} />
+            <label className="field-label" htmlFor="cc-arc-taboos">禁忌 / 不做什么（每行一项）</label>
+            <textarea id="cc-arc-taboos" className="textarea" rows={2} value={arcDraft.taboos} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, taboos: event.target.value })} />
+            <div className="sb-row cc-action-row">
+              <button type="button" className="btn btn-primary" disabled={busy || arcLocked || !editable} onClick={() => void saveArc()}>保存弧线规划</button>
+              {arcView.plan === null ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'arc-planner', workId, volumeId })}>AI 建议弧线…</button> : null}
+              {arcView.plan !== null && arcView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy || !editable} onClick={() => void toggleArcLock(true)}>锁定规划</button> : null}
+              {arcView.plan !== null && arcView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleArcLock(false)}>解锁</button> : null}
+            </div>
+          </div>
+        )}
+      </section>
+      <section className="sb-card">
+        <div className="sb-row"><h2>本章蓝图 · {chapterView?.chapterTitle ?? chapterId}</h2><span className={`sb-badge ${chapterLocked ? 'sb-locked' : ''}`}>{chapterView?.plan === null ? '未规划' : chapterLocked ? '已锁定' : '草稿'}</span></div>
+        {chapterView === null ? <p className="cc-muted">正在读取章节蓝图…</p> : (
+          <div className="sb-form">
+            {chapterView.referenceOutline ? <details className="cc-details"><summary>参考：既有章节大纲（只读，不会覆盖蓝图）</summary><p className="cc-pre">{chapterView.referenceOutline}</p></details> : null}
+            <label className="field-label" htmlFor="cc-ch-goal">章节目标</label>
+            <textarea id="cc-ch-goal" className="textarea" rows={2} value={draft.goal} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, goal: event.target.value })} />
+            <div className="cc-grid">
+              <div><label className="field-label" htmlFor="cc-ch-pov">视角（POV）</label><input id="cc-ch-pov" className="input" value={draft.pov} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, pov: event.target.value })} /></div>
+              <div><label className="field-label" htmlFor="cc-ch-time">故事时间</label><input id="cc-ch-time" className="input" value={draft.timeLabel} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, timeLabel: event.target.value })} /></div>
+              <div><label className="field-label" htmlFor="cc-ch-place">地点</label><input id="cc-ch-place" className="input" value={draft.place} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, place: event.target.value })} /></div>
+              <div><label className="field-label" htmlFor="cc-ch-words">预计字数</label><input id="cc-ch-words" className="input" inputMode="numeric" value={draft.targetWords} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, targetWords: event.target.value })} /></div>
+            </div>
+            <label className="field-label" htmlFor="cc-ch-entry">进入状态</label>
+            <textarea id="cc-ch-entry" className="textarea" rows={2} value={draft.entryState} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, entryState: event.target.value })} />
+            <label className="field-label" htmlFor="cc-ch-must">必须发生（每行一项）</label>
+            <textarea id="cc-ch-must" className="textarea" rows={2} value={draft.mustHappen} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, mustHappen: event.target.value })} />
+            <label className="field-label" htmlFor="cc-ch-not">禁止发生（每行一项）</label>
+            <textarea id="cc-ch-not" className="textarea" rows={2} value={draft.mustNotHappen} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, mustNotHappen: event.target.value })} />
+            <label className="field-label" htmlFor="cc-ch-threads">需推进 / 回收的伏笔与承诺（每行一项：threadId 或 threadId|resolve）</label>
+            <textarea id="cc-ch-threads" className="textarea" rows={2} value={draft.threads} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, threads: event.target.value })} />
+            <label className="field-label" htmlFor="cc-ch-hook">结尾钩子</label>
+            <textarea id="cc-ch-hook" className="textarea" rows={2} value={draft.endHook} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, endHook: event.target.value })} />
+            <div className="cc-section-head"><h2>场景计划</h2><button type="button" className="btn btn-secondary btn-small" disabled={chapterLocked || busy} onClick={() => setDraft({ ...draft, scenes: [...draft.scenes, { ...EMPTY_SCENE }] })}>添加场景</button></div>
+            {draft.scenes.length === 0 ? <p className="cc-muted">还没有场景计划。添加一个场景，或让 AI 建议蓝图后再修改。</p> : null}
+            {draft.scenes.map((scene, index) => (
+              <div className="cc-scene" key={scene.id ?? `new-${index}`}>
+                <div className="sb-row"><strong>场景 {index + 1}</strong><span className="sb-row"><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === 0} onClick={() => moveScene(index, -1)}>上移</button><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === draft.scenes.length - 1} onClick={() => moveScene(index, 1)}>下移</button><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || busy} onClick={() => setDraft({ ...draft, scenes: draft.scenes.filter((_, itemIndex) => itemIndex !== index) })}>删除</button></span></div>
+                <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-title-${index}`}>场景标题</label><input id={`cc-scene-title-${index}`} className="input" value={scene.title} readOnly={chapterLocked} onChange={(event) => setScene(index, { title: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-words-${index}`}>预计字数</label><input id={`cc-scene-words-${index}`} className="input" inputMode="numeric" value={scene.targetWords} readOnly={chapterLocked} onChange={(event) => setScene(index, { targetWords: event.target.value })} /></div></div>
+                <label className="field-label" htmlFor={`cc-scene-goal-${index}`}>场景目标</label><textarea id={`cc-scene-goal-${index}`} className="textarea" rows={2} value={scene.goal} readOnly={chapterLocked} onChange={(event) => setScene(index, { goal: event.target.value })} />
+                <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-obstacle-${index}`}>阻力</label><textarea id={`cc-scene-obstacle-${index}`} className="textarea" rows={2} value={scene.obstacle} readOnly={chapterLocked} onChange={(event) => setScene(index, { obstacle: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-turn-${index}`}>转折</label><textarea id={`cc-scene-turn-${index}`} className="textarea" rows={2} value={scene.turn} readOnly={chapterLocked} onChange={(event) => setScene(index, { turn: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-result-${index}`}>结果</label><textarea id={`cc-scene-result-${index}`} className="textarea" rows={2} value={scene.result} readOnly={chapterLocked} onChange={(event) => setScene(index, { result: event.target.value })} /></div></div>
+                <label className="field-label" htmlFor={`cc-scene-entities-${index}`}>涉及设定实体 id（逗号分隔）</label><input id={`cc-scene-entities-${index}`} className="input" value={scene.entityIds} readOnly={chapterLocked} onChange={(event) => setScene(index, { entityIds: event.target.value })} />
+                <label className="field-label" htmlFor={`cc-scene-threads-${index}`}>需推进 / 回收（每行 threadId 或 threadId|resolve）</label><textarea id={`cc-scene-threads-${index}`} className="textarea" rows={1} value={scene.threads} readOnly={chapterLocked} onChange={(event) => setScene(index, { threads: event.target.value })} />
+              </div>
+            ))}
+            <div className="sb-row cc-action-row">
+              <button type="button" className="btn btn-primary" disabled={busy || chapterLocked} onClick={() => void saveChapter()}>保存蓝图草稿</button>
+              {chapterView.plan !== null && chapterView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(true)}>锁定蓝图</button> : null}
+              {chapterView.plan !== null && chapterView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(false)}>解锁</button> : null}
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'chapter-planner', workId, chapterId })}>AI 建议蓝图…</button>
+            </div>
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
+
+function ContextTab({ workId, chapterId, refreshKey, onPrepare, onTab }: { workId: string; chapterId: string; refreshKey: number; onPrepare: PrepareFn; onTab: (tab: Tab) => void }): React.JSX.Element {
+  const [budget, setBudget] = useState(String(DEFAULT_BUDGET))
+  const [selected, setSelected] = useState<string[] | null>(null)
+  const [manifest, setManifest] = useState<CreationContextManifest | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [planScenes, setPlanScenes] = useState<string[]>([])
+  const compile = useCallback(async (nextBudget = budget, keys = selected): Promise<void> => {
+    setError(null)
+    try {
+      const parsedBudget = Number(nextBudget)
+      if (!Number.isInteger(parsedBudget)) throw new Error('预算必须是整数。')
+      const result = await unwrap(window.stardraft.coCreation.context.preview({ workId, chapterId, budgetChars: parsedBudget, ...(keys === null ? {} : { selectedOptionalKeys: keys }) }))
+      setManifest(result)
+      if (keys === null) setSelected(result.selectedOptionalKeys)
+      const plan = await unwrap(window.stardraft.coCreation.plans.chapterGet(workId, chapterId))
+      setPlanScenes(plan.scenes.map((scene) => scene.id))
+    } catch (reason) { setError(errorMessage(reason)) }
+  }, [budget, chapterId, selected, workId])
+  // Initial compile and refresh from completed runs; compile itself is invoked explicitly on edits.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void compile(budget, selected) }, [chapterId, refreshKey])
+  const toggle = (key: string): void => {
+    if (manifest === null) return
+    const base = selected ?? manifest.selectedOptionalKeys
+    const next = base.includes(key) ? base.filter((item) => item !== key) : [...base, key]
+    setSelected(next)
+    void compile(budget, next)
+  }
+  const runGeneration = async (): Promise<void> => {
+    if (manifest === null || planScenes.length === 0) return
+    setBusy(true); setError(null)
+    try {
+      await onPrepare({ kind: 'scene-drafter', workId, chapterId, sceneIds: planScenes, budgetChars: manifest.budgetChars, selectedOptionalKeys: manifest.selectedOptionalKeys })
+    } finally { setBusy(false) }
+  }
+  const ready = manifest !== null && manifest.blockers.length === 0 && manifest.overBudget.length === 0
+  return (
+    <section className="sb-card">
+      <h2>上下文编译</h2>
+      <p className="cc-muted">这里显示将给模型的全部来源；必选锁定内容不会被悄悄截掉。编译只读本地数据，不发送请求。</p>
+      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      <div className="cc-context-toolbar">
+        <label className="field-label" htmlFor="cc-budget">上下文预算（字）</label>
+        <input id="cc-budget" className="input" inputMode="numeric" value={budget} onChange={(event) => setBudget(event.target.value)} />
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setSelected(null); void compile(budget, null) }}>重新编译</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !ready || planScenes.length === 0} onClick={() => void runGeneration()}>确认本次生成…</button>
+      </div>
+      {planScenes.length === 0 ? <p className="cc-muted">还没有场景计划，或蓝图尚未锁定。请先在「规划」页补全并锁定蓝图。</p> : null}
+      {manifest === null ? <p className="cc-muted">正在编译上下文…</p> : (
+        <>
+          <div className="cc-context-summary">
+            <span className="sb-badge">{manifest.totalChars} 字</span><span className="sb-badge">{manifest.sources.length} 个来源</span>
+            <span className="sb-badge">预算 {manifest.budgetChars} 字</span><span className="sb-badge">指纹 {manifest.fingerprint.slice(0, 10)}…</span>
+            <span className="cc-muted">必选 {manifest.sources.filter((source) => source.required).length} 项</span>
+          </div>
+          {manifest.blockers.map((blocker) => <p key={blocker.code} className="inline-error" role="alert">{blocker.message} <button type="button" className="btn btn-ghost btn-small" onClick={() => onTab('plan')}>去规划</button></p>)}
+          {manifest.overBudget.length > 0 ? <div className="inline-error" role="alert">{manifest.overBudget[0]!.message}</div> : null}
+          {manifest.groups.map((group) => (
+            <details key={group.group} className="cc-details" open>
+              <summary>{group.label} · {group.sources.filter((source) => source.included).length}/{group.sources.length}</summary>
+              {group.sources.map((source) => <SourceRow key={source.key} source={source} checked={source.included} onToggle={() => toggle(source.key)} />)}
+            </details>
+          ))}
+        </>
+      )}
+    </section>
+  )
+}
+
+function SourceRow({ source, checked, onToggle }: { source: CreationContextSourceView; checked: boolean; onToggle: () => void }): React.JSX.Element {
+  return (
+    <div className="cc-source">
+      <div className="sb-row cc-source-head">
+        <label className="cc-check-label"><input type="checkbox" checked={checked} disabled={source.required} onChange={onToggle} aria-label={`${source.required ? '必选' : '选择'}来源：${source.title}`} /> <span>{source.title}</span></label>
+        <span className="cc-muted">{source.chars} 字{source.required ? ' · 必选' : ' · 可选'}{source.truncated ? ` · 已节选（原 ${source.originalChars ?? '?'} 字）` : ''}</span>
+      </div>
+      <details><summary>查看来源内容</summary><pre className="cc-pre">{source.text}</pre></details>
+    </div>
+  )
+}
+
+function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelectCandidate, onPrepare, onTab }: { workId: string; chapterId: string; refreshKey: number; selectedCandidateId: string | null; onSelectCandidate: (id: string | null) => void; onPrepare: PrepareFn; onTab: (tab: Tab) => void }): React.JSX.Element {
+  const [candidates, setCandidates] = useState<CreationCandidateView[]>([])
+  const [scenes, setScenes] = useState<Array<{ id: string; title: string }>>([])
+  const [picks, setPicks] = useState<Record<string, string>>({})
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const load = useCallback(async (): Promise<void> => {
+    const [list, plan] = await Promise.all([unwrap(window.stardraft.coCreation.candidates.list(chapterId)), unwrap(window.stardraft.coCreation.plans.chapterGet(workId, chapterId))])
+    setCandidates(list); setScenes(plan.scenes.map((scene) => ({ id: scene.id, title: scene.title })))
+    setPicks((old) => {
+      const next: Record<string, string> = { ...old }
+      for (const scene of plan.scenes) {
+        const valid = list.filter((candidate) => candidate.kind === 'scene' && candidate.sceneId === scene.id && candidate.status === 'active')
+        if (next[scene.id] === undefined || !valid.some((candidate) => candidate.id === next[scene.id])) next[scene.id] = valid[0]?.id ?? ''
+      }
+      return next
+    })
+  }, [chapterId, workId])
+  useEffect(() => { void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey])
+  const run = async (task: () => Promise<void>): Promise<void> => { setBusy(true); setError(null); setMessage(null); try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) } }
+  const sceneCandidates = candidates.filter((candidate) => candidate.kind === 'scene')
+  const chapterCandidates = candidates.filter((candidate) => candidate.kind === 'chapter')
+  const assemble = (): Promise<void> => run(async () => {
+    if (scenes.some((scene) => !picks[scene.id])) throw new Error('请为每个场景选择一个候选稿版本。')
+    const created = await unwrap(window.stardraft.coCreation.candidates.assemble(chapterId, scenes.map((scene) => ({ sceneId: scene.id, sceneCandidateId: picks[scene.id]! }))))
+    onSelectCandidate(created.id)
+    setMessage(`已组装章节候选 V${created.version}；它仍是候选，不会自动写正文。`)
+    await load()
+  })
+  const generateAll = (): Promise<void> => run(async () => { if (scenes.length === 0) throw new Error('还没有场景计划。'); await onPrepare({ kind: 'scene-drafter', workId, chapterId, sceneIds: scenes.map((scene) => scene.id), budgetChars: DEFAULT_BUDGET }) })
+  const saveEdit = (): Promise<void> => run(async () => {
+    if (editing === null) return
+    const old = candidates.find((candidate) => candidate.id === editing.id)
+    if (old === undefined) return
+    const created = await unwrap(window.stardraft.coCreation.candidates.edit(editing.id, old.updatedAt, editing.text))
+    setEditing(null); onSelectCandidate(created.id); setMessage(`已保存为新候选版本 V${created.version}，旧版本保留。`); await load()
+  })
+  const remove = (candidate: CreationCandidateView): Promise<void> => run(async () => {
+    if (!window.confirm(`删除候选稿 V${candidate.version}？只删除这份候选，不改正文或正史。`)) return
+    await unwrap(window.stardraft.coCreation.candidates.delete(candidate.id)); if (selectedCandidateId === candidate.id) onSelectCandidate(null); await load()
+  })
+  return (
+    <>
+      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
+      <section className="sb-card">
+        <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选…</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
+        <p className="cc-muted">候选稿与正文/正史隔离，不计字数、不进入搜索或快照；只有作者定稿才写正文。</p>
+        {scenes.length === 0 ? <p className="cc-muted">还没有已锁定的场景计划，请先到「规划」页补全并锁定蓝图。</p> : null}
+        {scenes.map((scene) => {
+          const list = sceneCandidates.filter((candidate) => candidate.sceneId === scene.id)
+          return (
+            <div key={scene.id} className="sb-item">
+              <div className="sb-row"><strong>{scene.title || '未命名场景'}</strong><span className="cc-muted">{list.length} 个候选版本</span></div>
+              {list.length === 0 ? <p className="cc-muted">还没有场景候选。可以点上方「生成全部场景候选…」，或回上下文页确认生成。</p> : null}
+              {list.map((candidate) => (
+                <div key={candidate.id} className={`cc-candidate${selectedCandidateId === candidate.id ? ' cc-current' : ''}`}>
+                  <div className="sb-row"><span><span className="sb-badge">候选 V{candidate.version}</span> <span className="cc-muted">{candidate.originSkill === 'scene-drafter' ? 'AI 起草' : candidate.originSkill === 'targeted-reviser' ? '定向修订' : '作者编辑'} · {candidate.model ?? '本地'} · {new Date(candidate.createdAt).toLocaleString()}</span></span><span className="sb-badge">候选稿（未定稿）</span></div>
+                  <details><summary>查看候选正文（{candidate.contentText.length} 字符）</summary><pre className="cc-pre cc-candidate-text">{candidate.contentText}</pre></details>
+                  <div className="sb-row">
+                    <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
+                    <button type="button" className="btn btn-ghost btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('review') }}>送去审校</button>
+                    <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void remove(candidate)}>删除…</button>
+                  </div>
+                  {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => setEditing({ id: candidate.id, text: event.target.value })} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing(null)}>取消</button></div></div> : null}
+                </div>
+              ))}
+            </div>
+          )
+        })}
+      </section>
+      <section className="sb-card">
+        <div className="sb-row"><h2>组装章节候选</h2><button type="button" className="btn btn-primary" disabled={busy || scenes.length === 0 || scenes.some((scene) => !picks[scene.id])} onClick={() => void assemble()}>组装所选场景</button></div>
+        <p className="cc-muted">为每个场景选择一个候选版本，按场景顺序组装为章节候选（仍不会写正文）。</p>
+        {scenes.map((scene) => (
+          <div key={scene.id} className="cc-grid cc-scene-pick">
+            <label className="field-label" htmlFor={`cc-pick-${scene.id}`}>{scene.title || '未命名场景'}</label>
+            <select id={`cc-pick-${scene.id}`} className="select" value={picks[scene.id] ?? ''} onChange={(event) => setPicks({ ...picks, [scene.id]: event.target.value })}>
+              <option value="">请选择候选版本…</option>
+              {sceneCandidates.filter((candidate) => candidate.sceneId === scene.id).map((candidate) => <option key={candidate.id} value={candidate.id}>V{candidate.version} · {candidate.originSkill} · {new Date(candidate.createdAt).toLocaleString()}</option>)}
+            </select>
+          </div>
+        ))}
+        {chapterCandidates.length > 0 ? <>
+          <h2>章节候选</h2>
+          {chapterCandidates.map((candidate) => (
+            <div key={candidate.id} className={`cc-candidate${selectedCandidateId === candidate.id ? ' cc-current' : ''}`}>
+              <div className="sb-row"><span><span className="sb-badge">章节候选 V{candidate.version}</span> <span className="cc-muted">{new Date(candidate.createdAt).toLocaleString()}</span></span><span className="sb-badge">候选稿（未定稿）</span></div>
+              <pre className="cc-pre cc-candidate-text">{candidate.contentText}</pre>
+              <div className="sb-row">
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('review') }}>送去审校</button>
+                <button type="button" className="btn btn-primary btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('finalize') }}>去定稿</button>
+                <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void remove(candidate)}>删除…</button>
+              </div>
+              {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => setEditing({ id: candidate.id, text: event.target.value })} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing(null)}>取消</button></div></div> : null}
+            </div>
+          ))}
+        </> : <p className="cc-muted">还没有章节候选。选择各场景候选版本后点击「组装所选场景」。</p>}
+      </section>
+    </>
+  )
+}
+
+function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelectCandidate, onPrepare }: { workId: string; chapterId: string; refreshKey: number; selectedCandidateId: string | null; onSelectCandidate: (id: string | null) => void; onPrepare: PrepareFn }): React.JSX.Element {
+  const [candidates, setCandidates] = useState<CreationCandidateView[]>([])
+  const [findings, setFindings] = useState<CreationReviewFindingView[]>([])
+  const [start, setStart] = useState('0')
+  const [end, setEnd] = useState('0')
+  const [instruction, setInstruction] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const load = useCallback(async (): Promise<void> => {
+    const list = await unwrap(window.stardraft.coCreation.candidates.list(chapterId))
+    setCandidates(list)
+    const valid = selectedCandidateId !== null && list.some((candidate) => candidate.id === selectedCandidateId) ? selectedCandidateId : (list.find((candidate) => candidate.kind === 'chapter')?.id ?? list[0]?.id ?? null)
+    if (valid !== selectedCandidateId) onSelectCandidate(valid)
+    if (valid !== null) setFindings(await unwrap(window.stardraft.coCreation.review.findings.list(valid)))
+    else setFindings([])
+  }, [chapterId, onSelectCandidate, selectedCandidateId])
+  useEffect(() => { void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey])
+  const selected = candidates.find((candidate) => candidate.id === selectedCandidateId) ?? null
+  const run = async (task: () => Promise<void>): Promise<void> => { setBusy(true); setError(null); setMessage(null); try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) } }
+  const refreshFindings = async (): Promise<void> => { if (selectedCandidateId !== null) setFindings(await unwrap(window.stardraft.coCreation.review.findings.list(selectedCandidateId))) }
+  const setStatus = (id: string, status: CreationReviewFindingView['status']): Promise<void> => run(async () => { await unwrap(window.stardraft.coCreation.review.findings.updateStatus(id, status)); await refreshFindings() })
+  const applyFindingSelection = (finding: CreationReviewFindingView): void => { if (finding.quoteStart !== null && finding.quoteEnd !== null) { setStart(String(finding.quoteStart)); setEnd(String(finding.quoteEnd)) } }
+  const revise = (): Promise<void> => run(async () => {
+    if (selectedCandidateId === null) throw new Error('请先选择候选稿。')
+    const s = Number(start); const e = Number(end)
+    if (!Number.isInteger(s) || !Number.isInteger(e)) throw new Error('选区起点和终点必须是整数。')
+    await onPrepare({ kind: 'targeted-reviser', workId, candidateId: selectedCandidateId, selection: { start: s, end: e }, ...(instruction.trim() === '' ? {} : { instruction: instruction.trim() }) })
+  })
+  const startReview = (): Promise<void> => run(async () => { if (selectedCandidateId === null) throw new Error('请先选择候选稿。'); await onPrepare({ kind: 'review', workId, candidateId: selectedCandidateId }) })
+  return (
+    <>
+      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
+      <section className="sb-card">
+        <div className="sb-row"><h2>候选稿审校</h2><span className="sb-badge">待核对（AI 线索）</span></div>
+        <p className="cc-muted">AI 审校只产生待核对线索，不是本地规则的 hard/risk 结论，也不会自动改稿。</p>
+        <div className="cc-grid">
+          <div><label className="field-label" htmlFor="cc-review-candidate">审校对象</label><select id="cc-review-candidate" className="select" value={selectedCandidateId ?? ''} onChange={(event) => { onSelectCandidate(event.target.value || null); setStart('0'); setEnd('0') }}><option value="">请选择候选稿…</option>{candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.kind === 'chapter' ? '章节候选' : `场景 ${candidate.sceneTitleSnapshot}`} V{candidate.version} · {candidate.originSkill} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div>
+        </div>
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selectedCandidateId === null} onClick={() => void startReview()}>运行审校…</button>{selected !== null ? <span className="cc-muted">对象：{selected.kind === 'chapter' ? '章节候选' : '场景候选'} V{selected.version}</span> : <span className="cc-muted">先到「候选稿」页生成或组装候选。</span>}</div>
+      </section>
+      <section className="sb-card">
+        <h2>待核对线索 · {findings.length}</h2>
+        {findings.length === 0 ? <p className="cc-muted">还没有审校线索。选择候选稿并运行审校；本次没有发现问题不代表文本正确。</p> : null}
+        {findings.map((finding) => (
+          <div key={finding.id} className="sb-item cc-finding">
+            <div className="sb-row"><strong>{finding.title}</strong><span className="sb-badge">{finding.skill === 'voice-guardian' ? '口吻校验' : '去 AI 腔'} · {finding.status}</span></div>
+            <p>{finding.explanation}</p>
+            {finding.suggestion ? <p className="cc-muted">建议：{finding.suggestion}</p> : null}
+            <div className="sb-quote">证据（当前候选 V{finding.candidateId === selectedCandidateId ? selected?.version ?? '?' : '?'}）：「{finding.quoteText}」{finding.quoteStart !== null ? <small> · 字符 {finding.quoteStart}–{finding.quoteEnd}</small> : null}</div>
+            <div className="sb-row">
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => applyFindingSelection(finding)}>用此引句作为选区</button>
+              {finding.status !== 'ignored' ? <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void setStatus(finding.id, 'ignored')}>忽略</button> : null}
+              {finding.status !== 'false_positive' ? <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void setStatus(finding.id, 'false_positive')}>标误报</button> : null}
+              {finding.status !== 'handled' ? <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void setStatus(finding.id, 'handled')}>标记已处理</button> : null}
+              {finding.status !== 'open' ? <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void setStatus(finding.id, 'open')}>重新打开</button> : null}
+            </div>
+          </div>
+        ))}
+      </section>
+      <section className="sb-card">
+        <h2>定向修订</h2>
+        <p className="cc-muted">只替换当前候选的一个选区（字符偏移），其他文本保持原样；产生新的修订候选，不会自动写正文。</p>
+        <div className="cc-grid">
+          <div><label className="field-label" htmlFor="cc-rev-start">选区起点（包含）</label><input id="cc-rev-start" className="input" inputMode="numeric" value={start} onChange={(event) => setStart(event.target.value)} /></div>
+          <div><label className="field-label" htmlFor="cc-rev-end">选区终点（不包含）</label><input id="cc-rev-end" className="input" inputMode="numeric" value={end} onChange={(event) => setEnd(event.target.value)} /></div>
+        </div>
+        <label className="field-label" htmlFor="cc-rev-instruction">修改要求（可选，最多 1000 字）</label>
+        <textarea id="cc-rev-instruction" className="textarea" rows={2} value={instruction} onChange={(event) => setInstruction(event.target.value)} />
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selectedCandidateId === null} onClick={() => void revise()}>确认并生成修订候选…</button></div>
+      </section>
+    </>
+  )
+}
+
+function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh }: { workId: string; chapterId: string; refreshKey: number; onPrepare: PrepareFn; onRefresh: () => void }): React.JSX.Element {
+  const [candidates, setCandidates] = useState<CreationCandidateView[]>([])
+  const [candidateId, setCandidateId] = useState('')
+  const [preview, setPreview] = useState<CreationFinalizePreview | null>(null)
+  const [proposals, setProposals] = useState<CreationMemoryProposalView[]>([])
+  const [carry, setCarry] = useState<CreationCarryView | null>(null)
+  const [carryItems, setCarryItems] = useState<CreationCarryItem[]>([])
+  const [selected, setSelected] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const load = useCallback(async (): Promise<void> => {
+    const [list, memories, carryView] = await Promise.all([
+      unwrap(window.stardraft.coCreation.candidates.list(chapterId)),
+      unwrap(window.stardraft.coCreation.memory.proposals.list(chapterId)),
+      unwrap(window.stardraft.coCreation.carry.get(chapterId)),
+    ])
+    setCandidates(list); setProposals(memories); setCarry(carryView); setCarryItems(carryView?.items.map((item) => ({ ...item, sourceRefs: [...item.sourceRefs] })) ?? [])
+    setCandidateId((old) => list.some((candidate) => candidate.kind === 'chapter' && candidate.id === old) ? old : (list.find((candidate) => candidate.kind === 'chapter')?.id ?? ''))
+  }, [chapterId])
+  useEffect(() => { setPreview(null); void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey])
+  const run = async (task: () => Promise<void>): Promise<void> => { setBusy(true); setError(null); setMessage(null); try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) } }
+  const loadPreview = (): Promise<void> => run(async () => {
+    if (candidateId === '') throw new Error('请先选择章节候选稿。')
+    const next = await unwrap(window.stardraft.coCreation.finalize.preview(candidateId))
+    setPreview(next)
+  })
+  const commit = (): Promise<void> => run(async () => {
+    if (preview === null) return
+    if (!window.confirm('将把此候选写入本章正文并创建定稿前快照。候选是纯文本，正文现有的加粗/斜体等富文本格式不会保留（旧稿可从快照恢复）。确认定稿？')) return
+    const saved = await unwrap(window.stardraft.coCreation.finalize.commit(preview.candidateId, preview.baseChapterHash, preview.baseChapterUpdatedAt, preview.candidateHash))
+    setPreview(null); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存。`); onRefresh()
+  })
+  const generateMemory = (): Promise<void> => run(async () => { await onPrepare({ kind: 'memory-steward', workId, chapterId }) })
+  const resolveProposals = (decision: 'accept' | 'reject'): Promise<void> => run(async () => {
+    if (selected.length === 0) throw new Error('请先勾选待确认的记忆提案。')
+    const result = await unwrap(window.stardraft.coCreation.memory.proposals.resolve(selected, decision))
+    setSelected([]); setMessage(decision === 'accept' ? `已接受 ${result.accepted} 项${result.skipped.length > 0 ? `，${result.skipped.length} 项因冲突跳过` : ''}。` : `已拒绝 ${result.rejected} 项。`)
+    onRefresh(); await load()
+  })
+  const saveCarry = (): Promise<void> => run(async () => {
+    const saved = await unwrap(window.stardraft.coCreation.carry.save(chapterId, carryItems, carry?.version ?? null))
+    setCarry(saved); setCarryItems(saved.items); setMessage('承接包已保存。'); onRefresh()
+  })
+  const chapterCandidates = candidates.filter((candidate) => candidate.kind === 'chapter')
+  const pendingProposals = proposals.filter((proposal) => proposal.status === 'pending')
+  return (
+    <>
+      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
+      <section className="sb-card">
+        <h2>作者定稿</h2>
+        <p className="cc-muted">只有你明确确认后，候选稿才会通过既有保存路径写成正文并留下定稿前快照；不会自动接受记忆提案。</p>
+        <div className="cc-grid"><div><label className="field-label" htmlFor="cc-final-candidate">定稿来源（章节候选）</label><select id="cc-final-candidate" className="select" value={candidateId} onChange={(event) => { setCandidateId(event.target.value); setPreview(null) }}><option value="">请选择章节候选…</option>{chapterCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>章节候选 V{candidate.version} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div></div>
+        {chapterCandidates.length === 0 ? <p className="cc-muted">还没有章节候选。请先在「候选稿」页完成场景候选并组装章节候选。</p> : null}
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy || candidateId === ''} onClick={() => void loadPreview()}>预览定稿差异</button><button type="button" className="btn btn-primary" disabled={busy || preview === null} onClick={() => void commit()}>定稿并写入正文…</button></div>
+        {preview !== null ? <FinalizePreviewPanel preview={preview} /> : null}
+      </section>
+      <section className="sb-card">
+        <div className="sb-row"><h2>定稿后的记忆提案 · {pendingProposals.length} 项待确认</h2><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void generateMemory()}>生成记忆提案…</button></div>
+        <p className="cc-muted">AI 提案仅为待确认；接受才经故事圣经规则入账。与锁定/已变化目标冲突的提案会被跳过，需到故事圣经处理。</p>
+        {proposals.length === 0 ? <p className="cc-muted">还没有记忆提案。定稿后点击「生成记忆提案…」。</p> : null}
+        {proposals.map((proposal) => (
+          <div key={proposal.id} className="sb-item">
+            <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={selected.includes(proposal.id)} disabled={proposal.status !== 'pending' || proposal.conflictCode !== null} onChange={(event) => setSelected(event.target.checked ? [...selected, proposal.id] : selected.filter((id) => id !== proposal.id))} aria-label={`选择记忆提案：${proposal.kind}`} /> <strong>{proposal.kind} · {proposal.operation}</strong></label><span className="sb-badge">{proposal.status === 'pending' ? (proposal.conflictCode !== null || proposal.stale ? `冲突：${proposal.conflictCode ?? 'STALE_SOURCE'}` : '待确认') : proposal.status === 'accepted' ? '已接受' : '已拒绝'}</span></div>
+            {proposal.rationale ? <p className="cc-muted">理由：{proposal.rationale}</p> : null}
+            <details><summary>查看提案内容</summary><pre className="cc-pre">{JSON.stringify(proposal.payload, null, 2)}</pre></details>
+            {proposal.conflictCode !== null || proposal.stale ? <p className="inline-error">此提案与锁定或已变化的目标/来源冲突，不能直接接受；请重新生成或在故事圣经中处理。</p> : null}
+          </div>
+        ))}
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selected.length === 0} onClick={() => void resolveProposals('accept')}>接受所选</button><button type="button" className="btn btn-secondary" disabled={busy || selected.length === 0} onClick={() => void resolveProposals('reject')}>拒绝所选</button></div>
+      </section>
+      <section className="sb-card">
+        <h2>下一章承接</h2>
+        <p className="cc-muted">承接项来自定稿与记忆提案，作者可编辑或排除；不会自动写正文或锁定下一章蓝图。</p>
+        {carry === null ? <p className="cc-muted">还没有承接包。定稿后生成记忆提案时会一起产出初稿。</p> : (
+          <>
+            {carry.stale ? <p className="inline-error">来源章节已变化，承接包可能已过期，请重新生成或确认。</p> : null}
+            {carryItems.map((item, index) => (
+              <div key={item.id} className="sb-item">
+                <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={item.include} onChange={(event) => setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, include: event.target.checked, edited: true } : entry))} aria-label={`包含承接项：${item.text.slice(0, 30)}`} /> <span className="sb-badge">{item.kind}</span></label>{item.edited ? <span className="cc-muted">已编辑</span> : null}</div>
+                <textarea className="textarea" aria-label={`承接项 ${index + 1}`} rows={2} value={item.text} onChange={(event) => setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry))} />
+              </div>
+            ))}
+            <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveCarry()}>保存承接包</button></div>
+          </>
+        )}
+      </section>
+    </>
+  )
+}
+
+function FinalizePreviewPanel({ preview }: { preview: CreationFinalizePreview }): React.JSX.Element {
+  const diff = diffAiText(preview.beforeText, preview.afterText)
+  const segmentClass = (kind: 'equal' | 'added' | 'removed'): string => kind === 'added' ? 'cc-diff-added' : kind === 'removed' ? 'cc-diff-removed' : ''
+  return (
+    <div className="cc-finalize-preview">
+      <div className="cc-context-summary"><span className="sb-badge">候选 V{preview.candidateVersion}</span><span className="sb-badge">{preview.wordDelta >= 0 ? '+' : ''}{preview.wordDelta} 字</span><span className="cc-muted">当前 {preview.beforeWordCount} 字 → 定稿后 {preview.afterWordCount} 字</span></div>
+      <p className="cc-muted">定稿会用候选的纯文本段落替换正文；现有加粗/斜体等富文本格式不会保留（旧稿在快照可恢复）。</p>
+      <div className="cc-diff-grid">
+        <div><h3>当前正文</h3><pre className="cc-pre cc-diff-pane">{diff.original.map((segment, index) => <span key={index} className={segmentClass(segment.kind)}>{segment.kind === 'removed' ? '- ' : ''}{segment.text}</span>)}</pre></div>
+        <div><h3>定稿后候选</h3><pre className="cc-pre cc-diff-pane">{diff.revised.map((segment, index) => <span key={index} className={segmentClass(segment.kind)}>{segment.kind === 'added' ? '+ ' : ''}{segment.text}</span>)}</pre></div>
+      </div>
+    </div>
+  )
+}
