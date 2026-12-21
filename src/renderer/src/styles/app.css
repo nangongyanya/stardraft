@@ -4359,14 +4359,14 @@ button:focus-visible,
 
 /* v1.1 Story Bible */
 .story-bible-page { flex: 1; min-height: 0; overflow: auto; padding: 22px 32px 40px; width: 100%; box-sizing: border-box; }
-.story-bible-page > * { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.story-bible-page > :not(.cc-modal-overlay) { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
 .sb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .sb-head h1 { margin: 0; font-size: 24px; }
 .sb-head p { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 13px; }
 .sb-head-actions, .sb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sb-summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 10px; font-size: 12px; color: var(--color-text-secondary); }
+.sb-summary { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 10px; font-size: 12px; color: var(--color-text-secondary); }
 .sb-summary span { padding: 4px 10px; border: 1px solid var(--color-border-subtle); border-radius: 999px; background: var(--color-bg-raised); }
-.sb-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--color-border-subtle); margin: 12px 0 16px; }
+.sb-tabs { display: flex; justify-content: safe center; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--color-border-subtle); margin: 12px 0 16px; }
 .sb-tab { border: 0; background: transparent; color: var(--color-text-secondary); padding: 10px 13px; cursor: pointer; white-space: nowrap; font-size: 13px; border-bottom: 2px solid transparent; }
 .sb-tab.is-active { color: var(--color-accent); border-bottom-color: var(--color-accent); font-weight: 600; }
 .sb-card { background: var(--color-bg-raised); border: 1px solid var(--color-border-subtle); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; max-width: 1280px; }
@@ -4399,7 +4399,7 @@ button:focus-visible,
 @media (max-width: 900px) { .story-bible-page { padding: 16px; } .sb-head { flex-direction: column; } .sb-evidence { grid-template-columns: 1fr; } }
 
 /* v1.2 章节共创 */
-.cc-chapter-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 8px; }
+.cc-chapter-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 8px; }
 .cc-chapter-row .field-label { margin: 0; }
 .cc-chapter-row .select { max-width: 620px; flex: 1 1 340px; }
 .cc-muted { color: var(--color-text-secondary); font-size: 13px; }

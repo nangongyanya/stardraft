@@ -159,10 +159,13 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
 function TimelineCard({ event, chapters, busy, runAction }: { event: TimelineEvent; chapters: Array<{ id: string; title: string }>; busy: boolean; runAction: RunAction }): React.JSX.Element {
   const [timeKind, setTimeKind] = useState<TimelineTimeKind>(event.timeKind)
   const [roles, setRoles] = useState<Record<string, TimelineNarrativeRole>>(() => Object.fromEntries(event.chapterRoles.map((role) => [role.chapterId, role.narrativeRole])))
+  const rolesSignature = event.chapterRoles.map((role) => `${role.chapterId}:${role.narrativeRole}`).join('|')
   useEffect(() => {
     setTimeKind(event.timeKind)
     setRoles(Object.fromEntries(event.chapterRoles.map((role) => [role.chapterId, role.narrativeRole])))
-  }, [event])
+    // Refresh returns a fresh row object with the same updatedAt; do not wipe an in-progress local edit for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event.id, event.updatedAt, event.timeKind, rolesSignature])
   const title = (id: string): string => chapters.find((chapter) => chapter.id === id)?.title ?? '已删除/未知章节'
   const save = (): Promise<boolean> => runAction(() => window.stardraft.settingLibrary.updateTimelineEvent({
     eventId: event.id, title: event.title, timeLabel: event.timeLabel, description: event.description, chapterIds: event.chapterIds,
