@@ -461,6 +461,9 @@ export function WorkspacePage({
       applyBody,
       applyOutline,
       revert,
+      openChapterCreation: () => {
+        void attemptViewChange('coCreation')
+      },
     }
   }
 

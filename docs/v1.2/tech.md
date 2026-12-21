@@ -332,3 +332,4 @@ DTO 中所有 DTO 包含 `id/workId/chapterId/...`、时间、version、来源/�
 
 - 2026-12-21：项目所有者回复「v1.2 design 通过」后创建 Stage 3 tech 草稿，定义新表/迁移 0008、确定性上下文编译、`CreationRuntime`、逐 Skill 请求与严格输出校验、IPC/preload、定稿事务/记忆提案、作品包 v5、测试/性能/CC-EVAL 与待确认取舍。
 - 2026-12-21：项目所有者回复「v1.2 tech 通过」；Stage 3 确认关闭，进入 Stage 4 测试与实现。
+- 2026-12-22：按所有者指示完成 AI 助手定位收窄，不新增依赖、不新增迁移、不改 IPC/数据库。`src/core/ai-templates.ts` 新增 `AI_ASSISTANT_CAPABILITIES`（六类局部快捷能力）与 `isAiAssistantCapability`；`AiAssistantDialog` 的写作辅助与模板能力只展示六类，新增定位说明及「去章节共创写整章 →」入口（经 `AiAssistantContext.openChapterCreation` 复用 `WorkspacePage.attemptViewChange('coCreation')` 的保存/dirty 守卫）。旧 `chapter_body` 仍在 `AI_CAPABILITIES`、内置模板、历史 DTO 与回退逻辑中保留，仅不再作为新生成入口；关联测试已更新为「入口不提供 `chapter_body`、整章引导到章节共创」，历史/回退仍由原集成测试覆盖。

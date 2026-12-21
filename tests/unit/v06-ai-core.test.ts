@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { BUILTIN_AI_TEMPLATES, AI_CAPABILITIES } from '@core/ai-templates'
+import {
+  AI_ASSISTANT_CAPABILITIES,
+  AI_CAPABILITIES,
+  BUILTIN_AI_TEMPLATES,
+  isAiAssistantCapability,
+} from '@core/ai-templates'
 import { inspectAiPromptTemplate, renderAiPromptTemplate, validateAiPromptTemplate } from '@core/ai-prompt'
 import { AiSseParser, AiSseProtocolError, parseAiNonStreamJson } from '@core/ai-sse'
 import { diffAiText, normalizeAiOutput } from '@core/ai-text'
@@ -9,14 +14,20 @@ import { AI_PROVIDER_PRESETS, findAiProviderPresetByBaseUrl, getAiProviderPreset
 import type { PmDoc } from '@shared/types'
 
 describe('v0.6 AI core', () => {
-  it('provides seven read-only built-in templates, one per capability, including outline-to-body', () => {
+  it('keeps all seven legacy built-ins readable, but exposes only six quick capabilities to the AI assistant', () => {
     expect(BUILTIN_AI_TEMPLATES).toHaveLength(7)
     expect(new Set(BUILTIN_AI_TEMPLATES.map((t) => t.capability))).toEqual(new Set(AI_CAPABILITIES))
+    expect(AI_ASSISTANT_CAPABILITIES).toEqual(['continue', 'expand', 'condense', 'polish', 'names', 'chapter_outline'])
+    expect(AI_ASSISTANT_CAPABILITIES).not.toContain('chapter_body')
+    expect(AI_CAPABILITIES).toContain('chapter_body')
+    expect(isAiAssistantCapability('chapter_outline')).toBe(true)
+    expect(isAiAssistantCapability('chapter_body')).toBe(false)
     for (const template of BUILTIN_AI_TEMPLATES) {
       expect(template.id).toBe(`builtin:${template.capability}`)
       expect(template.builtin).toBe(true)
       expect(validateAiPromptTemplate(template.promptText).valid).toBe(true)
     }
+    // The legacy outline-to-body template stays available for old history/revert data only.
     const body = BUILTIN_AI_TEMPLATES.find((template) => template.capability === 'chapter_body')
     expect(body?.id).toBe('builtin:chapter_body')
     expect(body?.promptText).toContain('根据给出的章节大纲')

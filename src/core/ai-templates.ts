@@ -1,5 +1,5 @@
 /**
- * Static AI capability/variable vocabulary and the six read-only built-in
+ * Static AI capability/variable vocabulary and the read-only built-in
  * prompt templates (v0.6 tech §4.1). Zero dependencies; safe in main and
  * renderer bundles.
  */
@@ -15,6 +15,27 @@ export const AI_CAPABILITIES = [
 ] as const
 
 export type AiCapability = (typeof AI_CAPABILITIES)[number]
+
+/**
+ * Capabilities offered by the AI assistant as lightweight, in-place writing
+ * aids. `chapter_body` stays in the persisted vocabulary so old history,
+ * custom templates and revert snapshots remain readable, but whole-chapter
+ * drafting now belongs to Chapter Co-creation.
+ */
+export const AI_ASSISTANT_CAPABILITIES = [
+  'continue',
+  'expand',
+  'condense',
+  'polish',
+  'names',
+  'chapter_outline',
+] as const
+
+export type AiAssistantCapability = (typeof AI_ASSISTANT_CAPABILITIES)[number]
+
+export function isAiAssistantCapability(capability: AiCapability): capability is AiAssistantCapability {
+  return (AI_ASSISTANT_CAPABILITIES as readonly AiCapability[]).includes(capability)
+}
 
 export const AI_CAPABILITY_LABELS: Readonly<Record<AiCapability, string>> = Object.freeze({
   continue: '续写',

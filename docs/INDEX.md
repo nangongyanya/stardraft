@@ -3,7 +3,7 @@
 > 星尘手稿（Stardraft）· 技术文档体系
 
 **版本：** v1.1 已人工验收关闭（内部试用就绪）· v1.2 Stage 4 实现/自动化自检中（未人工验收）
-**更新：** 2026-12-21
+**更新：** 2026-12-22
 
 ---
 
@@ -41,6 +41,8 @@ v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自
 | [v1.2/cc-eval.md](./v1.2/cc-eval.md) | 已执行首轮（有限/有失败，**非质量验收**） | DeepSeek `deepseek-chat` 单模型/单合成夹具：chapter-planner completed（3 条 pending 规划建议，含超出作者锁定的扩写）；scene-drafter completed（2 场景候选 700/685 字符，超过预计 550/场景）；组装章节候选 1,387 字符；review **failed**（processed 1/2，模型引句无法逐字定位，零 finding）；后续真实模型 targeted-reviser/定稿/记忆/承接未执行；usage/费用未读取 |
 
 > v1.2 PRD、design、tech 已于 2026-12-21 确认（「v1.2 PRD 通过」「v1.2 design 通过」「v1.2 tech 通过」）；Stage 4 实现与自动化自检进行中。**未人工验收、未打包发布**；报告 §一列出的 CC-EVAL 限制与部分 UI/错误边界仍未补齐，不能宣称 Stage 4 关闭。
+>
+> 2026-12-22 所有者指示的 Stage 4 调整已实现：AI 助手收窄为六类局部写作辅助（续写/扩写/缩写/润色/起名/快捷章节大纲），新的整章正文入口下线并引导到章节共创；旧 `chapter_body` 历史/模板/回退数据保留兼容。详见 v1.2 design §2.12、tech 变更记录与 progress 顶部说明。
 
 ### v1.1 — 故事圣经（已人工验收，内部试用就绪；PRD/design/tech 已确认）
 

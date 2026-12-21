@@ -18,7 +18,13 @@ import type {
   AiTemplateInput,
   AiUsage,
 } from '@shared/types'
-import { AI_CAPABILITIES, AI_CAPABILITY_LABELS, AI_PROMPT_VARIABLES, AI_PROMPT_VARIABLE_LABELS } from '@core/ai-templates'
+import {
+  AI_ASSISTANT_CAPABILITIES,
+  AI_CAPABILITY_LABELS,
+  AI_PROMPT_VARIABLES,
+  AI_PROMPT_VARIABLE_LABELS,
+  isAiAssistantCapability,
+} from '@core/ai-templates'
 import {
   AI_PROVIDER_PRESETS,
   findAiProviderPresetByBaseUrl,
@@ -43,6 +49,7 @@ export interface AiAssistantContext {
   applyBody?: (target: AiBodyTarget, text: string, generationId: string) => Promise<{ ok: true } | { ok: false; error: string }>
   applyOutline?: (target: AiOutlineTarget, text: string, generationId: string) => Promise<{ ok: true } | { ok: false; error: string }>
   revert?: (plan: AiRevertPlan) => Promise<{ ok: true } | { ok: false; error: string }>
+  openChapterCreation?: () => void
 }
 
 interface AiAssistantDialogProps {
@@ -74,6 +81,9 @@ function defaultSources(capability: AiCapability): AiContextSourceKey[] {
 }
 function errMessage(value: unknown, fallback = '操作失败，请重试。'): string {
   return value instanceof Error ? value.message : fallback
+}
+function aiCapabilityLabel(capability: AiCapability): string {
+  return isAiAssistantCapability(capability) ? AI_CAPABILITY_LABELS[capability] : `${AI_CAPABILITY_LABELS[capability]}（旧版）`
 }
 interface ResultState {
   requestId: string
@@ -127,6 +137,14 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
   }
   function requestClose(): void {
     guarded(onClose)
+  }
+  function goToChapterCreation(): void {
+    const opener = contextRef.current?.openChapterCreation
+    if (opener === undefined) return
+    guarded(() => {
+      onClose()
+      opener()
+    })
   }
   async function reloadMeta(): Promise<void> {
     try {
@@ -699,6 +717,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
   const target = prepared?.target ?? null
   const targetValid = target === null ? capability === 'names' : target.kind === 'outline' ? true : context !== null && context.canApplyBody(target)
   const previewPrompt = prepared?.renderedPrompt ?? ''
+  const templateCapabilityRetired = !isAiAssistantCapability(templateDraft.capability)
 
   return (
     <>
@@ -708,7 +727,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
           <Dialog.Content className="dialog-content ai-assistant-dialog" onInteractOutside={(e) => e.preventDefault()}>
             <div className="ai-assistant-head">
               <Dialog.Title className="dialog-title">AI 助手</Dialog.Title>
-              <Dialog.Description className="sr-only">配置模型服务、生成、预览并确认应用；未确认不会写入正文。</Dialog.Description>
+              <Dialog.Description className="sr-only">AI 助手用于局部快捷写作。配置模型服务、生成、预览并确认应用；整章请使用章节共创。未确认不会写入正文。</Dialog.Description>
               <button type="button" className="icon-button" aria-label="关闭 AI 助手" onClick={requestClose}><X size={18} /></button>
             </div>
             <div className="ai-tabs" role="tablist" aria-label="AI 助手标签">
@@ -772,7 +791,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         <button type="button" className="btn btn-secondary btn-small" onClick={() => editTemplate(null)}>＋ 新建模板</button>
                         {templates.map((t) => (
                           <button key={t.id} type="button" className={`ai-template-item${(editingTemplateId ?? viewingTemplateId) === t.id ? ' is-selected' : ''}`} onClick={() => editTemplate(t)}>
-                            <strong>{t.name}</strong><small>{AI_CAPABILITY_LABELS[t.capability]} · {t.builtin ? '内置只读' : '自定义'}</small>
+                            <strong>{t.name}</strong><small>{aiCapabilityLabel(t.capability)} · {t.builtin ? '内置只读' : '自定义'}</small>
                           </button>
                         ))}
                       </div>
@@ -786,13 +805,15 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                             <input id="ai-template-name" className="input" value={templateDraft.name} onChange={(e) => { setTemplateDraft({ ...templateDraft, name: e.target.value }); reportDirty(true) }} />
                             <label className="field-label" htmlFor="ai-template-capability">适用能力</label>
                             <select id="ai-template-capability" className="select" value={templateDraft.capability} onChange={(e) => { setTemplateDraft({ ...templateDraft, capability: e.target.value as AiCapability }); reportDirty(true) }}>
-                              {AI_CAPABILITIES.map((item) => <option key={item} value={item}>{AI_CAPABILITY_LABELS[item]}</option>)}
+                              {templateCapabilityRetired ? <option value={templateDraft.capability} disabled>{AI_CAPABILITY_LABELS[templateDraft.capability]}（旧版，已停用）</option> : null}
+                              {AI_ASSISTANT_CAPABILITIES.map((item) => <option key={item} value={item}>{AI_CAPABILITY_LABELS[item]}</option>)}
                             </select>
+                            {templateCapabilityRetired ? <p className="inline-error">“章节正文”已迁移到「章节共创」，这个旧模板不能再保存为 AI 助手模板；请改选能力或删除。</p> : null}
                             <label className="field-label" htmlFor="ai-template-prompt">提示词</label>
                             <textarea id="ai-template-prompt" className="textarea" rows={10} value={templateDraft.promptText} onChange={(e) => { setTemplateDraft({ ...templateDraft, promptText: e.target.value }); reportDirty(true) }} />
                             <div className="ai-variable-chips">{AI_PROMPT_VARIABLES.map((variable) => <button key={variable} type="button" className="chip ai-variable-chip" title={AI_PROMPT_VARIABLE_LABELS[variable]} onClick={() => insertVariable(variable)}>{`{{${variable}}}`}</button>)}</div>
                             <div className="ai-form-actions">
-                              <button type="button" className="btn btn-primary" disabled={templateBusy} onClick={() => void saveTemplate()}>保存模板</button>
+                              <button type="button" className="btn btn-primary" disabled={templateBusy || templateCapabilityRetired} onClick={() => void saveTemplate()}>保存模板</button>
                               {editingTemplateId !== null ? <button type="button" className="btn btn-secondary" onClick={() => { pendingAction.current = () => { void deleteTemplate() }; setConfirmMode('delete-template') }}>删除模板</button> : null}
                             </div>
                           </>
@@ -809,14 +830,20 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                       {activeProvider !== null ? <><strong>当前服务：{activeProvider.name} · {activeProvider.model}</strong>{!activeProvider.keyAvailable ? <span className="field-error">密钥不可用，请重新输入。</span> : null}</> : <><strong>尚未配置可用的模型服务</strong><span className="field-help">只在你点击测试或开始生成时才联网。</span></>}
                       <button type="button" className="btn btn-ghost btn-small" onClick={() => setTab('settings')}>管理</button>
                     </div>
+                    <p className="field-help">当前服务与「章节共创」共用；这里的调用记在「生成历史」，章节共创的候选与运行记录留在共创视图。</p>
+                    <div className="ai-scope-note" role="note" aria-label="AI 助手功能定位">
+                      <strong>局部即用，整章请走「章节共创」</strong>
+                      <p>这里保留续写、扩写、缩写、润色、起名和快捷大纲，不再提供整章正文生成。整章请到章节共创：规划并锁定蓝图、编译上下文、生成场景候选，再由你审校定稿。</p>
+                      {context?.openChapterCreation !== undefined ? <button type="button" className="btn btn-secondary btn-small" onClick={goToChapterCreation}>去章节共创写整章 →</button> : <p className="ai-scope-hint">打开作品后，从顶部「章节共创」进入完整整章流程。</p>}
+                    </div>
                     <div className="ai-capability-grid" role="tablist" aria-label="生成能力">
-                      {AI_CAPABILITIES.map((item) => (
+                      {AI_ASSISTANT_CAPABILITIES.map((item) => (
                         <button key={item} type="button" role="tab" aria-selected={capability === item} disabled={!canUse[item]} className={`ai-capability-button${capability === item ? ' is-active' : ''}`} onClick={() => setCapabilityAndSources(item)}>
                           {AI_CAPABILITY_LABELS[item]}
                         </button>
                       ))}
                     </div>
-                    <p className="field-help">{capability === 'names' ? '只生成候选名称；复制不会写入正文或设定。' : canUse[capability] ? (capability === 'chapter_outline' ? '只写入当前章节大纲，不改正文。' : capability === 'chapter_body' ? '根据当前章大纲生成整章正文；确认后替换本章全部正文（已有内容会先确认，可用 Ctrl+Z 撤销）。' : capability === 'continue' ? '结果插入到发起时的光标/选区之后，不删除原文。' : '结果只替换发起时选中的正文范围。') : '请打开作品/章节或在正文选中文字后使用。'}</p>
+                    <p className="field-help">{capability === 'names' ? '只生成候选名称；复制不会写入正文或设定。' : canUse[capability] ? (capability === 'chapter_outline' ? '快捷录入事件清单，只写当前章节大纲、不改正文。要生成规划建议并用于整章，请到「章节共创 → 规划 → AI 建议蓝图」。' : capability === 'continue' ? '结果插入到发起时的光标/选区之后，不删除原文。' : '结果只替换发起时选中的正文范围。') : '请打开作品/章节或在正文选中文字后使用。'}</p>
                     <label className="field-label" htmlFor="ai-template-select">Prompt 模板</label>
                     <div className="ai-template-select-row">
                       <select id="ai-template-select" className="select" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setResult(null); activeResultRef.current = null }}>
@@ -895,7 +922,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                     {historyMessage !== null ? <p className="inline-notice" role="status">{historyMessage}</p> : null}
                     {history.length === 0 ? <div className="panel-empty"><p>还没有生成记录</p><p className="field-help">每次点击开始生成后，结果会保存在这里，方便回看或复制。</p></div> : history.map((item) => (
                       <button key={item.id} type="button" className={`ai-history-item${historySelectionId === item.id ? ' is-selected' : ''}`} onClick={() => void chooseHistory(item.id)}>
-                        <strong>{AI_CAPABILITY_LABELS[item.capability]} · {item.status === 'completed' ? (item.applicationState === 'applied' ? '已应用' : item.applicationState === 'reverted' ? '已回退' : '已完成') : item.status === 'cancelled' ? '已取消' : '失败'}</strong>
+                        <strong>{aiCapabilityLabel(item.capability)} · {item.status === 'completed' ? (item.applicationState === 'applied' ? '已应用' : item.applicationState === 'reverted' ? '已回退' : '已完成') : item.status === 'cancelled' ? '已取消' : '失败'}</strong>
                         <span>{item.chapterTitle || (item.workId === null ? '未关联作品' : '')} · {item.model}</span>
                         <small>{item.outputPreview || item.errorMessage || '没有可用结果'}</small>
                       </button>
@@ -904,7 +931,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                   <div className="ai-history-detail">
                     {historyDetail === null ? <div className="panel-empty"><p>选择一条历史记录查看详情</p></div> : (
                       <>
-                        <h3>{AI_CAPABILITY_LABELS[historyDetail.capability]} · {historyDetail.chapterTitle || '未关联作品'}</h3>
+                        <h3>{aiCapabilityLabel(historyDetail.capability)} · {historyDetail.chapterTitle || '未关联作品'}</h3>
                         <p className="field-help">{new Date(historyDetail.createdAt).toLocaleString('zh-CN')} · {historyDetail.providerName} / {historyDetail.model}</p>
                         {historyDetail.errorMessage !== null ? <p className="inline-error" role="alert">{historyDetail.errorMessage}</p> : null}
                         <pre className="ai-result-text">{historyDetail.outputText || '没有可用结果'}</pre>

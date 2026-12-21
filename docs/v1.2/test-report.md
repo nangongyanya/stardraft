@@ -1,7 +1,7 @@
 # v1.2 测试报告 — 章节共创
 
 **版本：** v1.2 / 1.2.0（Stage 4 自动化门禁通过；**未人工验收、未打包、未发布**）  
-**日期：** 2026-12-21  
+**日期：** 2026-12-21（初轮）；2026-12-22（AI 助手定位收窄增量）
 **环境：** Windows 11 x64；Node.js **v24.22.3**；pnpm **11.28.5**；Electron 45.8.2；Vitest 5.1.2；Playwright 1.66  
 **输入：** [v1.2 test-cases.md](./test-cases.md) · [v1.2 tech.md](./tech.md) · [v1.2 design.md](./design.md) · [v1.2 PRD](./prd.md)
 
@@ -89,3 +89,4 @@
 - 2026-12-21（初轮）：首次实现 v1.2；typecheck/lint/build、Vitest 265/10、coverage 84.69%、E2E 44/44、perf 275/275；记录内部覆盖目标未达。
 - 2026-12-21（补强）：新增规划提案、候选编辑/删除、定稿冲突、记忆 timeline/commitment、IPC dispatch 测试与 v1.2 context perf 基准；Vitest 268 passed/11 skipped；E2E 44/44；perf 279/279；全项目行覆盖 87.6%，新增 creation 模块合计行覆盖 91.79%；v1.2 context compile 56.1ms。执行首轮真实模型 CC-EVAL：planner/scene-drafter 成功、review 因引句校验失败（见 cc-eval.md）。UI dirty/部分错误边界仍未完成（见 §四）。
 - 2026-12-21（UI 布局反馈）：故事圣经状态摘要与页签、章节共创章节选择行与页签改为居中显示（`.story-bible-page` 直接子块自动左右居中 + flex 内容居中）；1600×1000 实测 Story Bible summary/tabs 与卡片同左界 152、内容组中心 792，Chapter Creation chapterRow/tabs/card 同左界 144.5、内容组中心 784.5；typecheck/lint/build 通过，v1.1+v1.2 定向 E2E 7/7。另修复 TimelineCard 后台刷新重置用户叙述角色草稿的竞态（见上方 E2E 注记）。
+- 2026-12-22（所有者指示的 AI 助手定位收窄）：只改 Renderer/core 与测试/文档，不新增依赖、迁移或 IPC。`AI_ASSISTANT_CAPABILITIES` 限定 AI 助手「写作辅助」只展示续写/扩写/缩写/润色/起名/章节大纲六类；旧的 `chapter_body` 保留在持久化词表、内置模板、历史与回退路径中，不再提供新入口。AI 助手界面新增「局部即用，整章请走章节共创」定位说明、共用服务/分别记录的说明与「去章节共创写整章 →」按钮（经既有视图切换与 dirty/流式守卫）；章节大纲说明引导到「章节共创→规划→AI 建议蓝图」。单元测试更新为 7 个兼容内置模板中只暴露 6 个快捷能力；E2E 将原整章替换用例改为断言无「章节正文」能力、六类均在、快捷大纲指引可见、点击直达章节共创且无 AI 请求；旧 `chapter_body` 的 runtime replace-all/revert 集成覆盖保留证明旧数据兼容。**本轮验证：** `pnpm typecheck` 通过；`pnpm lint` 通过；`pnpm build` 通过；`pnpm test` **268 passed / 11 skipped**；`pnpm exec playwright test` **44/44 passed（2.1m）**；其中 v0.6 AI 定向 5/5 passed（31.8s）。另用构建后的 Electron 实拍新的 AI 助手界面 `docs/assets/screenshots/ai-assistant-quick.png` 供 README 使用。未运行 coverage/perf（无业务数据模型变更）；未人工验收、未打包、未发布。
