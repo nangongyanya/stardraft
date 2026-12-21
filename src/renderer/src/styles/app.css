@@ -3567,6 +3567,17 @@ button:focus-visible,
   min-height: 0;
 }
 
+.chapter-link-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chapter-link-footer .btn {
+  margin-left: auto;
+}
+
 .chapter-link-group h3 {
   margin: 8px 0 4px;
   color: var(--color-text-muted);

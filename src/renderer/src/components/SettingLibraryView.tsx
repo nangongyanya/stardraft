@@ -116,6 +116,12 @@ interface ChipInputProps {
   onChange: (values: string[]) => void
 }
 
+const CHIP_SEPARATOR = /[\s/、／]+/u
+
+function splitChipText(raw: string): string[] {
+  return raw.split(CHIP_SEPARATOR).map((value) => value.trim()).filter((value) => value.length > 0)
+}
+
 function ChipInput({
   label,
   values,
@@ -126,14 +132,42 @@ function ChipInput({
   onChange,
 }: ChipInputProps) {
   const [input, setInput] = useState('')
+  const composingRef = useRef(false)
   const full = values.length >= maxCount
 
+  function appendTokens(raw: string): void {
+    const next = [...values]
+    for (const token of splitChipText(raw)) {
+      if (next.length >= maxCount) break
+      if (codePointLength(token) > maxLength) continue
+      if (!next.includes(token)) next.push(token)
+    }
+    if (next.length !== values.length) onChange(next)
+  }
+
   function add(): void {
-    const value = input.trim()
-    if (value.length === 0 || full) return
-    if (codePointLength(value) > maxLength) return
-    if (!values.includes(value)) onChange([...values, value])
+    if (full) return
+    const tokens = splitChipText(input)
+    if (tokens.length === 0) {
+      setInput('')
+      return
+    }
+    if (tokens.every((token) => codePointLength(token) > maxLength)) return
+    appendTokens(input)
     setInput('')
+  }
+
+  function handleInput(next: string, composing: boolean): void {
+    if (composing) {
+      setInput(next)
+      return
+    }
+    if (CHIP_SEPARATOR.test(next)) {
+      appendTokens(next)
+      setInput('')
+      return
+    }
+    setInput(next)
   }
 
   return (
@@ -159,7 +193,12 @@ function ChipInput({
           value={input}
           disabled={disabled || full}
           placeholder={full ? `最多添加 ${maxCount} 个` : placeholder}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => handleInput(event.target.value, composingRef.current || Boolean((event.nativeEvent as InputEvent).isComposing))}
+          onCompositionStart={() => { composingRef.current = true }}
+          onCompositionEnd={(event) => {
+            composingRef.current = false
+            handleInput(event.currentTarget.value, false)
+          }}
           onKeyDown={(event: ReactKeyboardEvent<HTMLInputElement>) => {
             if (event.nativeEvent.isComposing) return
             if (event.key === 'Enter') {
@@ -180,9 +219,10 @@ interface ChapterPickerProps {
   selected: string[]
   dialogLabel: string
   onChange: (ids: string[]) => void
+  onDone: () => void
 }
 
-function ChapterPicker({ chapters, selected, dialogLabel, onChange }: ChapterPickerProps) {
+function ChapterPicker({ chapters, selected, dialogLabel, onChange, onDone }: ChapterPickerProps) {
   const [search, setSearch] = useState('')
   const groups = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -233,7 +273,8 @@ function ChapterPicker({ chapters, selected, dialogLabel, onChange }: ChapterPic
       </div>
       <div className="chapter-link-footer">
         <span>已选 {selected.length} 章</span>
-        <span className="settings-picker-hint">关闭后保留选择，保存表单后生效</span>
+        <span className="settings-picker-hint">完成后保留选择，保存表单后生效</span>
+        <button type="button" className="btn btn-secondary btn-small" onClick={onDone}>完成</button>
       </div>
     </div>
   )
@@ -867,7 +908,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               values={entityForm.aliases}
               maxLength={100}
               maxCount={20}
-              placeholder="输入别名后按 Enter"
+              placeholder="输入别名，支持 / 、 空格 自动分词"
               disabled={saving}
               onChange={(aliases) => setEntityForm({ ...entityForm, aliases })}
             />
@@ -879,7 +920,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               values={entityForm.tags}
               maxLength={20}
               maxCount={20}
-              placeholder="输入标签后按 Enter"
+              placeholder="输入标签，支持 / 、 空格 自动分词"
               disabled={saving}
               onChange={(tags) => setEntityForm({ ...entityForm, tags })}
             />
@@ -946,6 +987,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
                 selected={entityForm.chapterIds}
                 dialogLabel="选择出场章节"
                 onChange={(chapterIds) => setEntityForm({ ...entityForm, chapterIds })}
+                onDone={() => setChapterPickerOpen(false)}
               />
             ) : null}
           </div>
@@ -1139,7 +1181,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               )}
             </div>
             {chapterPickerOpen ? (
-              <ChapterPicker chapters={chapters} selected={timelineForm.chapterIds} dialogLabel="选择关联章节" onChange={(chapterIds) => setTimelineForm({ ...timelineForm, chapterIds })} />
+              <ChapterPicker chapters={chapters} selected={timelineForm.chapterIds} dialogLabel="选择关联章节" onChange={(chapterIds) => setTimelineForm({ ...timelineForm, chapterIds })} onDone={() => setChapterPickerOpen(false)} />
             ) : null}
           </div>
           <div className="settings-form-actions">
