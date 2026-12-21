@@ -4358,7 +4358,8 @@ button:focus-visible,
 }
 
 /* v1.1 Story Bible */
-.story-bible-page { flex: 1; min-height: 0; overflow: auto; padding: 22px 32px 40px; width: 100%; }
+.story-bible-page { flex: 1; min-height: 0; overflow: auto; padding: 22px 32px 40px; width: 100%; box-sizing: border-box; }
+.story-bible-page > * { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
 .sb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .sb-head h1 { margin: 0; font-size: 24px; }
 .sb-head p { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 13px; }
@@ -4368,7 +4369,7 @@ button:focus-visible,
 .sb-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--color-border-subtle); margin: 12px 0 16px; }
 .sb-tab { border: 0; background: transparent; color: var(--color-text-secondary); padding: 10px 13px; cursor: pointer; white-space: nowrap; font-size: 13px; border-bottom: 2px solid transparent; }
 .sb-tab.is-active { color: var(--color-accent); border-bottom-color: var(--color-accent); font-weight: 600; }
-.sb-card { background: var(--color-bg-raised); border: 1px solid var(--color-border-subtle); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; max-width: 1120px; }
+.sb-card { background: var(--color-bg-raised); border: 1px solid var(--color-border-subtle); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; max-width: 1280px; }
 .sb-card h2 { margin: 0 0 8px; font-size: 17px; }
 .sb-card p { line-height: 1.7; }
 .sb-item { padding: 13px 0; border-top: 1px solid var(--color-border-subtle); }
@@ -4376,7 +4377,13 @@ button:focus-visible,
 .sb-item p { margin: 6px 0; font-size: 14px; }
 .sb-card .sb-row { justify-content: space-between; }
 .sb-form .field-label { display: block; margin: 12px 0 5px; }
-.sb-form .input, .sb-form .select, .sb-form .textarea { width: 100%; box-sizing: border-box; }
+.story-bible-page .input, .story-bible-page .select, .story-bible-page .textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-paper); color: var(--color-text-primary); font: inherit; padding: 8px 10px; }
+.story-bible-page .input, .story-bible-page .select { min-height: 36px; }
+.story-bible-page .textarea { min-height: 88px; resize: vertical; line-height: 1.6; }
+.story-bible-page .input::placeholder, .story-bible-page .textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
+.story-bible-page .input:hover, .story-bible-page .select:hover, .story-bible-page .textarea:hover { border-color: var(--color-accent); }
+.story-bible-page .input:focus-visible, .story-bible-page .select:focus-visible, .story-bible-page .textarea:focus-visible { border-color: var(--color-accent); outline: none; box-shadow: 0 0 0 2px var(--color-focus-ring); }
+.sb-card input[type='checkbox'] { accent-color: var(--color-accent); }
 .sb-quote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--color-accent); background: var(--color-bg-page); border-radius: 4px; white-space: pre-wrap; font-size: 13px; line-height: 1.75; }
 .sb-quote small { color: var(--color-text-secondary); }
 .sb-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--color-border-subtle); font-size: 12px; white-space: nowrap; background: var(--color-bg-page); }

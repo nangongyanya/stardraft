@@ -19,7 +19,7 @@
 | 全量 E2E | `pnpm test:e2e` | **43 / 43 passed**（1.9m；v1.1 定向 6/6） |
 | 性能开启全量 | `STARDRAFT_PERF=1 pnpm test` | **268 / 268 passed**（42 files；旧 v0.3–v1.0 性能基线均启用运行） |
 | 构建 | `pnpm build` | **通过**（electron-vite；main/preload/renderer） |
-| Windows 打包 | `pnpm dist:win` | **通过**；`release/Stardraft-1.1.0-setup.exe`（未签名，140,303,327 字节；SHA-256 见 §七） |
+| Windows 打包 | `pnpm dist:win` | **通过**；`release/Stardraft-1.1.0-setup.exe`（未签名，140,301,737 字节；SHA-256 见 §七） |
 | 打包产物冒烟 | Playwright Electron 启动 `release/win-unpacked/Stardraft.exe`（隔离 profile） | **通过**：`app.getVersion()` = `1.1.0`；创建作品/保存正文/`storyBible.overview`/`storyBible.audit.run` 均成功（`story-rules-1`）；无自动化测试钩子依赖 |
 
 > 一次全量 E2E 曾出现既有 v0.5 未保存素材关闭确认的 click/close 竞态；该用例单独重跑和随后一次全量重跑均通过（43/43），最终记录取干净的全量结果。没有修改它的断言来“修复”。
@@ -80,8 +80,9 @@ Stage 4 的代码、数据迁移、确定性零误报自动门禁、受控 fake 
 - **提交/推送：** 按所有者明确指示，代码、测试、迁移与文档以中文提交说明提交（`5881abe`，提交说明「故事圣经 v1.1：完成 Stage 4、人工验收与内部试用打包」；`5b58a34` 记录推送状态）。Gitee remote 推送成功（`28da46d..5881abe`，后至 `5b58a34`）；GitHub remote 首次推送因未走系统代理连接失败，随后使用本机系统代理（`127.0.0.1:7897`）重试成功（`28da46d..5b58a34`）。不创建公开 Release。
 - **安装包：** `pnpm dist:win` 通过（electron-builder 26.18.0 / NSIS x64，无代码签名证书，签名跳过）：
   - 文件：`release/Stardraft-1.1.0-setup.exe`（未签名）
-  - 大小：**140,303,327 字节**
-  - SHA-256：`418C4312057B7A171E21F3CC3994A8801DC5FA1895987F45DC29CAC3341B7ABB`
-  - 构建时间：2026-12-21 03:23:17（本地时间）
+  - 大小：**140,301,737 字节**
+  - SHA-256：`DF80C60D671D5ACDDCF30779A4212C9258ACD072E6689E78E2A5CC76F2623D43`
+  - 构建时间：2026-12-21 12:06:15（本地时间）
+- **UI 反馈修复后复建：** 针对故事圣经宽屏布局（内容最大宽度 1280px 居中）、表单 `input/select/textarea` 全宽与描边/背景可见性反馈完成 CSS 修复后重新执行 `pnpm dist:win`；以上指纹为复建后的包。v1.1 定向 E2E 6/6、typecheck/lint/build 与打包产物冒烟均通过。
 - **打包产物冒烟：** 通过 Playwright Electron 以隔离 profile 启动 `release/win-unpacked/Stardraft.exe`：`app.getVersion()` 返回 `1.1.0`；通过渲染层 API 完成创建作品、保存章节、`storyBible.overview`、`storyBible.audit.run`（`story-rules-1`）均成功。未依赖自动化测试钩子；profile 用完删除。该冒烟不是完整 43 项 E2E 的重复，仅验证打包后的主进程/迁移/新 IPC 可用。
 - **发布含义：** 本项目的「发布/关闭」= 内部试用就绪、生成未签名安装包与发布文档；对外公开上架需另行配置 Windows 代码签名、真实 HTTPS 更新源并明确对外发布渠道，本版未做；应用内更新保持默认禁用，不能宣称自动更新可用。

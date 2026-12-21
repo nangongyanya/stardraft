@@ -39,7 +39,7 @@ v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自
 | [v1.1/test-cases.md](./v1.1/test-cases.md) | 已人工验收通过（2026-12-21）；内部试用就绪 | 40 例 SB-EVAL 确定性基准（16 正例/24 负控、8 类规则、误报 0）、确定性规则/证据/锁定/修订、时间线/承诺、AI 运行时 prepare/AI 线索/取消/失败、作品包 v4、备份恢复 roundtrip、真实模型 SB-EVAL（DeepSeek 合成夹具）、性能与无障碍自动检查、全量门控结果与限制 |
 | [v1.1/test-report.md](./v1.1/test-report.md) | 已人工验收通过·内部试用就绪 | typecheck/lint/build 通过；Vitest 258 passed/10 skipped；coverage lines 86.94%；E2E 43/43；`STARDRAFT_PERF=1` 268/268；v1.1 性能 overview 58.5ms / entries 40.0ms / rules 97.9ms / thread 123.2ms / reports 38.7ms；真实模型 SB-EVAL 已在 DeepSeek 合成夹具实跑（有限结果与稳定性限制）；2026-12-21 所有者确认「人工验收通过」；安装包/冒烟记录见 §七 |
 | [v1.1/sb-eval.md](./v1.1/sb-eval.md) | 已实跑（2026-12-21，DeepSeek `deepseek-chat`） | 5 章合成夹具 `sb-eval-real-1`：一次完整成功运行 22 条证据有效候选、3 条 unverified AI 线索、1 份摘要草稿；真实候选全部接受后本地规则仅命中 c4/c5 两条 hard（同章不报）；6 次抽取尝试 3 成功/3 验证失败，单模型/单样本/执行代理初评、非所有者人工质量判定 |
-| [v1.1/release-note.md](./v1.1/release-note.md) · [release-plan.md](./v1.1/release-plan.md) | 已完成（已人工验收，内部试用就绪） | 内部试用发布说明与发布/回滚计划；未签名 `release/Stardraft-1.1.0-setup.exe`（140,303,327 字节，SHA-256 见 release-plan）与打包产物冒烟通过；已按指示提交/推送；**未对外公开发布**，应用内更新默认禁用；真实模型结果与限制、无障碍人工审计与候选类型限制保留 |
+| [v1.1/release-note.md](./v1.1/release-note.md) · [release-plan.md](./v1.1/release-plan.md) | 已完成（已人工验收，内部试用就绪） | 内部试用发布说明与发布/回滚计划；未签名 `release/Stardraft-1.1.0-setup.exe`（140,301,737 字节，SHA-256 见 release-plan）与打包产物冒烟通过；已按指示提交/推送；**未对外公开发布**，应用内更新默认禁用；真实模型结果与限制、无障碍人工审计与候选类型限制保留 |
 
 > v1.1 PRD/design/tech 于 2026-12-21 确认；项目所有者随后授权进入 Stage 4，并在自动化门禁与真实模型 SB-EVAL 实跑后确认「人工验收通过」。v1.1 / 1.1.0 已关闭为**内部试用就绪**（未对外公开发布）；真实模型结果与稳定性/质量限制、无障碍人工审计与候选类型边界仍保留在报告中。v1.2–v1.6 仍是规划草案，见 [task-plan §九](./misc/task-plan.md)。
 

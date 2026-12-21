@@ -93,7 +93,7 @@ Final evidence (v1.1): typecheck/lint/build passed; Vitest **258 passed / 10 ski
 
 ## Current limitations
 
-- Windows installer: `release/Stardraft-1.1.0-setup.exe` (unsigned; 140,303,327 bytes; SHA-256 and rollback in the [v1.1 release plan](./docs/v1.1/release-plan.md)).
+- Windows installer: `release/Stardraft-1.1.0-setup.exe` (unsigned; 140,301,737 bytes; SHA-256 and rollback in the [v1.1 release plan](./docs/v1.1/release-plan.md)).
 - **Auto-update is not enabled**: no production HTTPS feed or Windows signing certificate exists yet. The current build shows “in-app automatic updates are not enabled for this build”; do not treat auto-update as available.
 - **Not separately measured**: app startup time, RSS memory, long-stream CPU; Narrator and 125%/150% scaling audits. Service benchmarks: v1.1 Story Bible overview 58.5 ms / entries 40.0 ms / continuity 97.9 ms / thread 123.2 ms / reports 38.7 ms (1M characters / 500 chapters / 2,000 story entries); legacy open 18.8 ms, save 8.8 ms and search 23 ms still pass.
 - **v1.1 known limits**: real-model evidence is single-model / single 5-chapter synthetic fixture, extraction was unstable (6 attempts: 3 completed, 3 validation failures); `uses_item` subjects and cross-chapter AI tips remain limited; AI extraction covers five story-entry kinds only, and entity/timeline/commitment/voice candidates plus conflict “accept change” are not implemented. See the [v1.1 release notes](./docs/v1.1/release-note.md).

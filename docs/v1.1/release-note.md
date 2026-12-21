@@ -28,5 +28,5 @@
 - 项目所有者已确认人工验收通过（2026-12-21）；Narrator/读屏、125%/150% 缩放、完整键盘走查尚未单独人工审计（自动化角色/可访问名称/键盘 Enter 已覆盖）。
 - AI 抽取候选目前仅 `fact/state/rule/knowledge/observation` 五类；实体/时间线/承诺/文风候选、更新既有条目提案、锁定冲突“接受变更”裁决未实现；冲突候选只能拒绝/保留原值。
 - 卷摘要需一次选择同一卷的全部当前章节；手工编辑只支持已确认摘要（草稿先采用/丢弃）。
-- **安装包（未签名）：** `release/Stardraft-1.1.0-setup.exe`，140,303,327 字节，SHA-256 `418C4312057B7A171E21F3CC3994A8801DC5FA1895987F45DC29CAC3341B7ABB`（详见 [release-plan.md](./release-plan.md)）；打包产物（`release/win-unpacked/Stardraft.exe`，version 1.1.0）隔离 profile 冒烟通过。应用内更新仍沿用 v1.0 默认禁用策略，真实 HTTPS 更新源/Windows 代码签名/真实更新安装未验证。
+- **安装包（未签名）：** `release/Stardraft-1.1.0-setup.exe`，140,301,737 字节，SHA-256 `DF80C60D671D5ACDDCF30779A4212C9258ACD072E6689E78E2A5CC76F2623D43`（详见 [release-plan.md](./release-plan.md)）；打包产物（`release/win-unpacked/Stardraft.exe`，version 1.1.0）隔离 profile 冒烟通过。应用内更新仍沿用 v1.0 默认禁用策略，真实 HTTPS 更新源/Windows 代码签名/真实更新安装未验证。
 - 已按所有者指示用中文提交说明提交并推送代码；**未对外公开发布**（未创建公开 Release/未上传公开分发渠道）；不得把内部试用包当作已签名公开发布版本。

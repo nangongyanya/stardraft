@@ -10,7 +10,7 @@
 - `pnpm typecheck`、`pnpm lint`、`pnpm test`（258 passed / 10 skipped）、`pnpm test:coverage`（lines 86.94%）、`STARDRAFT_PERF=1 pnpm test`（268/268）、`pnpm test:e2e`（43/43）、`pnpm build` 通过；详见 test-report。
 - `package.json` 版本已为 `1.1.0`；无新增依赖。
 - 迁移 `drizzle/0007_v11_story_bible.sql` 已由 Drizzle 生成并经过 v0.4/v0.5/v0.6 真实夹具升级/重复打开/备份与恢复测试。
-- **安装包已构建（未签名）：** `release/Stardraft-1.1.0-setup.exe`，140,303,327 字节，SHA-256 `418C4312057B7A171E21F3CC3994A8801DC5FA1895987F45DC29CAC3341B7ABB`；build 时间 2026-12-21 03:23:17（本地）。electron-builder 26.18.0 / NSIS x64；未配置代码签名证书，签名跳过。
+- **安装包已构建（未签名）：** `release/Stardraft-1.1.0-setup.exe`，140,301,737 字节，SHA-256 `DF80C60D671D5ACDDCF30779A4212C9258ACD072E6689E78E2A5CC76F2623D43`；build 时间 2026-12-21 12:06:15（本地）。electron-builder 26.18.0 / NSIS x64；未配置代码签名证书，签名跳过。
 - **打包产物冒烟通过：** Playwright Electron 以隔离 profile 启动 `release/win-unpacked/Stardraft.exe`；`app.getVersion()`=`1.1.0`；通过渲染层 API 创建作品、保存正文、`storyBible.overview`、`storyBible.audit.run`（rule set `story-rules-1`）均成功；未依赖自动化测试钩子；临时 profile 已删除。未执行独立安装器 GUI 安装/卸载自动化（由所有者按需在实机试用）。
 
 ## 二、已执行步骤与记录（2026-12-21）

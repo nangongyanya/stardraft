@@ -93,7 +93,7 @@ STARDRAFT_PERF=1 pnpm test
 
 ## 升级与已知限制
 
-- Windows 安装包：`release/Stardraft-1.1.0-setup.exe`（未签名；140,303,327 字节；SHA-256 与回滚见 [v1.1 发布计划](./docs/v1.1/release-plan.md)）。
+- Windows 安装包：`release/Stardraft-1.1.0-setup.exe`（未签名；140,301,737 字节；SHA-256 与回滚见 [v1.1 发布计划](./docs/v1.1/release-plan.md)）。
 - **自动更新未启用**：暂无生产 HTTPS 更新源与 Windows 签名证书；当前版本显示"此构建未启用应用内自动更新"，不把它当成自动更新已可用。
 - **未单独测**：应用启动耗时、RSS 内存、长流 CPU；Narrator/125%/150% 缩放人工审计。已有 service 性能基准：v1.1 故事圣经 overview 58.5ms / entries 40.0ms / continuity 97.9ms / thread 123.2ms / reports 38.7ms（1M 字/500 章/2000 条故事记忆）；旧打开目录 18.8ms、保存 8.8ms、搜索 23ms 仍通过。
 - **v1.1 已知限制**：真实模型仅单模型/单 5 章合成夹具、抽取稳定性有限（6 次尝试 3 次完成/3 次验证失败）；`uses_item` 主体与跨章 AI 线索仍有限；AI 候选当前仅五类故事条目，实体/时间线/承诺/文风候选与冲突“接受变更”未实现。详见 [v1.1 发布说明](./docs/v1.1/release-note.md)。
