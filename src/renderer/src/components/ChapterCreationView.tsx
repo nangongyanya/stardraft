@@ -33,6 +33,9 @@ const REVIEW_FINDING_STATUS_LABEL: Record<CreationReviewFindingView['status'], s
   ignored: '已忽略',
   false_positive: '已标误报',
 }
+const MEMORY_PROPOSAL_KIND_LABEL: Record<string, string> = { summary: '摘要', entry: '故事记忆', timeline: '时间线事件', commitment: '情节线与伏笔' }
+const MEMORY_PROPOSAL_OPERATION_LABEL: Record<string, string> = { create: '新增', update: '更新' }
+const MEMORY_CONFLICT_LABEL: Record<string, string> = { STALE_TARGET: '目标已变化', STALE_SOURCE: '来源章节已变化', LOCKED_TARGET: '目标已锁定' }
 
 async function unwrap<T>(promise: Promise<ResultLike<T>>): Promise<T> {
   const result = await promise
@@ -1045,7 +1048,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
         {proposals.length === 0 ? <p className="cc-muted">还没有记忆提案。定稿后点击「生成记忆提案」。</p> : null}
         {proposals.map((proposal) => (
           <div key={proposal.id} className="sb-item">
-            <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={selected.includes(proposal.id)} disabled={proposal.status !== 'pending' || proposal.conflictCode !== null} onChange={(event) => setSelected(event.target.checked ? [...selected, proposal.id] : selected.filter((id) => id !== proposal.id))} aria-label={`选择记忆提案：${proposal.kind}`} /> <strong>{proposal.kind} · {proposal.operation}</strong></label><span className="sb-badge">{proposal.status === 'pending' ? (proposal.conflictCode !== null || proposal.stale ? `冲突：${proposal.conflictCode ?? 'STALE_SOURCE'}` : '待确认') : proposal.status === 'accepted' ? '已接受' : '已拒绝'}</span></div>
+            <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={selected.includes(proposal.id)} disabled={proposal.status !== 'pending' || proposal.conflictCode !== null} onChange={(event) => setSelected(event.target.checked ? [...selected, proposal.id] : selected.filter((id) => id !== proposal.id))} aria-label={`选择记忆提案：${MEMORY_PROPOSAL_KIND_LABEL[proposal.kind] ?? proposal.kind} · ${MEMORY_PROPOSAL_OPERATION_LABEL[proposal.operation] ?? proposal.operation}`} /> <strong>{MEMORY_PROPOSAL_KIND_LABEL[proposal.kind] ?? proposal.kind} · {MEMORY_PROPOSAL_OPERATION_LABEL[proposal.operation] ?? proposal.operation}</strong></label><span className="sb-badge">{proposal.status === 'pending' ? (proposal.conflictCode !== null || proposal.stale ? `冲突：${MEMORY_CONFLICT_LABEL[proposal.conflictCode ?? 'STALE_SOURCE'] ?? '目标已变化'}` : '待确认') : proposal.status === 'accepted' ? '已接受' : '已拒绝'}</span></div>
             {proposal.rationale ? <p className="cc-muted">理由：{proposal.rationale}</p> : null}
             <details><summary>查看提案内容</summary><pre className="cc-pre">{JSON.stringify(proposal.payload, null, 2)}</pre></details>
             {proposal.conflictCode !== null || proposal.stale ? <p className="inline-error">此提案与锁定或已变化的目标/来源冲突，不能直接接受；请重新生成或在故事圣经中处理。</p> : null}
