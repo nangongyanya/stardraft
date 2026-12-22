@@ -52,8 +52,8 @@ async function startFakeSequence(outputs: string[]): Promise<string> {
   return `http://127.0.0.1:${address.port}/v1`
 }
 
-function installProvider(baseUrl: string): void {
-  testDb.db.insert(schema.aiProviders).values({ id: 'cc-provider', name: '受控测试服务', baseUrl, model: 'fake-creation', apiKeyCiphertext: null, createdAt: NOW, updatedAt: NOW }).run()
+function installProvider(baseUrl: string, model = 'fake-creation'): void {
+  testDb.db.insert(schema.aiProviders).values({ id: 'cc-provider', name: '受控测试服务', baseUrl, model, apiKeyCiphertext: null, createdAt: NOW, updatedAt: NOW }).run()
   testDb.db.insert(schema.settings).values({ key: 'aiActiveProviderId', valueJson: '"cc-provider"', updatedAt: NOW }).run()
 }
 
@@ -480,5 +480,45 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(updated.scenes).toHaveLength(1)
     expect(updated.scenes[0]!.id).toBe(firstScene.id)
     expect(updated.scenes[0]!.title).toBe('推门（改）')
+  })
+
+  it('retries an empty reasoning-only scene response once with thinking disabled', async () => {
+    const requestBodies: Array<Record<string, unknown>> = []
+    let requestCount = 0
+    server = createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', (chunk: Buffer) => chunks.push(chunk))
+      req.on('end', () => {
+        requestBodies.push(JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>)
+        const reasoningOnly = requestCount === 0
+        requestCount += 1
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache' })
+        if (reasoningOnly) {
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: '我先想一想。' } }] })}\n\n`)
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`)
+        } else {
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: CHAPTER_TEXT_1 } }] })}\n\n`)
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`)
+        }
+        res.end('data: [DONE]\n\n')
+      })
+    })
+    await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('server address unavailable')
+    installProvider(`http://127.0.0.1:${address.port}/v1`, 'deepseek-flash')
+    const ctx = await prepared()
+    ctx.runtime = new CreationRuntime(testDb.db, {
+      fetchImpl: (_url, init) => fetch(`http://127.0.0.1:${address.port}/v1/chat/completions`, init),
+      send: () => undefined,
+    })
+    const manifest = buildCreationContext(testDb.db, { workId: ctx.workId, chapterId: ctx.chapterId })
+    const run = await startRun(ctx, { kind: 'scene-drafter', workId: ctx.workId, chapterId: ctx.chapterId, sceneIds: [ctx.scenes[0]!.id], budgetChars: manifest.budgetChars, selectedOptionalKeys: manifest.selectedOptionalKeys })
+    expect(run.status).toBe('completed')
+    expect(requestBodies).toHaveLength(2)
+    expect(requestBodies[0]?.thinking).toEqual({ type: 'enabled' })
+    expect(requestBodies[1]?.thinking).toEqual({ type: 'disabled' })
+    expect(requestBodies[1]).not.toHaveProperty('response_format')
+    expect(listCandidates(testDb.db, ctx.chapterId).filter((candidate) => candidate.kind === 'scene')).toHaveLength(1)
   })
 })

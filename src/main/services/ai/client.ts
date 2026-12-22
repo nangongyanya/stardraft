@@ -80,6 +80,8 @@ export interface StreamChatOptions {
   onUsage?: (usage: AiUsage) => void
   /** Request a JSON object response when the caller's prompt/schema expects structured output. */
   responseFormat?: 'text' | 'json_object'
+  /** Per-request override for empty-output recovery; omit to use the provider setting. */
+  reasoningEnabledOverride?: boolean
 }
 
 export async function streamAiChat(
@@ -136,7 +138,7 @@ export async function streamAiChat(
         body: JSON.stringify({
           model: provider.model,
           messages: [{ role: 'user', content: prompt }],
-          ...providerThinkingFields(provider),
+          ...(options.reasoningEnabledOverride === undefined ? providerThinkingFields(provider) : aiReasoningRequestFields(provider.baseUrl, provider.model, options.reasoningEnabledOverride)),
           ...(options.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
           stream: true,
         }),

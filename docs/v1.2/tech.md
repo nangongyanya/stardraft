@@ -225,7 +225,7 @@ interface CreationContextSource {
 
 - 除 `scene-drafter` 候选正文外，所有响应 `schemaVersion:1`；只允许单个 JSON 对象（可剥整段 Markdown code fence），其他解析失败。类型/数量/长度/枚举/未知字段严格校验；模型自报 locked/confirmed 无效。`scene-drafter` 使用纯文本候选输出（见下）以避免服务商 JSON Output 把非 JSON 正文替换为空格。
 - `arc-planner` / `chapter-planner`：`{schemaVersion:1, proposals:[{field, value, rationale?}]}`，`field` 限 §3.4 列表；`value` 用对应字段 schema（chapter `scenes` 为完整 scene 数组）。空 proposals 允许（显示「本次没有可用建议」但不写）。超过数量上限/无效 field → run failed。
-- `scene-drafter`：请求纯文本场景候选正文（不发送 `response_format`；DeepSeek 思考模式下 JSON Output 可能把不合规正文替换为空格）；服务端也兼容 `{schemaVersion:1,text:string}` JSON 包装并解出 text。正文非空、规范化后≤50,000 字（且不得含控制字符；文本作为纯文本保存/展示）。
+- `scene-drafter`：请求纯文本场景候选正文（不发送 `response_format`；DeepSeek 思考模式下 JSON Output 可能把不合规正文替换为空格）；服务端也兼容 `{schemaVersion:1,text:string}` JSON 包装并解出 text。正文非空、规范化后≤50,000 字（且不得含控制字符；文本作为纯文本保存/展示）。若响应只有思考过程、content 为空且该 provider 开启了可关闭推理，服务端对同一场景自动关闭本请求推理重发一次（唯一例外；不保存半截输出，重发仍失败则整次 run failed）。
 - `voice-guardian` / `de-ai-prose-editor`：`{schemaVersion:1, findings:[{category,title,explanation,suggestion?}]}` 均需带 `quote`（从候选正文逐字引用的字符串）；每 skill findings 数量上限如 30；服务端校验 `quote` 在当前候选规范化文本中可定位，计算 quoteStart/End；不可定位/空/无 quote → 整批失败。其他字段白名单 category。
 - `targeted-reviser`：`{schemaVersion:1, replacement:string, rationale?}`；服务端只把 replacement 插入 prepare 绑定的原选区 `[start,end)`（UTF-16 offset；不信任模型给偏移）。最终文本 = before.slice(0,start)+replacement+after.slice(end)，校验非空/≤50,000 字；未选部分字节级保持。`instruction` 作者可选文本长度≤1000，仅作为 data 放入指令位置，不作为系统指令执行。
 - `memory-steward` 摘要响应：`{schemaVersion:1, summary:string}` ≤4,000 字；变更/承接响应：`{schemaVersion:1, proposals:[{kind:'entry'|'timeline'|'commitment',operation:'create'|'update',targetId?,payload,...,rationale?}], carry:[{kind,text}]}`；`kind/operation/targetId/base` 严格校验；evidence quote 从当前定稿章规范化纯文本定位，不可定位/超量整批失败。模型不得自行写摘要/接受提案。
@@ -312,7 +312,7 @@ DTO 中所有 DTO 包含 `id/workId/chapterId/...`、时间、version、来源/�
 
 1. **数据面较大但隔离：** 新增 10 张 `creation_*` 表（设计/计划、候选、规划提案、运行、线索、记忆提案、承接等），不修改 v1.1 canon 表；所有 AI 输出只在候选/pending 区，作者接受才经 v1.1 服务写入。预计 0008 迁移较 0007 更宽，但不重建旧表。
 2. **上下文预算与选择：** 默认 12,000 字（2,000–50,000 可调）；必选来源不截断，超限阻止生成；上一章结尾节选最多 1,200 字并显式标 `truncated`；可选摘要/文风/承接按作者勾选；同一输入/选择/预算可复现 fingerprint。请确认这些默认值/上限（可在 tech 评审时调整）。
-3. **运行请求拆分与原子性：** `scene-drafter` 每个场景 1 请求；`review` 固定 2 请求（Voice Guard + 去 AI 腔）；`memory-steward` 2 请求（摘要 + 变更/承接）；任一请求失败/取消整次 run 不落任何候选/线索/提案/承接（旧数据不变）。同一 work 同时只 1 个 creation run；无自动重试。请确认这一费用/稳定性取舍。
+3. **运行请求拆分与原子性：** `scene-drafter` 每个场景 1 请求；`review` 固定 2 请求（Voice Guard + 去 AI 腔）；`memory-steward` 2 请求（摘要 + 变更/承接）；任一请求失败/取消整次 run 不落任何候选/线索/提案/承接（旧数据不变）。同一 work 同时只 1 个 creation run；无自动重试（唯一例外：scene-drafter 空 content 且推理开启时，自动关闭本请求推理重发一次，其余错误不重试）。请确认这一费用/稳定性取舍。
 4. **候选纯文本与格式：** 候选按纯文本/段落保存；定稿用简单段落替换正文，现有加粗/斜体等富文本格式不保留（确认对话框必须说明；旧稿在快照可恢复）。若要求保留既有行内格式，需要另增设计/技术范围（v1.2 不默认做）；请确认。
 5. **记忆提案范围为 4 类：** `summary`、`entry`（故事记忆事实/状态/规则/知识/观察）、`timeline`、`commitment`；逐项/批量接受或拒绝，与锁定/版本/来源冲突时跳过/解释，不自动接受。计划/候选/审校本身不进记忆提案。
 6. **作品包 v5 仅含规划数据**（arc/chapter plan/scenes），不含候选、AI 线索、提案、运行上下文、承接包；备份/恢复包含全部本地表；旧 v1–v4 包继续可导入。请确认这一便携性取舍。
