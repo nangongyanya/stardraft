@@ -146,6 +146,7 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
   onSave: (input: StoryEntryInput, editing: StoryEntryView | null) => Promise<void>
   onCancel: () => void
 }): React.JSX.Element {
+  const hostRef = useRef<HTMLElement | null>(null)
   const [form, setForm] = useState<StoryEntryInput>(() => initial === null
     ? { ...EMPTY_FORM, workId, scopeFromChapterId: activeChapterId ?? chapters[0]?.id ?? null }
     : { workId, kind: initial.kind, subjectEntityId: initial.subjectEntityId, predicateKey: initial.predicateKey, valueText: initial.valueText, payload: initial.payload, statement: initial.statement, scopeFromChapterId: initial.scopeFromChapterId, scopeToChapterId: initial.scopeToChapterId, storyTimeText: initial.storyTimeText, notes: initial.notes, evidence: [] })
@@ -173,7 +174,13 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
     setLocalError(null)
     void onSave({ ...form, payload, evidence }, initial)
   }
-  return <section className="sb-card sb-form" aria-label={initial === null ? '新增故事记忆' : '编辑故事记忆'}>
+  useEffect(() => {
+    // 就地展开时把表单滚入视口并接管焦点，避免用户改完/开始改还要手动上下找表单。
+    hostRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    hostRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  return <section ref={hostRef} tabIndex={-1} className="sb-card sb-form" aria-label={initial === null ? '新增故事记忆' : '编辑故事记忆'}>
     <h2>{initial === null ? '新增故事记忆' : '编辑故事记忆'}</h2>
     <p className="field-help">手动保存即由作者确认。填写原文引用后才会用于确定性的硬矛盾/风险规则；“未提供依据”仅供阅读。</p>
     <label className="field-label" htmlFor="sb-kind">类型</label>
@@ -247,7 +254,7 @@ function EntryCard({ entry, busy, runAction, onEdit }: { entry: StoryEntryView; 
     const result = await window.stardraft.storyBible.entries.history(entry.id)
     if (result.ok) setHistory(result.data)
   }
-  return <article className="sb-item">
+  return <article id={`sb-entry-${entry.id}`} className="sb-item">
     <div className="sb-row"><strong>{entry.statement}</strong><span className={`sb-badge sb-${entry.status}`}>{entry.status === 'locked' ? '已锁定' : entry.status === 'confirmed' ? '已确认' : '已作废'}</span></div>
     <p className="field-help">{KIND_LABEL[entry.kind] ?? entry.kind} · {PREDICATE_LABEL[entry.predicateKey] ?? entry.predicateKey} · {entry.subjectName ?? '未关联实体'} · 从 {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，到 ${entry.scopeToTitle} 前` : ''}{entry.scopeFromChapterId === null ? '（无范围，不参与硬规则）' : ''}{entry.origin === 'ai_confirmed' ? ' · 来源：AI 候选经作者确认' : ' · 来源：作者手动'}</p>
     {entry.evidence.map((ev) => <blockquote key={ev.id} className="sb-quote">{ev.quoteText} <small>· {ev.chapterTitle} · {ev.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small></blockquote>)}
@@ -483,6 +490,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
   const [pendingRun, setPendingRun] = useState<StoryRunPrepareView | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const refreshSeq = useRef(0)
+  const lastEditedIdRef = useRef<string | null>(null)
   const chapters = useMemo(() => tree.volumes.flatMap((volume) => volume.chapters), [tree])
   const allChapterIds = useMemo(() => chapters.map((chapter) => chapter.id), [chapters])
   const [scopeIds, setScopeIds] = useState<string[]>(() => activeChapterId !== null && allChapterIds.includes(activeChapterId) ? [activeChapterId] : allChapterIds)
@@ -514,6 +522,14 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     if (seq === refreshSeq.current && ent.ok) setEntities(ent.data)
   }, [workId])
   useEffect(() => { void refresh() }, [refresh, tab])
+  useEffect(() => {
+    // 保存或取消后回到刚改过的那一条，避免列表重新渲染后把读者丢到别处。
+    if (showForm) return
+    const id = lastEditedIdRef.current
+    if (id === null) return
+    lastEditedIdRef.current = null
+    document.getElementById(`sb-entry-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [showForm, entries])
   useEffect(() => window.stardraft.storyBible.runs.onEvent((run) => { if (run.workId === workId) { setActiveRun(run); if (run.status !== 'running') void refresh() } }), [workId, refresh])
 
   const act = async (task: () => Promise<ActionResult>, success: string): Promise<boolean> => {
@@ -531,6 +547,16 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
   const saveEntry = async (input: StoryEntryInput, original: StoryEntryView | null): Promise<void> => {
     const ok = await act(() => original === null ? window.stardraft.storyBible.entries.create(input) : window.stardraft.storyBible.entries.update(original.id, original.version, input), original === null ? '已保存并确认到故事圣经。' : '已保存故事记忆修改。')
     if (ok) { setShowForm(false); setEditing(null) }
+  }
+  const openEntryForm = (entry: StoryEntryView | null): void => {
+    setTab('entries')
+    setEditing(entry)
+    setShowForm(true)
+    lastEditedIdRef.current = entry?.id ?? null
+  }
+  const closeEntryForm = (): void => {
+    setShowForm(false)
+    setEditing(null)
   }
   const runLocal = async (skill: 'continuity-auditor' | 'thread-auditor' = 'continuity-auditor'): Promise<void> => {
     if (scopeIds.length === 0) { setError('请先在上方选择至少一章作为操作范围。'); return }
@@ -578,11 +604,13 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     return from >= 0 && from <= activeIndex && (entry.scopeToChapterId === null || (to >= 0 && activeIndex < to))
   })
   const statusLabel = (run: StoryRunView): string => run.status === 'completed' ? '已完成' : run.status === 'cancelled' ? '已取消' : run.status === 'failed' ? '失败' : '运行中'
+  const editingListed = editing !== null && visibleEntries.some((entry) => entry.id === editing.id)
+  const showTopForm = showForm && (editing === null || !editingListed)
 
   return <main className="story-bible-page" aria-label="故事圣经">
     <header className="sb-head"><div><h1>故事圣经</h1><p>可信的事实、随章节变化的状态与有证据的审查；AI 只提议，你确认才算数。</p></div>
       <div className="sb-head-actions">
-        <button className="btn btn-secondary" onClick={() => { setEditing(null); setShowForm(true) }}>新增故事记忆</button>
+        <button className="btn btn-secondary" onClick={() => openEntryForm(null)}>新增故事记忆</button>
         <button className="btn btn-secondary" disabled={busy || activeRun?.status === 'running'} onClick={() => void prepareRun('canon-extractor')}>从正文抽取</button>
         <button className="btn btn-secondary" disabled={busy || activeRun?.status === 'running'} onClick={() => void prepareRun('continuity-auditor')}>AI 辅助审查</button>
         <button className="btn btn-primary" disabled={busy} onClick={() => void runLocal('continuity-auditor')}>运行本地审查</button>
@@ -600,7 +628,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       <div className="sb-row"><button className="btn btn-primary" onClick={() => void confirmRun()}>确认开始</button><button className="btn btn-secondary" onClick={() => setPendingRun(null)}>取消确认</button></div>
     </section> : null}
     <div className="sb-tabs" role="tablist" aria-label="故事圣经页签">{TABS.map((item) => <button key={item.id} role="tab" aria-selected={tab === item.id} className={`sb-tab${tab === item.id ? ' is-active' : ''}`} onClick={() => setTab(item.id)}>{item.label}{item.id === 'pending' && overview !== null && overview.pending > 0 ? ` ${overview.pending}` : ''}{item.id === 'reports' && topReport !== null ? ` ${topReport.findings.filter((finding) => finding.status === 'open' && (finding.severity === 'hard' || finding.severity === 'risk')).length}` : ''}</button>)}</div>
-    {showForm ? <EntryForm key={editing?.id ?? 'new'} workId={workId} chapters={chapters} entities={entities} initial={editing} activeChapterId={activeChapterId} busy={busy} onSave={saveEntry} onCancel={() => { setShowForm(false); setEditing(null) }} /> : null}
+
 
     {tab === 'overview' ? <section className="sb-card sb-overview">
       <h2>从这里开始</h2>
@@ -653,8 +681,11 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     </article>)}{pendingProposals.length > 0 ? <div className="sb-row"><button className="btn btn-secondary" disabled={busy || selected.length === 0 || selected.some((id) => pendingProposals.find((p) => p.id === id)?.conflict != null)} onClick={() => void resolveProposalSelection(selected, 'accept', '已批量接受所选候选。')}>接受已勾选（{selected.length}）</button><button className="btn btn-secondary" disabled={busy || selected.length === 0} onClick={() => void resolveProposalSelection(selected, 'reject', '已批量拒绝所选候选。')}>拒绝已勾选</button></div> : null}</section> : null}
 
     {tab === 'entries' ? <section className="sb-card"><h2>人物状态、知识与事实规则</h2><p className="field-help">已确认 {entries.filter((entry) => entry.status !== 'void').length} 条（含已锁定；作废条目默认收起）。已锁定的条目不会被 AI 覆盖；修改需先解锁。</p>
+      {showTopForm ? <EntryForm key={editing === null ? 'sb-entry-new' : `sb-entry-top-${editing.id}`} workId={workId} chapters={chapters} entities={entities} initial={editing} activeChapterId={activeChapterId} busy={busy} onSave={saveEntry} onCancel={closeEntryForm} /> : null}
       <label className="field-label" htmlFor="sb-entry-filter">筛选故事记忆</label><input id="sb-entry-filter" className="input" value={entryQuery} onChange={(e) => setEntryQuery(e.target.value)} placeholder="按陈述、人物、判定键或类型筛选" />
-      {visibleEntries.length === 0 ? <p>{entries.length === 0 ? '还没有可核对的故事记忆。手写录入，或从正文抽取后逐项确认。' : '没有匹配筛选条件的故事记忆。'}</p> : visibleEntries.map((entry) => <EntryCard key={entry.id} entry={entry} busy={busy} runAction={act} onEdit={(target) => { setEditing(target); setShowForm(true) }} />)}
+      {visibleEntries.length === 0 ? <p>{entries.length === 0 ? '还没有可核对的故事记忆。手写录入，或从正文抽取后逐项确认。' : '没有匹配筛选条件的故事记忆。'}</p> : visibleEntries.map((entry) => showForm && editing?.id === entry.id
+        ? <EntryForm key={`sb-entry-edit-${entry.id}`} workId={workId} chapters={chapters} entities={entities} initial={entry} activeChapterId={activeChapterId} busy={busy} onSave={saveEntry} onCancel={closeEntryForm} />
+        : <EntryCard key={entry.id} entry={entry} busy={busy} runAction={act} onEdit={openEntryForm} />)}
     </section> : null}
 
     {tab === 'timeline' ? <section className="sb-card">

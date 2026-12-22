@@ -4395,6 +4395,10 @@ button:focus-visible,
 .sb-item p { margin: 6px 0; font-size: 14px; }
 .sb-card .sb-row { justify-content: space-between; }
 .sb-form .field-label { display: block; margin: 12px 0 5px; }
+.sb-card > .sb-form { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid var(--color-accent); border-radius: 10px; background: var(--color-bg-page); }
+.sb-card > .sb-form:focus { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.sb-card > .sb-form > h2:first-child { margin: 0 0 6px; font-size: 16px; }
+.sb-card > .sb-form .sb-row { justify-content: flex-start; gap: 8px; }
 .story-bible-page .input, .story-bible-page .select, .story-bible-page .textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-paper); color: var(--color-text-primary); font: inherit; padding: 8px 10px; }
 .story-bible-page .input, .story-bible-page .select { min-height: 36px; }
 .story-bible-page .textarea { min-height: 88px; resize: vertical; line-height: 1.6; }
