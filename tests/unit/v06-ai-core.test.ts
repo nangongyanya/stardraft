@@ -10,6 +10,7 @@ import { AiSseParser, AiSseProtocolError, parseAiNonStreamJson } from '@core/ai-
 import { diffAiText, normalizeAiOutput } from '@core/ai-text'
 import { docTextBetween, proseMirrorContentSize } from '@core/ai-target'
 import { chatCompletionsUrl, validateAiBaseUrl } from '../../src/main/services/ai/providers'
+import { streamAiChat } from '../../src/main/services/ai/client'
 import { AI_PROVIDER_PRESETS, findAiProviderPresetByBaseUrl, getAiProviderPreset } from '@core/ai-provider-presets'
 import type { PmDoc } from '@shared/types'
 
@@ -129,5 +130,26 @@ describe('v0.6 AI core', () => {
     expect(getAiProviderPreset('ollama')?.baseUrl).toBe('http://127.0.0.1:11434/v1')
     expect(findAiProviderPresetByBaseUrl('https://api.deepseek.com/v1/')?.id).toBe('deepseek')
     expect(findAiProviderPresetByBaseUrl('https://custom.example/v1')).toBeUndefined()
+  })
+})
+
+describe('AI client raw SSE overhead', () => {
+  it('accepts a valid reasoning model response whose per-chunk metadata exceeds the old 2 MiB transport cap', async () => {
+    const frames: string[] = []
+    frames.push('data: ' + JSON.stringify({ choices: [{ delta: { role: 'assistant', content: '', reasoning_content: null }, finish_reason: null }] }) + '\n\n')
+    for (let index = 0; index < 1900; index += 1) {
+      frames.push('data: ' + JSON.stringify({
+        id: 'chunk-' + 'x'.repeat(1200), object: 'chat.completion.chunk', created: 1797916500, model: 'deepseek-flash', system_fingerprint: 'f'.repeat(300),
+        choices: [{ index: 0, delta: { content: index === 1100 ? '你好世界' : '', reasoning_content: null }, logprobs: null, finish_reason: null }],
+      }) + '\n\n')
+    }
+    frames.push('data: ' + JSON.stringify({ choices: [{ index: 0, delta: { content: '', reasoning_content: null }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } }) + '\n\n')
+    frames.push('data: [DONE]\n\n')
+    const raw = frames.join('')
+    expect(Buffer.byteLength(raw, 'utf8')).toBeGreaterThan(2 * 1024 * 1024)
+    expect(Buffer.byteLength(raw, 'utf8')).toBeLessThan(32 * 1024 * 1024)
+    const result = await streamAiChat(async () => new Response(raw, { status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' } }), { id: 'p', name: 'probe', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', apiKey: '' }, 'test', { signal: new AbortController().signal, onDelta: () => undefined })
+    expect(result.outputText).toBe('你好世界')
+    expect(result.usage.totalTokens).toBe(30)
   })
 })

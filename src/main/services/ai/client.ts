@@ -19,7 +19,11 @@ export class AiClientError extends Error {
 export const AI_CONNECT_TIMEOUT_MS = 60_000
 export const AI_IDLE_TIMEOUT_MS = 90_000
 export const AI_TOTAL_TIMEOUT_MS = 600_000
-export const AI_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+// Reasoning models may repeat id/model/system_fingerprint and reasoning fields in every
+// small SSE frame; a 2 MiB raw transport cap rejects valid responses whose actual output
+// is only a few thousand characters. Keep a bounded transport cap while the normalized
+// output remains limited to AI_MAX_OUTPUT_CHARS (and creation/story runtimes keep their own caps).
+export const AI_MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 export const AI_MAX_OUTPUT_CHARS = 200_000
 
 function emptyUsage(): AiUsage {
