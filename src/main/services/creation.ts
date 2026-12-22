@@ -206,10 +206,11 @@ export function getChapterPlanView(db: Db, workId: string, chapterId: string): C
 
 function validateScenes(db: Db, workId: string, scenes: Array<CreationSceneFields & { id?: string }>): Array<CreationSceneFields & { id?: string }> {
   return scenes.map((scene) => {
-    const parsed = creationSceneFieldsSchema.parse(scene)
+    const { id, ...fields } = scene
+    const parsed = creationSceneFieldsSchema.parse(fields)
     validateEntityRefs(db, workId, parsed.entityIds)
     validateThreadRefs(db, workId, parsed.threads)
-    return { ...parsed, ...(scene.id === undefined ? {} : { id: scene.id }) }
+    return { ...parsed, ...(id === undefined ? {} : { id }) }
   })
 }
 

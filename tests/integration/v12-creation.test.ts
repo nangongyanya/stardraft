@@ -458,4 +458,27 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(() => call({ op: 'finalize.preview', candidateId: missing })).toThrow(/不存在/)
     expect(() => call({ op: 'finalize.commit', candidateId: missing, expectedChapterHash: '0'.repeat(64), expectedChapterUpdatedAt: 0, expectedCandidateHash: '0'.repeat(64) })).toThrow(/不存在/)
   })
+
+  it('saves existing chapter-blueprint scenes with their ids instead of rejecting id as an extra field', () => {
+    const tree = createWorkFromSample(testDb.db, NOW)
+    const workId = tree.work.id
+    const chapterId = tree.volumes[0]!.chapters[0]!.id
+    const base = {
+      workId, chapterId, goal: '进入钟楼', pov: '', timeLabel: '', place: '', entryState: '', targetWords: 1200,
+      mustHappen: [], mustNotHappen: [], threads: [], endHook: '',
+    }
+    const first = saveChapterPlan(testDb.db, {
+      ...base, expectedVersion: null, scenes: [{ title: '推门', goal: '进入钟楼', obstacle: '', turn: '', result: '', targetWords: 600, entityIds: [], threads: [] }],
+    }, NOW + 1)
+    const firstScene = first.scenes[0]!
+    const updated = saveChapterPlan(testDb.db, {
+      ...base, goal: '修改后的章节目标', expectedVersion: first.plan!.version,
+      scenes: [{ id: firstScene.id, title: '推门（改）', goal: '进入钟楼', obstacle: '', turn: '', result: '', targetWords: 600, entityIds: [], threads: [] }],
+    }, NOW + 2)
+    expect(updated.plan?.version).toBe(first.plan!.version + 1)
+    expect(updated.plan?.goal).toBe('修改后的章节目标')
+    expect(updated.scenes).toHaveLength(1)
+    expect(updated.scenes[0]!.id).toBe(firstScene.id)
+    expect(updated.scenes[0]!.title).toBe('推门（改）')
+  })
 })
