@@ -118,7 +118,7 @@ async function startRun(ctx: Ctx, request: CreationPrepareRequest): Promise<Crea
 describe('v1.2 章节共创服务与运行', () => {
   it('drafts per scene, reviews, revises locally, finalizes into正文 with snapshot, and keeps memory proposals pending until accepted', async () => {
     const base = await startFakeSequence([
-      JSON.stringify({ schemaVersion: 1, text: CHAPTER_TEXT_1 }),
+      CHAPTER_TEXT_1,
       JSON.stringify({ schemaVersion: 1, text: CHAPTER_TEXT_2 }),
       JSON.stringify({ schemaVersion: 1, findings: [{ category: 'voice', title: '口吻略生硬', explanation: '句子偏硬', suggestion: '稍微放柔', quote: '林晚推开了钟楼的门' }] }),
       JSON.stringify({ schemaVersion: 1, findings: [] }),
@@ -215,7 +215,7 @@ describe('v1.2 章节共创服务与运行', () => {
   })
 
   it('atomically discards all scene outputs when a later request is invalid, and reports a configurable budget error for required sources', async () => {
-    installProvider(await startFakeSequence([JSON.stringify({ schemaVersion: 1, text: CHAPTER_TEXT_1 }), 'not-json']))
+    installProvider(await startFakeSequence([CHAPTER_TEXT_1, '{"schemaVersion":1']))
     const ctx = await prepared()
     const manifest = buildCreationContext(testDb.db, { workId: ctx.workId, chapterId: ctx.chapterId })
     const run = await startRun(ctx, { kind: 'scene-drafter', workId: ctx.workId, chapterId: ctx.chapterId, sceneIds: ctx.scenes.map((scene) => scene.id), budgetChars: manifest.budgetChars, selectedOptionalKeys: manifest.selectedOptionalKeys })

@@ -223,9 +223,9 @@ interface CreationContextSource {
 
 #### 5.3.2 真实模型输出契约（`creationSchemas.ts`，`.strict()`）
 
-- 所有响应 `schemaVersion:1`；只允许单个 JSON 对象（可剥整段 Markdown code fence），其他解析失败。类型/数量/长度/枚举/未知字段严格校验；模型自报 locked/confirmed 无效。
+- 除 `scene-drafter` 候选正文外，所有响应 `schemaVersion:1`；只允许单个 JSON 对象（可剥整段 Markdown code fence），其他解析失败。类型/数量/长度/枚举/未知字段严格校验；模型自报 locked/confirmed 无效。`scene-drafter` 使用纯文本候选输出（见下）以避免服务商 JSON Output 把非 JSON 正文替换为空格。
 - `arc-planner` / `chapter-planner`：`{schemaVersion:1, proposals:[{field, value, rationale?}]}`，`field` 限 §3.4 列表；`value` 用对应字段 schema（chapter `scenes` 为完整 scene 数组）。空 proposals 允许（显示「本次没有可用建议」但不写）。超过数量上限/无效 field → run failed。
-- `scene-drafter`：`{schemaVersion:1, text:string}`；非空、规范化后≤50,000 字（且不得含控制字符；文本作为纯文本保存/展示）。
+- `scene-drafter`：请求纯文本场景候选正文（不发送 `response_format`；DeepSeek 思考模式下 JSON Output 可能把不合规正文替换为空格）；服务端也兼容 `{schemaVersion:1,text:string}` JSON 包装并解出 text。正文非空、规范化后≤50,000 字（且不得含控制字符；文本作为纯文本保存/展示）。
 - `voice-guardian` / `de-ai-prose-editor`：`{schemaVersion:1, findings:[{category,title,explanation,suggestion?}]}` 均需带 `quote`（从候选正文逐字引用的字符串）；每 skill findings 数量上限如 30；服务端校验 `quote` 在当前候选规范化文本中可定位，计算 quoteStart/End；不可定位/空/无 quote → 整批失败。其他字段白名单 category。
 - `targeted-reviser`：`{schemaVersion:1, replacement:string, rationale?}`；服务端只把 replacement 插入 prepare 绑定的原选区 `[start,end)`（UTF-16 offset；不信任模型给偏移）。最终文本 = before.slice(0,start)+replacement+after.slice(end)，校验非空/≤50,000 字；未选部分字节级保持。`instruction` 作者可选文本长度≤1000，仅作为 data 放入指令位置，不作为系统指令执行。
 - `memory-steward` 摘要响应：`{schemaVersion:1, summary:string}` ≤4,000 字；变更/承接响应：`{schemaVersion:1, proposals:[{kind:'entry'|'timeline'|'commitment',operation:'create'|'update',targetId?,payload,...,rationale?}], carry:[{kind,text}]}`；`kind/operation/targetId/base` 严格校验；evidence quote 从当前定稿章规范化纯文本定位，不可定位/超量整批失败。模型不得自行写摘要/接受提案。
