@@ -523,6 +523,22 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
     scenes.splice(target, 0, item!)
     return { ...value, scenes }
   })
+  const sceneListRef = useRef<HTMLDivElement | null>(null)
+  const pendingAddSceneRef = useRef(false)
+  const addScene = (): void => {
+    pendingAddSceneRef.current = true
+    setDraft((value) => ({ ...value, scenes: [...value.scenes, { ...EMPTY_SCENE }] }))
+  }
+  useEffect(() => {
+    if (!pendingAddSceneRef.current) return
+    pendingAddSceneRef.current = false
+    const cards = sceneListRef.current?.querySelectorAll('.cc-scene')
+    const last = cards?.[cards.length - 1]
+    if (last) {
+      last.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      last.querySelector<HTMLInputElement>('input[id^="cc-scene-title-"]')?.focus()
+    }
+  })
   return (
     <div className="cc-plan" onChangeCapture={() => onDirtyChange?.(true)}>
       <CcError error={error} />
@@ -587,7 +603,8 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
             <ThreadPickerField label="需推进 / 回收的情节线与伏笔" value={draft.threads} threads={threadChoices} disabled={chapterLocked} onChange={(threads) => setDraft({ ...draft, threads })} />
             <label className="field-label" htmlFor="cc-ch-hook">结尾钩子</label>
             <textarea id="cc-ch-hook" className="textarea" rows={2} value={draft.endHook} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, endHook: event.target.value })} />
-            <div className="cc-section-head"><h2>场景计划</h2><button type="button" className="btn btn-secondary btn-small" disabled={chapterLocked || busy} onClick={() => setDraft({ ...draft, scenes: [...draft.scenes, { ...EMPTY_SCENE }] })}>添加场景</button></div>
+            <div className="cc-section-head"><h2>场景计划</h2><button type="button" className="btn btn-secondary btn-small" disabled={chapterLocked || busy} onClick={addScene}>添加场景</button></div>
+            <div ref={sceneListRef}>
             {draft.scenes.length === 0 ? <p className="cc-muted">还没有场景计划。添加一个场景，或让 AI 建议蓝图后再修改。</p> : null}
             {draft.scenes.map((scene, index) => (
               <div className="cc-scene" key={scene.id ?? `new-${index}`}>
@@ -599,11 +616,17 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
                 <ThreadPickerField label="需推进 / 回收的情节线与伏笔" value={scene.threads} threads={threadChoices} disabled={chapterLocked} onChange={(threads) => setScene(index, { threads })} />
               </div>
             ))}
+            </div>
             <div className="sb-row cc-action-row">
-              <button type="button" className="btn btn-primary" disabled={busy || chapterLocked} onClick={() => void saveChapter()}>保存蓝图草稿</button>
-              {chapterView.plan !== null && chapterView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(true)}>锁定蓝图</button> : null}
-              {chapterView.plan !== null && chapterView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(false)}>解锁</button> : null}
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'chapter-planner', workId, chapterId })}>AI 建议蓝图</button>
+              <div className="cc-action-group">
+                <button type="button" className="btn btn-primary" disabled={busy || chapterLocked} onClick={() => void saveChapter()}>保存蓝图草稿</button>
+                {chapterView.plan !== null && chapterView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(true)}>锁定蓝图</button> : null}
+                {chapterView.plan !== null && chapterView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(false)}>解锁</button> : null}
+              </div>
+              <div className="cc-action-group">
+                <button type="button" className="btn btn-secondary" disabled={busy || chapterLocked} onClick={addScene}>添加场景</button>
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'chapter-planner', workId, chapterId })}>AI 建议蓝图</button>
+              </div>
             </div>
           </div>
         )}

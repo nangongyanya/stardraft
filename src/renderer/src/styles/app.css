@@ -4423,7 +4423,8 @@ button:focus-visible,
 .cc-run-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 9px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); background: var(--color-bg-raised); font-size: 13px; }
 .cc-run-failed { border-color: var(--color-danger); }
 .cc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.cc-action-row { justify-content: flex-start; margin-top: 12px; }
+.sb-card .cc-action-row { justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.cc-action-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cc-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; border-top: 1px solid var(--color-border-subtle); padding-top: 14px; }
 .cc-section-head h2 { margin: 0; }
 .cc-scene { margin-top: 12px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); background: var(--color-bg-paper); }
