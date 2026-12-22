@@ -4676,3 +4676,11 @@ button:focus-visible,
 
 .sb-voice-compose { margin-top: 16px; margin-bottom: 0; }
 .sb-voice-compose + .sb-voice-compose { margin-top: 12px; }
+
+
+/* Story Bible list tabs */
+.sb-list-tab > h2:first-child + p { margin-bottom: 12px; }
+.sb-list-tab > .sb-item { margin-top: 12px; padding: 16px 18px; border: 1px solid var(--color-border-subtle); border-top: 1px solid var(--color-border-subtle); border-radius: 10px; background: var(--color-bg-page); }
+.sb-list-tab > .sb-item:first-of-type { border-top: 1px solid var(--color-border-subtle); }
+.sb-card .sb-list-tab .sb-item > .sb-row { justify-content: flex-start; gap: 8px; align-items: center; }
+.sb-list-tab > .sb-row { margin-top: 12px; }

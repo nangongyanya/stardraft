@@ -501,7 +501,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       </div>
     </section> : null}
 
-    {tab === 'pending' ? <section className="sb-card"><h2>待确认候选</h2><p className="field-help">以下是 AI 候选，尚未写入故事圣经。请核对原文依据后确认；AI 也可能出错。</p>{proposals.length === 0 ? <p>还没有 AI 候选。点击「从正文抽取」后会出现在这里。</p> : proposals.map((p) => <article key={p.id} className="sb-item">
+    {tab === 'pending' ? <section className="sb-card sb-list-tab"><h2>待确认候选</h2><p className="field-help">以下是 AI 候选，尚未写入故事圣经。请核对原文依据后确认；AI 也可能出错。</p>{proposals.length === 0 ? <div className="sb-empty">还没有 AI 候选。点击「从正文抽取」后会出现在这里。</div> : proposals.map((p) => <article key={p.id} className="sb-item">
       <label><input type="checkbox" checked={selected.includes(p.id)} disabled={p.status !== 'pending'} onChange={(e) => setSelected(e.target.checked ? [...selected, p.id] : selected.filter((id) => id !== p.id))} /> <strong>{KIND_LABEL[p.kind] ?? p.kind} · {p.status === 'pending' ? 'AI 候选' : p.status === 'accepted' ? '已接受' : p.status === 'rejected' ? '已拒绝' : '已过期'}</strong></label>
       <p>{String(p.payload.statement ?? '（此候选类型暂未支持直接入账）')}</p>
       {p.conflict !== null ? <p className="inline-error">待裁决：与已确认/锁定事实冲突，不能直接接受；请核对旧值后再决定拒绝或修改事实。</p> : null}
@@ -573,8 +573,8 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       </div> : null}
     </section> : null}
 
-    {tab === 'reports' ? <section className="sb-card"><h2>审查报告</h2><p className="field-help">只读取，不改稿。硬矛盾/风险只来自本地确定性规则；AI 线索只标“待核对（AI 线索）”，不进入硬矛盾/风险计数。报告可能漏报，结果仅供核对。</p>
-      {reports.length === 0 ? <p>还没有审查记录。点击「运行本地审查」或「运行伏笔审查」，由规则检查已确认事实与原文证据。</p> : localReports.map((report) => {
+    {tab === 'reports' ? <section className="sb-card sb-list-tab"><h2>审查报告</h2><p className="field-help">只读取，不改稿。硬矛盾/风险只来自本地确定性规则；AI 线索只标“待核对（AI 线索）”，不进入硬矛盾/风险计数。报告可能漏报，结果仅供核对。</p>
+      {reports.length === 0 ? <div className="sb-empty">还没有审查记录。点击「运行本地审查」或「运行伏笔审查」，由规则检查已确认事实与原文证据。</div> : localReports.map((report) => {
         const childTips = reports.filter((item) => item.parentReportId === report.id && item.mode === 'ai_tips')
         const tipFindings = childTips.flatMap((item) => item.findings)
         return <article key={report.id} className="sb-item">
