@@ -131,6 +131,15 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await window.getByLabel('场景目标').nth(1).fill('查看灯')
   await window.getByRole('button', { name: '保存蓝图草稿' }).click()
   await expect(window.getByRole('button', { name: '锁定蓝图' })).toBeVisible()
+  const chapterActionRow = window.locator('.cc-chapter-action-row')
+  const chapterActionRowBox = await chapterActionRow.boundingBox()
+  const lockBlueprintBox = await window.getByRole('button', { name: '锁定蓝图' }).boundingBox()
+  const addSceneBox = await window.getByRole('button', { name: '添加场景' }).last().boundingBox()
+  const aiBlueprintBox = await window.getByRole('button', { name: 'AI 建议蓝图', exact: true }).boundingBox()
+  if (chapterActionRowBox === null || lockBlueprintBox === null || addSceneBox === null || aiBlueprintBox === null) throw new Error('blueprint action geometry unavailable')
+  expect(Math.abs((lockBlueprintBox.x + lockBlueprintBox.width / 2) - (chapterActionRowBox.x + chapterActionRowBox.width / 2))).toBeLessThanOrEqual(2)
+  expect(addSceneBox.x).toBeGreaterThan(lockBlueprintBox.x)
+  expect(aiBlueprintBox.x).toBeGreaterThan(addSceneBox.x)
 
   // AI 建议蓝图从卡片底部发起后，应回到顶部展示运行状态；模型用名称/管道形式给出的 threads 也要归一化为真实 ID。
   await window.getByRole('button', { name: 'AI 建议蓝图', exact: true }).click()
