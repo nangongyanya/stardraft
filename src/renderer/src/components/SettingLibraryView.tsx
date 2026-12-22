@@ -1198,8 +1198,10 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
     return (
       <div className="threads-view settings-view">
         <div className="threads-view-header">
-          <h1>设定</h1>
-          <p>整理人物、地点与世界观，并让它们与章节保持联系。</p>
+          <div>
+            <h1>设定</h1>
+            <p>整理人物、地点与世界观，并让它们与章节保持联系。</p>
+          </div>
         </div>
         <div className="settings-toolbar">
           <div className="setting-library-tabs" role="tablist" aria-label="设定分区">

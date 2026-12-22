@@ -12,6 +12,7 @@ const TEXT_2 = '楼梯上传来脚步声。\n\n林晚握紧了手里的钥匙。
 test.beforeAll(async () => {
   let index = 0
   const outputs = [
+    JSON.stringify({ schemaVersion: 1, proposals: [{ field: 'threads', value: ['钟楼之灯|回收'], rationale: '按名称与意图给出回收建议' }] }),
     JSON.stringify({ schemaVersion: 1, text: TEXT_1 }),
     JSON.stringify({ schemaVersion: 1, text: TEXT_2 }),
     JSON.stringify({ schemaVersion: 1, findings: [{ category: 'voice', title: '口吻略生硬', explanation: '句子偏硬', suggestion: '稍微放柔', quote: '林晚推开了钟楼的门' }] }),
@@ -105,6 +106,16 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await window.getByLabel('场景目标').nth(1).fill('查看灯')
   await window.getByRole('button', { name: '保存蓝图草稿' }).click()
   await expect(window.getByRole('button', { name: '锁定蓝图' })).toBeVisible()
+
+  // AI 建议蓝图从卡片底部发起后，应回到顶部展示运行状态；模型用名称/管道形式给出的 threads 也要归一化为真实 ID。
+  await window.getByRole('button', { name: 'AI 建议蓝图', exact: true }).click()
+  const planRunDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
+  await planRunDialog.getByRole('button', { name: '确认开始' }).click()
+  await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
+  await expect.poll(async () => window.locator('.story-bible-page').evaluate((element) => element.scrollTop)).toBe(0)
+  const planProposalCard = window.locator('.sb-card').filter({ hasText: 'AI 规划候选' })
+  await expect(planProposalCard).toContainText('threads')
+  await expect(planProposalCard).toContainText(seeded.threadId)
   await window.getByRole('button', { name: '锁定蓝图' }).click()
   await expect(window.getByText('已锁定').first()).toBeVisible()
 

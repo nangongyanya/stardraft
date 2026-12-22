@@ -303,6 +303,31 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(arcAfter.conflict).toBe('守门人隐瞒')
   })
 
+  it('normalizes planner thread/entity names or pipe strings to real ids instead of failing', async () => {
+    const ctx = await prepared()
+    installProvider(await startFakeSequence([
+      JSON.stringify({ schemaVersion: 1, proposals: [{ field: 'threads', value: [{ threadId: '钟楼的灯', intent: 'resolve', note: '本章回收' }], rationale: '按名称给出' }] }),
+      JSON.stringify({ schemaVersion: 1, proposals: [
+        { field: 'threads', value: ['钟楼的灯|回收'], rationale: '按名称与意图给出' },
+        { field: 'scenes', value: [{ title: '归一化场景', goal: '验证名称', obstacle: '', turn: '', result: '', targetWords: null, entityIds: ['林晚'], threads: [{ threadId: '钟楼的灯', intent: 'advance' }] }], rationale: '按名称给出场景引用' },
+      ] }),
+    ]))
+    const arcRow = testDb.db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, ctx.volumeId)).get()!
+    setArcPlanLock(testDb.db, ctx.workId, ctx.volumeId, false, arcRow.version, NOW + 38)
+    const chapterRow = testDb.db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.chapterId, ctx.chapterId)).get()!
+    setChapterPlanLock(testDb.db, ctx.workId, ctx.chapterId, false, chapterRow.version, NOW + 39)
+    const arcRun = await startRun(ctx, { kind: 'arc-planner', workId: ctx.workId, volumeId: ctx.volumeId })
+    expect(arcRun.status).toBe('completed')
+    const arcThreads = listPlanProposals(testDb.db, ctx.workId, 'pending').find((item) => item.targetKind === 'arc' && item.field === 'threads')!
+    expect(arcThreads.value).toEqual([{ threadId: ctx.threadId, intent: 'resolve', note: '本章回收' }])
+    const chapterRun = await startRun(ctx, { kind: 'chapter-planner', workId: ctx.workId, chapterId: ctx.chapterId })
+    expect(chapterRun.status).toBe('completed')
+    const chapterProposals = listPlanProposals(testDb.db, ctx.workId, 'pending').filter((item) => item.targetKind === 'chapter')
+    expect(chapterProposals.find((item) => item.field === 'threads')!.value).toEqual([{ threadId: ctx.threadId, intent: 'resolve' }])
+    const scenesProposal = chapterProposals.find((item) => item.field === 'scenes')!
+    expect(scenesProposal.value).toEqual([{ title: '归一化场景', goal: '验证名称', obstacle: '', turn: '', result: '', targetWords: null, entityIds: [ctx.entityId], threads: [{ threadId: ctx.threadId, intent: 'advance' }] }])
+  })
+
   it('edits/deletes candidates without touching正文, rejects stale finalize commits, and accepts timeline/commitment memory proposals while rejecting summary', async () => {
     const ctx = await prepared()
     const chapterBefore = testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!

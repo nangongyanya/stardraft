@@ -154,7 +154,7 @@ function RunDialog({ prepared, onCancel, onStart }: { prepared: CreationRunPrepa
     <div className="cc-modal-overlay" role="presentation">
       <div className="cc-modal" role="dialog" aria-modal="true" aria-labelledby="cc-run-dialog-title">
         <h2 id="cc-run-dialog-title">确认本次 AI 运行</h2>
-        <p className="cc-muted">AI 只返回候选、待核对线索或待确认提案，不会自动写正文或正史。</p>
+        {/* <p className="cc-muted">AI 只返回候选、待核对线索或待确认提案，不会自动写正文或正史。</p> */}
         <ul className="cc-detail-list">
           <li>目标：{prepared.targetLabel}</li>
           <li>服务商 / 模型：{prepared.providerName} / {prepared.model}</li>
@@ -186,6 +186,7 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const dirtyRef = useRef(false)
+  const topRef = useRef<HTMLDivElement | null>(null)
   const [dirtyState, setDirtyState] = useState(false)
   const current = chapters.find((item) => item.id === chapterId) ?? null
   const markDirty = useCallback((value: boolean): void => {
@@ -212,6 +213,14 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
     setChapterId(next)
     setTab('plan')
   }
+
+  useEffect(() => {
+    if (run?.status !== 'running') return
+    const root = topRef.current
+    if (root === null) return
+    root.scrollTop = 0
+    root.querySelector<HTMLElement>('.cc-run-status')?.focus({ preventScroll: true })
+  }, [run?.id, run?.status])
 
   useEffect(() => {
     if (current === null) {
@@ -275,7 +284,7 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
   }
 
   return (
-    <div className="story-bible-page cc-view">
+    <div className="story-bible-page cc-view" ref={topRef}>
       <div className="sb-head">
         <div>
           <h1>章节共创</h1>
@@ -295,7 +304,7 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
             {current !== null ? <span className="cc-muted">本章 {current.wordCount} 字</span> : null}
           </div>
           {run !== null ? (
-            <div className={`cc-run-status${run.status === 'failed' ? ' cc-run-failed' : ''}`} role={run.status === 'failed' ? 'alert' : 'status'}>
+            <div className={`cc-run-status${run.status === 'failed' ? ' cc-run-failed' : ''}`} role={run.status === 'failed' ? 'alert' : 'status'} tabIndex={-1}>
               <span>{run.status === 'running' ? `正在运行：${run.stage || '准备中'}（${run.processed}/${run.total}）` : run.status === 'completed' ? '最近一次运行：已完成' : run.status === 'cancelled' ? '最近一次运行：已取消' : `最近一次运行失败：${run.errorMessage ?? '未知错误'}`}</span>
               {run.status === 'running' ? <button type="button" className="btn btn-secondary btn-small" onClick={() => void cancelRun()}>取消任务</button> : null}
             </div>
@@ -473,7 +482,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
               <button type="button" className="btn btn-primary" disabled={busy || chapterLocked} onClick={() => void saveChapter()}>保存蓝图草稿</button>
               {chapterView.plan !== null && chapterView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(true)}>锁定蓝图</button> : null}
               {chapterView.plan !== null && chapterView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(false)}>解锁</button> : null}
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'chapter-planner', workId, chapterId })}>AI 建议蓝图…</button>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'chapter-planner', workId, chapterId })}>AI 建议蓝图</button>
             </div>
           </div>
         )}

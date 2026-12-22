@@ -3017,9 +3017,7 @@ button:focus-visible,
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1180px;
   min-height: 0;
-  margin: 0 auto;
   padding: 24px;
 }
 
@@ -4375,7 +4373,7 @@ button:focus-visible,
 
 /* v1.1 Story Bible */
 .story-bible-page { flex: 1; min-height: 0; overflow: auto; padding: 22px 32px 40px; width: 100%; box-sizing: border-box; }
-.story-bible-page > :not(.cc-modal-overlay) { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.story-bible-page > :not(.cc-modal-overlay) { width: 100%; max-width: none; margin-left: 0; margin-right: 0; box-sizing: border-box; }
 .sb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .sb-head h1 { margin: 0; font-size: 24px; }
 .sb-head p { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 13px; }
@@ -4385,7 +4383,7 @@ button:focus-visible,
 .sb-tabs { display: flex; justify-content: safe center; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--color-border-subtle); margin: 12px 0 16px; }
 .sb-tab { border: 0; background: transparent; color: var(--color-text-secondary); padding: 10px 13px; cursor: pointer; white-space: nowrap; font-size: 13px; border-bottom: 2px solid transparent; }
 .sb-tab.is-active { color: var(--color-accent); border-bottom-color: var(--color-accent); font-weight: 600; }
-.sb-card { background: var(--color-bg-raised); border: 1px solid var(--color-border-subtle); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; max-width: 1280px; }
+.sb-card { background: var(--color-bg-raised); border: 1px solid var(--color-border-subtle); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; max-width: none; }
 .sb-card h2 { margin: 0 0 8px; font-size: 17px; }
 .sb-card p { line-height: 1.7; }
 .sb-item { padding: 13px 0; border-top: 1px solid var(--color-border-subtle); }
