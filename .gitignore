@@ -7,7 +7,6 @@
 
 coverage/
 docs/promo/
-docs/assets/fpog/
 node_modules/
 out/
 release/
@@ -19,5 +18,3 @@ playwright-report/
 .DS_Store
 
 Thumbs.db
-
-docs/星尘手稿全流程操作指南.md
