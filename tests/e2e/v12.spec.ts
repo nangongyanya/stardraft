@@ -163,7 +163,7 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   // 2) 上下文确认与分场景候选
   await window.getByRole('tab', { name: /上下文/ }).click()
   await expect(window.getByText(/已确认 \/ 锁定的故事记忆|已确认 \/ 锁定/).first()).toBeVisible()
-  await window.getByRole('button', { name: '确认本次生成…' }).click()
+  await window.getByRole('button', { name: '确认本次生成' }).click()
   const runDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
   await expect(runDialog).toBeVisible()
   await expect(runDialog).toContainText('预计请求数：2 个')
@@ -185,12 +185,18 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await reviewDialog.getByRole('button', { name: '确认开始' }).click()
   await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
   await expect(window.getByText('口吻略生硬')).toBeVisible()
+  await expect(window.getByText('口吻校验 · 待处理')).toBeVisible()
+  await expect(window.getByText(/hard\/risk/)).toHaveCount(0)
   await window.getByRole('button', { name: '用此引句作为选区' }).click()
+  await expect(window.getByLabel('选区起点（包含）')).toBeFocused()
+  await expect(window.getByText(/已将「口吻略生硬」的引句设为选区/)).toBeVisible()
   await window.getByRole('button', { name: '确认并生成修订候选' }).click()
   const revisionDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
   await expect(revisionDialog).toContainText('预计请求数：1 个')
   await revisionDialog.getByRole('button', { name: '确认开始' }).click()
-  await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
+  await expect(window.getByText(/已生成修订候选 V2，并切换为当前审校对象/)).toBeVisible({ timeout: 15000 })
+  await expect(window.getByLabel('审校对象').locator('option:checked')).toContainText('章节候选 V2')
+  await expect(window.getByLabel('审校对象').locator('option:checked')).toContainText('定向修订')
   await expect(window.getByRole('tab', { name: /定稿与承接/ })).toBeVisible()
 
   // 4) 定稿：差异预览、确认、快照与正文更新

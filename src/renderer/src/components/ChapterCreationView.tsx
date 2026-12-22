@@ -26,6 +26,12 @@ const CANDIDATE_ORIGIN_LABEL: Record<CreationCandidateView['originSkill'], strin
   manual: '作者编辑',
   assemble: '组装',
 }
+const REVIEW_FINDING_STATUS_LABEL: Record<CreationReviewFindingView['status'], string> = {
+  open: '待处理',
+  handled: '已处理',
+  ignored: '已忽略',
+  false_positive: '已标误报',
+}
 
 async function unwrap<T>(promise: Promise<ResultLike<T>>): Promise<T> {
   const result = await promise
@@ -366,9 +372,21 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
       setRefreshKey((key) => key + 1)
       if (event.status === 'failed') setError(event.errorMessage ?? 'AI 任务失败，本次未保存任何内容。')
       if (event.status === 'cancelled') setMessage('任务已取消，本次没有保存任何候选、线索或提案。')
-      if (event.status === 'completed') setMessage('AI 任务完成，请查看本次生成的候选或提案。')
+      if (event.status === 'completed') {
+        setMessage('AI 任务完成，请查看本次生成的候选或提案。')
+        if (event.skill === 'scene-drafter') setTab('candidates')
+        if (event.skill === 'targeted-reviser') {
+          void window.stardraft.coCreation.candidates.list(chapterId).then((result) => {
+            if (!result.ok) return
+            const revised = result.data.filter((candidate) => candidate.runId === event.id).sort((a, b) => b.createdAt - a.createdAt)[0]
+            if (revised === undefined) return
+            setSelectedCandidateId(revised.id)
+            setMessage(`已生成修订候选 V${revised.version}，并切换为当前审校对象；请重新运行审校确认问题是否消失。`)
+          }).catch(() => undefined)
+        }
+      }
     }
-  }), [workId])
+  }), [workId, chapterId])
 
   const prepareRun = useCallback(async (request: CreationPrepareRequest): Promise<void> => {
     setError(null)
@@ -440,10 +458,10 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
             ))}
           </div>
           <div id={`cc-panel-${tab}`} role="tabpanel" aria-labelledby={`cc-tab-${tab}`}>
-            {current !== null && tab === 'plan' ? <PlanTab key={`plan-${chapterId}`} workId={workId} chapterId={chapterId} volumeId={current.volumeId} refreshKey={refreshKey} onPrepare={prepareRun} onDirtyChange={markDirty} /> : null}
+            {current !== null && tab === 'plan' ? <PlanTab key={`plan-${chapterId}`} workId={workId} chapterId={chapterId} volumeId={current.volumeId} refreshKey={refreshKey} onPrepare={prepareRun} onDirtyChange={markDirty} onTab={changeTab} /> : null}
             {current !== null && tab === 'context' ? <ContextTab key={`context-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onTab={changeTab} /> : null}
             {current !== null && tab === 'candidates' ? <CandidatesTab key={`candidates-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} onTab={changeTab} /> : null}
-            {current !== null && tab === 'review' ? <ReviewTab key={`review-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} /> : null}
+            {current !== null && tab === 'review' ? <ReviewTab key={`review-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} selectedCandidateId={selectedCandidateId} onSelectCandidate={setSelectedCandidateId} onPrepare={prepareRun} run={run} /> : null}
             {current !== null && tab === 'finalize' ? <FinalizeTab key={`finalize-${chapterId}`} workId={workId} chapterId={chapterId} refreshKey={refreshKey} onPrepare={prepareRun} onRefresh={() => setRefreshKey((key) => key + 1)} onDataChanged={onDataChanged} onDirtyChange={markDirty} /> : null}
           </div>
         </>
@@ -459,7 +477,7 @@ interface ChapterDraft { goal: string; pov: string; timeLabel: string; place: st
 
 const EMPTY_SCENE: SceneDraft = { title: '', goal: '', obstacle: '', turn: '', result: '', targetWords: '', entityIds: '', threads: '' }
 
-function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyChange }: { workId: string; chapterId: string; volumeId: string; refreshKey: number; onPrepare: PrepareFn; onDirtyChange?: (dirty: boolean) => void }): React.JSX.Element {
+function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyChange, onTab }: { workId: string; chapterId: string; volumeId: string; refreshKey: number; onPrepare: PrepareFn; onDirtyChange?: (dirty: boolean) => void; onTab: (tab: Tab) => void }): React.JSX.Element {
   const [arcView, setArcView] = useState<CreationArcPlanGetView | null>(null)
   const [chapterView, setChapterView] = useState<CreationChapterPlanGetView | null>(null)
   const [proposals, setProposals] = useState<CreationPlanProposalView[]>([])
@@ -510,7 +528,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
     await load()
   })
   const toggleArcLock = (locked: boolean): Promise<void> => run(async () => { if (arcView?.plan) { await unwrap(window.stardraft.coCreation.plans.arcSetLock(workId, volumeId, locked, arcView.plan.version)); await load() } })
-  const toggleChapterLock = (locked: boolean): Promise<void> => run(async () => { if (chapterView?.plan) { await unwrap(window.stardraft.coCreation.plans.chapterSetLock(workId, chapterId, locked, chapterView.plan.version)); await load() } })
+  const toggleChapterLock = (locked: boolean): Promise<void> => run(async () => { if (chapterView?.plan) { await unwrap(window.stardraft.coCreation.plans.chapterSetLock(workId, chapterId, locked, chapterView.plan.version)); await load(); if (locked) onTab('context') } })
   const resolveProposal = (id: string, decision: 'accept' | 'reject'): Promise<void> => run(async () => { await unwrap(window.stardraft.coCreation.planProposals.resolve([id], decision)); await load() })
   const editable = busy ? false : true
   const currentProposals = proposals.filter((proposal) => (proposal.targetKind === 'arc' && proposal.targetId === volumeId) || (proposal.targetKind === 'chapter' && proposal.targetId === chapterId))
@@ -683,7 +701,7 @@ function ContextTab({ workId, chapterId, refreshKey, onPrepare, onTab }: { workI
         <label className="field-label" htmlFor="cc-budget">上下文预算（字）</label>
         <input id="cc-budget" className="input" inputMode="numeric" value={budget} onChange={(event) => setBudget(event.target.value)} />
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setSelected(null); void compile(budget, null) }}>重新编译</button>
-        <button type="button" className="btn btn-primary" disabled={busy || !ready || planScenes.length === 0} onClick={() => void runGeneration()}>确认本次生成…</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !ready || planScenes.length === 0} onClick={() => void runGeneration()}>确认本次生成</button>
       </div>
       {planScenes.length === 0 ? <p className="cc-muted">还没有场景计划，或蓝图尚未锁定。请先在「规划」页补全并锁定蓝图。</p> : null}
       {manifest === null ? <p className="cc-muted">正在编译上下文…</p> : (
@@ -827,7 +845,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
   )
 }
 
-function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelectCandidate, onPrepare }: { workId: string; chapterId: string; refreshKey: number; selectedCandidateId: string | null; onSelectCandidate: (id: string | null) => void; onPrepare: PrepareFn }): React.JSX.Element {
+function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelectCandidate, onPrepare, run: activeRun }: { workId: string; chapterId: string; refreshKey: number; selectedCandidateId: string | null; onSelectCandidate: (id: string | null) => void; onPrepare: PrepareFn; run: CreationRunView | null }): React.JSX.Element {
   const [candidates, setCandidates] = useState<CreationCandidateView[]>([])
   const [findings, setFindings] = useState<CreationReviewFindingView[]>([])
   const [start, setStart] = useState('0')
@@ -836,6 +854,9 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [selectionHint, setSelectionHint] = useState<string | null>(null)
+  const revisionCardRef = useRef<HTMLElement | null>(null)
+  const runningRevision = activeRun?.skill === 'targeted-reviser' && activeRun.status === 'running'
   const load = useCallback(async (): Promise<void> => {
     const list = await unwrap(window.stardraft.coCreation.candidates.list(chapterId))
     setCandidates(list)
@@ -849,7 +870,21 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
   const run = async (task: () => Promise<void>): Promise<void> => { setBusy(true); setError(null); setMessage(null); try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) } }
   const refreshFindings = async (): Promise<void> => { if (selectedCandidateId !== null) setFindings(await unwrap(window.stardraft.coCreation.review.findings.list(selectedCandidateId))) }
   const setStatus = (id: string, status: CreationReviewFindingView['status']): Promise<void> => run(async () => { await unwrap(window.stardraft.coCreation.review.findings.updateStatus(id, status)); await refreshFindings() })
-  const applyFindingSelection = (finding: CreationReviewFindingView): void => { if (finding.quoteStart !== null && finding.quoteEnd !== null) { setStart(String(finding.quoteStart)); setEnd(String(finding.quoteEnd)) } }
+  useEffect(() => { setStart('0'); setEnd('0'); setSelectionHint(null) }, [selectedCandidateId])
+  const applyFindingSelection = (finding: CreationReviewFindingView): void => {
+    const located = finding.quoteStart !== null && finding.quoteEnd !== null
+    if (located) {
+      setStart(String(finding.quoteStart))
+      setEnd(String(finding.quoteEnd))
+      setSelectionHint(`已将「${finding.title}」的引句设为选区（字符 ${finding.quoteStart}–${finding.quoteEnd}）。请在下方填写修改要求后生成修订候选。`)
+    } else {
+      setSelectionHint('这条线索没有可定位的引句位置，请手动填写选区起点和终点。')
+    }
+    requestAnimationFrame(() => {
+      revisionCardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      if (located) revisionCardRef.current?.querySelector<HTMLElement>('#cc-rev-start')?.focus({ preventScroll: true })
+    })
+  }
   const revise = (): Promise<void> => run(async () => {
     if (selectedCandidateId === null) throw new Error('请先选择候选稿。')
     const s = Number(start); const e = Number(end)
@@ -863,7 +898,7 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
       {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
       <section className="sb-card">
         <div className="sb-row"><h2>候选稿审校</h2><span className="sb-badge">待核对（AI 线索）</span></div>
-        <p className="cc-muted">AI 审校只产生待核对线索，不是本地规则的 hard/risk 结论，也不会自动改稿。</p>
+        <p className="cc-muted">AI 审校只产生待核对线索，不是本地规则判定的硬矛盾或风险结论，也不会自动改稿。</p>
         <div className="cc-grid">
           <div><label className="field-label" htmlFor="cc-review-candidate">审校对象</label><select id="cc-review-candidate" className="select" value={selectedCandidateId ?? ''} onChange={(event) => { onSelectCandidate(event.target.value || null); setStart('0'); setEnd('0') }}><option value="">请选择候选稿…</option>{candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.kind === 'chapter' ? '章节候选' : `场景 ${candidate.sceneTitleSnapshot}`} V{candidate.version} · {CANDIDATE_ORIGIN_LABEL[candidate.originSkill]} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div>
         </div>
@@ -874,7 +909,7 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
         {findings.length === 0 ? <p className="cc-muted">还没有审校线索。选择候选稿并运行审校；本次没有发现问题不代表文本正确。</p> : null}
         {findings.map((finding) => (
           <div key={finding.id} className="sb-item cc-finding">
-            <div className="sb-row"><strong>{finding.title}</strong><span className="sb-badge">{finding.skill === 'voice-guardian' ? '口吻校验' : '去 AI 腔'} · {finding.status}</span></div>
+            <div className="sb-row"><strong>{finding.title}</strong><span className="sb-badge">{finding.skill === 'voice-guardian' ? '口吻校验' : '去 AI 腔'} · {REVIEW_FINDING_STATUS_LABEL[finding.status] ?? finding.status}</span></div>
             <p>{finding.explanation}</p>
             {finding.suggestion ? <p className="cc-muted">建议：{finding.suggestion}</p> : null}
             <div className="sb-quote">证据（当前候选 V{finding.candidateId === selectedCandidateId ? selected?.version ?? '?' : '?'}）：「{finding.quoteText}」{finding.quoteStart !== null ? <small> · 字符 {finding.quoteStart}–{finding.quoteEnd}</small> : null}</div>
@@ -888,16 +923,24 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
           </div>
         ))}
       </section>
-      <section className="sb-card">
+      <section className="sb-card" ref={revisionCardRef}>
         <h2>定向修订</h2>
         <p className="cc-muted">只替换当前候选的一个选区（字符偏移），其他文本保持原样；产生新的修订候选，不会自动写正文。</p>
+        {selectionHint !== null ? <p className="cc-notice" role="status">{selectionHint}</p> : null}
         <div className="cc-grid">
           <div><label className="field-label" htmlFor="cc-rev-start">选区起点（包含）</label><input id="cc-rev-start" className="input" inputMode="numeric" value={start} onChange={(event) => setStart(event.target.value)} /></div>
           <div><label className="field-label" htmlFor="cc-rev-end">选区终点（不包含）</label><input id="cc-rev-end" className="input" inputMode="numeric" value={end} onChange={(event) => setEnd(event.target.value)} /></div>
         </div>
         <label className="field-label" htmlFor="cc-rev-instruction">修改要求（可选，最多 1000 字）</label>
         <textarea id="cc-rev-instruction" className="textarea" rows={2} value={instruction} onChange={(event) => setInstruction(event.target.value)} />
-        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selectedCandidateId === null} onClick={() => void revise()}>确认并生成修订候选</button></div>
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || runningRevision || selectedCandidateId === null} onClick={() => void revise()}>{busy ? '正在准备修订…' : runningRevision ? '正在生成修订候选…' : '确认并生成修订候选'}</button></div>
+        {activeRun !== null && activeRun.skill === 'targeted-reviser' ? (
+          <p className={activeRun.status === 'failed' ? 'inline-error cc-revision-status' : 'cc-notice cc-revision-status'} role={activeRun.status === 'failed' ? 'alert' : 'status'}>
+            {activeRun.status === 'running' ? `正在生成修订候选…（${activeRun.processed}/${activeRun.total}）`
+              : activeRun.status === 'completed' ? selected?.runId === activeRun.id ? `已生成修订候选 V${selected.version}，并自动切换为当前审校对象。请点击上方「运行审校」重新检查。` : '修订候选已生成。'
+              : activeRun.status === 'cancelled' ? '修订已取消。' : `修订失败：${activeRun.errorMessage ?? '未知错误'}`}
+          </p>
+        ) : null}
       </section>
     </>
   )
