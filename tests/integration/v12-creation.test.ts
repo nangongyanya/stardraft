@@ -521,4 +521,27 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(requestBodies[1]).not.toHaveProperty('response_format')
     expect(listCandidates(testDb.db, ctx.chapterId).filter((candidate) => candidate.kind === 'scene')).toHaveLength(1)
   })
+
+  it('normalizes memory updates that target a commitment through payload.threadId and ignores harmless extra model notes', async () => {
+    const ctx = await prepared()
+    const chapterRow = testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!
+    const chapterText = plainTextFromPm(JSON.parse(chapterRow.contentJson))
+    const quote = chapterText.slice(0, Math.min(10, chapterText.length))
+    installProvider(await startFakeSequence([
+      JSON.stringify({ schemaVersion: 1, summary: '摘要测试' }),
+      JSON.stringify({
+        schemaVersion: 1,
+        proposalsNote: '这不是协议字段，应该被忽略',
+        proposals: [{ kind: 'commitment', operation: 'update', payload: { threadId: ctx.threadId, trackingState: 'resolved', reason: '已回收' }, rationale: '情节线已经回收', quotes: [quote] }],
+        carry: [],
+      }),
+    ]))
+    const run = await startRun(ctx, { kind: 'memory-steward', workId: ctx.workId, chapterId: ctx.chapterId })
+    expect(run.status).toBe('completed')
+    const proposals = listMemoryProposals(testDb.db, ctx.chapterId)
+    const update = proposals.find((item) => item.kind === 'commitment')!
+    expect(update).toMatchObject({ operation: 'update', targetId: ctx.threadId, status: 'pending' })
+    expect(resolveMemoryProposals(testDb.db, [update.id], 'accept', NOW + 50)).toMatchObject({ accepted: 1, skipped: [] })
+    expect(testDb.db.select().from(schema.storyCommitments).where(eq(schema.storyCommitments.threadId, ctx.threadId)).get()).toMatchObject({ trackingState: 'resolved' })
+  })
 })
