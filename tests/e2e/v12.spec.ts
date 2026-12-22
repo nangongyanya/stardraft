@@ -36,7 +36,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await new Promise<void>((resolve) => server.close(() => resolve())) })
 
 test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 → 审校/定向修订 → 定稿 → 记忆提案', async ({ window }) => {
-  await window.evaluate(async (baseUrl) => {
+  const seeded = await window.evaluate(async (baseUrl) => {
     const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
     const created = await api.works.create({ title: '章节共创验收稿', genre: '悬疑', synopsis: '', targetWords: null })
     if (!created.ok) throw new Error(created.error.message)
@@ -50,6 +50,11 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
     if (!savedProvider.ok) throw new Error(savedProvider.error.message)
     const active = await api.ai.providers.setActive(savedProvider.data.id)
     if (!active.ok) throw new Error(active.error.message)
+    const entity = await api.settingLibrary.createEntity({ workId, type: 'character', name: '林晚', aliases: [], tags: [], summary: '主角', details: '', chapterIds: [] })
+    if (!entity.ok) throw new Error(entity.error.message)
+    const thread = await api.plotThreads.create({ workId, name: '钟楼之灯', type: 'foreshadowing', status: 'planted', notes: '', chapterIds: [] })
+    if (!thread.ok) throw new Error(thread.error.message)
+    return { workId, chapterId, entityId: entity.data.id, threadId: thread.data.id }
   }, `http://127.0.0.1:${port}/v1`)
   await window.reload({ waitUntil: 'domcontentloaded' })
   await window.getByRole('button', { name: '打开作品：章节共创验收稿' }).click()
@@ -65,6 +70,12 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await expect(window.getByRole('heading', { name: '章节共创' })).toBeVisible()
   await expect(window.getByLabel('弧线目标')).toHaveValue('未保存的草稿')
   await window.getByLabel('弧线目标').fill('查明钟楼之灯')
+  const arcCard = window.locator('.sb-card').filter({ hasText: '卷 / 弧线规划' })
+  await arcCard.getByRole('button', { name: /选择情节线与伏笔（已选 0）/ }).click()
+  const arcThreadDialog = window.getByRole('dialog', { name: '需推进 / 回收的情节线与伏笔选择器' })
+  await arcThreadDialog.getByRole('checkbox', { name: /钟楼之灯/ }).check()
+  await arcThreadDialog.getByRole('button', { name: '完成' }).click()
+  await expect(arcCard.getByText('钟楼之灯', { exact: true })).toBeVisible()
   await window.getByRole('button', { name: '保存弧线规划' }).click()
   await expect(window.getByRole('button', { name: '锁定规划' })).toBeVisible()
   await window.getByRole('button', { name: '锁定规划' }).click()
@@ -73,6 +84,18 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await window.getByRole('button', { name: '添加场景' }).click()
   await window.getByLabel('场景标题').first().fill('推门')
   await window.getByLabel('场景目标').first().fill('进入钟楼')
+  const firstScene = window.locator('.cc-scene').first()
+  await firstScene.getByRole('button', { name: /选择情节线与伏笔（已选 0）/ }).click()
+  const sceneThreadDialog = window.getByRole('dialog', { name: '需推进 / 回收的情节线与伏笔选择器' })
+  await sceneThreadDialog.getByRole('checkbox', { name: /钟楼之灯/ }).check()
+  await sceneThreadDialog.getByRole('combobox', { name: '钟楼之灯 的处理方式', exact: true }).selectOption('resolve')
+  await sceneThreadDialog.getByRole('button', { name: '完成' }).click()
+  await expect(firstScene.locator('.cc-association-row select').first()).toHaveValue('resolve')
+  await firstScene.getByRole('button', { name: /选择设定实体（已选 0）/ }).click()
+  const entityDialog = window.getByRole('dialog', { name: '涉及设定实体选择器' })
+  await entityDialog.getByRole('checkbox', { name: /林晚/ }).check()
+  await entityDialog.getByRole('button', { name: '完成' }).click()
+  await expect(firstScene.getByRole('button', { name: '移除设定实体：林晚' })).toBeVisible()
   await window.getByRole('button', { name: '添加场景' }).click()
   await window.getByLabel('场景标题').nth(1).fill('灯下')
   await window.getByLabel('场景目标').nth(1).fill('查看灯')
@@ -125,6 +148,9 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await finalSelect.selectOption(v2Value!)
   await window.getByRole('button', { name: '预览定稿差异' }).click()
   await expect(window.getByText('定稿后候选')).toBeVisible()
+  const linksPreview = window.getByLabel('定稿自动关联预览')
+  await expect(linksPreview).toContainText('设定实体：林晚')
+  await expect(linksPreview).toContainText('情节线与伏笔：钟楼之灯')
   window.once('dialog', (dialog) => void dialog.accept())
   await window.getByRole('button', { name: '定稿并写入正文…' }).click()
   await expect(window.getByText(/已定稿：《第一章 钟楼》正文已更新/)).toBeVisible({ timeout: 10000 })
@@ -142,6 +168,17 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
     return (content.data.content.content ?? []).map((paragraph) => (paragraph.content ?? []).map((node) => node.text ?? '').join('')).join('\n')
   })
   expect(savedText).toContain('林晚轻轻推开了钟楼的门')
+  await expect(window.getByText(/已定稿：《第一章 钟楼》正文已更新/)).toContainText('已关联 1 个设定实体、1 条情节线与伏笔')
+  const linked = await window.evaluate(async (ids) => {
+    const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
+    const entity = await api.settingLibrary.getEntity(ids.entityId)
+    const thread = await api.plotThreads.get(ids.threadId)
+    if (!entity.ok) throw new Error(entity.error.message)
+    if (!thread.ok) throw new Error(thread.error.message)
+    return { entityChapterIds: entity.data.chapterIds, threadChapterIds: thread.data.chapterIds }
+  }, { entityId: seeded.entityId, threadId: seeded.threadId })
+  expect(linked.entityChapterIds).toContain(seeded.chapterId)
+  expect(linked.threadChapterIds).toContain(seeded.chapterId)
 
   // 5) 定稿后才生成记忆提案；接受前是 pending，接受后写入故事圣经
   await window.getByRole('button', { name: '生成记忆提案…' }).click()
@@ -156,7 +193,19 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await expect(window.getByText('下一章承接')).toBeVisible()
   await expect(window.getByText('楼梯上的脚步声来自谁？')).toBeVisible()
 
+  // 章节卡片和写作目录的分卷可收起/展开。
+  await window.getByRole('tab', { name: '章节卡片', exact: true }).click()
+  await expect(window.getByRole('heading', { name: '章节卡片' })).toBeVisible()
+  await window.getByRole('button', { name: /隐藏卷：/ }).click()
+  await expect(window.locator('.chapter-card')).toHaveCount(0)
+  await window.getByRole('button', { name: /展开卷：/ }).click()
+  await expect(window.locator('.chapter-card')).toHaveCount(1)
+
   // 定稿后切回写作视图，工作区必须重新读取新正文，而不是继续显示旧的编辑器缓存。
   await window.getByRole('tab', { name: '写作', exact: true }).click()
   await expect(window.locator('.ProseMirror')).toContainText('林晚轻轻推开了钟楼的门', { timeout: 10000 })
+  await window.getByRole('button', { name: /隐藏卷：/ }).click()
+  await expect(window.locator('.outline-chapter-row')).toHaveCount(0)
+  await window.getByRole('button', { name: /展开卷：/ }).click()
+  await expect(window.locator('.outline-chapter-row')).toHaveCount(1)
 })

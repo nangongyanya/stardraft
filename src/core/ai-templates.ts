@@ -18,9 +18,9 @@ export type AiCapability = (typeof AI_CAPABILITIES)[number]
 
 /**
  * Capabilities offered by the AI assistant as lightweight, in-place writing
- * aids. `chapter_body` stays in the persisted vocabulary so old history,
- * custom templates and revert snapshots remain readable, but whole-chapter
- * drafting now belongs to Chapter Co-creation.
+ * aids. `chapter_outline` and `chapter_body` stay in the persisted vocabulary
+ * so old history, custom templates and revert snapshots remain readable, but
+ * whole-chapter planning/drafting now belongs to Chapter Co-creation.
  */
 export const AI_ASSISTANT_CAPABILITIES = [
   'continue',
@@ -28,7 +28,6 @@ export const AI_ASSISTANT_CAPABILITIES = [
   'condense',
   'polish',
   'names',
-  'chapter_outline',
 ] as const
 
 export type AiAssistantCapability = (typeof AI_ASSISTANT_CAPABILITIES)[number]
@@ -236,25 +235,23 @@ export function builtinAiTemplateId(capability: AiCapability): `builtin:${AiCapa
   return `builtin:${capability}`
 }
 
-export const BUILTIN_AI_TEMPLATE_IDS: Readonly<Record<AiCapability, string>> = Object.freeze(
-  Object.fromEntries(BUILTIN_TEMPLATE_SEEDS.map((template) => [template.capability, template.id])) as Record<
-    AiCapability,
-    string
+export const BUILTIN_AI_TEMPLATE_IDS: Readonly<Partial<Record<AiCapability, string>>> = Object.freeze(
+  Object.fromEntries(BUILTIN_TEMPLATE_SEEDS.map((template) => [template.capability, template.id])) as Partial<
+    Record<AiCapability, string>
   >,
 )
 
-/** The seven built-ins, one per capability, frozen at runtime as well as in types. */
+/** All seven built-ins retained for pinned legacy runtime/history; the template list hides retired ones. */
 export const BUILTIN_AI_TEMPLATES: readonly BuiltinAiTemplate[] = Object.freeze(
   BUILTIN_TEMPLATE_SEEDS.map((template) => Object.freeze({ ...template })),
 )
 
-const TEMPLATE_BY_CAPABILITY: Readonly<Record<AiCapability, BuiltinAiTemplate>> = Object.freeze(
-  Object.fromEntries(BUILTIN_AI_TEMPLATES.map((template) => [template.capability, template])) as Record<
-    AiCapability,
-    BuiltinAiTemplate
+const TEMPLATE_BY_CAPABILITY: Readonly<Partial<Record<AiCapability, BuiltinAiTemplate>>> = Object.freeze(
+  Object.fromEntries(BUILTIN_AI_TEMPLATES.map((template) => [template.capability, template])) as Partial<
+    Record<AiCapability, BuiltinAiTemplate>
   >,
 )
 
-export function getBuiltinAiTemplate(capability: AiCapability): BuiltinAiTemplate {
+export function getBuiltinAiTemplate(capability: AiCapability): BuiltinAiTemplate | undefined {
   return TEMPLATE_BY_CAPABILITY[capability]
 }

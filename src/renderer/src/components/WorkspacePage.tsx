@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type DragEvent as ReactDragEv
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   ArrowLeft,
+  ChevronDown,
+  ChevronRight,
   Download,
   FileText,
   GripVertical,
@@ -218,6 +220,13 @@ export function WorkspacePage({
   const [cluesTarget, setCluesTarget] = useState<{ chapterId: string; chapterTitle: string } | null>(null)
   const [threadsInitialId, setThreadsInitialId] = useState<string | null>(null)
   const [pendingLeave, setPendingLeave] = useState<WorkspaceView | 'back' | 'search' | null>(null)
+  const [collapsedVolumes, setCollapsedVolumes] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    if (activeChapterId === null) return
+    const activeVolume = treeRef.current?.volumes.find((volume) => volume.chapters.some((chapter) => chapter.id === activeChapterId))
+    if (activeVolume === undefined) return
+    setCollapsedVolumes((current) => { if (!current.has(activeVolume.id)) return current; const next = new Set(current); next.delete(activeVolume.id); return next })
+  }, [activeChapterId])
   const [closeThreadGuard, setCloseThreadGuard] = useState(false)
   const outlineRef = useRef<OutlineViewHandle | null>(null)
   const threadsRef = useRef<PlotThreadsViewHandle | null>(null)
@@ -1132,6 +1141,7 @@ export function WorkspacePage({
   }
 
   async function createNewChapter(volumeId: string): Promise<void> {
+    setCollapsedVolumes((current) => { if (!current.has(volumeId)) return current; const next = new Set(current); next.delete(volumeId); return next })
     await withStructure(async () => {
       const previousIds = new Set(
         treeRef.current?.volumes.flatMap((volume) => volume.chapters.map((item) => item.id)) ?? [],
@@ -1620,6 +1630,7 @@ export function WorkspacePage({
           <div className="outline-list">
             {currentTree.volumes.map((volume) => {
               const editingVolume = editing?.kind === 'volume' && editing.id === volume.id ? editing : null
+              const volumeCollapsed = collapsedVolumes.has(volume.id)
               return (
                 <div className="outline-volume" key={volume.id}>
                   <div
@@ -1627,6 +1638,15 @@ export function WorkspacePage({
                     onDragOver={(event) => dragOverVolume(event, volume.id)}
                     onDrop={(event) => dropOnVolume(event, volume.id)}
                   >
+                    <button
+                      type="button"
+                      className="icon-button row-icon-button"
+                      aria-label={`${volumeCollapsed ? '展开' : '隐藏'}卷：${volume.title}`}
+                      aria-expanded={!volumeCollapsed}
+                      onClick={() => setCollapsedVolumes((current) => { const next = new Set(current); if (next.has(volume.id)) next.delete(volume.id); else next.add(volume.id); return next })}
+                    >
+                      {volumeCollapsed ? <ChevronRight size={14} strokeWidth={1.7} /> : <ChevronDown size={14} strokeWidth={1.7} />}
+                    </button>
                     <span
                       className="drag-handle"
                       draggable
@@ -1735,7 +1755,7 @@ export function WorkspacePage({
                     </DropdownMenu.Root>
                   </div>
 
-                  {volume.chapters.map((chapterMeta) => {
+                  {!volumeCollapsed && volume.chapters.map((chapterMeta) => {
                     const isActive = chapterMeta.id === activeChapterId
                     const editingChapter =
                       editing?.kind === 'chapter' && editing.id === chapterMeta.id ? editing : null

@@ -349,6 +349,27 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(testDb.db.select().from(schema.storyCommitments).where(eq(schema.storyCommitments.threadId, ctx.threadId)).get()).toMatchObject({ trackingState: 'resolved' })
   })
 
+  it('previews and auto-links planned entities and threads to the chapter on finalize commit', async () => {
+    const ctx = await prepared()
+    testDb.db.delete(schema.plotThreadChapters).where(eq(schema.plotThreadChapters.threadId, ctx.threadId)).run()
+    testDb.db.delete(schema.settingEntityChapters).where(eq(schema.settingEntityChapters.entityId, ctx.entityId)).run()
+    const candidateId = randomUUID()
+    testDb.db.insert(schema.creationCandidates).values({
+      id: candidateId, workId: ctx.workId, chapterId: ctx.chapterId, kind: 'chapter', version: 1,
+      contentText: '林晚轻轻推开了钟楼的门。', originSkill: 'manual', status: 'active', createdAt: NOW + 70, updatedAt: NOW + 70,
+    }).run()
+    const preview = previewFinalize(testDb.db, candidateId)
+    expect(preview.links.entityIds).toEqual([ctx.entityId])
+    expect(preview.links.entityNames).toEqual(['林晚'])
+    expect(preview.links.threadIds).toEqual([ctx.threadId])
+    expect(preview.links.threadNames).toEqual(['钟楼的灯'])
+    const saved = commitFinalize(testDb.db, candidateId, preview.baseChapterHash, preview.baseChapterUpdatedAt, preview.candidateHash, NOW + 71)
+    expect(saved.linkedEntityIds).toEqual([ctx.entityId])
+    expect(saved.linkedThreadIds).toEqual([ctx.threadId])
+    expect(testDb.db.select().from(schema.settingEntityChapters).where(eq(schema.settingEntityChapters.entityId, ctx.entityId)).all().map((row) => row.chapterId)).toEqual([ctx.chapterId])
+    expect(testDb.db.select().from(schema.plotThreadChapters).where(eq(schema.plotThreadChapters.threadId, ctx.threadId)).all().map((row) => row.chapterId)).toEqual([ctx.chapterId])
+  })
+
   it('dispatches every typed coCreation operation through the main creation handler (invalid/missing ids still return a stable error)', async () => {
     const ctx = await prepared()
     const call = (request: CreationInvokeRequest): unknown => handleCreationRequest(testDb.db, request, NOW + 100, ctx.runtime)

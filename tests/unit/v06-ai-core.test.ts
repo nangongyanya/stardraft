@@ -14,13 +14,15 @@ import { AI_PROVIDER_PRESETS, findAiProviderPresetByBaseUrl, getAiProviderPreset
 import type { PmDoc } from '@shared/types'
 
 describe('v0.6 AI core', () => {
-  it('keeps all seven legacy built-ins readable, but exposes only six quick capabilities to the AI assistant', () => {
+  it('keeps legacy built-ins readable, but exposes only five quick capabilities to the AI assistant', () => {
     expect(BUILTIN_AI_TEMPLATES).toHaveLength(7)
     expect(new Set(BUILTIN_AI_TEMPLATES.map((t) => t.capability))).toEqual(new Set(AI_CAPABILITIES))
-    expect(AI_ASSISTANT_CAPABILITIES).toEqual(['continue', 'expand', 'condense', 'polish', 'names', 'chapter_outline'])
+    expect(AI_ASSISTANT_CAPABILITIES).toEqual(['continue', 'expand', 'condense', 'polish', 'names'])
+    expect(AI_ASSISTANT_CAPABILITIES).not.toContain('chapter_outline')
     expect(AI_ASSISTANT_CAPABILITIES).not.toContain('chapter_body')
+    expect(AI_CAPABILITIES).toContain('chapter_outline')
     expect(AI_CAPABILITIES).toContain('chapter_body')
-    expect(isAiAssistantCapability('chapter_outline')).toBe(true)
+    expect(isAiAssistantCapability('chapter_outline')).toBe(false)
     expect(isAiAssistantCapability('chapter_body')).toBe(false)
     for (const template of BUILTIN_AI_TEMPLATES) {
       expect(template.id).toBe(`builtin:${template.capability}`)

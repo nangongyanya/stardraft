@@ -7,7 +7,7 @@ import type {
   CreationContextSourceView,
 } from '@shared/creation'
 
-export const CREATION_CONTEXT_BUDGET_DEFAULT = 12000
+export const CREATION_CONTEXT_BUDGET_DEFAULT = 20000
 export const CREATION_CONTEXT_BUDGET_MIN = 2000
 export const CREATION_CONTEXT_BUDGET_MAX = 50000
 export const CREATION_PREV_ENDING_CHARS = 1200
@@ -19,7 +19,7 @@ export const CREATION_CONTEXT_GROUP_ORDER: readonly CreationContextGroupKey[] = 
 export const CREATION_CONTEXT_GROUP_LABELS: Record<CreationContextGroupKey, string> = {
   plan: '本章蓝图与锁定场景计划',
   canon: '已确认 / 锁定的故事记忆',
-  worldThreads: '相关设定、伏笔与承诺',
+  worldThreads: '相关设定、情节线与伏笔',
   prevEnding: '上一章结尾',
   summaries: '弧线与最近章节摘要',
   voice: '文风档案与原文样段',

@@ -106,14 +106,14 @@ describe('WorkFormDialog', () => {
     expect(update).not.toHaveBeenCalled()
 
     await user.clear(screen.getByLabelText('目标字数'))
-    await user.type(screen.getByLabelText('目标字数'), '120000')
+    await user.type(screen.getByLabelText('目标字数'), '200000')
     await user.click(screen.getByRole('button', { name: '保存修改' }))
     await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(createdTree.work))
     expect(update).toHaveBeenCalledWith(createdTree.work.id, {
       title: '长夜行',
       genre: null,
       synopsis: '',
-      targetWords: 120000,
+      targetWords: 200000,
     })
   })
 })

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
-import { BookOpen, GripVertical, ListTree, Waypoints } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, GripVertical, ListTree, Waypoints } from 'lucide-react'
 import type { ChapterMeta, ChapterStatus, PlotThreadDetail, WorkTree } from '@shared/types'
 import { CHAPTER_STATUS_LABELS, CHAPTER_STATUS_OPTIONS } from '../lib/statusLabels'
 import { formatNumber } from '../lib/format'
@@ -27,6 +27,7 @@ export function ChapterCardsView({
   onShowClues,
 }: ChapterCardsViewProps) {
   const [filter, setFilter] = useState<Filter>('all')
+  const [collapsedVolumes, setCollapsedVolumes] = useState<Set<string>>(() => new Set())
   const [drag, setDrag] = useState<{ chapterId: string; volumeId: string } | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const [savingId, setSavingId] = useState<string | null>(null)
@@ -149,12 +150,23 @@ export function ChapterCardsView({
         {tree.volumes.map((volume) => {
           const chapters = volume.chapters.filter((chapter) => filter === 'all' || chapter.status === filter)
           if (chapters.length === 0) return null
+          const volumeCollapsed = collapsedVolumes.has(volume.id)
           return (
             <section key={volume.id} className="cards-volume" aria-label={`卷：${volume.title}`}>
               <div className="cards-volume-heading">
+                <button
+                  type="button"
+                  className="cards-volume-toggle"
+                  aria-label={`${volumeCollapsed ? '展开' : '隐藏'}卷：${volume.title}`}
+                  aria-expanded={!volumeCollapsed}
+                  onClick={() => setCollapsedVolumes((current) => { const next = new Set(current); if (next.has(volume.id)) next.delete(volume.id); else next.add(volume.id); return next })}
+                >
+                  {volumeCollapsed ? <ChevronRight size={16} strokeWidth={1.7} /> : <ChevronDown size={16} strokeWidth={1.7} />}
+                </button>
                 <h2>{volume.title}</h2>
                 <span>{chapters.length} 章</span>
               </div>
+              {!volumeCollapsed ? (
               <div className="cards-grid">
                 {chapters.map((chapter) => {
                   const clueCount = clueCounts.get(chapter.id) ?? 0
@@ -228,6 +240,7 @@ export function ChapterCardsView({
                   )
                 })}
               </div>
+              ) : null}
             </section>
           )
         })}

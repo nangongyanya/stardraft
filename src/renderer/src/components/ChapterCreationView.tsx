@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import type { WorkTree } from '@shared/types'
+import type { PlotThreadSummary, SettingEntitySummary, WorkTree } from '@shared/types'
+import { X } from 'lucide-react'
 import type {
   CreationArcPlanGetView, CreationCandidateView, CreationCarryItem, CreationCarryView, CreationChapterPlanGetView,
   CreationContextManifest, CreationContextSourceView, CreationFinalizePreview, CreationMemoryProposalView, CreationPlanProposalView,
@@ -17,7 +18,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'plan', label: '① 规划' }, { id: 'context', label: '② 上下文' }, { id: 'candidates', label: '③ 候选稿' },
   { id: 'review', label: '④ 审校' }, { id: 'finalize', label: '⑤ 定稿与承接' },
 ]
-const DEFAULT_BUDGET = 12000
+const DEFAULT_BUDGET = 20000
 
 async function unwrap<T>(promise: Promise<ResultLike<T>>): Promise<T> {
   const result = await promise
@@ -50,6 +51,101 @@ function parseOptionalWords(value: string): number | null {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '操作失败，请重试。'
+}
+
+function ThreadPickerField({ label, value, threads, disabled, onChange }: { label: string; value: string; threads: PlotThreadSummary[]; disabled?: boolean; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const selected = parseThreadsText(value)
+  const threadById = new Map(threads.map((thread) => [thread.id, thread]))
+  const nameOf = (threadId: string): string => threadById.get(threadId)?.name ?? `已删除 / 未知条目（${threadId.slice(0, 8)}…）`
+  const commit = (next: Array<{ threadId: string; intent: 'advance' | 'resolve'; note?: string }>): void => onChange(threadsToText(next))
+  const toggle = (threadId: string): void => {
+    if (selected.some((item) => item.threadId === threadId)) commit(selected.filter((item) => item.threadId !== threadId))
+    else commit([...selected, { threadId, intent: 'advance' }])
+  }
+  const setIntent = (threadId: string, intent: 'advance' | 'resolve'): void => commit(selected.map((item) => item.threadId === threadId ? { ...item, intent } : item))
+  return (
+    <div className="threads-form-field cc-association-field">
+      <div className="threads-field-label-row">
+        <span className="field-label">{label}</span>
+        <button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-expanded={open} onClick={() => setOpen((current) => !current)}>选择情节线与伏笔（已选 {selected.length}）</button>
+      </div>
+      {selected.length === 0 ? <p className="cc-muted">尚未选择情节线与伏笔。</p> : (
+        <div className="cc-association-selected">
+          {selected.map((item) => (
+            <div key={item.threadId} className="cc-association-row">
+              <span className="thread-chip">{nameOf(item.threadId)}</span>
+              <select className="select" aria-label={`${label}：${nameOf(item.threadId)} 的处理方式`} value={item.intent} disabled={disabled} onChange={(event) => setIntent(item.threadId, event.target.value as 'advance' | 'resolve')}>
+                <option value="advance">推进</option>
+                <option value="resolve">回收</option>
+              </select>
+              <button type="button" className="btn btn-ghost btn-small" disabled={disabled} onClick={() => toggle(item.threadId)}>移除</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {open ? (
+        <div className="cc-association-picker" role="dialog" aria-label={`${label}选择器`}>
+          <div className="cc-association-options">
+            {threads.length === 0 ? <p className="cc-muted">还没有情节线或伏笔，请先到「情节线与伏笔」创建。</p> : threads.map((thread) => {
+              const current = selected.find((item) => item.threadId === thread.id)
+              return (
+                <div key={thread.id} className="cc-association-option">
+                  <label className="cc-check-label">
+                    <input type="checkbox" checked={current !== undefined} disabled={disabled} onChange={() => toggle(thread.id)} />
+                    <span>{thread.name}</span>
+                  </label>
+                  <span className="cc-muted">{thread.type === 'foreshadowing' ? '伏笔' : '情节线'}</span>
+                  {current !== undefined ? <select className="select" aria-label={`${thread.name} 的处理方式`} value={current.intent} disabled={disabled} onChange={(event) => setIntent(thread.id, event.target.value as 'advance' | 'resolve')}><option value="advance">推进</option><option value="resolve">回收</option></select> : null}
+                </div>
+              )
+            })}
+          </div>
+          <div className="sb-row"><span className="cc-muted">选中后可在每项旁选择推进或回收。</span><button type="button" className="btn btn-secondary btn-small" onClick={() => setOpen(false)}>完成</button></div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function EntityPickerField({ label, value, entities, disabled, onChange }: { label: string; value: string; entities: SettingEntitySummary[]; disabled?: boolean; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const selected = value.split(',').map((item) => item.trim()).filter((item) => item.length > 0)
+  const entityById = new Map(entities.map((entity) => [entity.id, entity]))
+  const nameOf = (entityId: string): string => entityById.get(entityId)?.name ?? `已删除 / 未知实体（${entityId.slice(0, 8)}…）`
+  const toggle = (entityId: string): void => {
+    const next = selected.includes(entityId) ? selected.filter((id) => id !== entityId) : [...selected, entityId]
+    onChange(next.join(','))
+  }
+  return (
+    <div className="threads-form-field cc-association-field">
+      <div className="threads-field-label-row">
+        <span className="field-label">{label}</span>
+        <button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-expanded={open} onClick={() => setOpen((current) => !current)}>选择设定实体（已选 {selected.length}）</button>
+      </div>
+      {selected.length === 0 ? <p className="cc-muted">尚未关联设定实体。</p> : (
+        <div className="cc-association-selected">
+          {selected.map((entityId) => (
+            <span key={entityId} className="thread-chip">{nameOf(entityId)}<button type="button" className="thread-chip-remove" aria-label={`移除设定实体：${nameOf(entityId)}`} disabled={disabled} onClick={() => toggle(entityId)}><X size={12} /></button></span>
+          ))}
+        </div>
+      )}
+      {open ? (
+        <div className="cc-association-picker" role="dialog" aria-label={`${label}选择器`}>
+          <div className="cc-association-options">
+            {entities.length === 0 ? <p className="cc-muted">还没有设定实体，请先到「设定」创建。</p> : entities.map((entity) => (
+              <label key={entity.id} className="cc-check-label cc-association-option">
+                <input type="checkbox" checked={selected.includes(entity.id)} disabled={disabled} onChange={() => toggle(entity.id)} />
+                <span>{entity.name}</span>
+                <span className="cc-muted">· {entity.type}</span>
+              </label>
+            ))}
+          </div>
+          <div className="sb-row"><span className="cc-muted">选中后保存蓝图，AI 写场景时会参考这些实体。</span><button type="button" className="btn btn-secondary btn-small" onClick={() => setOpen(false)}>完成</button></div>
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function RunDialog({ prepared, onCancel, onStart }: { prepared: CreationRunPrepared; onCancel: () => void; onStart: () => void }): React.JSX.Element {
@@ -236,18 +332,22 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
   const [arcView, setArcView] = useState<CreationArcPlanGetView | null>(null)
   const [chapterView, setChapterView] = useState<CreationChapterPlanGetView | null>(null)
   const [proposals, setProposals] = useState<CreationPlanProposalView[]>([])
+  const [threadChoices, setThreadChoices] = useState<PlotThreadSummary[]>([])
+  const [entityChoices, setEntityChoices] = useState<SettingEntitySummary[]>([])
   const [arcDraft, setArcDraft] = useState<ArcDraft>({ goal: '', conflict: '', turns: '', threads: '', taboos: '' })
   const [draft, setDraft] = useState<ChapterDraft>({ goal: '', pov: '', timeLabel: '', place: '', entryState: '', targetWords: '', mustHappen: '', mustNotHappen: '', threads: '', endHook: '', scenes: [] })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(async (): Promise<void> => {
     if (volumeId === '') return
-    const [arc, chapter, pending] = await Promise.all([
+    const [arc, chapter, pending, threadList, entityList] = await Promise.all([
       unwrap(window.stardraft.coCreation.plans.arcGet(workId, volumeId)),
       unwrap(window.stardraft.coCreation.plans.chapterGet(workId, chapterId)),
       unwrap(window.stardraft.coCreation.planProposals.list(workId, 'pending')),
+      unwrap(window.stardraft.plotThreads.list({ workId })),
+      unwrap(window.stardraft.settingLibrary.listEntities(workId)),
     ])
-    setArcView(arc); setChapterView(chapter); setProposals(pending)
+    setArcView(arc); setChapterView(chapter); setProposals(pending); setThreadChoices(threadList); setEntityChoices(entityList)
     setArcDraft(arc.plan === null ? { goal: '', conflict: '', turns: '', threads: '', taboos: '' } : { goal: arc.plan.goal, conflict: arc.plan.conflict, turns: arc.plan.turns.join('\n'), threads: threadsToText(arc.plan.threads), taboos: arc.plan.taboos.join('\n') })
     setDraft(chapter.plan === null ? { goal: '', pov: '', timeLabel: '', place: '', entryState: '', targetWords: '', mustHappen: '', mustNotHappen: '', threads: '', endHook: '', scenes: [] } : {
       goal: chapter.plan.goal, pov: chapter.plan.pov, timeLabel: chapter.plan.timeLabel, place: chapter.plan.place, entryState: chapter.plan.entryState,
@@ -322,8 +422,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
             <textarea id="cc-arc-conflict" className="textarea" rows={2} value={arcDraft.conflict} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, conflict: event.target.value })} />
             <label className="field-label" htmlFor="cc-arc-turns">关键转折（每行一项）</label>
             <textarea id="cc-arc-turns" className="textarea" rows={2} value={arcDraft.turns} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, turns: event.target.value })} />
-            <label className="field-label" htmlFor="cc-arc-threads">需推进 / 回收的伏笔与承诺（每行一项：threadId 或 threadId|resolve）</label>
-            <textarea id="cc-arc-threads" className="textarea" rows={2} value={arcDraft.threads} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, threads: event.target.value })} />
+            <ThreadPickerField label="需推进 / 回收的情节线与伏笔" value={arcDraft.threads} threads={threadChoices} disabled={arcLocked || !editable} onChange={(threads) => setArcDraft({ ...arcDraft, threads })} />
             <label className="field-label" htmlFor="cc-arc-taboos">禁忌 / 不做什么（每行一项）</label>
             <textarea id="cc-arc-taboos" className="textarea" rows={2} value={arcDraft.taboos} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, taboos: event.target.value })} />
             <div className="sb-row cc-action-row">
@@ -354,8 +453,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
             <textarea id="cc-ch-must" className="textarea" rows={2} value={draft.mustHappen} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, mustHappen: event.target.value })} />
             <label className="field-label" htmlFor="cc-ch-not">禁止发生（每行一项）</label>
             <textarea id="cc-ch-not" className="textarea" rows={2} value={draft.mustNotHappen} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, mustNotHappen: event.target.value })} />
-            <label className="field-label" htmlFor="cc-ch-threads">需推进 / 回收的伏笔与承诺（每行一项：threadId 或 threadId|resolve）</label>
-            <textarea id="cc-ch-threads" className="textarea" rows={2} value={draft.threads} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, threads: event.target.value })} />
+            <ThreadPickerField label="需推进 / 回收的情节线与伏笔" value={draft.threads} threads={threadChoices} disabled={chapterLocked} onChange={(threads) => setDraft({ ...draft, threads })} />
             <label className="field-label" htmlFor="cc-ch-hook">结尾钩子</label>
             <textarea id="cc-ch-hook" className="textarea" rows={2} value={draft.endHook} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, endHook: event.target.value })} />
             <div className="cc-section-head"><h2>场景计划</h2><button type="button" className="btn btn-secondary btn-small" disabled={chapterLocked || busy} onClick={() => setDraft({ ...draft, scenes: [...draft.scenes, { ...EMPTY_SCENE }] })}>添加场景</button></div>
@@ -366,8 +464,8 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
                 <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-title-${index}`}>场景标题</label><input id={`cc-scene-title-${index}`} className="input" value={scene.title} readOnly={chapterLocked} onChange={(event) => setScene(index, { title: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-words-${index}`}>预计字数</label><input id={`cc-scene-words-${index}`} className="input" inputMode="numeric" value={scene.targetWords} readOnly={chapterLocked} onChange={(event) => setScene(index, { targetWords: event.target.value })} /></div></div>
                 <label className="field-label" htmlFor={`cc-scene-goal-${index}`}>场景目标</label><textarea id={`cc-scene-goal-${index}`} className="textarea" rows={2} value={scene.goal} readOnly={chapterLocked} onChange={(event) => setScene(index, { goal: event.target.value })} />
                 <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-obstacle-${index}`}>阻力</label><textarea id={`cc-scene-obstacle-${index}`} className="textarea" rows={2} value={scene.obstacle} readOnly={chapterLocked} onChange={(event) => setScene(index, { obstacle: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-turn-${index}`}>转折</label><textarea id={`cc-scene-turn-${index}`} className="textarea" rows={2} value={scene.turn} readOnly={chapterLocked} onChange={(event) => setScene(index, { turn: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-result-${index}`}>结果</label><textarea id={`cc-scene-result-${index}`} className="textarea" rows={2} value={scene.result} readOnly={chapterLocked} onChange={(event) => setScene(index, { result: event.target.value })} /></div></div>
-                <label className="field-label" htmlFor={`cc-scene-entities-${index}`}>涉及设定实体 id（逗号分隔）</label><input id={`cc-scene-entities-${index}`} className="input" value={scene.entityIds} readOnly={chapterLocked} onChange={(event) => setScene(index, { entityIds: event.target.value })} />
-                <label className="field-label" htmlFor={`cc-scene-threads-${index}`}>需推进 / 回收（每行 threadId 或 threadId|resolve）</label><textarea id={`cc-scene-threads-${index}`} className="textarea" rows={1} value={scene.threads} readOnly={chapterLocked} onChange={(event) => setScene(index, { threads: event.target.value })} />
+                <EntityPickerField label="涉及设定实体" value={scene.entityIds} entities={entityChoices} disabled={chapterLocked} onChange={(entityIds) => setScene(index, { entityIds })} />
+                <ThreadPickerField label="需推进 / 回收的情节线与伏笔" value={scene.threads} threads={threadChoices} disabled={chapterLocked} onChange={(threads) => setScene(index, { threads })} />
               </div>
             ))}
             <div className="sb-row cc-action-row">
@@ -678,9 +776,10 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
   })
   const commit = (): Promise<void> => run(async () => {
     if (preview === null) return
-    if (!window.confirm('将把此候选写入本章正文并创建定稿前快照。候选是纯文本，正文现有的加粗/斜体等富文本格式不会保留（旧稿可从快照恢复）。确认定稿？')) return
+    const linkNote = preview.links.entityNames.length + preview.links.threadNames.length > 0 ? `并自动关联 ${preview.links.entityNames.length} 个设定实体、${preview.links.threadNames.length} 条情节线与伏笔。` : '本次没有需要自动关联的设定实体或情节线。'
+    if (!window.confirm(`将把此候选写入本章正文并创建定稿前快照；${linkNote}候选是纯文本，正文现有的加粗/斜体等富文本格式不会保留（旧稿可从快照恢复）。确认定稿？`)) return
     const saved = await unwrap(window.stardraft.coCreation.finalize.commit(preview.candidateId, preview.baseChapterHash, preview.baseChapterUpdatedAt, preview.candidateHash))
-    setPreview(null); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存。`); onRefresh(); onDataChanged?.()
+    setPreview(null); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存；已关联 ${saved.linkedEntityIds.length} 个设定实体、${saved.linkedThreadIds.length} 条情节线与伏笔。`); onRefresh(); onDataChanged?.()
   })
   const generateMemory = (): Promise<void> => run(async () => { await onPrepare({ kind: 'memory-steward', workId, chapterId }) })
   const resolveProposals = (decision: 'accept' | 'reject'): Promise<void> => run(async () => {
@@ -748,6 +847,15 @@ function FinalizePreviewPanel({ preview }: { preview: CreationFinalizePreview })
     <div className="cc-finalize-preview">
       <div className="cc-context-summary"><span className="sb-badge">候选 V{preview.candidateVersion}</span><span className="sb-badge">{preview.wordDelta >= 0 ? '+' : ''}{preview.wordDelta} 字</span><span className="cc-muted">当前 {preview.beforeWordCount} 字 → 定稿后 {preview.afterWordCount} 字</span></div>
       <p className="cc-muted">定稿会用候选的纯文本段落替换正文；现有加粗/斜体等富文本格式不会保留（旧稿在快照可恢复）。</p>
+      <div className="cc-finalize-links" aria-label="定稿自动关联预览">
+        <p className="field-help">定稿时会按已锁定的弧线、蓝图和场景计划，自动把以下关联追加到对应章节（已有则忽略）；请在此确认。</p>
+        <div className="cc-context-summary">
+          <span className="sb-badge">设定实体 {preview.links.entityNames.length}</span><span className="sb-badge">情节线与伏笔 {preview.links.threadNames.length}</span>
+        </div>
+        {preview.links.entityNames.length > 0 ? <p className="cc-muted">设定实体：{preview.links.entityNames.join('、')}</p> : null}
+        {preview.links.threadNames.length > 0 ? <p className="cc-muted">情节线与伏笔：{preview.links.threadNames.join('、')}</p> : null}
+        {preview.links.entityNames.length === 0 && preview.links.threadNames.length === 0 ? <p className="cc-muted">本次没有需要自动关联的设定实体或情节线。</p> : null}
+      </div>
       <div className="cc-diff-grid">
         <div><h3>当前正文</h3><pre className="cc-pre cc-diff-pane">{diff.original.map((segment, index) => <span key={index} className={segmentClass(segment.kind)}>{segment.kind === 'removed' ? '- ' : ''}{segment.text}</span>)}</pre></div>
         <div><h3>定稿后候选</h3><pre className="cc-pre cc-diff-pane">{diff.revised.map((segment, index) => <span key={index} className={segmentClass(segment.kind)}>{segment.kind === 'added' ? '+ ' : ''}{segment.text}</span>)}</pre></div>

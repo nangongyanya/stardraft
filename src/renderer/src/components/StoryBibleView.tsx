@@ -9,10 +9,60 @@ interface Props { workId: string; tree: WorkTree; activeChapterId: string | null
 type Tab = 'overview' | 'pending' | 'entries' | 'timeline' | 'threads' | 'summaries' | 'voice' | 'reports'
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'overview', label: '总览' }, { id: 'pending', label: '待确认' }, { id: 'entries', label: '人物与事实' }, { id: 'timeline', label: '时间线' },
-  { id: 'threads', label: '伏笔与承诺' }, { id: 'summaries', label: '摘要' }, { id: 'voice', label: '文风' }, { id: 'reports', label: '审查报告' },
+  { id: 'threads', label: '情节线与伏笔' }, { id: 'summaries', label: '摘要' }, { id: 'voice', label: '文风' }, { id: 'reports', label: '审查报告' },
 ]
 const EMPTY_FORM: StoryEntryInput = { workId: '', kind: 'state', subjectEntityId: null, predicateKey: 'life_status', valueText: 'dead', payload: {}, statement: '', scopeFromChapterId: null, scopeToChapterId: null, storyTimeText: '', notes: '', evidence: [] }
 const errorText = (error: { message: string }): string => error.message
+interface PredicateValueOption { value: string; label: string }
+interface PredicateValueField { mode: 'single' | 'multi' | 'text'; options: PredicateValueOption[]; placeholder?: string }
+
+/**
+ * Built-in vocabulary for the predicates offered by the manual Story Bible form.
+ * The backend still accepts legacy/free-text values; the form is stricter to help
+ * authors enter values the deterministic rules can actually understand.
+ */
+const PREDICATE_VALUE_FIELDS: Record<string, PredicateValueField> = {
+  life_status: {
+    mode: 'single',
+    options: [
+      { value: 'alive', label: 'alive（存活）' },
+      { value: 'dead', label: 'dead（已死亡）' },
+    ],
+  },
+  possession: {
+    mode: 'single',
+    options: [
+      { value: 'held', label: 'held（持有）' },
+      { value: 'lost', label: 'lost（丢失）' },
+      { value: 'destroyed', label: 'destroyed（损毁）' },
+    ],
+  },
+  acts: {
+    mode: 'multi',
+    options: [
+      { value: 'present', label: '当前发生 / 在场（present）' },
+      { value: 'flashback', label: '回忆 / 倒叙（flashback）' },
+      { value: 'dream', label: '梦境（dream）' },
+      { value: 'impersonation', label: '冒充（impersonation）' },
+    ],
+  },
+  uses_item: { mode: 'text', options: [], placeholder: '请输入物品名称' },
+  location: { mode: 'text', options: [], placeholder: '请输入地点 / 地名文本' },
+  applies_knowledge: { mode: 'text', options: [], placeholder: '请输入所运用的知识 / 动作对象与简述' },
+  ability_max: { mode: 'text', options: [], placeholder: '请输入能力数值上限，如 3' },
+  ability_forbidden: { mode: 'text', options: [], placeholder: '请输入被禁止的能力名称' },
+  ability_used: { mode: 'text', options: [], placeholder: '请输入使用的能力名称或等级数值' },
+  'custom:fact': { mode: 'text', options: [], placeholder: '请输入动作对象 / 简述、规则或其他事实值' },
+}
+
+function predicateValueField(predicateKey: string): PredicateValueField {
+  return PREDICATE_VALUE_FIELDS[predicateKey] ?? { mode: 'text', options: [], placeholder: '请输入值 / 命题' }
+}
+
+function parseMultiValue(value: string): string[] {
+  return value.split(',').map((item) => item.trim()).filter((item) => item.length > 0)
+}
+
 
 type ActionResult = { ok: boolean; error?: { message: string } }
 type RunAction = (task: () => Promise<ActionResult>, success: string) => Promise<boolean>
@@ -41,6 +91,8 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
   const [localError, setLocalError] = useState<string | null>(null)
   const [knowledgeMode, setKnowledgeMode] = useState(String(initial?.payload.mode ?? 'unaware'))
   const [narrativeMode, setNarrativeMode] = useState(String(initial?.payload.narrativeMode ?? 'present'))
+  const valueField = predicateValueField(form.predicateKey)
+  const multiValues = valueField.mode === 'multi' ? parseMultiValue(form.valueText) : []
   const save = (): void => {
     let evidence: StoryEntryInput['evidence'] = []
     if (quote.trim() !== '') {
@@ -51,7 +103,11 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
     }
     let payload: Record<string, unknown> = form.payload
     if (form.kind === 'knowledge') payload = { ...form.payload, mode: knowledgeMode, proposition: form.valueText }
-    else if (form.kind === 'observation') payload = narrativeMode === 'present' ? { ...form.payload, exempt: false } : { ...form.payload, exempt: true, narrativeMode }
+    else if (form.kind === 'observation') {
+      const selectedMode = form.predicateKey === 'acts' ? parseMultiValue(form.valueText).find((value) => value === 'flashback' || value === 'dream' || value === 'impersonation') : undefined
+      const effectiveMode = selectedMode ?? narrativeMode
+      payload = effectiveMode === 'present' ? { ...form.payload, exempt: false } : { ...form.payload, exempt: true, narrativeMode: effectiveMode }
+    }
     setLocalError(null)
     void onSave({ ...form, payload, evidence }, initial)
   }
@@ -63,13 +119,53 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
     <label className="field-label" htmlFor="sb-subject">关联实体</label>
     <select id="sb-subject" className="select" value={form.subjectEntityId ?? ''} onChange={(e) => setForm({ ...form, subjectEntityId: e.target.value === '' ? null : e.target.value })}><option value="">无 / 未关联</option>{entities.map((entity) => <option key={entity.id} value={entity.id}>{entity.name}（{entity.type}）</option>)}</select>
     <label className="field-label" htmlFor="sb-predicate">判定键</label>
-    <select id="sb-predicate" className="select" value={form.predicateKey} onChange={(e) => setForm({ ...form, predicateKey: e.target.value })}>
+    <select id="sb-predicate" className="select" value={form.predicateKey} onChange={(e) => {
+        const nextKey = e.target.value
+        const nextField = predicateValueField(nextKey)
+        const defaultValue = nextField.mode === 'text' ? '' : nextField.options[0]?.value ?? ''
+        setForm({ ...form, predicateKey: nextKey, valueText: defaultValue })
+        if (nextKey === 'acts') setNarrativeMode('present')
+      }}>
       <option value="life_status">life_status（生死）</option><option value="acts">acts（行动观察）</option><option value="uses_item">uses_item（使用物品）</option><option value="possession">possession（物品持有）</option><option value="location">location（位置）</option><option value="applies_knowledge">applies_knowledge（运用知识）</option><option value="ability_max">ability_max（能力上限）</option><option value="ability_forbidden">ability_forbidden（禁用能力）</option><option value="ability_used">ability_used（使用能力）</option><option value="custom:fact">custom:fact（一般事实）</option>
     </select>
     {form.kind === 'knowledge' ? <><label className="field-label" htmlFor="sb-mode">知识模式</label><select id="sb-mode" className="select" value={knowledgeMode} onChange={(e) => setKnowledgeMode(e.target.value)}><option value="unaware">不知道 unaware</option><option value="knows">知道 knows</option><option value="believes">误信 believes</option></select></> : null}
-    {form.kind === 'observation' ? <><label className="field-label" htmlFor="sb-narrative-mode">观察叙事模式</label><select id="sb-narrative-mode" className="select" value={narrativeMode} onChange={(e) => setNarrativeMode(e.target.value)}><option value="present">当前发生</option><option value="flashback">回忆/倒叙</option><option value="dream">梦境</option><option value="impersonation">冒充</option></select></> : null}
+    {form.kind === 'observation' ? <><label className="field-label" htmlFor="sb-narrative-mode">观察叙事模式</label><select id="sb-narrative-mode" className="select" value={narrativeMode} onChange={(e) => { const next = e.target.value; setNarrativeMode(next); if (form.predicateKey === 'acts') setForm({ ...form, valueText: next }) }}><option value="present">当前发生</option><option value="flashback">回忆/倒叙</option><option value="dream">梦境</option><option value="impersonation">冒充</option></select></> : null}
     {form.kind === 'rule' ? <p className="field-help">只有已锁定、可比较的数值上限或禁用能力规则参与硬结论；例外由结构化规则数据确认。</p> : null}
-    <label className="field-label" htmlFor="sb-value">值 / 命题</label><input id="sb-value" className="input" value={form.valueText} onChange={(e) => setForm({ ...form, valueText: e.target.value })} placeholder="如 dead、lost、数值，或知识命题" />
+    {valueField.mode === 'single' ? (
+      <>
+        <label className="field-label" htmlFor="sb-value">值 / 命题</label>
+        <select id="sb-value" className="select" value={form.valueText} onChange={(e) => setForm({ ...form, valueText: e.target.value })}>
+          {valueField.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {form.valueText !== '' && !valueField.options.some((option) => option.value === form.valueText) ? <option value={form.valueText}>{form.valueText}（当前值）</option> : null}
+        </select>
+      </>
+    ) : valueField.mode === 'multi' ? (
+      <div className="threads-form-field">
+        <span className="field-label" id="sb-value-label">值 / 命题（可多选）</span>
+        <details className="sb-multi-select" aria-labelledby="sb-value-label">
+          <summary className="select">{valueField.options.filter((option) => multiValues.includes(option.value)).map((option) => option.label).concat(multiValues.filter((value) => !valueField.options.some((option) => option.value === value)).map((value) => value + '（当前值）')).join('、') || '请选择值 / 命题…'}</summary>
+          <div className="sb-multi-options">
+            {valueField.options.map((option) => (
+              <label key={option.value} className="cc-check-label">
+                <input type="checkbox" checked={multiValues.includes(option.value)} onChange={(event) => {
+                  const next = event.target.checked ? [...multiValues, option.value] : multiValues.filter((value) => value !== option.value)
+                  setForm({ ...form, valueText: next.join(',') })
+                  if (form.kind === 'observation' && form.predicateKey === 'acts') setNarrativeMode(next.find((value) => value === 'flashback' || value === 'dream' || value === 'impersonation') ?? 'present')
+                }} /> {option.label}
+              </label>
+            ))}
+            {multiValues.filter((value) => !valueField.options.some((option) => option.value === value)).map((value) => (
+              <label key={value} className="cc-check-label"><input type="checkbox" checked readOnly /> {value}（当前旧值）</label>
+            ))}
+          </div>
+        </details>
+      </div>
+    ) : (
+      <>
+        <label className="field-label" htmlFor="sb-value">值 / 命题</label>
+        <input id="sb-value" className="input" value={form.valueText} onChange={(e) => setForm({ ...form, valueText: e.target.value })} placeholder={valueField.placeholder ?? '请输入值 / 命题'} />
+      </>
+    )}
     <label className="field-label" htmlFor="sb-statement">可读陈述</label><textarea id="sb-statement" className="textarea" rows={2} value={form.statement} onChange={(e) => setForm({ ...form, statement: e.target.value })} placeholder="如：林昭在第 8 章已确认死亡，且没有复活记录。" />
     <label className="field-label" htmlFor="sb-from">生效从哪一章起</label>
     <select id="sb-from" className="select" value={form.scopeFromChapterId ?? ''} onChange={(e) => setForm({ ...form, scopeFromChapterId: e.target.value === '' ? null : e.target.value })}><option value="">未知 / 不限</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
@@ -261,7 +357,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     if (ok) { setShowForm(false); setEditing(null) }
   }
   const runLocal = async (skill: 'continuity-auditor' | 'thread-auditor' = 'continuity-auditor'): Promise<void> => {
-    await act(() => window.stardraft.storyBible.audit.run(workId, null, skill), skill === 'thread-auditor' ? '伏笔与承诺审查完成，报告已保存。' : '本地规则检查完成，报告已保存。')
+    await act(() => window.stardraft.storyBible.audit.run(workId, null, skill), skill === 'thread-auditor' ? '情节线与伏笔审查完成，报告已保存。' : '本地规则检查完成，报告已保存。')
     setTab('reports')
   }
   const currentIds = (skill: 'canon-extractor' | 'continuity-auditor' | 'memory-steward'): string[] => {
@@ -354,7 +450,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
 
     {tab === 'timeline' ? <section className="sb-card"><h2>时间线</h2><p className="field-help">故事时间类型与章节叙述角色决定时间线规则；只有明确有序且都标为“当前发生”的事件，才会与叙述顺序比较。倒叙/回忆/提及/相对/未知不会报硬矛盾。</p>{timeline.length === 0 ? <p>还没有时间线事件。可到「设定 → 时间线」添加。</p> : timeline.map((event) => <TimelineCard key={event.id} event={event} chapters={chapters} busy={busy} runAction={act} />)}</section> : null}
 
-    {tab === 'threads' ? <section className="sb-card"><h2>伏笔与承诺</h2><p className="field-help">这里设置作者确认的预期回收窗口、推进与回收证据。只有你明确设了截止章，超过它的“推进中”承诺才会被判为风险；未设期限不判逾期。已标记回收但没有当前有效回收证据会提示补证。AI 不会直接修改这些状态。</p>{commitments.length === 0 ? <p>还没有情节线或伏笔。可到「情节线与伏笔」创建。</p> : commitments.map((commitment) => <CommitmentCard key={commitment.threadId} commitment={commitment} chapters={chapters} busy={busy} runAction={act} />)}</section> : null}
+    {tab === 'threads' ? <section className="sb-card"><h2>情节线与伏笔</h2><p className="field-help">这里设置作者确认的预期回收窗口、推进与回收证据。只有你明确设了截止章，超过它的“推进中”承诺才会被判为风险；未设期限不判逾期。已标记回收但没有当前有效回收证据会提示补证。AI 不会直接修改这些状态。</p>{commitments.length === 0 ? <p>还没有情节线或伏笔。可到「情节线与伏笔」创建。</p> : commitments.map((commitment) => <CommitmentCard key={commitment.threadId} commitment={commitment} chapters={chapters} busy={busy} runAction={act} />)}</section> : null}
 
     {tab === 'summaries' ? <section className="sb-card"><h2>摘要</h2><p className="field-help">摘要用于帮助回顾，不是事实证据；与已确认事实冲突时请核对原文。手写保存即确认；AI 摘要先成草稿，采用才替换已确认摘要。</p>
       <label className="field-label" htmlFor="sb-summary">为当前章手写摘要</label><textarea id="sb-summary" className="textarea" rows={4} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />

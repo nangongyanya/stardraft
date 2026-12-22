@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { asc, eq } from 'drizzle-orm'
 import type { AiCapability, AiTemplate, AiTemplateInput } from '@shared/types'
-import { AI_CAPABILITIES, BUILTIN_AI_TEMPLATES } from '@core/ai-templates'
+import { AI_CAPABILITIES, BUILTIN_AI_TEMPLATES, isAiAssistantCapability } from '@core/ai-templates'
 import { countCodePoints, validateAiPromptTemplate } from '@core/ai-prompt'
 import * as schema from '../../db/schema'
 import type { Db } from '../../db/repositories'
@@ -54,7 +54,8 @@ export function listAiTemplates(db: Db): AiTemplate[] {
       .orderBy(asc(schema.aiPromptTemplates.createdAt), asc(schema.aiPromptTemplates.id))
       .all()
       .map(toDto)
-    return [...BUILTIN_AI_TEMPLATES.map(builtinDto), ...custom]
+    const activeBuiltins = BUILTIN_AI_TEMPLATES.filter((template) => isAiAssistantCapability(template.capability))
+    return [...activeBuiltins.map(builtinDto), ...custom]
   })
 }
 

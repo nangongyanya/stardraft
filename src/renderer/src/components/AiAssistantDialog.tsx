@@ -59,7 +59,7 @@ interface AiAssistantDialogProps {
   onDirtyChange?: (dirty: boolean) => void
 }
 
-const SOURCE_ORDER: AiContextSourceKey[] = ['chapter', 'selection', 'cursor', 'chapter_outline', 'previous_tail', 'work_outline', 'linked', 'titles']
+const SOURCE_ORDER: AiContextSourceKey[] = ['chapter', 'selection', 'cursor', 'titles']
 const SOURCE_LABELS: Record<AiContextSourceKey, string> = {
   chapter: '当前章节正文', selection: '当前选区', cursor: '光标前后文', chapter_outline: '当前章节大纲',
   work_outline: '作品大纲', linked: '关联设定与线索', titles: '作品与章节标题', previous_tail: '上一章结尾',
@@ -75,8 +75,6 @@ function emptyTemplateDraft(capability: AiCapability = 'continue'): AiTemplateIn
 function defaultSources(capability: AiCapability): AiContextSourceKey[] {
   if (capability === 'names') return []
   if (capability === 'expand' || capability === 'condense' || capability === 'polish') return ['selection']
-  if (capability === 'chapter_outline') return ['chapter_outline', 'previous_tail', 'work_outline', 'linked', 'titles']
-  if (capability === 'chapter_body') return ['chapter_outline', 'previous_tail', 'work_outline', 'linked', 'titles']
   return ['cursor', 'titles']
 }
 function errMessage(value: unknown, fallback = '操作失败，请重试。'): string {
@@ -429,7 +427,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
   const [capability, setCapability] = useState<AiCapability>('continue')
   const [templateId, setTemplateId] = useState('')
   const [sourceKeys, setSourceKeys] = useState<AiContextSourceKey[]>(defaultSources('continue'))
-  const [limitChars, setLimitChars] = useState(12000)
+  const [limitChars, setLimitChars] = useState(20000)
   const [instruction, setInstruction] = useState('')
   const [truncate, setTruncate] = useState<'none' | 'cursor-window'>('none')
   const [prepared, setPrepared] = useState<AiPreparedGeneration | null>(null)
@@ -808,7 +806,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                               {templateCapabilityRetired ? <option value={templateDraft.capability} disabled>{AI_CAPABILITY_LABELS[templateDraft.capability]}（旧版，已停用）</option> : null}
                               {AI_ASSISTANT_CAPABILITIES.map((item) => <option key={item} value={item}>{AI_CAPABILITY_LABELS[item]}</option>)}
                             </select>
-                            {templateCapabilityRetired ? <p className="inline-error">“章节正文”已迁移到「章节共创」，这个旧模板不能再保存为 AI 助手模板；请改选能力或删除。</p> : null}
+                            {templateCapabilityRetired ? <p className="inline-error">“{AI_CAPABILITY_LABELS[templateDraft.capability]}”已停用：AI 助手只保留续写、扩写、缩写、润色、起名；旧模板不能再保存，请改选能力或删除。</p> : null}
                             <label className="field-label" htmlFor="ai-template-prompt">提示词</label>
                             <textarea id="ai-template-prompt" className="textarea" rows={10} value={templateDraft.promptText} onChange={(e) => { setTemplateDraft({ ...templateDraft, promptText: e.target.value }); reportDirty(true) }} />
                             <div className="ai-variable-chips">{AI_PROMPT_VARIABLES.map((variable) => <button key={variable} type="button" className="chip ai-variable-chip" title={AI_PROMPT_VARIABLE_LABELS[variable]} onClick={() => insertVariable(variable)}>{`{{${variable}}}`}</button>)}</div>
@@ -833,7 +831,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                     <p className="field-help">当前服务与「章节共创」共用；这里的调用记在「生成历史」，章节共创的候选与运行记录留在共创视图。</p>
                     <div className="ai-scope-note" role="note" aria-label="AI 助手功能定位">
                       <strong>局部即用，整章请走「章节共创」</strong>
-                      <p>这里保留续写、扩写、缩写、润色、起名和快捷大纲，不再提供整章正文生成。整章请到章节共创：规划并锁定蓝图、编译上下文、生成场景候选，再由你审校定稿。</p>
+                      <p>这里只保留续写、扩写、缩写、润色、起名五种局部写作辅助，不再提供章节大纲或整章正文生成。整章请到章节共创：规划并锁定蓝图、编译上下文、生成场景候选，再由你审校定稿。</p>
                       {context?.openChapterCreation !== undefined ? <button type="button" className="btn btn-secondary btn-small" onClick={goToChapterCreation}>去章节共创写整章 →</button> : <p className="ai-scope-hint">打开作品后，从顶部「章节共创」进入完整整章流程。</p>}
                     </div>
                     <div className="ai-capability-grid" role="tablist" aria-label="生成能力">
@@ -843,7 +841,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         </button>
                       ))}
                     </div>
-                    <p className="field-help">{capability === 'names' ? '只生成候选名称；复制不会写入正文或设定。' : canUse[capability] ? (capability === 'chapter_outline' ? '快捷录入事件清单，只写当前章节大纲、不改正文。要生成规划建议并用于整章，请到「章节共创 → 规划 → AI 建议蓝图」。' : capability === 'continue' ? '结果插入到发起时的光标/选区之后，不删除原文。' : '结果只替换发起时选中的正文范围。') : '请打开作品/章节或在正文选中文字后使用。'}</p>
+                    <p className="field-help">{capability === 'names' ? '只生成候选名称；复制不会写入正文或设定。' : canUse[capability] ? (capability === 'continue' ? '结果插入到发起时的光标/选区之后，不删除原文。' : '结果只替换发起时选中的正文范围。') : '请打开作品/章节或在正文选中文字后使用。'}</p>
                     <label className="field-label" htmlFor="ai-template-select">Prompt 模板</label>
                     <div className="ai-template-select-row">
                       <select id="ai-template-select" className="select" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setResult(null); activeResultRef.current = null }}>
@@ -868,7 +866,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         )
                       })}
                       <label className="field-label" htmlFor="ai-context-limit">上下文上限（字）</label>
-                      <input id="ai-context-limit" className="input" type="number" min={1000} max={50000} value={limitChars} onChange={(e) => { const n = Number(e.target.value); setLimitChars(Number.isFinite(n) ? Math.max(1000, Math.min(50000, Math.trunc(n))) : 12000); setTruncate('none'); setResult(null) }} />
+                      <input id="ai-context-limit" className="input" type="number" min={1000} max={50000} value={limitChars} onChange={(e) => { const n = Number(e.target.value); setLimitChars(Number.isFinite(n) ? Math.max(1000, Math.min(50000, Math.trunc(n))) : 20000); setTruncate('none'); setResult(null) }} />
                     </fieldset>
                     {prepBusy ? <p className="field-help" role="status">正在准备发送摘要…</p> : null}
                     {prepError !== null ? <p className="inline-error" role="alert">{prepError}</p> : null}

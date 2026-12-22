@@ -170,47 +170,6 @@ test('v0.6 AI: configure, stream, polish apply, Ctrl+Z, history rollback, and na
   await dialog.getByRole('button', { name: '关闭 AI 助手' }).click()
   await expect(editor).toContainText('你好世界')
 
-  await window.getByRole('button', { name: 'AI 助手', exact: true }).click()
-  dialog = window.getByRole('dialog', { name: 'AI 助手' })
-  await dialog.getByRole('tab', { name: '写作辅助', exact: true }).click()
-  await dialog.getByRole('tab', { name: '章节大纲', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: '开始生成' })).toBeEnabled({ timeout: 5000 })
-  await dialog.getByRole('button', { name: '开始生成' }).click()
-  await expect.poll(async () => (await dialog.getByRole('button', { name: '替换章节大纲' }).count()) > 0 || (await dialog.getByText(/已按保存后的内容更新发送摘要/).count()) > 0, { timeout: 10000 }).toBe(true)
-  if ((await dialog.getByText(/已按保存后的内容更新发送摘要/).count()) > 0) {
-    await expect(dialog.getByRole('button', { name: '开始生成' })).toBeEnabled()
-    await dialog.getByRole('button', { name: '开始生成' }).click()
-  }
-  await expect(dialog.getByRole('button', { name: '替换章节大纲' })).toBeEnabled({ timeout: 10000 })
-  await dialog.getByRole('button', { name: '替换章节大纲' }).click()
-  await expect(dialog).toBeHidden()
-  const outline = window.getByRole('textbox', { name: '章节大纲' })
-  await expect(outline).toHaveValue('一、云舟启程')
-  await outline.focus()
-  await window.keyboard.press('Control+z')
-  await expect(outline).toHaveValue('')
-  await window.waitForTimeout(1200)
-  // Apply an outline once more and revert it through generation history.
-  await window.getByRole('button', { name: 'AI 助手', exact: true }).click()
-  dialog = window.getByRole('dialog', { name: 'AI 助手' })
-  await dialog.getByRole('tab', { name: '写作辅助', exact: true }).click()
-  await dialog.getByRole('tab', { name: '章节大纲', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: '开始生成' })).toBeEnabled({ timeout: 5000 })
-  await dialog.getByRole('button', { name: '开始生成' }).click()
-  await expect(dialog.getByRole('button', { name: '替换章节大纲' })).toBeEnabled({ timeout: 10000 })
-  await dialog.getByRole('button', { name: '替换章节大纲' }).click()
-  await expect(dialog).toBeHidden()
-  await expect(outline).toHaveValue('一、云舟启程')
-  await window.getByRole('button', { name: 'AI 助手', exact: true }).click()
-  dialog = window.getByRole('dialog', { name: 'AI 助手' })
-  await dialog.getByRole('tab', { name: '生成历史', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: /章节大纲 · 已应用/ }).first()).toBeVisible()
-  await dialog.getByRole('button', { name: /章节大纲 · 已应用/ }).first().click()
-  await expect(dialog.getByRole('button', { name: '撤销本次应用' })).toBeVisible()
-  await dialog.getByRole('button', { name: '撤销本次应用' }).click()
-  await expect(dialog.getByText('已撤销本次应用')).toBeVisible({ timeout: 10000 })
-  await dialog.getByRole('button', { name: '关闭 AI 助手' }).click()
-  await expect(outline).toHaveValue('')
 })
 
 test('v0.6 AI: expand, condense, and cancel streaming without applying partial text', async ({ window }) => {
@@ -285,6 +244,8 @@ test('v0.6 AI: builtin template can be copied, edited and validated; unsaved AI 
   const dialog = window.getByRole('dialog', { name: 'AI 助手' })
   await dialog.getByRole('tab', { name: '服务与模板', exact: true }).click()
   await dialog.getByRole('tab', { name: 'Prompt 模板', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: /章节大纲（事件清单）/ })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: /章节正文（大纲成文）/ })).toHaveCount(0)
   await dialog.getByRole('button', { name: /润色选区/ }).click()
   await expect(dialog.getByRole('button', { name: '复制为自定义' })).toBeVisible()
   await dialog.getByRole('button', { name: '复制为自定义' }).click()
@@ -380,13 +341,19 @@ test('AI 助手收窄为局部写作辅助，整章生成引导到章节共创',
   dialog = window.getByRole('dialog', { name: 'AI 助手' })
   await dialog.getByRole('tab', { name: '写作辅助', exact: true }).click()
   await expect(dialog.getByRole('note', { name: 'AI 助手功能定位' })).toContainText('局部即用，整章请走「章节共创」')
-  for (const label of ['续写', '扩写', '缩写', '润色', '起名', '章节大纲']) {
+  for (const label of ['续写', '扩写', '缩写', '润色', '起名']) {
     await expect(dialog.getByRole('tab', { name: label, exact: true })).toBeVisible()
   }
+  await expect(dialog.getByRole('tab', { name: '章节大纲', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('tab', { name: '章节正文', exact: true })).toHaveCount(0)
+  await expect(dialog.getByText(/这里只保留续写、扩写、缩写、润色、起名五种局部写作辅助/)).toBeVisible()
   await expect(dialog.getByText(/当前服务与「章节共创」共用/)).toBeVisible()
-  await dialog.getByRole('tab', { name: '章节大纲', exact: true }).click()
-  await expect(dialog.getByText(/要生成规划建议并用于整章，请到「章节共创 → 规划 → AI 建议蓝图」/)).toBeVisible()
+  for (const removed of ['当前章节大纲', '作品大纲', '关联设定与线索', '上一章结尾']) {
+    await expect(dialog.getByRole('checkbox', { name: removed })).toHaveCount(0)
+  }
+  for (const kept of ['当前章节正文', '当前选区', '光标前后文', '作品与章节标题']) {
+    await expect(dialog.getByRole('checkbox', { name: kept })).toHaveCount(1)
+  }
   await dialog.getByRole('button', { name: /去章节共创写整章/ }).click()
   await expect(dialog).toBeHidden()
   await expect(window.getByRole('tab', { name: '章节共创', exact: true })).toHaveAttribute('aria-selected', 'true')

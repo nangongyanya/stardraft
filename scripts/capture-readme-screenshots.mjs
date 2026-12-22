@@ -126,7 +126,7 @@ try {
       title: '归港之前',
       genre: '都市',
       synopsis: '离港前的最后一个夏天，他们重新丈量这座城。',
-      target: 120000,
+      target: 200000,
       workOutline: '双线叙事：旧友重逢与一封迟到的录取通知书。',
       chapters: [{
         title: '第一章 潮汐表',

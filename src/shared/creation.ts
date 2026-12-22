@@ -348,6 +348,13 @@ export interface CreationCarryView {
   updatedAt: number
 }
 
+export interface CreationFinalizeLinkPreview {
+  entityIds: string[]
+  entityNames: string[]
+  threadIds: string[]
+  threadNames: string[]
+}
+
 export interface CreationFinalizePreview {
   candidateId: string
   candidateVersion: number
@@ -362,6 +369,8 @@ export interface CreationFinalizePreview {
   afterWordCount: number
   wordDelta: number
   blockers: CreationContextBlocker[]
+  /** 按已锁定的弧线/蓝图/场景计划自动关联到本章的设定实体与情节线/伏笔。 */
+  links: CreationFinalizeLinkPreview
 }
 
 export interface CreationFinalizeCommitResult {
@@ -370,6 +379,8 @@ export interface CreationFinalizeCommitResult {
   updatedAt: number
   wordCount: number
   snapshotId: string
+  linkedEntityIds: string[]
+  linkedThreadIds: string[]
 }
 
 export interface CreationMemoryProposalPayloadEntry {

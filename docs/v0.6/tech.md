@@ -155,7 +155,7 @@
   - `instruction` 不进上下文预算，独立计入 `instruction_chars`；模板与说明另计。
 - `prepare` 返回 `sources: [{key,label,rawChars,includedChars,truncated}]`、`contextChars=Σ实际注入 context 的来源字符`、`contextLimit`、`templateChars`（模板原文）、`instructionChars`、`overLimit`、`canStart`、`blockers`（无配置/无选区/超限/无有效目标等）。`contextChars` 必须等于实际注入 `{{context}}` 的素材码点总和（若 template 未用 `{{context}}` 则为实际直接变量带入的素材码点）；另有 `promptChars` 是整段 `renderedPrompt` 长度供显示，不冒充上下文预算。
 - `truncate='none'`（默认）：所选来源实际素材总字数 > limit → `overLimit=true, canStart=false`，返回各来源原字数/超出量；不产生可发送 prompt。`truncate='cursor-window'`：只在存在正文光标且 `chapter`/`cursor` 被选时可用；必须保留处理目标（扩写等整个选区原文不可截断，选区本身超限则仍超限），其余来源整块保留，把 `chapter`/`cursor` 块按插入点/选区中心向两侧扩张至剩余预算并 `truncated=true`；其他来源过大仍超限需用户取消来源。截取后重新给出真实字数与源码摘要；用户确认调用 start 才发。
-- `limitChars` 默认 12000，整数 1000–50000；`prepare` 存只读快照（`renderedPrompt`、摘要、target、providerId/model/updatedAt、template/快照 revision）。不写 DB、不联网。窗口级 `AiRuntime` 只保留最新一份 preparation（新 prepare 覆盖旧；TTL 10 分钟；窗口关闭清空），绑定 webContents id。
+- `limitChars` 默认 20000，整数 1000–50000；`prepare` 存只读快照（`renderedPrompt`、摘要、target、providerId/model/updatedAt、template/快照 revision）。不写 DB、不联网。窗口级 `AiRuntime` 只保留最新一份 preparation（新 prepare 覆盖旧；TTL 10 分钟；窗口关闭清空），绑定 webContents id。
 - `target` 由已保存 doc/大纲捕获，不信渲染层传来的文本：
   - 正文 `{kind:'body',workId,chapterId,mode:'insert'|'replace',from,to,expectedText}`。续写 `mode='insert'`，`from=to=selection.to`（当前选区之后；无选区即光标），`expectedText=''`；扩写/缩写/润色 `mode='replace'`，`from/to` 为选区，`expectedText=doc.textBetween(from,to,'\n')`（必须非空）；起名 `null`；大纲 `{kind:'outline',workId,chapterId,expectedOutline: current chapter.outline}`。
   - 验证 from/to 为有效 PM 文档位置（0..doc.content.size、from≤to，范围实际文本匹配预期）；正文能力需当前有效章、工作区作品一致；起名可无作品/章；大纲能力需有效当前作品章。
@@ -265,7 +265,7 @@
 
 ### 7.3 写作辅助、prepare 与流事件
 
-- 生成状态 `generationDraft`：capability（默认可用能力）、templateId（按能力内置默认）、source flags、limitChars=12000、instruction、target capture（从 editorHandle.captureAiSelection / outline/current chapter）。输入变化用 debounce（如150ms）调用 `ai.prepare`（纯本地），以 token 丢弃过期响应；返回值驱动摘要/按钮/字符计数/`renderedPrompt` 展开。打开时/无配置或无有效目标不发 prepare错误，只显示原因；任何 prepare 本身不触发网络。
+- 生成状态 `generationDraft`：capability（默认可用能力）、templateId（按能力内置默认）、source flags、limitChars=20000、instruction、target capture（从 editorHandle.captureAiSelection / outline/current chapter）。输入变化用 debounce（如150ms）调用 `ai.prepare`（纯本地），以 token 丢弃过期响应；返回值驱动摘要/按钮/字符计数/`renderedPrompt` 展开。打开时/无配置或无有效目标不发 prepare错误，只显示原因；任何 prepare 本身不触发网络。
 - `canStart` 仅当 prepared.canStart && send consent（可见摘要）且无活动生成；点击「开始生成」：
   1. 记录当前目标/控件/文本原状；若正在 write view 且控制器 dirty/有未保存内容，先 `await controller.flush()`（outline view 用 outline flush；失败显示原错误并 return）。
   2. flush 后调用 `ai.prepare` 重新核对（因 flush 可能改变了已保存正文）；若返回的摘要与屏上显示的实际字数/target 不一致，更新屏上摘要并显示“已按保存后的内容更新发送摘要，请核对后再次点击开始生成”，**不自动发送**。若 flushed 内容未变化/prep 仍匹配，可继续。
@@ -291,7 +291,7 @@
 
 ### 8.1 单元（纯 core，Vitest）
 - 模板：内置六能力完整性/只读；变量解析多条/空白/重复/未闭合/未知/行号；单遍展开（插入含 `{{work_title}}` 字面不二次展开）、context 去重规则、instruction/title 单独。
-- 上下文：来源选择组合、码点计数（中文/emoji）、limit边界1000/12000/50000、超限阻断、cursor 截取对称/保留完整选区/选区本身超限仍拒绝、其他来源过大、无上下文/空章/无关联不出现在摘要；contextChars 等于实际素材。
+- 上下文：来源选择组合、码点计数（中文/emoji）、limit边界1000/20000/50000、超限阻断、cursor 截取对称/保留完整选区/选区本身超限仍拒绝、其他来源过大、无上下文/空章/无关联不出现在摘要；contextChars 等于实际素材。
 - SSE/响应：任意 chunk 切分（含多字节中文/emoji、CRLF/多行 data/注释）、role-only、usage final、无 DONE、有 finish_reason、无效 JSON/无 choices/空流、非流 JSON、reasoning_content 忽略、超2MiB/200k输出、规范化（CRLF/空/全角空格保留）。 
 - URL/规范化/差异/安全脱敏：loopback http/remote http拒绝、https/路径前缀/尾斜杠/已含 chat/completions、userinfo/hash拒绝、redirect/证书错误映射；`normalizeAiOutput`；diff 纯文本；错误清洗不吐 Key/头。
 

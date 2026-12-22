@@ -399,7 +399,7 @@ export function evaluateStoryRules(input: StoryRuleInput): RuleFindingDraft[] {
           push({
             ruleId: 'thread-resolved-no-evidence/v1',
             severity: 'risk',
-            category: '伏笔与承诺',
+            category: '情节线与伏笔',
             title: '回收标记缺少可定位的原文证据',
             explanation: `「${commitment.name}」被作者标记为已回收，但没有当前有效且带原文引句的回收证据。`,
             suggestion: '补一条来自回收章节的原文证据，或把状态改回推进中/放弃并说明原因。',
@@ -421,7 +421,7 @@ export function evaluateStoryRules(input: StoryRuleInput): RuleFindingDraft[] {
           push({
             ruleId: 'thread-overdue/v1',
             severity: 'risk',
-            category: '伏笔与承诺',
+            category: '情节线与伏笔',
             title: '伏笔/承诺已超过作者设定的预期回收窗口',
             explanation: `「${commitment.name}」的预期截止章是第 ${expectedToIndex + 1} 章，本次审查的最新章是第 ${maxFocus + 1} 章，仍标记为推进中且没有放弃记录。`,
             suggestion: '确认是否已回收/延期/放弃并记录证据，或补充推进。未设定预期窗口的条目不会被判逾期。',
@@ -435,7 +435,7 @@ export function evaluateStoryRules(input: StoryRuleInput): RuleFindingDraft[] {
           push({
             ruleId: 'thread-due-soon/v1',
             severity: 'suggestion',
-            category: '伏笔与承诺',
+            category: '情节线与伏笔',
             title: '伏笔/承诺临近作者设定的预期回收窗口',
             explanation: `「${commitment.name}」的预期截止章是第 ${expectedToIndex + 1} 章，本次审查的最新章是第 ${maxFocus + 1} 章。`,
             suggestion: '核对是否已回收或需要调整预期窗口。',
@@ -454,7 +454,7 @@ export function evaluateStoryRules(input: StoryRuleInput): RuleFindingDraft[] {
           push({
             ruleId: 'thread-stale/v1',
             severity: 'suggestion',
-            category: '伏笔与承诺',
+            category: '情节线与伏笔',
             title: '伏笔/承诺已很久没有推进记录',
             explanation: `「${commitment.name}」自第 ${anchorIndex + 1} 章后已连续 ${maxFocus - anchorIndex} 章没有推进记录，且仍在推进中。`,
             suggestion: '考虑补一次推进，或明确延长窗口/放弃。该建议不表示逾期。',

@@ -11,13 +11,13 @@
 
 | 项 | 状态 |
 |---|---|
-| 当前阶段 | **v1.2「章节共创」Stage 4 实现/自动化自检中：全部项目自动门禁已通过，覆盖率目标与 v1.2 上下文 perf 已补齐；首轮 CC-EVAL 已执行但 review 因引句校验失败（见 cc-eval.md）、dirty 守卫已补并 E2E 验证、部分错误/键盘边界未补齐、人工验收未开始**。已实现 10 张 `creation_*` 表/0008 迁移、规划/上下文编译/候选/审校/定向修订/定稿/记忆提案/承接、CreationRuntime、IPC/preload、章节共创五页签 UI、作品包 v5；`pnpm typecheck`/`lint`/`build` 通过；Vitest **268 passed / 11 skipped**；E2E **44/44**；perf 开启 **279/279**（新 v1.2 context compile **56.1ms**，阈值≤300ms）；coverage 全项目行 **87.6%**，新增 creation 模块合计行 **91.79%**（个别文件 creationContext 68.75%/creationMemory 82.92% 低于 85%）。**未人工验收、未打包、未发布**；详见 [v1.2 test-report](../v1.2/test-report.md) |
+| 当前阶段 | **v1.2「章节共创」Stage 4 实现/自动化自检中：全部项目自动门禁已通过，覆盖率目标与 v1.2 上下文 perf 已补齐；首轮 CC-EVAL 已执行但 review 因引句校验失败（见 cc-eval.md）、dirty 守卫已补并 E2E 验证、部分错误/键盘边界未补齐、人工验收未开始**。已实现 10 张 `creation_*` 表/0008 迁移、规划/上下文编译/候选/审校/定向修订/定稿/记忆提案/承接、CreationRuntime、IPC/preload、章节共创五页签 UI、作品包 v5；`pnpm typecheck`/`lint`/`build` 通过；Vitest **269 passed / 11 skipped**；E2E **44/44**；perf 开启 **280/280**（新 v1.2 context compile **31ms**，阈值≤300ms）；coverage 全项目行 **87.64%**，新增 creation 模块合计行 **91.97%**（个别文件 creationContext 68.75%/creationMemory 82.92% 低于 85%）。**未人工验收、未打包、未发布**；详见 [v1.2 test-report](../v1.2/test-report.md) |
 | 整体进度 | v0.1–v0.6、v1.0 与 v1.1 均已完成关闭（内部试用就绪）；v0.7 已移入 v1.x 及以后候选池；**v1.2 PRD/design/tech 已确认，Stage 4 实现与自检进行中（未关闭）**；v1.3–v1.6 未立项 |
 | 下一个里程碑 | 按 [v1.2 test-report §四/§五](../v1.2/test-report.md) 与 [cc-eval.md](../v1.2/cc-eval.md) 的失败/限制记录：决定是否改进 prompts/校验后重跑真实模型，并补取消/错误边界、键盘/窄屏等；再全量门禁→打包→所有者人工验收。未完成前不得称 Stage 4 关闭或已验收；v1.1 内部试用可按需分发 |
 | 当前版本 | **v1.1 / 1.1.0 最新已验收**（内部试用就绪，未对外公开；未签名；应用内更新默认禁用）；上一已验收 v1.0 / 1.0.0 |
 | 下一次投入 | 补齐 v1.2 Stage 4 仍缺的取消/错误/键盘边界，并处理首轮 CC-EVAL 暴露的问题（真实模型审校失败/规划扩写等；是否重跑由所有者决定）；通过后再打包与人工验收。不擅自启用更新/签名或对外发布 |
 
-**2026-12-22 所有者指示的 v1.2 调整（已完成代码/测试/文档，未人工验收）：** 根据真实首章试跑后的产品建议，AI 助手「写作辅助」收窄为局部即用工具：保留续写、扩写、缩写、润色、起名、快捷章节大纲六类；不再显示新的整章正文生成入口，增加定位说明与「去章节共创写整章 →」直达。当前服务配置与章节共创共用，调用历史与共创运行记录分别保留；旧 `chapter_body` 历史、模板、快照/回退数据保留可读可追溯。验证：typecheck、lint、build 通过；全量 Vitest **268 passed / 11 skipped**；全量 E2E **44/44**。详见 [v1.2 test-report](../v1.2/test-report.md) §六。未打包、未发布，最新已验收版本仍为 v1.1。
+**2026-12-22 所有者反馈调整（已完成代码/测试/文档，未人工验收）：** 故事记忆值/命题字段按判定键提供内置单选/多选或带提示输入；章节共创规划的弧线/蓝图/场景改为按名称选择情节线与伏笔（逐项选择推进/回收）和设定实体；写作目录与章节卡片的分卷可展开/隐藏；定稿预览确认后自动关联计划中的设定实体与情节线；AI 助手写作辅助只保留续写、扩写、缩写、润色、起名，模板列表隐藏章节大纲/章节正文内置提示词，上下文只保留当前章节正文、选区、光标前后文与标题。旧 `chapter_body` 等历史数据保留兼容读取。验证：typecheck、lint、build 通过；Vitest **269 passed / 11 skipped**；coverage 行 **87.64%**（creation 合计 **91.97%**）；perf 开启 **280/280**；全量 E2E **44/44**（最终复跑见测试报告）。未打包、未发布，最新已验收版本仍为 v1.1。
 
 ---
 
@@ -78,7 +78,7 @@
 | v1.0 Stage 5 发布文档与内部试用包 | 2026-12-20 | [release-note](../v1.0/release-note.md)、[release-plan](../v1.0/release-plan.md) 已生成；未签名 `release/Stardraft-1.0.0-setup.exe` 140,253,775 字节，SHA-256 `B66073C74A994DF856DD898B392212744BFBBF9A495DA8CB9B2330EEA9A51B59`；内部试用就绪，未对外公开发布；应用内更新默认禁用，真实 HTTPS feed/签名/更新安装未验证 |
 | v1.x 后续版本规划草案 | 2026-12-21 | 所有者提出 AI 长篇共创方向及六项功能；[task-plan §九](./task-plan.md) 整理为 v1.1–v1.6（故事圣经→章节共创；Markdown 与批量替换；导入拆分与跨卷批量移动；关系图谱/思维导图；主题字体与提醒/番茄钟/实际写作时长字数），标注依赖、范围、不包含项、验收与 45–69 人日粗估；仅为草案待确认，未立项、未编码 |
 | v1.1 故事圣经 PRD 确认 | 2026-12-21 | 已生成 [docs/v1.1/prd.md](../v1.1/prd.md) 并据所有者反馈把原 80% 精度建议改为零误报/证据完整 100%/硬矛盾全检出的发布门禁。随后项目所有者回复「v1.1 PRD 通过」；PRD 已确认并记录，可进入 Stage 2 design 草稿。design/tech 尚未生成或评审，未编码、未新增依赖/迁移 |
-| v1.1 故事圣经交互设计草稿 | 2026-12-21 | 按确认 PRD 起草 [docs/v1.1/design.md](../v1.1/design.md)：工作台新增「故事圣经」一级视图与八个二级页签（总览/待确认/人物/事实与规则/时间线/伏笔与承诺/摘要与文风/审查报告）；候选收件箱与冲突裁决、双侧证据卡/定位原文、运行确认/进度/取消、摘要过期与文风档案、空错态/文案/零误报表述/键盘焦点/响应式与验收映射。状态为 design 草稿待评审，未进入 tech/编码 |
+| v1.1 故事圣经交互设计草稿 | 2026-12-21 | 按确认 PRD 起草 [docs/v1.1/design.md](../v1.1/design.md)：工作台新增「故事圣经」一级视图与八个二级页签（总览/待确认/人物/事实与规则/时间线/情节线与伏笔/摘要与文风/审查报告）；候选收件箱与冲突裁决、双侧证据卡/定位原文、运行确认/进度/取消、摘要过期与文风档案、空错态/文案/零误报表述/键盘焦点/响应式与验收映射。状态为 design 草稿待评审，未进入 tech/编码 |
 | v1.1 故事圣经 design 确认 | 2026-12-21 | 所有者回复「v1.1 design 通过」，Stage 2 设计确认并记录在 [design.md](../v1.1/design.md)；下一步 Stage 3 tech，尚未起草/评审 tech，未编码、未新增依赖/迁移 |
 | v1.1 故事圣经技术方案草稿 | 2026-12-21 | 已起草 [docs/v1.1/tech.md](../v1.1/tech.md)：不新增依赖；0007 新表（story_entries/证据/候选/版本/摘要/文风/承诺扩展/运行/报告/finding/revision）、确定性规则只产 hard/risk、AI 仅待核对 unverified/候选、StoryBibleRuntime prepare-start-cancel、IPC 白名单、备份/作品包 v4、迁移/测试/性能与实施顺序。状态为 tech 草稿待评审，未编码、未生成迁移 |
 | v1.1 故事圣经 Stage 4 自动化门禁 | 2026-12-21 | 完成并实跑：typecheck/lint/build 通过；Vitest **258 passed/10 skipped**（36 files passed/6 skipped）；coverage lines **86.94%**、statements 80.41%；E2E **43/43**（v1.1 定向 6/6）；`STARDRAFT_PERF=1` **268/268**，v1.1 perf overview 58.5ms / entries 40.0ms / continuity 97.9ms / thread 123.2ms / reports 38.7ms；SB-EVAL 确定性 **40 例**（16 正例/24 负控）误报 0、precision 100%、证据完整率 100%、16/16 正例全检出；作品包 v4 roundtrip 与 v1–v3 旧包导入、备份恢复/重启 roundtrip、时间线 timeKind/叙述角色、承诺预期/逾期/缺证据规则与编辑 UI 通过；[test-report](../v1.1/test-report.md)、[release-note](../v1.1/release-note.md)、[release-plan](../v1.1/release-plan.md) 已生成（后两者为待验收草稿）。**人工验收未发生、无障碍人工审计未做；未提交/未打包/未发布** |

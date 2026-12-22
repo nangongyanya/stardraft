@@ -164,7 +164,7 @@ interface CreationContextSource {
 ### 4.2 查询边界与预算
 
 - `creationContext.ts` 只做必要查询：当前章/前章正文/当前卷与最近摘要/相关 story entries/被引用 threads&commitments/相关 setting entities/voice profiles+samples/承接包；不扫描全作品 1M 字/全书所有章节正文。查询使用现有 work/status/章节索引；按需新增 `(work_id, status, kind)` 已有索引可复用。
-- 默认常量：`CREATION_CONTEXT_BUDGET_DEFAULT = 12000` 字、`MIN=2000`、`MAX=50000`（`context.preview`/`runs.prepare` 可传 `budgetChars`，超范围 `VALIDATION_FAILED`）。`CONTEXT_BUDGET` 与 `prevEnding` 上限放在 core 常量并在 UI 显示；预算变更即产生新指纹、需重新确认。
+- 默认常量：`CREATION_CONTEXT_BUDGET_DEFAULT = 20000` 字、`MIN=2000`、`MAX=50000`（`context.preview`/`runs.prepare` 可传 `budgetChars`，超范围 `VALIDATION_FAILED`）。`CONTEXT_BUDGET` 与 `prevEnding` 上限放在 core 常量并在 UI 显示；预算变更即产生新指纹、需重新确认。
 - `context.preview` 是纯本地只读（不调用 AI、不写业务数据）：返回分组、每个来源（含可显示 text）、chars、required/truncated/sourceRef、defaultSelectedKeys、overBudget 明细、fingerprint；UI 只允许取消/选择 optional keys；required 在 renderer 不可取消、服务端再次校验。
 - 上下文过期：`prepare` 时计算 fingerprint 并绑定 `plan_version/story_revision/chapter.updatedAt/candidate hash/carry version`；`start` 重新读取并比较，不一致返回 `STALE_PREPARE`。运行后再变更不追溯篡改已完成 run 的 manifest。
 

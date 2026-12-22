@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import * as schema from '../db/schema'
 import type { Db } from '../db/repositories'
 import { AppError, asPersistence, conflict, notFound, validation } from '../errors'
@@ -11,7 +11,7 @@ import type {
   CreationArcPlanFields, CreationArcPlanGetView, CreationArcPlanSaveRequest, CreationArcPlanView,
   CreationAssemblePick, CreationCandidateDetailView, CreationCandidateSourceView, CreationCandidateView,
   CreationCarryItem, CreationCarryView, CreationChapterPlanFields, CreationChapterPlanGetView,
-  CreationChapterPlanSaveRequest, CreationChapterPlanView, CreationFinalizeCommitResult, CreationFinalizePreview,
+  CreationChapterPlanSaveRequest, CreationChapterPlanView, CreationFinalizeCommitResult, CreationFinalizeLinkPreview, CreationFinalizePreview,
   CreationPlanProposalView, CreationPlanStatus, CreationReviewFindingView, CreationReviewStatus,
   CreationSceneFields, CreationSceneView, CreationThreadRef,
 } from '@shared/creation'
@@ -506,6 +506,26 @@ export function saveCarry(db: Db, chapterId: string, items: CreationCarryItem[],
   }))
 }
 
+function collectFinalizeLinkInfo(db: Db, workId: string, volumeId: string, chapterId: string): CreationFinalizeLinkPreview {
+  const arc = db.select().from(schema.creationArcPlans).where(and(eq(schema.creationArcPlans.workId, workId), eq(schema.creationArcPlans.volumeId, volumeId))).get()
+  const chapterPlan = db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.chapterId, chapterId)).get()
+  const scenes = chapterPlan === undefined ? [] : db.select().from(schema.creationScenes).where(and(eq(schema.creationScenes.chapterPlanId, chapterPlan.id), isNull(schema.creationScenes.deletedAt))).all()
+  const threadOrder: string[] = []
+  const addThreads = (rows: CreationThreadRef[]): void => { for (const row of rows) if (!threadOrder.includes(row.threadId)) threadOrder.push(row.threadId) }
+  if (arc !== undefined) addThreads(parseThreads(arc.threadsJson))
+  if (chapterPlan !== undefined) addThreads(parseThreads(chapterPlan.threadsJson))
+  const entityOrder: string[] = []
+  for (const scene of scenes) {
+    addThreads(parseThreads(scene.threadsJson))
+    for (const entityId of parseStringArray(scene.entityIdsJson)) if (!entityOrder.includes(entityId)) entityOrder.push(entityId)
+  }
+  const entities = entityOrder.length === 0 ? new Map<string, string>() : new Map(db.select({ id: schema.settingEntities.id, name: schema.settingEntities.name }).from(schema.settingEntities).where(and(eq(schema.settingEntities.workId, workId), inArray(schema.settingEntities.id, entityOrder))).all().map((row) => [row.id, row.name]))
+  const threads = threadOrder.length === 0 ? new Map<string, string>() : new Map(db.select({ id: schema.plotThreads.id, name: schema.plotThreads.name }).from(schema.plotThreads).where(and(eq(schema.plotThreads.workId, workId), inArray(schema.plotThreads.id, threadOrder))).all().map((row) => [row.id, row.name]))
+  const entityIds = entityOrder.filter((id) => entities.has(id))
+  const threadIds = threadOrder.filter((id) => threads.has(id))
+  return { entityIds, entityNames: entityIds.map((id) => entities.get(id)!), threadIds, threadNames: threadIds.map((id) => threads.get(id)!) }
+}
+
 export function previewFinalize(db: Db, candidateId: string): CreationFinalizePreview {
   const candidate = db.select().from(schema.creationCandidates).where(eq(schema.creationCandidates.id, candidateId)).get()
   if (candidate === undefined) throw notFound('候选稿不存在。')
@@ -521,6 +541,7 @@ export function previewFinalize(db: Db, candidateId: string): CreationFinalizePr
     baseChapterHash: hashCreationText(join.chapter.contentJson), baseChapterUpdatedAt: join.chapter.updatedAt,
     candidateHash: hashCreationText(candidate.contentText), beforeText, afterText,
     beforeWordCount: join.chapter.wordCount, afterWordCount, wordDelta: afterWordCount - join.chapter.wordCount, blockers: [],
+    links: collectFinalizeLinkInfo(db, join.volume.workId, join.volume.id, join.chapter.id),
   }
 }
 
@@ -563,6 +584,9 @@ export function commitFinalize(db: Db, candidateId: string, expectedChapterHash:
     }
     txDb.update(schema.creationCandidates).set({ status: 'applied', appliedAt: now, updatedAt: now }).where(eq(schema.creationCandidates.id, candidateId)).run()
     markChapterSearchDirty(txDb, [chapter.id])
-    return { candidateId, chapterId: chapter.id, updatedAt: now, wordCount: newWordCount, snapshotId }
+    const links = collectFinalizeLinkInfo(txDb, join.volume.workId, join.volume.id, chapter.id)
+    for (const entityId of links.entityIds) txDb.insert(schema.settingEntityChapters).values({ entityId, chapterId: chapter.id }).onConflictDoNothing().run()
+    for (const threadId of links.threadIds) txDb.insert(schema.plotThreadChapters).values({ threadId, chapterId: chapter.id }).onConflictDoNothing().run()
+    return { candidateId, chapterId: chapter.id, updatedAt: now, wordCount: newWordCount, snapshotId, linkedEntityIds: links.entityIds, linkedThreadIds: links.threadIds }
   }))
 }

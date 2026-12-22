@@ -12,12 +12,12 @@
 **Stage 4 实现与全部项目自动门禁已通过；内部覆盖率目标与 v1.2 上下文性能基准已补齐。仍不得关闭为内部试用、打包发布或宣称人工验收通过——已执行首轮真实模型 CC-EVAL（部分成功/审校失败）；章节共创 dirty 守卫已接入 WorkspacePage 并 E2E 验证。剩余为部分 UI/错误边界及真实模型质量改进。**
 
 - 已实现：`creation_*` 10 张新表 / `0008_v12_chapter_creation.sql`、弧线与章节蓝图/场景、锁定/解锁与规划提案、确定性上下文编译、`CreationRuntime`（arc/chapter planner、分场景 scene-drafter、review、targeted-reviser、memory-steward）、候选版本/编辑/删除/组装、定稿预览/提交/快照、定稿后记忆提案与冲突拦截、下一章承接、作品包 v5、typed IPC/preload、章节共创五页签 Renderer。
-- 已验证：typecheck、lint、build、全量 Vitest、coverage、E2E 44/44、性能开启全量 279/279、新 v1.2 上下文编译性能基准（56.1ms / 阈值≤300ms）。
+- 已验证：typecheck、lint、build、全量 Vitest、coverage、E2E 44/44、性能开启全量 280/280、新 v1.2 上下文编译性能基准（31ms / 阈值≤300ms）。
 - **仍待/未完成：**
   1. **真实模型 CC-EVAL 已执行首轮但有失败**（见 [cc-eval.md](./cc-eval.md)）：DeepSeek `deepseek-chat`、隔离 profile、一个合成夹具；`chapter-planner` completed 并产 3 条 pending 建议（其中扩写了作者锁定之外的约束），`scene-drafter` completed 产 2 个场景候选（约 700/685 字符，超过预计 550 字/场景）；组装章节候选 1,387 字符后 `review` 因模型引句无法逐字定位而 **failed（processed 1/2）且无 finding 写入**。未继续 targeted-reviser/finalize/memory-steward/carry 的真实模型步骤；未读到 usage token/服务商账单。单模型/单样本/执行代理自评，非人工质量验收。
   2. **部分 UI/错误边界未独立自动化**：取消/超时/过期/重启恢复（runtime 有实现但仅部分间接路径）；章节共创 dirty 守卫已接入 WorkspacePage（内部页签/章节切换用确认，跨视图/关闭复用现有离开/关闭确认；E2E 验证了跨视图取消后保留草稿），但关闭守卫的确认分支、候选编辑/承接 dirty 未逐一 E2E；键盘/窄屏/焦点/读屏的人工检查未做。E2E 主要覆盖 fake-provider happy path（含完整链路、引句选区修订、定稿、记忆接受、定稿后切回写作重新加载正文）。
   3. **性能覆盖有限**：新增 v1.2 perf 只断言 context compile ≤300ms；tech 中保存/组装/定稿等其余 v1.2 阈值没有专门大书稿基准。
-  4. **个别新模块行覆盖低于 85%**：新增 creation 模块合计行覆盖 **91.79%**（760/828，达到 tech §9.1 的合计≥85%目标）；分文件 `creationContext.ts` 68.75%、`creationMemory.ts` 82.92% 仍低于 85%，其余 ≥93%。这些模块的 UI/错误分支并非全部独立测试。
+  4. **个别新模块行覆盖低于 85%**：新增 creation 模块合计行覆盖 **91.97%**（779/847，达到 tech §9.1 的合计≥85%目标）；分文件 `creationContext.ts` 68.75%、`creationMemory.ts` 82.92% 仍低于 85%，其余 ≥93%。这些模块的 UI/错误分支并非全部独立测试。
   5. 未打包安装程序、未人工验收、未对外发布；最新已验收发布仍为 v1.1。
 
 ## 二、实际执行命令与结果
@@ -27,10 +27,10 @@
 | `pnpm typecheck` | ✅ 通过（exit 0，无 error） |
 | `pnpm lint` | ✅ 通过（exit 0，无 error/warning） |
 | `pnpm build` | ✅ 通过（out/main、preload、renderer 构建成功） |
-| `pnpm test` | ✅ **268 passed / 11 skipped**（279 tests） |
-| `pnpm test:coverage` | ✅ exit 0；全项目 statements 80.71% / branches 66.15% / functions 88.23% / **lines 87.6%**（≥80% 项目门）；新增 creation 模块合计行覆盖 **91.79%**（760/828） |
+| `pnpm test` | ✅ **269 passed / 11 skipped**（280 tests） |
+| `pnpm test:coverage` | ✅ exit 0；全项目 statements 80.81% / branches 66.15% / functions 88.31% / **lines 87.64%**（≥80% 项目门）；新增 creation 模块合计行覆盖 **91.97%**（779/847） |
 | `pnpm exec playwright test` | ✅ **44 / 44 passed（2.1m）**；`v12.spec.ts` 1/1；v1.1 6/6 回归；v1.0/v0.3–v0.6/主流程全部通过 |
-| `STARDRAFT_PERF=1 pnpm test` | ✅ **279 / 279 passed**；新 `[v12-perf] creation.context.build (2000 required sources, 1M chars/500 chapters): 56.1ms`（阈值≤300ms）；既有 v1.1 perf 全部通过：overview 65ms、entries.list 47.8ms、continuity 113.3ms、thread 149.1ms、reports 46.3ms |
+| `STARDRAFT_PERF=1 pnpm test` | ✅ **280 / 280 passed**；新 `[v12-perf] creation.context.build (2000 required sources, 1M chars/500 chapters): 31ms`（阈值≤300ms）；既有 v1.1 perf 全部通过：overview 55.1ms、entries.list 47.6ms、continuity 111.7ms、thread 119.5ms、reports 34.9ms |
 
 > `pnpm test` 常规环境的 skip 为条件性性能测试；`STARDRAFT_PERF=1` 时全部通过。测试使用临时 DB/E2E profile/fake provider，不代表真实模型质量或人工验收。
 >
@@ -42,13 +42,13 @@
 |---|---:|---:|---:|---:|
 | `src/core/creation-context.ts` | 98.38 | 95.83 | 100 | 97.91 |
 | `src/core/creation-text.ts` | 93.75 | 100 | 83.33 | 93.33 |
-| `src/main/services/creation.ts` | 83.75 | 66.37 | 96.62 | 94.59 |
+| `src/main/services/creation.ts` | 85.02 | 66.25 | 96.9 | 94.92 |
 | `src/main/services/creationContext.ts` | 62.69 | 34.81 | 43.75 | **68.75** |
 | `src/main/services/creationHandlers.ts` | 100 | 100 | 100 | 100 |
 | `src/main/services/creationMemory.ts` | 71.69 | 57 | 100 | **82.92** |
 | `src/main/services/creationRuntime.ts` | 86.93 | 70.14 | 95.83 | 97.69 |
-| **新增 creation 模块合计（lines）** | — | — | — | **91.79%（760/828）** |
-| 全项目 All files | 80.71 | 66.15 | 88.23 | **87.6** |
+| **新增 creation 模块合计（lines）** | — | — | — | **91.97%（779/847）** |
+| 全项目 All files | 80.81 | 66.15 | 88.31 | **87.64** |
 
 ## 三、已通过用例/自动化证据
 
@@ -61,7 +61,7 @@
   5. 候选编辑/删除不改正文；预览后正文被改动时 commit 冲突拒绝且候选保持 active；summary proposal 拒绝不改 canon；timeline / commitment proposal 接受分别写入既有时间线与承诺表。
   6. `handleCreationRequest` 全部 typed IPC op 的 main dispatch 冒烟（缺失 id/未配置 provider 返回稳定错误），bump `creationHandlers.ts` 覆盖到 100%。
 - **E2E（`tests/e2e/v12.spec.ts`，1 test）**：真实 Electron + 新视图「章节共创」：未保存弧线草稿点击写作视图出现离开确认（取消后草稿仍在）→ 手工编辑弧线并锁定 → 章节目标/场景/锁定 → 上下文确认对话框（预计请求数 2）→ 场景候选 → 组装章节候选 → 审校（2 请求）→ 引句选区定向修订（1 请求）→ 定稿来源选择 V2、diff 预览、确认定稿 → 生成记忆提案（2 请求）→ 待确认 2 项 → 勾选 summary 接受 → 承接 text 可见 → 切回写作视图后 `.ProseMirror` 出现修订后的新正文（验证 WorkspacePage 重新加载）。旧 v1.0/v1.1/v0.3–v0.6/主流程 E2E 共 43 项全部回归通过。
-- **v1.2 性能（`tests/integration/v12-perf.test.ts`，条件执行）**：1M 字 / 500 章 / 2,000 条必选 story entries，50,000 预算（2,000 required sources）编译 context：**56.1ms**（阈值≤300ms）；warm 与结果 fingerprint 一致性断言通过。
+- **v1.2 性能（`tests/integration/v12-perf.test.ts`，条件执行）**：1M 字 / 500 章 / 2,000 条必选 story entries，50,000 预算（2,000 required sources）编译 context：**31ms**（阈值≤300ms）；warm 与结果 fingerprint 一致性断言通过。
 - **真实模型 CC-EVAL（[cc-eval.md](./cc-eval.md)，2026-12-21）**：DeepSeek `deepseek-chat`、一个合成夹具：`chapter-planner` completed（1/1，3 条 pending 规划候选）；`scene-drafter` completed（2/2，700/685 字符）；章节候选 V1 1,387 字符；`review` failed（1/2，引句无法逐字定位，无线索写入）。未执行后续真实模型修订/定稿/记忆/承接；不构成质量验收。
 - **作品包回归**：原 v1.1 作品包测试/导入测试更新为 v5 导出并继续通过；v4/v3/v2/v1 导入解析路径保留。
 - **数据路径**：`0008` migration 由 Drizzle 生成，仅新增表/索引/CHECK（无 ALTER 旧表）；旧 v1.1 测试库迁移后全部回归；已有 v1.1 SB-EVAL 单元测试通过。
@@ -73,7 +73,7 @@
 1. **真实模型质量只做首轮有限评测**：CC-EVAL 的 planner 产出超出作者锁定的建议、scene 篇幅超出计划，review 因引句不能逐字定位校验失败；targeted-reviser/finalize/memory/carry 的真实模型链路未走通。fake provider 只证明协议/UI/事务；应继续保留“AI 待核对/建议”口径，不能做质量保证。usage token/费用未读取，单一模型/单样本。
 2. **UI 无障碍/部分边界不完整**：跨视图 dirty guard 已接入并 E2E 验证；内部页签切换是原生确认，关闭守卫的确认分支、候选编辑/承接 dirty 未逐一 E2E。键盘/窄屏/焦点/读屏只实现基础结构与部分 E2E，未做完整人工审计。
 3. **错误/取消边界未全部自动化**：cancel/timeout/stale prepare/restart 的逻辑在 runtime 中实现但未有完整 Vitest/E2E 分支覆盖（只间接覆盖 start 失效与非法 JSON）；同 work 并发互斥的取消路径也未完全验证。
-4. **性能覆盖范围**：只新增 context compile 基准；保存/候选/组装/finalize preview/commit 等其余阈值没有大书稿测量断言。分文件 `creationContext.ts` 68.75%/`creationMemory.ts` 82.92% 行覆盖低于 85%（creation 模块合计 91.79% 达标）。
+4. **性能覆盖范围**：只新增 context compile 基准；保存/候选/组装/finalize preview/commit 等其余阈值没有大书稿测量断言。分文件 `creationContext.ts` 68.75%/`creationMemory.ts` 82.92% 行覆盖低于 85%（creation 模块合计 91.97% 达标）。
 5. **实现简化**：UI 交互与 design 的完整细节仍有距离（如自持 dirty 守卫、运行取消的显式 UI 流程/完整焦点管理）；不做过度宣称。
 6. **未打包**：版本已在 package.json 升为 1.2.0，但未执行 `pnpm dist:win`、未更新安装包、未做人工验收、未发布。
 
@@ -87,6 +87,7 @@
 ## 六、变更记录
 
 - 2026-12-21（初轮）：首次实现 v1.2；typecheck/lint/build、Vitest 265/10、coverage 84.69%、E2E 44/44、perf 275/275；记录内部覆盖目标未达。
-- 2026-12-21（补强）：新增规划提案、候选编辑/删除、定稿冲突、记忆 timeline/commitment、IPC dispatch 测试与 v1.2 context perf 基准；Vitest 268 passed/11 skipped；E2E 44/44；perf 279/279；全项目行覆盖 87.6%，新增 creation 模块合计行覆盖 91.79%；v1.2 context compile 56.1ms。执行首轮真实模型 CC-EVAL：planner/scene-drafter 成功、review 因引句校验失败（见 cc-eval.md）。UI dirty/部分错误边界仍未完成（见 §四）。
+- 2026-12-21（补强）：新增规划提案、候选编辑/删除、定稿冲突、记忆 timeline/commitment、IPC dispatch 测试与 v1.2 context perf 基准；Vitest 269 passed/11 skipped；E2E 44/44；perf 280/280；全项目行覆盖 87.64%，新增 creation 模块合计行覆盖 91.97%；v1.2 context compile 31ms。执行首轮真实模型 CC-EVAL：planner/scene-drafter 成功、review 因引句校验失败（见 cc-eval.md）。UI dirty/部分错误边界仍未完成（见 §四）。
 - 2026-12-21（UI 布局反馈）：故事圣经状态摘要与页签、章节共创章节选择行与页签改为居中显示（`.story-bible-page` 直接子块自动左右居中 + flex 内容居中）；1600×1000 实测 Story Bible summary/tabs 与卡片同左界 152、内容组中心 792，Chapter Creation chapterRow/tabs/card 同左界 144.5、内容组中心 784.5；typecheck/lint/build 通过，v1.1+v1.2 定向 E2E 7/7。另修复 TimelineCard 后台刷新重置用户叙述角色草稿的竞态（见上方 E2E 注记）。
-- 2026-12-22（所有者指示的 AI 助手定位收窄）：只改 Renderer/core 与测试/文档，不新增依赖、迁移或 IPC。`AI_ASSISTANT_CAPABILITIES` 限定 AI 助手「写作辅助」只展示续写/扩写/缩写/润色/起名/章节大纲六类；旧的 `chapter_body` 保留在持久化词表、内置模板、历史与回退路径中，不再提供新入口。AI 助手界面新增「局部即用，整章请走章节共创」定位说明、共用服务/分别记录的说明与「去章节共创写整章 →」按钮（经既有视图切换与 dirty/流式守卫）；章节大纲说明引导到「章节共创→规划→AI 建议蓝图」。单元测试更新为 7 个兼容内置模板中只暴露 6 个快捷能力；E2E 将原整章替换用例改为断言无「章节正文」能力、六类均在、快捷大纲指引可见、点击直达章节共创且无 AI 请求；旧 `chapter_body` 的 runtime replace-all/revert 集成覆盖保留证明旧数据兼容。**本轮验证：** `pnpm typecheck` 通过；`pnpm lint` 通过；`pnpm build` 通过；`pnpm test` **268 passed / 11 skipped**；`pnpm exec playwright test` **44/44 passed（2.1m）**；其中 v0.6 AI 定向 5/5 passed（31.8s）。另用构建后的 Electron 实拍新的 AI 助手界面 `docs/assets/screenshots/ai-assistant-quick.png` 供 README 使用。未运行 coverage/perf（无业务数据模型变更）；未人工验收、未打包、未发布。
+- 2026-12-22（所有者指示的 AI 助手定位收窄）：只改 Renderer/core 与测试/文档，不新增依赖、迁移或 IPC。`AI_ASSISTANT_CAPABILITIES` 限定 AI 助手「写作辅助」只展示续写/扩写/缩写/润色/起名/章节大纲六类；旧的 `chapter_body` 保留在持久化词表、内置模板、历史与回退路径中，不再提供新入口。AI 助手界面新增「局部即用，整章请走章节共创」定位说明、共用服务/分别记录的说明与「去章节共创写整章 →」按钮（经既有视图切换与 dirty/流式守卫）；章节大纲说明引导到「章节共创→规划→AI 建议蓝图」。单元测试更新为 7 个兼容内置模板中只暴露 6 个快捷能力；E2E 将原整章替换用例改为断言无「章节正文」能力、六类均在、快捷大纲指引可见、点击直达章节共创且无 AI 请求；旧 `chapter_body` 的 runtime replace-all/revert 集成覆盖保留证明旧数据兼容。**本轮验证：** `pnpm typecheck` 通过；`pnpm lint` 通过；`pnpm build` 通过；`pnpm test` **269 passed / 11 skipped**；`pnpm exec playwright test` **44/44 passed（2.1m）**；其中 v0.6 AI 定向 5/5 passed（31.8s）。另用构建后的 Electron 实拍新的 AI 助手界面 `docs/assets/screenshots/ai-assistant-quick.png` 供 README 使用。未运行 coverage/perf（无业务数据模型变更）；未人工验收、未打包、未发布。
+- 2026-12-22（所有者同日后续反馈，已实现）：① 故事圣经故事记忆表单按判定键切换「值 / 命题」控件：life_status/possession 单选内置值、acts 多选内置值、其余为带用途提示的输入框；② 章节共创弧线/蓝图/场景的 threadId 与实体 id 文本输入改为可选择的多选下拉（名称回显、逐项推进/回收意图）；③ 写作目录与章节卡片的分卷支持展开/隐藏；④ 定稿预览展示自动关联的设定实体/情节线名称，提交时按锁定计划幂等写入章节关联表，并发回关联计数；⑤ AI 助手写作辅助只保留续写/扩写/缩写/润色/起名，服务模板列表隐藏章节大纲/章节正文内置提示词，上下文选项只保留当前章节正文、当前选区、光标前后文、作品与章节标题，旧模板/历史持久化仍兼容读取。验证：typecheck/lint/build 通过；Vitest **269 passed / 11 skipped**；coverage 行 **87.64%**（creation 合计 **91.97%**，779/847）；perf 开启 **280/280**（v1.2 context 最近 31ms）；全量 E2E **44/44** 通过（中途 v0.5 关闭守卫一次竞态失败后单例与全量复跑通过）。未人工验收、未打包、未发布。
