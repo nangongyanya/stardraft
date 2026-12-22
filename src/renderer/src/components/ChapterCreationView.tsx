@@ -36,6 +36,7 @@ const REVIEW_FINDING_STATUS_LABEL: Record<CreationReviewFindingView['status'], s
 const MEMORY_PROPOSAL_KIND_LABEL: Record<string, string> = { summary: '摘要', entry: '故事记忆', timeline: '时间线事件', commitment: '情节线与伏笔' }
 const MEMORY_PROPOSAL_OPERATION_LABEL: Record<string, string> = { create: '新增', update: '更新' }
 const MEMORY_CONFLICT_LABEL: Record<string, string> = { STALE_TARGET: '目标已变化', STALE_SOURCE: '来源章节已变化', LOCKED_TARGET: '目标已锁定' }
+const CARRY_KIND_LABEL: Record<string, string> = { ending: '结尾状态', state: '状态变化', fact: '事实', thread: '活跃伏笔 / 情节线', hook: '结尾钩子', open: '未解决事项' }
 const MEMORY_ENTRY_KIND_LABEL: Record<string, string> = { fact: '事实', state: '状态', rule: '规则', knowledge: '知识', observation: '观察' }
 const MEMORY_TRACKING_LABEL: Record<string, string> = { tracking: '推进中', resolved: '已回收', abandoned: '已放弃' }
 interface MemoryProposalLookups { entities: Record<string, string>; threads: Record<string, string>; chapters: Record<string, string> }
@@ -1067,6 +1068,8 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
   const [message, setMessage] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [lookups, setLookups] = useState<MemoryProposalLookups>(EMPTY_MEMORY_LOOKUPS)
+  const [proposalNotice, setProposalNotice] = useState<string | null>(null)
+  const [proposalAction, setProposalAction] = useState<'accept' | 'reject' | null>(null)
   const load = useCallback(async (): Promise<void> => {
     const [list, memories, carryView, entityResult, threadResult, workspaceResult] = await Promise.all([
       unwrap(window.stardraft.coCreation.candidates.list(chapterId)),
@@ -1098,13 +1101,22 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
     setPreview(null); setConfirmOpen(false); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存；已关联 ${saved.linkedEntityIds.length} 个设定实体、${saved.linkedThreadIds.length} 条情节线与伏笔。`); onRefresh(); onDataChanged?.()
   })
   const finalizeLinkNote = preview === null ? '' : preview.links.entityNames.length + preview.links.threadNames.length > 0 ? `并自动关联 ${preview.links.entityNames.length} 个设定实体、${preview.links.threadNames.length} 条情节线与伏笔。` : '本次没有需要自动关联的设定实体或情节线。'
-  const generateMemory = (): Promise<void> => run(async () => { await onPrepare({ kind: 'memory-steward', workId, chapterId }) })
-  const resolveProposals = (decision: 'accept' | 'reject'): Promise<void> => run(async () => {
-    if (selected.length === 0) throw new Error('请先勾选待确认的记忆提案。')
-    const result = await unwrap(window.stardraft.coCreation.memory.proposals.resolve(selected, decision))
-    setSelected([]); setMessage(decision === 'accept' ? `已接受 ${result.accepted} 项${result.skipped.length > 0 ? `，${result.skipped.length} 项因冲突跳过` : ''}。` : `已拒绝 ${result.rejected} 项。`)
-    onRefresh(); await load()
-  })
+  const generateMemory = (): Promise<void> => { setProposalNotice(null); return run(async () => { await onPrepare({ kind: 'memory-steward', workId, chapterId }) }) }
+  const resolveProposals = async (decision: 'accept' | 'reject'): Promise<void> => {
+    setProposalNotice(null); setProposalAction(decision)
+    try {
+      await run(async () => {
+        if (selected.length === 0) throw new Error('请先勾选待确认的记忆提案。')
+        const result = await unwrap(window.stardraft.coCreation.memory.proposals.resolve(selected, decision))
+        const skippedNote = result.skipped.length > 0 ? `，${result.skipped.length} 项因冲突跳过` : ''
+        const notice = decision === 'accept'
+          ? result.accepted > 0 ? `已接受 ${result.accepted} 项${skippedNote}，已写入故事圣经，下方状态已更新。` : `没有接受任何提案${skippedNote}。`
+          : `已拒绝 ${result.rejected} 项，提案不再可接受。`
+        setSelected([]); setProposalNotice(notice)
+        onRefresh(); await load()
+      })
+    } finally { setProposalAction(null) }
+  }
   const saveCarry = (): Promise<void> => run(async () => {
     const saved = await unwrap(window.stardraft.coCreation.carry.save(chapterId, carryItems, carry?.version ?? null))
     setCarry(saved); setCarryItems(saved.items); onDirtyChange?.(false); setMessage('承接包已保存。'); onRefresh()
@@ -1135,7 +1147,8 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
             {proposal.conflictCode !== null || proposal.stale ? <p className="inline-error">此提案与锁定或已变化的目标/来源冲突，不能直接接受；请重新生成或在故事圣经中处理。</p> : null}
           </div>
         ))}
-        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selected.length === 0} onClick={() => void resolveProposals('accept')}>接受所选</button><button type="button" className="btn btn-secondary" disabled={busy || selected.length === 0} onClick={() => void resolveProposals('reject')}>拒绝所选</button></div>
+        {proposalNotice !== null ? <p className="cc-notice" role="status" aria-live="polite" style={{ marginTop: 10 }}>{proposalNotice}</p> : null}
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selected.length === 0} onClick={() => void resolveProposals('accept')}>{proposalAction === 'accept' ? '正在接受…' : '接受所选'}</button><button type="button" className="btn btn-secondary" disabled={busy || selected.length === 0} onClick={() => void resolveProposals('reject')}>{proposalAction === 'reject' ? '正在拒绝…' : '拒绝所选'}</button></div>
       </section>
       <section className="sb-card">
         <h2>下一章承接</h2>
@@ -1144,9 +1157,10 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
           <>
             {carry.stale ? <p className="inline-error">来源章节已变化，承接包可能已过期，请重新生成或确认。</p> : null}
             {carryItems.map((item, index) => (
-              <div key={item.id} className="sb-item">
-                <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={item.include} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, include: event.target.checked, edited: true } : entry)); onDirtyChange?.(true) }} aria-label={`包含承接项：${item.text.slice(0, 30)}`} /> <span className="sb-badge">{item.kind}</span></label>{item.edited ? <span className="cc-muted">已编辑</span> : null}</div>
-                <textarea className="textarea" aria-label={`承接项 ${index + 1}`} rows={2} value={item.text} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry)); onDirtyChange?.(true) }} />
+              <div key={item.id} className="sb-item" style={{ display: 'grid', gap: 8 }}>
+                <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={item.include} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, include: event.target.checked, edited: true } : entry)); onDirtyChange?.(true) }} aria-label={`包含承接项：${item.text.slice(0, 30)}`} /> <span className="sb-badge">{CARRY_KIND_LABEL[item.kind] ?? item.kind}</span></label>{item.edited ? <span className="cc-muted">已编辑</span> : null}</div>
+                <label className="field-label" htmlFor={`cc-carry-text-${item.id}`}>承接内容</label>
+                <textarea id={`cc-carry-text-${item.id}`} className="textarea" aria-label={`承接内容 ${index + 1}`} rows={2} value={item.text} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry)); onDirtyChange?.(true) }} />
               </div>
             ))}
             <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveCarry()}>保存承接包</button></div>

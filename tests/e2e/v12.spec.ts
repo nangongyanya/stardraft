@@ -258,7 +258,10 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await window.getByRole('checkbox', { name: '选择记忆提案：摘要 · 新增' }).check()
   await window.getByRole('button', { name: '接受所选' }).click()
   await expect(window.getByText(/已接受 1 项/)).toBeVisible()
+  await expect(window.getByText(/已写入故事圣经，下方状态已更新/)).toBeVisible()
   await expect(window.getByText('下一章承接')).toBeVisible()
+  await expect(window.getByText('结尾钩子', { exact: true })).toBeVisible()
+  await expect(window.getByLabel('承接内容').first()).toBeVisible()
   await expect(window.getByText('楼梯上的脚步声来自谁？')).toBeVisible()
 
   // 章节卡片和写作目录的分卷可收起/展开。
