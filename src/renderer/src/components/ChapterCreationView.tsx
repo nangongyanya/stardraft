@@ -1070,6 +1070,8 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
   const [lookups, setLookups] = useState<MemoryProposalLookups>(EMPTY_MEMORY_LOOKUPS)
   const [proposalNotice, setProposalNotice] = useState<string | null>(null)
   const [proposalAction, setProposalAction] = useState<'accept' | 'reject' | null>(null)
+  const [carryNotice, setCarryNotice] = useState<string | null>(null)
+  const [carrySaving, setCarrySaving] = useState(false)
   const load = useCallback(async (): Promise<void> => {
     const [list, memories, carryView, entityResult, threadResult, workspaceResult] = await Promise.all([
       unwrap(window.stardraft.coCreation.candidates.list(chapterId)),
@@ -1117,10 +1119,17 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
       })
     } finally { setProposalAction(null) }
   }
-  const saveCarry = (): Promise<void> => run(async () => {
-    const saved = await unwrap(window.stardraft.coCreation.carry.save(chapterId, carryItems, carry?.version ?? null))
-    setCarry(saved); setCarryItems(saved.items); onDirtyChange?.(false); setMessage('承接包已保存。'); onRefresh()
-  })
+  const saveCarry = async (): Promise<void> => {
+    setCarryNotice(null); setCarrySaving(true)
+    try {
+      await run(async () => {
+        const saved = await unwrap(window.stardraft.coCreation.carry.save(chapterId, carryItems, carry?.version ?? null))
+        setCarry(saved); setCarryItems(saved.items); onDirtyChange?.(false)
+        setCarryNotice(`承接包已保存。共 ${saved.items.length} 项承接内容，修改已生效。`)
+        onRefresh()
+      })
+    } finally { setCarrySaving(false) }
+  }
   const chapterCandidates = candidates.filter((candidate) => candidate.kind === 'chapter')
   const pendingProposals = proposals.filter((proposal) => proposal.status === 'pending')
   return (
@@ -1158,12 +1167,13 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
             {carry.stale ? <p className="inline-error">来源章节已变化，承接包可能已过期，请重新生成或确认。</p> : null}
             {carryItems.map((item, index) => (
               <div key={item.id} className="sb-item" style={{ display: 'grid', gap: 8 }}>
-                <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={item.include} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, include: event.target.checked, edited: true } : entry)); onDirtyChange?.(true) }} aria-label={`包含承接项：${item.text.slice(0, 30)}`} /> <span className="sb-badge">{CARRY_KIND_LABEL[item.kind] ?? item.kind}</span></label>{item.edited ? <span className="cc-muted">已编辑</span> : null}</div>
+                <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={item.include} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, include: event.target.checked, edited: true } : entry)); setCarryNotice(null); onDirtyChange?.(true) }} aria-label={`包含承接项：${item.text.slice(0, 30)}`} /> <span className="sb-badge">{CARRY_KIND_LABEL[item.kind] ?? item.kind}</span></label>{item.edited ? <span className="cc-muted">已编辑</span> : null}</div>
                 <label className="field-label" htmlFor={`cc-carry-text-${item.id}`}>承接内容</label>
-                <textarea id={`cc-carry-text-${item.id}`} className="textarea" aria-label={`承接内容 ${index + 1}`} rows={2} value={item.text} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry)); onDirtyChange?.(true) }} />
+                <textarea id={`cc-carry-text-${item.id}`} className="textarea" aria-label={`承接内容 ${index + 1}`} rows={2} value={item.text} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry)); setCarryNotice(null); onDirtyChange?.(true) }} />
               </div>
             ))}
-            <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveCarry()}>保存承接包</button></div>
+            <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy} aria-busy={carrySaving} onClick={() => void saveCarry()}>{carrySaving ? '正在保存承接包…' : '保存承接包'}</button></div>
+            {carryNotice !== null ? <p className="cc-notice" role="status" aria-live="polite" style={{ marginTop: 8 }}>{carryNotice}</p> : null}
           </>
         )}
       </section>

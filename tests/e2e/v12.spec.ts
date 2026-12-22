@@ -263,6 +263,8 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await expect(window.getByText('结尾钩子', { exact: true })).toBeVisible()
   await expect(window.getByLabel('承接内容').first()).toBeVisible()
   await expect(window.getByText('楼梯上的脚步声来自谁？')).toBeVisible()
+  await window.getByRole('button', { name: '保存承接包' }).click()
+  await expect(window.getByText(/承接包已保存。共 1 项承接内容，修改已生效。/)).toBeVisible()
 
   // 章节卡片和写作目录的分卷可收起/展开。
   await window.getByRole('tab', { name: '章节卡片', exact: true }).click()
