@@ -338,6 +338,65 @@ function SummaryCard({ summary, busy, runAction }: { summary: StorySummaryView; 
   </article>
 }
 
+function ChapterScopePicker({ volumes, selectedIds, activeChapterId, disabled, onChange }: {
+  volumes: WorkTree['volumes']; selectedIds: string[]; activeChapterId: string | null; disabled: boolean; onChange: (ids: string[]) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const allChapters = useMemo(() => volumes.flatMap((volume) => volume.chapters), [volumes])
+  const allIds = useMemo(() => allChapters.map((chapter) => chapter.id), [allChapters])
+  const selectedSet = new Set(selectedIds)
+  const normalized = query.trim().toLowerCase()
+  const filteredVolumes = volumes.map((volume) => ({
+    volume,
+    chapters: normalized === '' ? volume.chapters : volume.chapters.filter((chapter) => chapter.title.toLowerCase().includes(normalized) || volume.title.toLowerCase().includes(normalized)),
+  })).filter((item) => item.chapters.length > 0)
+  const selectedChars = allChapters.reduce((sum, chapter) => selectedSet.has(chapter.id) ? sum + chapter.wordCount : sum, 0)
+  const canCurrent = activeChapterId !== null && allIds.includes(activeChapterId)
+  const currentSelected = canCurrent && selectedIds.length === 1 && selectedIds[0] === activeChapterId
+  const allSelected = allIds.length > 0 && selectedIds.length === allIds.length
+  const close = (): void => { setOpen(false); setQuery('') }
+  const toggle = (chapterId: string): void => onChange(selectedSet.has(chapterId) ? selectedIds.filter((id) => id !== chapterId) : [...selectedIds, chapterId])
+  const toggleChapters = (chapters: WorkTree['volumes'][number]['chapters']): void => {
+    const ids = chapters.map((chapter) => chapter.id)
+    onChange(ids.every((id) => selectedSet.has(id)) ? selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...selectedIds, ...ids])])
+  }
+  return <section className="sb-scope-bar" aria-label="章节范围">
+    <div className="sb-scope-summary">
+      <span className="sb-scope-kicker">审查 / 抽取范围</span>
+      <strong>已选 {selectedIds.length} 章</strong>
+      <span className="sb-scope-meta">约 {selectedChars.toLocaleString('zh-CN')} 字</span>
+      {currentSelected ? <span className="sb-badge sb-scope-tag">当前章</span> : allSelected ? <span className="sb-badge sb-scope-tag">全部章节</span> : selectedIds.length === 0 ? <span className="sb-badge sb-warn">尚未选章</span> : null}
+    </div>
+    <div className="sb-scope-controls">
+      <button type="button" className={`btn btn-secondary btn-small${currentSelected ? ' is-selected' : ''}`} disabled={disabled || !canCurrent} onClick={() => { if (activeChapterId !== null) { onChange([activeChapterId]); close() } }}>当前章</button>
+      <button type="button" className={`btn btn-secondary btn-small${allSelected ? ' is-selected' : ''}`} disabled={disabled || allIds.length === 0} onClick={() => { onChange(allIds); close() }}>全部章节</button>
+      <button type="button" className="btn btn-secondary btn-small" disabled={disabled || allIds.length === 0} aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (open) close(); else setOpen(true) }}>选择章节…</button>
+    </div>
+    {open ? <div className="sb-scope-popover" role="dialog" aria-label="选择章节范围">
+      <div className="sb-scope-popover-head">
+        <div><strong>选择章节范围</strong><span>已选 {selectedIds.length} / {allIds.length} 章</span></div>
+        <button type="button" className="btn btn-secondary btn-small" onClick={close}>完成</button>
+      </div>
+      <input className="input" type="search" aria-label="筛选章节范围" placeholder="搜索章节或卷名…" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
+      <div className="sb-scope-volume-list">
+        {filteredVolumes.length === 0 ? <div className="sb-empty">没有匹配的章节。</div> : filteredVolumes.map(({ volume, chapters: visibleChapters }) => {
+          const allIn = visibleChapters.every((chapter) => selectedSet.has(chapter.id))
+          const someIn = visibleChapters.some((chapter) => selectedSet.has(chapter.id))
+          return <section key={volume.id} className="sb-scope-volume">
+            <div className="sb-scope-volume-head">
+              <label className="cc-check-label"><input type="checkbox" checked={allIn} ref={(element) => { if (element !== null) element.indeterminate = someIn && !allIn }} onChange={() => toggleChapters(visibleChapters)} /><strong>{volume.title}</strong></label>
+              <span className="cc-muted">{visibleChapters.filter((chapter) => selectedSet.has(chapter.id)).length}/{visibleChapters.length}</span>
+            </div>
+            <div className="sb-scope-chapter-list">{visibleChapters.map((chapter) => <label key={chapter.id} className="cc-check-label sb-scope-chapter"><input type="checkbox" checked={selectedSet.has(chapter.id)} onChange={() => toggle(chapter.id)} /><span>{chapter.title}</span></label>)}</div>
+          </section>
+        })}
+      </div>
+      <p className="field-help">这四个入口共用此范围：从正文抽取、AI 辅助审查、运行本地审查、运行伏笔审查。范围越大，AI 请求与耗时越多。</p>
+    </div> : null}
+  </section>
+}
+
 export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.JSX.Element {
   const [tab, setTab] = useState<Tab>('overview')
   const [overview, setOverview] = useState<StoryOverview | null>(null)
@@ -363,6 +422,20 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
   const [selected, setSelected] = useState<string[]>([])
   const refreshSeq = useRef(0)
   const chapters = useMemo(() => tree.volumes.flatMap((volume) => volume.chapters), [tree])
+  const allChapterIds = useMemo(() => chapters.map((chapter) => chapter.id), [chapters])
+  const [scopeIds, setScopeIds] = useState<string[]>(() => activeChapterId !== null && allChapterIds.includes(activeChapterId) ? [activeChapterId] : allChapterIds)
+  const scopeWorkIdRef = useRef(workId)
+  useEffect(() => {
+    if (scopeWorkIdRef.current !== workId) {
+      scopeWorkIdRef.current = workId
+      setScopeIds(activeChapterId !== null && allChapterIds.includes(activeChapterId) ? [activeChapterId] : allChapterIds)
+      return
+    }
+    setScopeIds((previous) => {
+      const valid = previous.filter((id) => allChapterIds.includes(id))
+      return valid.length === previous.length ? previous : valid
+    })
+  }, [workId, activeChapterId, allChapterIds])
 
   const refresh = useCallback(async (): Promise<void> => {
     // A refresh started before a save must never overwrite the newer state when it resolves later.
@@ -394,20 +467,21 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     if (ok) { setShowForm(false); setEditing(null) }
   }
   const runLocal = async (skill: 'continuity-auditor' | 'thread-auditor' = 'continuity-auditor'): Promise<void> => {
-    await act(() => window.stardraft.storyBible.audit.run(workId, null, skill), skill === 'thread-auditor' ? '情节线与伏笔审查完成，报告已保存。' : '本地规则检查完成，报告已保存。')
+    if (scopeIds.length === 0) { setError('请先在上方选择至少一章作为操作范围。'); return }
+    await act(() => window.stardraft.storyBible.audit.run(workId, scopeIds, skill), skill === 'thread-auditor' ? '情节线与伏笔审查完成，报告已保存。' : '本地规则检查完成，报告已保存。')
     setTab('reports')
   }
   const currentIds = (skill: 'canon-extractor' | 'continuity-auditor' | 'memory-steward'): string[] => {
     if (skill === 'memory-steward') return activeChapterId !== null && chapters.some((chapter) => chapter.id === activeChapterId) ? [activeChapterId] : chapters.length === 1 ? [chapters[0]!.id] : []
-    return activeChapterId !== null && chapters.some((chapter) => chapter.id === activeChapterId) ? [activeChapterId] : chapters.map((chapter) => chapter.id)
+    return scopeIds
   }
   const prepareRun = async (skill: 'canon-extractor' | 'continuity-auditor' | 'memory-steward'): Promise<void> => {
     if (busy || activeRun?.status === 'running') return
     setError(null); setNotice(null); setPendingRun(null)
     const ids = currentIds(skill)
-    if (ids.length === 0) { setError(skill === 'memory-steward' ? '生成卷摘要时请选择该卷的全部章节，或先在写作视图选中一章。' : '请先创建至少一章。'); return }
+    if (ids.length === 0) { setError(skill === 'memory-steward' ? '生成卷摘要时请选择该卷的全部章节，或先在写作视图选中一章。' : '请先在上方选择至少一章作为操作范围。'); return }
     if (skill === 'continuity-auditor' && !reports.some((report) => report.mode === 'local' && report.skill === 'continuity-auditor')) {
-      const audit = await window.stardraft.storyBible.audit.run(workId, null, 'continuity-auditor')
+      const audit = await window.stardraft.storyBible.audit.run(workId, ids, 'continuity-auditor')
       if (!audit.ok) { setError(audit.error.message); return }
     }
     const prepared = await window.stardraft.storyBible.runs.prepare({ workId, skill, chapterIds: ids, useAi: true })
@@ -448,6 +522,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
         <button className="btn btn-secondary" disabled={busy} onClick={() => void runLocal('thread-auditor')}>运行伏笔审查</button>
       </div>
     </header>
+    <ChapterScopePicker volumes={tree.volumes} selectedIds={scopeIds} activeChapterId={activeChapterId} disabled={busy || activeRun?.status === 'running'} onChange={(ids) => { setScopeIds(ids); setPendingRun(null) }} />
     {overview !== null ? <div className="sb-summary" aria-label="故事圣经状态摘要"><span>已确认 {overview.confirmed}</span><span>已锁定 {overview.locked}</span><span>待确认 {overview.pending}</span><span>未处理硬矛盾 {overview.hardOpen}</span><span>风险 {overview.riskOpen}</span><span>章节 {overview.totalChapters}</span><span>摘要确认 {overview.summaryConfirmed} / 草稿 {overview.summaryDraft} / 过期 {overview.summaryStale}</span></div> : null}
     {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}{notice !== null ? <p className="inline-notice" role="status">{notice}</p> : null}
     {activeRun !== null ? <div className="sb-run" role="status"><span>故事圣经任务：{activeRun.stage}（{activeRun.processed}/{activeRun.total}） · {statusLabel(activeRun)}</span>{activeRun.errorMessage !== null ? <span> · {activeRun.errorMessage}</span> : null}{activeRun.status === 'running' ? <button className="btn btn-secondary btn-small" onClick={() => void window.stardraft.storyBible.runs.cancel(activeRun.id)}>取消任务</button> : null}</div> : null}

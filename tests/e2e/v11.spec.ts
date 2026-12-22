@@ -383,3 +383,54 @@ test('v1.1 故事圣经：时间线叙述角色与情节线/伏笔回收追踪�
   await expect(window.getByRole('tab', { name: '时间线', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(window.getByLabel('事件「后发生」在「第一章 钟楼」的叙述角色')).toBeVisible()
 })
+
+test('v1.1 故事圣经：四个入口共用章节范围选择器并可限制本地审查范围', async ({ window }) => {
+  await window.evaluate(async () => {
+    const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
+    const created = await api.works.create({ title: '章节范围验收稿', genre: '悬疑', synopsis: '', targetWords: null })
+    if (!created.ok) throw new Error(created.error.message)
+    const workId = created.data.work.id
+    const volumeId = created.data.volumes[0]!.id
+    const firstId = created.data.activeChapterId!
+    const doc = (text: string): PmDoc => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+    const one = '林昭在第一章已经确认死亡。'
+    const two = '第二章的清晨，林昭推开了门。'
+    let saved = await api.chapters.saveDraft({ chapterId: firstId, title: '第一章 雪夜', content: doc(one) })
+    if (!saved.ok) throw new Error(saved.error.message)
+    const next = await api.chapters.create(volumeId)
+    if (!next.ok) throw new Error(next.error.message)
+    const secondId = next.data.activeChapterId!
+    saved = await api.chapters.saveDraft({ chapterId: secondId, title: '第二章 清晨', content: doc(two) })
+    if (!saved.ok) throw new Error(saved.error.message)
+    const entity = await api.settingLibrary.createEntity({ workId, type: 'character', name: '林昭', aliases: [], tags: [], summary: '', details: '', chapterIds: [] })
+    if (!entity.ok) throw new Error(entity.error.message)
+    const base = { workId, subjectEntityId: entity.data.id, storyTimeText: '', notes: '', scopeToChapterId: null }
+    const death = await api.storyBible.entries.create({ ...base, kind: 'state', predicateKey: 'life_status', valueText: 'dead', payload: {}, statement: '林昭在第一章确认死亡', scopeFromChapterId: firstId, evidence: [{ chapterId: firstId, quoteText: one }] })
+    if (!death.ok) throw new Error(death.error.message)
+    const action = await api.storyBible.entries.create({ ...base, kind: 'observation', predicateKey: 'acts', valueText: 'present', payload: { exempt: false }, statement: '林昭在第二章亲自行动', scopeFromChapterId: secondId, evidence: [{ chapterId: secondId, quoteText: two }] })
+    if (!action.ok) throw new Error(action.error.message)
+  })
+  await window.reload({ waitUntil: 'domcontentloaded' })
+  await window.getByRole('button', { name: '打开作品：章节范围验收稿' }).click()
+  await window.getByRole('tab', { name: '故事圣经' }).click()
+  const scope = window.getByRole('region', { name: '章节范围' })
+  await expect(scope).toContainText('已选 1 章')
+  await expect(scope.locator('.sb-scope-tag')).toHaveText('当前章')
+  await scope.getByRole('button', { name: '选择章节…' }).click()
+  const dialog = window.getByRole('dialog', { name: '选择章节范围' })
+  const search = dialog.getByRole('searchbox', { name: '筛选章节范围' })
+  await search.fill('第一章')
+  await dialog.getByRole('checkbox', { name: /第一章 雪夜/ }).check()
+  await search.fill('第二章')
+  await dialog.getByRole('checkbox', { name: /第二章 清晨/ }).uncheck()
+  await dialog.getByRole('button', { name: '完成' }).click()
+  await expect(scope).toContainText('已选 1 章')
+  await expect(scope.locator('.sb-scope-tag')).toHaveCount(0)
+  await window.getByRole('button', { name: '运行本地审查' }).click()
+  await expect(window.getByText('本地规则检查完成，报告已保存。')).toBeVisible()
+  await expect(window.getByText('已死亡角色在本章行动，但没有复活/例外依据')).toHaveCount(0)
+  await scope.getByRole('button', { name: '全部章节' }).click()
+  await expect(scope.locator('.sb-scope-tag')).toHaveText('全部章节')
+  await window.getByRole('button', { name: '运行本地审查' }).click()
+  await expect(window.getByText('已死亡角色在本章行动，但没有复活/例外依据')).toBeVisible()
+})

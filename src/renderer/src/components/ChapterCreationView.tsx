@@ -7,7 +7,7 @@ import type {
   CreationPrepareRequest, CreationReviewFindingView, CreationRunPrepared, CreationRunView,
 } from '@shared/creation'
 import { diffAiText } from '@core/ai-text'
-import { settingTypeLabel } from '../lib/settingLabels'
+import { SETTING_TYPE_ORDER, settingTypeLabel } from '../lib/settingLabels'
 
 interface Props { workId: string; tree: WorkTree; activeChapterId: string | null; onDataChanged?: () => void }
 export interface ChapterCreationViewHandle { hasDirty(): boolean; discardDirty(): void }
@@ -60,29 +60,46 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '操作失败，请重试。'
 }
 
+function CcError({ error }: { error: string | null }): React.JSX.Element | null {
+  const ref = useRef<HTMLParagraphElement | null>(null)
+  useEffect(() => {
+    if (error !== null) ref.current?.scrollIntoView({ block: 'center', behavior: 'auto' })
+  }, [error])
+  return error === null ? null : <p ref={ref} className="inline-error cc-error-flash" role="alert">{error}</p>
+}
+
 function ThreadPickerField({ label, value, threads, disabled, onChange }: { label: string; value: string; threads: PlotThreadSummary[]; disabled?: boolean; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const selected = parseThreadsText(value)
   const threadById = new Map(threads.map((thread) => [thread.id, thread]))
   const nameOf = (threadId: string): string => threadById.get(threadId)?.name ?? `已删除 / 未知条目（${threadId.slice(0, 8)}…）`
+  const close = (): void => { setOpen(false); setQuery('') }
   const commit = (next: Array<{ threadId: string; intent: 'advance' | 'resolve'; note?: string }>): void => onChange(threadsToText(next))
   const toggle = (threadId: string): void => {
     if (selected.some((item) => item.threadId === threadId)) commit(selected.filter((item) => item.threadId !== threadId))
     else commit([...selected, { threadId, intent: 'advance' }])
   }
   const setIntent = (threadId: string, intent: 'advance' | 'resolve'): void => commit(selected.map((item) => item.threadId === threadId ? { ...item, intent } : item))
+  const normalized = query.trim().toLowerCase()
+  const threadTypeLabel = (thread: PlotThreadSummary): string => thread.type === 'foreshadowing' ? '伏笔' : '情节线'
+  const filtered = threads.filter((thread) => normalized === '' || thread.name.toLowerCase().includes(normalized) || threadTypeLabel(thread).includes(normalized))
+  const groups = (['plot_thread', 'foreshadowing'] as const).map((type) => ({
+    type, label: type === 'foreshadowing' ? '伏笔' : '情节线', items: filtered.filter((thread) => thread.type === type),
+  })).filter((group) => group.items.length > 0)
   return (
     <div className="threads-form-field cc-association-field">
       <div className="threads-field-label-row">
         <span className="field-label">{label}</span>
-        <button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-expanded={open} onClick={() => setOpen((current) => !current)}>选择情节线与伏笔（已选 {selected.length}）</button>
+        <button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-expanded={open} onClick={() => { setOpen((current) => !current); setQuery(''); setCollapsedGroups({}) }}>选择情节线与伏笔（已选 {selected.length}）</button>
       </div>
       {selected.length === 0 ? <p className="cc-muted">尚未选择情节线与伏笔。</p> : (
         <div className="cc-association-selected">
           {selected.map((item) => (
             <div key={item.threadId} className="cc-association-row">
               <span className="thread-chip">{nameOf(item.threadId)}</span>
-              <select className="select" aria-label={`${label}：${nameOf(item.threadId)} 的处理方式`} value={item.intent} disabled={disabled} onChange={(event) => setIntent(item.threadId, event.target.value as 'advance' | 'resolve')}>
+              <select className="select" aria-label={label + '：' + nameOf(item.threadId) + ' 的处理方式'} value={item.intent} disabled={disabled} onChange={(event) => setIntent(item.threadId, event.target.value as 'advance' | 'resolve')}>
                 <option value="advance">推进</option>
                 <option value="resolve">回收</option>
               </select>
@@ -92,23 +109,33 @@ function ThreadPickerField({ label, value, threads, disabled, onChange }: { labe
         </div>
       )}
       {open ? (
-        <div className="cc-association-picker" role="dialog" aria-label={`${label}选择器`}>
-          <div className="cc-association-options">
-            {threads.length === 0 ? <p className="cc-muted">还没有情节线或伏笔，请先到「情节线与伏笔」创建。</p> : threads.map((thread) => {
-              const current = selected.find((item) => item.threadId === thread.id)
-              return (
-                <div key={thread.id} className="cc-association-option">
-                  <label className="cc-check-label">
-                    <input type="checkbox" checked={current !== undefined} disabled={disabled} onChange={() => toggle(thread.id)} />
-                    <span>{thread.name}</span>
-                  </label>
-                  <span className="cc-muted">{thread.type === 'foreshadowing' ? '伏笔' : '情节线'}</span>
-                  {current !== undefined ? <select className="select" aria-label={`${thread.name} 的处理方式`} value={current.intent} disabled={disabled} onChange={(event) => setIntent(thread.id, event.target.value as 'advance' | 'resolve')}><option value="advance">推进</option><option value="resolve">回收</option></select> : null}
-                </div>
-              )
-            })}
+        <div className="cc-association-picker" role="dialog" aria-label={label + '选择器'}>
+          <div className="cc-association-toolbar">
+            <input className="input cc-association-search" type="search" aria-label={'筛选' + label} placeholder="搜索名称，或按情节线 / 伏笔筛选…" value={query} onChange={(event) => setQuery(event.target.value)} disabled={disabled} />
+            <span className="cc-muted">匹配 {filtered.length} / {threads.length}</span>
           </div>
-          <div className="sb-row"><span className="cc-muted">选中后可在每项旁选择推进或回收。</span><button type="button" className="btn btn-secondary btn-small" onClick={() => setOpen(false)}>完成</button></div>
+          <div className="cc-association-options">
+            {threads.length === 0 ? <p className="cc-muted">还没有情节线或伏笔，请先到「情节线与伏笔」创建。</p> : groups.length === 0 ? <p className="cc-muted">没有匹配的情节线或伏笔。</p> : groups.map((group) => (
+              <div key={group.type} className="cc-association-group" role="group" aria-label={group.label + '分组'}>
+                <button type="button" className="cc-association-group-head" aria-expanded={!collapsedGroups[group.type]} onClick={() => setCollapsedGroups((previous) => ({ ...previous, [group.type]: !previous[group.type] }))}><span className="cc-association-caret" aria-hidden="true">{collapsedGroups[group.type] ? '▸' : '▾'}</span><span className="cc-association-group-title">{group.label}</span><span className="cc-muted">{group.items.length} 项</span></button>
+                {!collapsedGroups[group.type] ? <div className="cc-association-group-items">
+                  {group.items.map((thread) => {
+                    const current = selected.find((item) => item.threadId === thread.id)
+                    return (
+                      <div key={thread.id} className="cc-association-option">
+                        <label className="cc-check-label">
+                          <input type="checkbox" checked={current !== undefined} disabled={disabled} onChange={() => toggle(thread.id)} />
+                          <span>{thread.name}</span>
+                        </label>
+                        {current !== undefined ? <select className="select" aria-label={thread.name + ' 的处理方式'} value={current.intent} disabled={disabled} onChange={(event) => setIntent(thread.id, event.target.value as 'advance' | 'resolve')}><option value="advance">推进</option><option value="resolve">回收</option></select> : null}
+                      </div>
+                    )
+                  })}
+                </div> : null}
+              </div>
+            ))}
+          </div>
+          <div className="sb-row"><span className="cc-muted">选中后可在每项旁选择推进或回收。</span><button type="button" className="btn btn-secondary btn-small" onClick={close}>完成</button></div>
         </div>
       ) : null}
     </div>
@@ -117,38 +144,58 @@ function ThreadPickerField({ label, value, threads, disabled, onChange }: { labe
 
 function EntityPickerField({ label, value, entities, disabled, onChange }: { label: string; value: string; entities: SettingEntitySummary[]; disabled?: boolean; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const selected = value.split(',').map((item) => item.trim()).filter((item) => item.length > 0)
   const entityById = new Map(entities.map((entity) => [entity.id, entity]))
   const nameOf = (entityId: string): string => entityById.get(entityId)?.name ?? `已删除 / 未知实体（${entityId.slice(0, 8)}…）`
+  const close = (): void => { setOpen(false); setQuery('') }
   const toggle = (entityId: string): void => {
     const next = selected.includes(entityId) ? selected.filter((id) => id !== entityId) : [...selected, entityId]
     onChange(next.join(','))
   }
+  const normalized = query.trim().toLowerCase()
+  const matches = (entity: SettingEntitySummary): boolean => normalized === '' || entity.name.toLowerCase().includes(normalized) ||
+    settingTypeLabel(entity.type).toLowerCase().includes(normalized) ||
+    entity.aliases.some((alias) => alias.toLowerCase().includes(normalized)) ||
+    entity.tags.some((tag) => tag.toLowerCase().includes(normalized))
+  const groups = SETTING_TYPE_ORDER.map((type) => ({ type, label: settingTypeLabel(type), items: entities.filter((entity) => entity.type === type && matches(entity)) })).filter((group) => group.items.length > 0)
+  const matchedCount = entities.filter(matches).length
   return (
     <div className="threads-form-field cc-association-field">
       <div className="threads-field-label-row">
         <span className="field-label">{label}</span>
-        <button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-expanded={open} onClick={() => setOpen((current) => !current)}>选择设定实体（已选 {selected.length}）</button>
+        <button type="button" className="btn btn-secondary btn-small" disabled={disabled} aria-expanded={open} onClick={() => { setOpen((current) => !current); setQuery(''); setCollapsedGroups({}) }}>选择设定实体（已选 {selected.length}）</button>
       </div>
       {selected.length === 0 ? <p className="cc-muted">尚未关联设定实体。</p> : (
         <div className="cc-association-selected">
           {selected.map((entityId) => (
-            <span key={entityId} className="thread-chip">{nameOf(entityId)}<button type="button" className="thread-chip-remove" aria-label={`移除设定实体：${nameOf(entityId)}`} disabled={disabled} onClick={() => toggle(entityId)}><X size={12} /></button></span>
+            <span key={entityId} className="thread-chip">{nameOf(entityId)}<button type="button" className="thread-chip-remove" aria-label={'移除设定实体：' + nameOf(entityId)} disabled={disabled} onClick={() => toggle(entityId)}><X size={12} /></button></span>
           ))}
         </div>
       )}
       {open ? (
-        <div className="cc-association-picker" role="dialog" aria-label={`${label}选择器`}>
+        <div className="cc-association-picker" role="dialog" aria-label={label + '选择器'}>
+          <div className="cc-association-toolbar">
+            <input className="input cc-association-search" type="search" aria-label={'筛选' + label} placeholder="搜索名称、别名、标签或类型…" value={query} onChange={(event) => setQuery(event.target.value)} disabled={disabled} />
+            <span className="cc-muted">匹配 {matchedCount} / {entities.length}</span>
+          </div>
           <div className="cc-association-options">
-            {entities.length === 0 ? <p className="cc-muted">还没有设定实体，请先到「设定」创建。</p> : entities.map((entity) => (
-              <label key={entity.id} className="cc-check-label cc-association-option">
-                <input type="checkbox" checked={selected.includes(entity.id)} disabled={disabled} onChange={() => toggle(entity.id)} />
-                <span>{entity.name}</span>
-                <span className="cc-muted">· {settingTypeLabel(entity.type)}</span>
-              </label>
+            {entities.length === 0 ? <p className="cc-muted">还没有设定实体，请先到「设定」创建。</p> : groups.length === 0 ? <p className="cc-muted">没有匹配的设定实体。</p> : groups.map((group) => (
+              <div key={group.type} className="cc-association-group" role="group" aria-label={group.label + '分组'}>
+                <button type="button" className="cc-association-group-head" aria-expanded={!collapsedGroups[group.type]} onClick={() => setCollapsedGroups((previous) => ({ ...previous, [group.type]: !previous[group.type] }))}><span className="cc-association-caret" aria-hidden="true">{collapsedGroups[group.type] ? '▸' : '▾'}</span><span className="cc-association-group-title">{group.label}</span><span className="cc-muted">{group.items.length} 项</span></button>
+                {!collapsedGroups[group.type] ? <div className="cc-association-group-items">
+                  {group.items.map((entity) => (
+                    <label key={entity.id} className="cc-check-label cc-association-option">
+                      <input type="checkbox" checked={selected.includes(entity.id)} disabled={disabled} onChange={() => toggle(entity.id)} />
+                      <span>{entity.name}</span>
+                    </label>
+                  ))}
+                </div> : null}
+              </div>
             ))}
           </div>
-          <div className="sb-row"><span className="cc-muted">选中后保存蓝图，AI 写场景时会参考这些实体。</span><button type="button" className="btn btn-secondary btn-small" onClick={() => setOpen(false)}>完成</button></div>
+          <div className="sb-row"><span className="cc-muted">选中后保存蓝图，AI 写场景时会参考这些实体。</span><button type="button" className="btn btn-secondary btn-small" onClick={close}>完成</button></div>
         </div>
       ) : null}
     </div>
@@ -158,7 +205,7 @@ function EntityPickerField({ label, value, entities, disabled, onChange }: { lab
 const PLAN_PROPOSAL_FIELD_LABELS: Record<'arc' | 'chapter', Record<string, string>> = {
   arc: { goal: '弧线目标', conflict: '主要冲突', turns: '关键转折', threads: '需推进 / 回收的情节线与伏笔', taboos: '禁忌 / 不做什么' },
   chapter: {
-    goal: '章节目标', pov: '视角（POV）', timeLabel: '故事时间', place: '地点', entryState: '进入状态', targetWords: '预计字数',
+    goal: '章节目标', pov: '视角', timeLabel: '故事时间', place: '地点', entryState: '进入状态', targetWords: '预计字数',
     mustHappen: '必须发生', mustNotHappen: '禁止发生', threads: '需推进 / 回收的情节线与伏笔', endHook: '结尾钩子', scenes: '场景计划',
   },
 }
@@ -383,7 +430,7 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
               {run.status === 'running' ? <button type="button" className="btn btn-secondary btn-small" onClick={() => void cancelRun()}>取消任务</button> : null}
             </div>
           ) : null}
-          {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+          <CcError error={error} />
           {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
           <div className="sb-tabs" role="tablist" aria-label="章节共创步骤" onKeyDown={handleTabKeyDown}>
             {TABS.map((item) => (
@@ -478,7 +525,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
   })
   return (
     <div className="cc-plan" onChangeCapture={() => onDirtyChange?.(true)}>
-      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      <CcError error={error} />
       {currentProposals.length > 0 ? (
         <section className="sb-card">
           <h2>AI 规划候选 · {currentProposals.length}</h2>
@@ -526,7 +573,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
             <label className="field-label" htmlFor="cc-ch-goal">章节目标</label>
             <textarea id="cc-ch-goal" className="textarea" rows={2} value={draft.goal} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, goal: event.target.value })} />
             <div className="cc-grid">
-              <div><label className="field-label" htmlFor="cc-ch-pov">视角（POV）</label><input id="cc-ch-pov" className="input" value={draft.pov} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, pov: event.target.value })} /></div>
+              <div><label className="field-label" htmlFor="cc-ch-pov">视角</label><input id="cc-ch-pov" className="input" value={draft.pov} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, pov: event.target.value })} /></div>
               <div><label className="field-label" htmlFor="cc-ch-time">故事时间</label><input id="cc-ch-time" className="input" value={draft.timeLabel} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, timeLabel: event.target.value })} /></div>
               <div><label className="field-label" htmlFor="cc-ch-place">地点</label><input id="cc-ch-place" className="input" value={draft.place} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, place: event.target.value })} /></div>
               <div><label className="field-label" htmlFor="cc-ch-words">预计字数</label><input id="cc-ch-words" className="input" inputMode="numeric" value={draft.targetWords} readOnly={chapterLocked} onChange={(event) => setDraft({ ...draft, targetWords: event.target.value })} /></div>
@@ -606,7 +653,7 @@ function ContextTab({ workId, chapterId, refreshKey, onPrepare, onTab }: { workI
     <section className="sb-card">
       <h2>上下文编译</h2>
       <p className="cc-muted">这里显示将给模型的全部来源；必选锁定内容不会被悄悄截掉。编译只读本地数据，不发送请求。</p>
-      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      <CcError error={error} />
       <div className="cc-context-toolbar">
         <label className="field-label" htmlFor="cc-budget">上下文预算（字）</label>
         <input id="cc-budget" className="input" inputMode="numeric" value={budget} onChange={(event) => setBudget(event.target.value)} />
@@ -694,7 +741,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
   })
   return (
     <>
-      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      <CcError error={error} />
       {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
       <section className="sb-card">
         <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
@@ -787,7 +834,7 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
   const startReview = (): Promise<void> => run(async () => { if (selectedCandidateId === null) throw new Error('请先选择候选稿。'); await onPrepare({ kind: 'review', workId, candidateId: selectedCandidateId }) })
   return (
     <>
-      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      <CcError error={error} />
       {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
       <section className="sb-card">
         <div className="sb-row"><h2>候选稿审校</h2><span className="sb-badge">待核对（AI 线索）</span></div>
@@ -880,7 +927,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
   const pendingProposals = proposals.filter((proposal) => proposal.status === 'pending')
   return (
     <>
-      {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+      <CcError error={error} />
       {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
       <section className="sb-card">
         <h2>作者定稿</h2>

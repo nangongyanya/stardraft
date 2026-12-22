@@ -4684,3 +4684,44 @@ button:focus-visible,
 .sb-list-tab > .sb-item:first-of-type { border-top: 1px solid var(--color-border-subtle); }
 .sb-card .sb-list-tab .sb-item > .sb-row { justify-content: flex-start; gap: 8px; align-items: center; }
 .sb-list-tab > .sb-row { margin-top: 12px; }
+
+
+/* Story Bible chapter scope picker */
+.sb-scope-bar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 10px 0 4px; padding: 10px 14px; border: 1px solid var(--color-border-subtle); border-radius: 10px; background: var(--color-bg-raised); }
+.sb-scope-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.sb-scope-kicker { color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+.sb-scope-summary strong { color: var(--color-text-primary); font-size: 13px; font-weight: 600; }
+.sb-scope-meta { color: var(--color-text-secondary); font-size: 12px; }
+.sb-scope-tag { font-size: 11px; color: var(--color-accent); }
+.sb-scope-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sb-scope-controls .btn.is-selected { border-color: var(--color-accent); color: var(--color-accent); font-weight: 600; }
+.sb-scope-popover { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; display: flex; flex-direction: column; gap: 10px; width: min(460px, calc(100vw - 64px)); max-height: min(560px, calc(100vh - 160px)); padding: 14px; overflow: hidden; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-bg-raised); box-shadow: var(--shadow-card); }
+.sb-scope-popover-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sb-scope-popover-head > div { display: flex; flex-direction: column; gap: 2px; }
+.sb-scope-popover-head strong { color: var(--color-text-primary); font-size: 14px; }
+.sb-scope-popover-head span { color: var(--color-text-secondary); font-size: 12px; }
+.sb-scope-volume-list { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.sb-scope-volume { padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: 9px; background: var(--color-bg-page); }
+.sb-scope-volume-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+.sb-scope-volume-head .cc-check-label { font-weight: 600; }
+.sb-scope-chapter-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 5px 10px; padding-left: 22px; }
+.sb-scope-chapter { align-items: flex-start; gap: 6px; color: var(--color-text-primary); font-size: 13px; line-height: 1.55; }
+.sb-scope-chapter input { margin-top: 3px; }
+.sb-scope-popover .field-help { margin: 0; }
+
+
+/* Chapter creation error visibility */
+.cc-error-flash { scroll-margin: 96px; border: 1px solid var(--color-danger); border-radius: 8px; background: var(--color-bg-raised); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); }
+
+
+/* Searchable grouped creation pickers */
+.cc-association-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cc-association-search { flex: 1 1 220px; min-width: 0; }
+.cc-association-group { padding: 8px 0 4px; border-top: 1px solid var(--color-border-subtle); }
+.cc-association-group:first-child { padding-top: 2px; border-top: 0; }
+.cc-association-group-head { display: flex; align-items: baseline; justify-content: flex-start; gap: 6px; width: 100%; padding: 2px 2px 4px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cc-association-group-head:hover .cc-association-group-title { color: var(--color-text-primary); }
+.cc-association-group-head .cc-muted { margin-left: auto; }
+.cc-association-caret { color: var(--color-text-muted); font-size: 11px; line-height: 1; }
+.cc-association-group-title { margin: 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+.cc-association-group-items { display: flex; flex-direction: column; gap: 3px; }
