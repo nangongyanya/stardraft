@@ -323,7 +323,7 @@ test('v1.1 故事圣经：运行中可取消，上游失败有可读状态，且
   }
 })
 
-test('v1.1 故事圣经：时间线叙述角色与承诺预期窗口可在界面编辑并驱动规则', async ({ window }) => {
+test('v1.1 故事圣经：时间线叙述角色与情节线/伏笔回收追踪可在界面编辑并驱动规则', async ({ window }) => {
   const seeded = await window.evaluate(async () => {
     const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
     const created = await api.works.create({ title: '规则编辑验收稿', genre: '悬疑', synopsis: '', targetWords: null })
@@ -367,13 +367,13 @@ test('v1.1 故事圣经：时间线叙述角色与承诺预期窗口可在界面
   expect(relaxedRuleIds).not.toContain('timeline-order/v1')
 
   await window.getByRole('main', { name: '故事圣经' }).getByRole('tab', { name: '情节线与伏笔', exact: true }).click()
-  await window.getByRole('button', { name: '保存承诺设置' }).click()
-  await expect(window.getByText('承诺设置已保存。')).toBeVisible()
+  await window.getByRole('button', { name: '保存回收追踪设置' }).click()
+  await expect(window.getByText('回收追踪设置已保存。')).toBeVisible()
   await window.getByLabel('预期回收截止章（含；不设则不判逾期）').selectOption(seeded.firstId)
-  await window.getByRole('button', { name: '保存承诺设置' }).click()
-  await expect(window.getByText('承诺设置已保存。')).toBeVisible()
+  await window.getByRole('button', { name: '保存回收追踪设置' }).click()
+  await expect(window.getByText('回收追踪设置已保存。')).toBeVisible()
   await window.getByRole('button', { name: '运行伏笔审查' }).click()
-  await expect(window.locator('article.sb-item', { hasText: '伏笔审查 · 本地规则' }).first().getByText('伏笔/承诺已超过作者设定的预期回收窗口')).toBeVisible()
+  await expect(window.locator('article.sb-item', { hasText: '伏笔审查 · 本地规则' }).first().getByText('情节线/伏笔已超过作者设定的预期回收窗口')).toBeVisible()
   await expect(window.getByText('当前章节证据').first()).toBeVisible()
   await expect(window.getByText(/预期回收窗口/).first()).toBeVisible()
   // Keyboard path: the tablist is a real tablist and Enter activates a focused tab; controls have accessible names.

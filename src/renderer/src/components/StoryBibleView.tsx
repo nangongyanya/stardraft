@@ -221,9 +221,9 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
     threadId: commitment.threadId, trackingState, expectedFromChapterId: expectedFrom === '' ? null : expectedFrom,
     expectedToChapterId: expectedTo === '' ? null : expectedTo, lastProgressChapterId: lastProgress === '' ? null : lastProgress,
     resolvedChapterId: resolvedChapter === '' ? null : resolvedChapter, reason,
-  }), '承诺设置已保存。')
+  }), '回收追踪设置已保存。')
   const addEvidence = async (): Promise<void> => {
-    const ok = await runAction(() => window.stardraft.storyBible.commitments.addEvidence({ threadId: commitment.threadId, chapterId: lastProgress || resolvedChapter || chapters[0]?.id || '', quoteText: quote, kind }), '已添加并校验承诺证据。')
+    const ok = await runAction(() => window.stardraft.storyBible.commitments.addEvidence({ threadId: commitment.threadId, chapterId: lastProgress || resolvedChapter || chapters[0]?.id || '', quoteText: quote, kind }), '已添加并校验推进/回收证据。')
     if (ok) setQuote('')
   }
   const evidenceChapter = kind === 'resolved' ? (resolvedChapter || chapters[0]?.id || '') : (lastProgress || chapters[0]?.id || '')
@@ -231,7 +231,7 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
     <div className="sb-row sb-editor-card-head">
       <strong>{commitment.name}</strong>
       <span className="sb-badge">{commitment.type === 'foreshadowing' ? '伏笔' : '情节线'} · {LEGACY_STATUS_LABEL[commitment.legacyStatus] ?? commitment.legacyStatus}</span>
-      <span className="sb-badge">承诺：{TRACKING_LABEL[commitment.trackingState]}</span>
+      <span className="sb-badge">回收追踪：{TRACKING_LABEL[commitment.trackingState]}</span>
     </div>
     <p className="field-help"><span>关联章节 {commitment.chapterCount} 个</span>{commitment.trackingState === 'tracking' && commitment.expectedToChapterId === null ? ' · 未设预期截止章：不判逾期' : ''}{commitment.evidence.length === 0 ? ' · 尚无回收/推进证据' : ' · 证据 ' + commitment.evidence.length + ' 条'}</p>
     <div className="sb-field-grid">
@@ -260,12 +260,12 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
         <input id={`sb-commit-reason-${commitment.threadId}`} className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：本卷暂不回收，已与编辑确认延后。" />
       </div>
     </div>
-    <div className="sb-editor-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>保存承诺设置</button></div>
+    <div className="sb-editor-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>保存回收追踪设置</button></div>
     <div className="sb-subcard">
-      <h4 className="sb-subcard-title">承诺证据 · {commitment.evidence.length} 条</h4>
+      <h4 className="sb-subcard-title">推进与回收证据 · {commitment.evidence.length} 条</h4>
       {commitment.evidence.length === 0
         ? <p className="field-help">尚无推进或回收证据。可按下方类型补录逐字原文。</p>
-        : <div className="sb-evidence-items">{commitment.evidence.map((item) => <div key={item.id} className="sb-quote">{item.quoteText}<small> · {item.chapterTitle} · {item.kind === 'resolved' ? '回收证据' : '推进证据'} · {item.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small> <button className="btn btn-ghost btn-small" aria-label={`移除「${commitment.name}」的承诺证据`} disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.commitments.removeEvidence(item.id), '已移除承诺证据，未改动正文。')}>移除证据</button></div>)}</div>}
+        : <div className="sb-evidence-items">{commitment.evidence.map((item) => <div key={item.id} className="sb-quote">{item.quoteText}<small> · {item.chapterTitle} · {item.kind === 'resolved' ? '回收证据' : '推进证据'} · {item.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small> <button className="btn btn-ghost btn-small" aria-label={`移除「${commitment.name}」的推进/回收证据`} disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.commitments.removeEvidence(item.id), '已移除推进/回收证据，未改动正文。')}>移除证据</button></div>)}</div>}
       <div className="sb-field-grid">
         <div className="sb-field">
           <label className="field-label" htmlFor={`sb-commit-kind-${commitment.threadId}`}>新增证据类型</label>
@@ -276,7 +276,7 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
           <textarea id={`sb-commit-quote-${commitment.threadId}`} className="textarea" rows={2} value={quote} onChange={(e) => setQuote(e.target.value)} disabled={evidenceChapter === ''} />
         </div>
       </div>
-      <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy || quote.trim() === '' || evidenceChapter === ''} onClick={() => void addEvidence()}>添加承诺证据</button></div>
+      <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy || quote.trim() === '' || evidenceChapter === ''} onClick={() => void addEvidence()}>添加推进/回收证据</button></div>
     </div>
   </article>
 }
@@ -523,7 +523,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
 
     {tab === 'threads' ? <section className="sb-card">
       <h2>情节线与伏笔</h2>
-      <p className="field-help">这里设置作者确认的预期回收窗口、推进与回收证据。只有你明确设了截止章，超过它的“推进中”承诺才会被判为风险；未设期限不判逾期。已标记回收但没有当前有效回收证据会提示补证。AI 不会直接修改这些状态。</p>
+      <p className="field-help">这里追踪每条情节线或伏笔的回收安排：可设置预期回收窗口、最近推进章、回收章与证据。只有你明确设了截止章，超过它且仍为“推进中”的情节线/伏笔才会被判为风险；未设期限不判逾期。已标记回收但没有当前有效回收证据会提示补证。AI 不会直接修改这些状态。</p>
       {commitments.length === 0 ? <div className="sb-empty">还没有情节线或伏笔。可到「情节线与伏笔」创建。</div> : <div className="sb-editor-list">{commitments.map((commitment) => <CommitmentCard key={commitment.threadId} commitment={commitment} chapters={chapters} busy={busy} runAction={act} />)}</div>}
     </section> : null}
 
