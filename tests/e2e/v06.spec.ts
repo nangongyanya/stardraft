@@ -347,13 +347,14 @@ test('AI 助手收窄为局部写作辅助，整章生成引导到章节共创',
   await expect(dialog.getByRole('tab', { name: '章节大纲', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('tab', { name: '章节正文', exact: true })).toHaveCount(0)
   await expect(dialog.getByText(/AI 助手仅提供续写、扩写、缩写、润色、起名五种局部写作辅助/)).toBeVisible()
-  await expect(dialog.getByText(/只发送下方勾选的内容；不会自动读取章节大纲、作品大纲或全书设定/)).toBeVisible()
-  for (const removed of ['当前章节大纲', '作品大纲', '关联设定与线索', '上一章结尾']) {
+  await expect(dialog.getByText(/当前章节大纲（细纲）默认已勾选，可取消。不会自动读取作品大纲或全书设定/)).toBeVisible()
+  for (const removed of ['作品大纲', '关联设定与线索', '上一章结尾']) {
     await expect(dialog.getByRole('checkbox', { name: removed })).toHaveCount(0)
   }
-  for (const kept of ['当前章节正文', '当前选区', '光标前后文', '作品与章节标题']) {
+  for (const kept of ['当前章节正文', '当前选区', '光标前后文', '当前章节大纲', '作品与章节标题']) {
     await expect(dialog.getByRole('checkbox', { name: kept })).toHaveCount(1)
   }
+  await expect(dialog.getByRole('checkbox', { name: '当前章节大纲' })).toBeChecked()
   await dialog.getByRole('button', { name: /去章节共创写整章/ }).click()
   await expect(dialog).toBeHidden()
   await expect(window.getByRole('tab', { name: '章节共创', exact: true })).toHaveAttribute('aria-selected', 'true')

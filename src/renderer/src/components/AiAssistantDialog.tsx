@@ -59,7 +59,7 @@ interface AiAssistantDialogProps {
   onDirtyChange?: (dirty: boolean) => void
 }
 
-const SOURCE_ORDER: AiContextSourceKey[] = ['chapter', 'selection', 'cursor', 'titles']
+const SOURCE_ORDER: AiContextSourceKey[] = ['chapter', 'selection', 'cursor', 'chapter_outline', 'titles']
 const SOURCE_LABELS: Record<AiContextSourceKey, string> = {
   chapter: '当前章节正文', selection: '当前选区', cursor: '光标前后文', chapter_outline: '当前章节大纲',
   work_outline: '作品大纲', linked: '关联设定与线索', titles: '作品与章节标题', previous_tail: '上一章结尾',
@@ -73,9 +73,9 @@ function emptyTemplateDraft(capability: AiCapability = 'continue'): AiTemplateIn
   return { name: '', capability, promptText: '' }
 }
 function defaultSources(capability: AiCapability): AiContextSourceKey[] {
-  if (capability === 'names') return []
-  if (capability === 'expand' || capability === 'condense' || capability === 'polish') return ['selection']
-  return ['cursor', 'titles']
+  if (capability === 'names') return ['chapter_outline', 'titles']
+  if (capability === 'expand' || capability === 'condense' || capability === 'polish') return ['selection', 'chapter_outline']
+  return ['cursor', 'titles', 'chapter_outline']
 }
 function errMessage(value: unknown, fallback = '操作失败，请重试。'): string {
   return value instanceof Error ? value.message : fallback
@@ -853,10 +853,10 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                     <textarea id="ai-instruction" className="textarea" rows={3} value={instruction} onChange={(e) => { setInstruction(e.target.value); setResult(null) }} placeholder={capability === 'names' ? '人物或地点、题材、性别/风格、避开哪些字…' : '本次想写什么？可留空。'} />
                     <fieldset className="ai-context-picker">
                       <legend>发送给模型的上下文</legend>
-                      <p className="field-help">只发送下方勾选的内容；不会自动读取章节大纲、作品大纲或全书设定，其他章节、其他作品与未关联设定也不会发送。扩写、缩写、润色会固定读取当前选区作为改写目标，不能取消。</p>
+                      <p className="field-help">只发送下方勾选的内容；当前章节大纲（细纲）默认已勾选，可取消。不会自动读取作品大纲或全书设定，其他章节、其他作品与未关联设定也不会发送。扩写、缩写、润色会固定读取当前选区作为改写目标，不能取消。</p>
                       {SOURCE_ORDER.map((key) => {
                         const selectionRequired = capability === 'expand' || capability === 'condense' || capability === 'polish'
-                        const disabled = (key === 'selection' && (selectionRequired || (!canUse[capability] && context?.view !== 'write') || capability === 'names')) || (key === 'cursor' && context?.view !== 'write')
+                        const disabled = (key === 'selection' && (selectionRequired || (!canUse[capability] && context?.view !== 'write') || capability === 'names')) || (key === 'cursor' && context?.view !== 'write') || (key === 'chapter_outline' && context?.chapterId == null)
                         const checked = sourceKeys.includes(key)
                         return (
                           <label key={key} className={`ai-context-row${disabled ? ' is-disabled' : ''}`}>
