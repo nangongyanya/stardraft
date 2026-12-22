@@ -304,6 +304,12 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
 
   return (
     <div className="outline-view">
+      <div className="outline-view-header">
+        <div>
+          <h1>大纲</h1>
+          <p>分别管理当前章节大纲与作品大纲，保存后用于写作与章节共创。</p>
+        </div>
+      </div>
       <div className="outline-switcher" role="group" aria-label="切换大纲">
         <button type="button" className={`outline-switch-button${outlinePane === 'chapter' ? ' is-active' : ''}`} aria-pressed={outlinePane === 'chapter'} onClick={() => setOutlinePane('chapter')}>
           <span>章节大纲</span>

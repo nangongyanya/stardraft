@@ -3025,6 +3025,7 @@ button:focus-visible,
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 16px;
   margin-bottom: 14px;
 }
 
@@ -3395,7 +3396,8 @@ button:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 760px;
+  width: 100%;
+  max-width: none;
 }
 
 .threads-form-heading {
@@ -3725,7 +3727,7 @@ button:focus-visible,
   color: var(--color-accent);
 }
 .settings-view .threads-view-header h1 {
-  margin: 0;
+  margin: 0 0 4px;
 }
 .settings-toolbar {
   display: flex;
@@ -4372,11 +4374,11 @@ button:focus-visible,
 }
 
 /* v1.1 Story Bible */
-.story-bible-page { flex: 1; min-height: 0; overflow: auto; padding: 22px 32px 40px; width: 100%; box-sizing: border-box; }
+.story-bible-page { flex: 1; min-height: 0; overflow: auto; padding: 24px; width: 100%; box-sizing: border-box; }
 .story-bible-page > :not(.cc-modal-overlay) { width: 100%; max-width: none; margin-left: 0; margin-right: 0; box-sizing: border-box; }
-.sb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.sb-head h1 { margin: 0; font-size: 24px; }
-.sb-head p { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 13px; }
+.sb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.sb-head h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; line-height: 1.25; }
+.sb-head p { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
 .sb-head-actions, .sb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sb-summary { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 10px; font-size: 12px; color: var(--color-text-secondary); }
 .sb-summary span { padding: 4px 10px; border: 1px solid var(--color-border-subtle); border-radius: 999px; background: var(--color-bg-raised); }
@@ -4532,3 +4534,25 @@ button:focus-visible,
 .work-switcher-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-switcher-menu { min-width: 220px; max-width: 340px; max-height: 420px; overflow-y: auto; }
 .work-switcher-label { padding: 4px 8px; color: var(--color-text-muted); font-size: 12px; font-weight: 600; }
+
+
+/* Unified workspace view top headers */
+.outline-view-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.outline-view-header h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.outline-view-header p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
