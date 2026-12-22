@@ -227,28 +227,57 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
     if (ok) setQuote('')
   }
   const evidenceChapter = kind === 'resolved' ? (resolvedChapter || chapters[0]?.id || '') : (lastProgress || chapters[0]?.id || '')
-  return <article className="sb-item">
-    <div className="sb-row"><strong>{commitment.name}</strong><span className="sb-badge">{commitment.type === 'foreshadowing' ? '伏笔' : '情节线'} · {LEGACY_STATUS_LABEL[commitment.legacyStatus] ?? commitment.legacyStatus}</span><span className="sb-badge">承诺：{TRACKING_LABEL[commitment.trackingState]}</span></div>
-    <p className="field-help"><span>关联章节 {commitment.chapterCount} 个</span>{commitment.trackingState === 'tracking' && commitment.expectedToChapterId === null ? ' · 未设预期截止章：不判逾期' : ''}{commitment.evidence.length === 0 ? ' · 尚无回收/推进证据' : ` · 证据 ${commitment.evidence.length} 条`}</p>
-    <label className="field-label" htmlFor={`sb-commit-state-${commitment.threadId}`}>追踪状态</label>
-    <select id={`sb-commit-state-${commitment.threadId}`} className="select" value={trackingState} onChange={(e) => setTrackingState(e.target.value as StoryCommitmentView['trackingState'])}><option value="tracking">推进中 tracking</option><option value="resolved">已回收 resolved</option><option value="abandoned">已放弃 abandoned</option></select>
-    <label className="field-label" htmlFor={`sb-commit-from-${commitment.threadId}`}>预期回收起始章（可不设）</label>
-    <select id={`sb-commit-from-${commitment.threadId}`} className="select" value={expectedFrom} onChange={(e) => setExpectedFrom(e.target.value)}><option value="">未设</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
-    <label className="field-label" htmlFor={`sb-commit-to-${commitment.threadId}`}>预期回收截止章（含；不设则不判逾期）</label>
-    <select id={`sb-commit-to-${commitment.threadId}`} className="select" value={expectedTo} onChange={(e) => setExpectedTo(e.target.value)}><option value="">未设</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
-    <label className="field-label" htmlFor={`sb-commit-progress-${commitment.threadId}`}>最近推进章</label>
-    <select id={`sb-commit-progress-${commitment.threadId}`} className="select" value={lastProgress} onChange={(e) => setLastProgress(e.target.value)}><option value="">未记录</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
-    <label className="field-label" htmlFor={`sb-commit-resolved-${commitment.threadId}`}>回收章</label>
-    <select id={`sb-commit-resolved-${commitment.threadId}`} className="select" value={resolvedChapter} onChange={(e) => setResolvedChapter(e.target.value)}><option value="">未指定</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
-    <label className="field-label" htmlFor={`sb-commit-reason-${commitment.threadId}`}>延期/放弃/回收说明</label>
-    <input id={`sb-commit-reason-${commitment.threadId}`} className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：本卷暂不回收，已与编辑确认延后。" />
-    <div className="sb-row"><button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>保存承诺设置</button></div>
-    {commitment.evidence.map((item) => <div key={item.id} className="sb-quote">{item.quoteText}<small> · {item.chapterTitle} · {item.kind === 'resolved' ? '回收证据' : '推进证据'} · {item.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small> <button className="btn btn-ghost btn-small" aria-label={`移除「${commitment.name}」的承诺证据`} disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.commitments.removeEvidence(item.id), '已移除承诺证据，未改动正文。')}>移除证据</button></div>)}
-    <label className="field-label" htmlFor={`sb-commit-kind-${commitment.threadId}`}>新增证据类型</label>
-    <select id={`sb-commit-kind-${commitment.threadId}`} className="select" value={kind} onChange={(e) => setKind(e.target.value as 'progress' | 'resolved')}><option value="progress">推进证据</option><option value="resolved">回收证据</option></select>
-    <label className="field-label" htmlFor={`sb-commit-quote-${commitment.threadId}`}>新增证据原文（须逐字来自 {chapters.find((chapter) => chapter.id === evidenceChapter)?.title ?? '所选章节'}）</label>
-    <textarea id={`sb-commit-quote-${commitment.threadId}`} className="textarea" rows={2} value={quote} onChange={(e) => setQuote(e.target.value)} disabled={evidenceChapter === ''} />
-    <button className="btn btn-secondary btn-small" disabled={busy || quote.trim() === '' || evidenceChapter === ''} onClick={() => void addEvidence()}>添加承诺证据</button>
+  return <article className="sb-item sb-editor-card">
+    <div className="sb-row sb-editor-card-head">
+      <strong>{commitment.name}</strong>
+      <span className="sb-badge">{commitment.type === 'foreshadowing' ? '伏笔' : '情节线'} · {LEGACY_STATUS_LABEL[commitment.legacyStatus] ?? commitment.legacyStatus}</span>
+      <span className="sb-badge">承诺：{TRACKING_LABEL[commitment.trackingState]}</span>
+    </div>
+    <p className="field-help"><span>关联章节 {commitment.chapterCount} 个</span>{commitment.trackingState === 'tracking' && commitment.expectedToChapterId === null ? ' · 未设预期截止章：不判逾期' : ''}{commitment.evidence.length === 0 ? ' · 尚无回收/推进证据' : ' · 证据 ' + commitment.evidence.length + ' 条'}</p>
+    <div className="sb-field-grid">
+      <div className="sb-field">
+        <label className="field-label" htmlFor={`sb-commit-state-${commitment.threadId}`}>追踪状态</label>
+        <select id={`sb-commit-state-${commitment.threadId}`} className="select" value={trackingState} onChange={(e) => setTrackingState(e.target.value as StoryCommitmentView['trackingState'])}><option value="tracking">推进中 tracking</option><option value="resolved">已回收 resolved</option><option value="abandoned">已放弃 abandoned</option></select>
+      </div>
+      <div className="sb-field">
+        <label className="field-label" htmlFor={`sb-commit-from-${commitment.threadId}`}>预期回收起始章（可不设）</label>
+        <select id={`sb-commit-from-${commitment.threadId}`} className="select" value={expectedFrom} onChange={(e) => setExpectedFrom(e.target.value)}><option value="">未设</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+      </div>
+      <div className="sb-field">
+        <label className="field-label" htmlFor={`sb-commit-to-${commitment.threadId}`}>预期回收截止章（含；不设则不判逾期）</label>
+        <select id={`sb-commit-to-${commitment.threadId}`} className="select" value={expectedTo} onChange={(e) => setExpectedTo(e.target.value)}><option value="">未设</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+      </div>
+      <div className="sb-field">
+        <label className="field-label" htmlFor={`sb-commit-progress-${commitment.threadId}`}>最近推进章</label>
+        <select id={`sb-commit-progress-${commitment.threadId}`} className="select" value={lastProgress} onChange={(e) => setLastProgress(e.target.value)}><option value="">未记录</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+      </div>
+      <div className="sb-field">
+        <label className="field-label" htmlFor={`sb-commit-resolved-${commitment.threadId}`}>回收章</label>
+        <select id={`sb-commit-resolved-${commitment.threadId}`} className="select" value={resolvedChapter} onChange={(e) => setResolvedChapter(e.target.value)}><option value="">未指定</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
+      </div>
+      <div className="sb-field sb-field-wide">
+        <label className="field-label" htmlFor={`sb-commit-reason-${commitment.threadId}`}>延期/放弃/回收说明</label>
+        <input id={`sb-commit-reason-${commitment.threadId}`} className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：本卷暂不回收，已与编辑确认延后。" />
+      </div>
+    </div>
+    <div className="sb-editor-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>保存承诺设置</button></div>
+    <div className="sb-subcard">
+      <h4 className="sb-subcard-title">承诺证据 · {commitment.evidence.length} 条</h4>
+      {commitment.evidence.length === 0
+        ? <p className="field-help">尚无推进或回收证据。可按下方类型补录逐字原文。</p>
+        : <div className="sb-evidence-items">{commitment.evidence.map((item) => <div key={item.id} className="sb-quote">{item.quoteText}<small> · {item.chapterTitle} · {item.kind === 'resolved' ? '回收证据' : '推进证据'} · {item.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small> <button className="btn btn-ghost btn-small" aria-label={`移除「${commitment.name}」的承诺证据`} disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.commitments.removeEvidence(item.id), '已移除承诺证据，未改动正文。')}>移除证据</button></div>)}</div>}
+      <div className="sb-field-grid">
+        <div className="sb-field">
+          <label className="field-label" htmlFor={`sb-commit-kind-${commitment.threadId}`}>新增证据类型</label>
+          <select id={`sb-commit-kind-${commitment.threadId}`} className="select" value={kind} onChange={(e) => setKind(e.target.value as 'progress' | 'resolved')}><option value="progress">推进证据</option><option value="resolved">回收证据</option></select>
+        </div>
+        <div className="sb-field sb-field-wide">
+          <label className="field-label" htmlFor={`sb-commit-quote-${commitment.threadId}`}>新增证据原文（须逐字来自 {chapters.find((chapter) => chapter.id === evidenceChapter)?.title ?? '所选章节'}）</label>
+          <textarea id={`sb-commit-quote-${commitment.threadId}`} className="textarea" rows={2} value={quote} onChange={(e) => setQuote(e.target.value)} disabled={evidenceChapter === ''} />
+        </div>
+      </div>
+      <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy || quote.trim() === '' || evidenceChapter === ''} onClick={() => void addEvidence()}>添加承诺证据</button></div>
+    </div>
   </article>
 }
 
@@ -267,17 +296,25 @@ function TimelineCard({ event, chapters, busy, runAction }: { event: TimelineEve
     eventId: event.id, title: event.title, timeLabel: event.timeLabel, description: event.description, chapterIds: event.chapterIds,
     timeKind, chapterRoles: event.chapterIds.map((id) => ({ chapterId: id, narrativeRole: roles[id] ?? 'present' })),
   }), '时间线设置已保存。')
-  return <article className="sb-item">
-    <div className="sb-row"><strong>{event.title}</strong><span className="sb-badge">{event.timeLabel.trim() === '' ? '故事时间未定' : event.timeLabel}</span><span className="sb-badge">时间类型：{TIME_KIND_LABEL[event.timeKind]}</span></div>
-    <p>{event.description || '暂无描述'}</p>
-    <p className="field-help">关联章节 {event.chapterIds.length} 个{event.chapterIds.length > 0 ? `：${event.chapterIds.map(title).join('、')}` : ''}</p>
-    <label className="field-label" htmlFor={`sb-time-kind-${event.id}`}>故事时间类型</label>
-    <select id={`sb-time-kind-${event.id}`} className="select" value={timeKind} onChange={(e) => setTimeKind(e.target.value as TimelineTimeKind)}><option value="ordered">明确有序 ordered（可参与时间线矛盾规则）</option><option value="relative">相对 relative</option><option value="unknown">未知 unknown</option></select>
-    {event.chapterIds.map((chapterId) => <div key={chapterId}>
-      <label className="field-label" htmlFor={`sb-role-${event.id}-${chapterId}`}>事件「{event.title}」在「{title(chapterId)}」的叙述角色</label>
-      <select id={`sb-role-${event.id}-${chapterId}`} className="select" value={roles[chapterId] ?? 'present'} onChange={(e) => setRoles({ ...roles, [chapterId]: e.target.value as TimelineNarrativeRole })}><option value="present">当前发生 present</option><option value="flashback">回忆 flashback（不判叙述顺序矛盾）</option><option value="mentioned">仅提及 mentioned</option></select>
-    </div>)}
-    <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void save()}>保存时间线设置</button>
+  return <article className="sb-item sb-editor-card">
+    <div className="sb-row sb-editor-card-head">
+      <strong>{event.title}</strong>
+      <span className="sb-badge">{event.timeLabel.trim() === '' ? '故事时间未定' : event.timeLabel}</span>
+      <span className="sb-badge">时间类型：{TIME_KIND_LABEL[event.timeKind]}</span>
+    </div>
+    <p className="sb-editor-description">{event.description || '暂无描述'}</p>
+    <p className="field-help">关联章节 {event.chapterIds.length} 个{event.chapterIds.length > 0 ? '：' + event.chapterIds.map(title).join('、') : ''}</p>
+    <div className="sb-field-grid">
+      <div className="sb-field">
+        <label className="field-label" htmlFor={`sb-time-kind-${event.id}`}>故事时间类型</label>
+        <select id={`sb-time-kind-${event.id}`} className="select" value={timeKind} onChange={(e) => setTimeKind(e.target.value as TimelineTimeKind)}><option value="ordered">明确有序 ordered（可参与时间线矛盾规则）</option><option value="relative">相对 relative</option><option value="unknown">未知 unknown</option></select>
+      </div>
+      {event.chapterIds.map((chapterId) => <div key={chapterId} className="sb-field">
+        <label className="field-label" htmlFor={`sb-role-${event.id}-${chapterId}`}>事件「{event.title}」在「{title(chapterId)}」的叙述角色</label>
+        <select id={`sb-role-${event.id}-${chapterId}`} className="select" value={roles[chapterId] ?? 'present'} onChange={(e) => setRoles({ ...roles, [chapterId]: e.target.value as TimelineNarrativeRole })}><option value="present">当前发生 present</option><option value="flashback">回忆 flashback（不判叙述顺序矛盾）</option><option value="mentioned">仅提及 mentioned</option></select>
+      </div>)}
+    </div>
+    <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void save()}>保存时间线设置</button></div>
   </article>
 }
 
@@ -286,17 +323,17 @@ function SummaryCard({ summary, busy, runAction }: { summary: StorySummaryView; 
   const [editingOpen, setEditingOpen] = useState(false)
   useEffect(() => { setEdit(summary.content) }, [summary.content, summary.updatedAt])
   const label = summary.status === 'draft' ? 'AI 草稿' : summary.status === 'confirmed' ? '已确认' : '历史版本'
-  return <article className="sb-item">
-    <div className="sb-row"><strong>{summary.targetTitle} · {label}</strong>{summary.stale ? <span className="sb-badge warn">可能过期：正文或顺序已变化</span> : null}</div>
-    <p>{summary.content}</p>
+  return <article className="sb-item sb-editor-card sb-summary-card">
+    <div className="sb-row sb-editor-card-head"><strong>{summary.targetTitle} · {label}</strong>{summary.stale ? <span className="sb-badge warn">可能过期：正文或顺序已变化</span> : null}</div>
+    <p className="sb-summary-content">{summary.content}</p>
     {summary.origin === 'ai' ? <p className="field-help">AI 草稿来源：{summary.providerName ?? '模型服务'} · {summary.model ?? '未知模型'}{summary.status === 'draft' ? '；采用前不会覆盖已确认摘要。' : ''}</p> : null}
-    {summary.status === 'draft' ? <div className="sb-row"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.adopt(summary.id), '已采用为已确认摘要。')}>采用为已确认</button><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.deleteDraft(summary.id), '已丢弃摘要草稿。')}>丢弃草稿</button></div> : null}
+    {summary.status === 'draft' ? <div className="sb-editor-actions"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.adopt(summary.id), '已采用为已确认摘要。')}>采用为已确认</button><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.deleteDraft(summary.id), '已丢弃摘要草稿。')}>丢弃草稿</button></div> : null}
     {summary.status === 'confirmed' ? <details className="sb-history" open={editingOpen} onToggle={(event) => setEditingOpen(event.currentTarget.open)}><summary>编辑已确认摘要</summary>
-      {editingOpen ? <>
+      {editingOpen ? <div className="sb-summary-editor">
         <label className="field-label" htmlFor={`sb-summary-edit-${summary.id}`}>编辑摘要：{summary.targetTitle}</label>
         <textarea id={`sb-summary-edit-${summary.id}`} className="textarea" rows={3} value={edit} onChange={(e) => setEdit(e.target.value)} />
-        <button className="btn btn-secondary btn-small" disabled={busy || edit.trim() === ''} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.save({ id: summary.id, workId: summary.workId, targetKind: summary.targetKind, targetId: summary.targetId, content: edit }), '摘要已更新。')}>保存摘要修改</button>
-      </> : null}
+        <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy || edit.trim() === ''} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.save({ id: summary.id, workId: summary.workId, targetKind: summary.targetKind, targetId: summary.targetId, content: edit }), '摘要已更新。')}>保存摘要修改</button></div>
+      </div> : null}
     </details> : null}
   </article>
 }
@@ -423,15 +460,45 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     <div className="sb-tabs" role="tablist" aria-label="故事圣经页签">{TABS.map((item) => <button key={item.id} role="tab" aria-selected={tab === item.id} className={`sb-tab${tab === item.id ? ' is-active' : ''}`} onClick={() => setTab(item.id)}>{item.label}{item.id === 'pending' && overview !== null && overview.pending > 0 ? ` ${overview.pending}` : ''}{item.id === 'reports' && topReport !== null ? ` ${topReport.findings.filter((finding) => finding.status === 'open' && (finding.severity === 'hard' || finding.severity === 'risk')).length}` : ''}</button>)}</div>
     {showForm ? <EntryForm key={editing?.id ?? 'new'} workId={workId} chapters={chapters} entities={entities} initial={editing} activeChapterId={activeChapterId} busy={busy} onSave={saveEntry} onCancel={() => { setShowForm(false); setEditing(null) }} /> : null}
 
-    {tab === 'overview' ? <section className="sb-card">
+    {tab === 'overview' ? <section className="sb-card sb-overview">
       <h2>从这里开始</h2>
       <p>先建立可信的故事事实，再运行本地规则审查。AI 只能把候选放入「待确认」，不会直接写入。</p>
-      {overview === null || overview.provider === null ? <p className="inline-notice">尚未配置 AI 服务。仍可手动维护并运行本地规则；AI 抽取与摘要需先配置模型服务。</p> : <p className="field-help">当前 AI 服务：{overview.provider.name} · {overview.provider.model}</p>}
-      {/* <p className="field-help">零误报门禁：硬矛盾/风险只由本地确定性规则产生；AI 语义审校只显示“待核对（AI 线索）”，不会被当作明确错误。</p> */}
-      <div className="sb-row"><button className="btn btn-secondary" onClick={() => setTab('entries')}>查看故事记忆</button><button className="btn btn-secondary" onClick={() => setTab('summaries')}>查看摘要覆盖</button></div>
-      <h3>当前章可核对的记忆{activeChapterId !== null && chapters[activeIndex] ? `（${chapters[activeIndex]!.title}）` : ''}</h3>
-      {activeChapterId === null ? <p className="field-help">请先在写作视图选择一章，再回到这里查看「此刻」的已确认状态。</p> : currentEntries.length === 0 ? <p className="field-help">当前章没有带有有效原文证据、生效范围覆盖本章的已确认/已锁定条目。未知字段不显示为“没有问题”。</p> : <ul>{currentEntries.map((entry) => <li key={entry.id}><strong>{entry.statement}</strong><span className="field-help">（{KIND_LABEL[entry.kind] ?? entry.kind} · {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，至 ${entry.scopeToTitle} 前` : ''} · {entry.status === 'locked' ? '已锁定' : '已确认'}）</span></li>)}</ul>}
-      <p className="field-help">这里只显示已确认且有当前有效证据的条目，不发起 AI 请求，也不是自动生成上下文包。</p>
+      <div className="sb-overview-panels">
+        <div className="sb-overview-panel">
+          <div className="sb-overview-panel-title">当前 AI 服务</div>
+          {overview === null || overview.provider === null
+            ? <p className="inline-notice">尚未配置 AI 服务。仍可手动维护并运行本地规则；AI 抽取与摘要需先配置模型服务。</p>
+            : <div className="sb-overview-service-value">{overview.provider.name}<span>{overview.provider.model}</span></div>}
+        </div>
+        <div className="sb-overview-panel">
+          <div className="sb-overview-panel-title">快捷入口</div>
+          <div className="sb-row sb-overview-actions">
+            <button className="btn btn-secondary" onClick={() => setTab('entries')}>查看故事记忆</button>
+            <button className="btn btn-secondary" onClick={() => setTab('summaries')}>查看摘要覆盖</button>
+          </div>
+          <p className="field-help">故事记忆集中查看人物状态、知识与规则；摘要覆盖用于核对各章摘要是否齐全。</p>
+        </div>
+      </div>
+      <div className="sb-current-memory">
+        <div className="sb-current-memory-head">
+          <div>
+            <h3>当前章可核对的记忆</h3>
+            {activeChapterId !== null && chapters[activeIndex] ? <p className="field-help">{chapters[activeIndex]!.title}</p> : null}
+          </div>
+          <span className="sb-badge">{currentEntries.length} 条可用</span>
+        </div>
+        {activeChapterId === null
+          ? <div className="sb-empty">请先在写作视图选择一章，再回到这里查看「此刻」的已确认状态。</div>
+          : currentEntries.length === 0
+            ? <div className="sb-empty">当前章没有带有有效原文证据、生效范围覆盖本章的已确认/已锁定条目。未知字段不显示为“没有问题”。</div>
+            : <ul className="sb-memory-list">{currentEntries.map((entry) => (
+              <li key={entry.id} className="sb-memory-item">
+                <div className="sb-memory-main"><strong>{entry.statement}</strong><p className="field-help">{KIND_LABEL[entry.kind] ?? entry.kind} · {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，至 ${entry.scopeToTitle} 前` : ''}</p></div>
+                <span className={`sb-badge sb-${entry.status}`}>{entry.status === 'locked' ? '已锁定' : '已确认'}</span>
+              </li>
+            ))}</ul>}
+        <p className="sb-note">这里只显示已确认且有当前有效证据的条目，不发起 AI 请求，也不是自动生成上下文包。</p>
+      </div>
     </section> : null}
 
     {tab === 'pending' ? <section className="sb-card"><h2>待确认候选</h2><p className="field-help">以下是 AI 候选，尚未写入故事圣经。请核对原文依据后确认；AI 也可能出错。</p>{proposals.length === 0 ? <p>还没有 AI 候选。点击「从正文抽取」后会出现在这里。</p> : proposals.map((p) => <article key={p.id} className="sb-item">
@@ -448,14 +515,28 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       {visibleEntries.length === 0 ? <p>{entries.length === 0 ? '还没有可核对的故事记忆。手写录入，或从正文抽取后逐项确认。' : '没有匹配筛选条件的故事记忆。'}</p> : visibleEntries.map((entry) => <EntryCard key={entry.id} entry={entry} busy={busy} runAction={act} onEdit={(target) => { setEditing(target); setShowForm(true) }} />)}
     </section> : null}
 
-    {tab === 'timeline' ? <section className="sb-card"><h2>时间线</h2><p className="field-help">故事时间类型与章节叙述角色决定时间线规则；只有明确有序且都标为“当前发生”的事件，才会与叙述顺序比较。倒叙/回忆/提及/相对/未知不会报硬矛盾。</p>{timeline.length === 0 ? <p>还没有时间线事件。可到「设定 → 时间线」添加。</p> : timeline.map((event) => <TimelineCard key={event.id} event={event} chapters={chapters} busy={busy} runAction={act} />)}</section> : null}
+    {tab === 'timeline' ? <section className="sb-card">
+      <h2>时间线</h2>
+      <p className="field-help">故事时间类型与章节叙述角色决定时间线规则；只有明确有序且都标为“当前发生”的事件，才会与叙述顺序比较。倒叙/回忆/提及/相对/未知不会报硬矛盾。</p>
+      {timeline.length === 0 ? <div className="sb-empty">还没有时间线事件。可到「设定 → 时间线」添加。</div> : <div className="sb-editor-list">{timeline.map((event) => <TimelineCard key={event.id} event={event} chapters={chapters} busy={busy} runAction={act} />)}</div>}
+    </section> : null}
 
-    {tab === 'threads' ? <section className="sb-card"><h2>情节线与伏笔</h2><p className="field-help">这里设置作者确认的预期回收窗口、推进与回收证据。只有你明确设了截止章，超过它的“推进中”承诺才会被判为风险；未设期限不判逾期。已标记回收但没有当前有效回收证据会提示补证。AI 不会直接修改这些状态。</p>{commitments.length === 0 ? <p>还没有情节线或伏笔。可到「情节线与伏笔」创建。</p> : commitments.map((commitment) => <CommitmentCard key={commitment.threadId} commitment={commitment} chapters={chapters} busy={busy} runAction={act} />)}</section> : null}
+    {tab === 'threads' ? <section className="sb-card">
+      <h2>情节线与伏笔</h2>
+      <p className="field-help">这里设置作者确认的预期回收窗口、推进与回收证据。只有你明确设了截止章，超过它的“推进中”承诺才会被判为风险；未设期限不判逾期。已标记回收但没有当前有效回收证据会提示补证。AI 不会直接修改这些状态。</p>
+      {commitments.length === 0 ? <div className="sb-empty">还没有情节线或伏笔。可到「情节线与伏笔」创建。</div> : <div className="sb-editor-list">{commitments.map((commitment) => <CommitmentCard key={commitment.threadId} commitment={commitment} chapters={chapters} busy={busy} runAction={act} />)}</div>}
+    </section> : null}
 
-    {tab === 'summaries' ? <section className="sb-card"><h2>摘要</h2><p className="field-help">摘要用于帮助回顾，不是事实证据；与已确认事实冲突时请核对原文。手写保存即确认；AI 摘要先成草稿，采用才替换已确认摘要。</p>
-      <label className="field-label" htmlFor="sb-summary">为当前章手写摘要</label><textarea id="sb-summary" className="textarea" rows={4} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
-      <div className="sb-row"><button className="btn btn-primary" disabled={busy || summaryText.trim() === '' || activeChapterId === null} onClick={() => void act(async () => { if (activeChapterId === null) return { ok: false, error: { message: '请先在写作视图选择章节。' } }; const res = await window.stardraft.storyBible.summaries.save({ workId, targetKind: 'chapter', targetId: activeChapterId, content: summaryText }); if (res.ok) setSummaryText(''); return res }, '已保存并确认摘要。')}>保存并确认</button><button className="btn btn-secondary" disabled={busy || activeRun?.status === 'running'} onClick={() => void prepareRun('memory-steward')}>生成 AI 摘要草稿</button></div>
-      {summaries.length === 0 ? <p>还没有摘要。可以手写当前章摘要，或配置 AI 后生成草稿。</p> : summaries.map((summary) => <SummaryCard key={summary.id} summary={summary} busy={busy} runAction={act} />)}
+    {tab === 'summaries' ? <section className="sb-card">
+      <h2>摘要</h2>
+      <p className="field-help">摘要用于帮助回顾，不是事实证据；与已确认事实冲突时请核对原文。手写保存即确认；AI 摘要先成草稿，采用才替换已确认摘要。</p>
+      <div className="sb-compose-card">
+        <label className="field-label" htmlFor="sb-summary">为当前章手写摘要</label>
+        <textarea id="sb-summary" className="textarea" rows={4} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
+        <div className="sb-editor-actions"><button className="btn btn-primary" disabled={busy || summaryText.trim() === '' || activeChapterId === null} onClick={() => void act(async () => { if (activeChapterId === null) return { ok: false, error: { message: '请先在写作视图选择章节。' } }; const res = await window.stardraft.storyBible.summaries.save({ workId, targetKind: 'chapter', targetId: activeChapterId, content: summaryText }); if (res.ok) setSummaryText(''); return res }, '已保存并确认摘要。')}>保存并确认</button><button className="btn btn-secondary" disabled={busy || activeRun?.status === 'running'} onClick={() => void prepareRun('memory-steward')}>生成 AI 摘要草稿</button></div>
+      </div>
+      <div className="sb-list-heading"><h3>已保存摘要</h3><span>{summaries.length} 条</span></div>
+      {summaries.length === 0 ? <div className="sb-empty">还没有摘要。可以手写当前章摘要，或配置 AI 后生成草稿。</div> : <div className="sb-editor-list">{summaries.map((summary) => <SummaryCard key={summary.id} summary={summary} busy={busy} runAction={act} />)}</div>}
     </section> : null}
 
     {tab === 'voice' ? <section className="sb-card"><h2>文风档案</h2><p className="field-help">这些是写作参考，不是不可改的硬规则；本版只维护，不会自动检测或修改正文。</p>{voices.map((v) => <article className="sb-item" key={v.id}><strong>{v.name}</strong><p>{v.styleNotes}</p><p className="field-help">{v.scope === 'character' ? '人物口吻' : '叙述文风'} · {v.pov || '未设视角'} · {v.tense || '未设时态'} · {v.samples.length} 条原文样本{v.forbiddenPhrases.length > 0 ? ` · 禁用表达：${v.forbiddenPhrases.join('、')}` : ''}</p>{v.samples.map((sample) => <div key={sample.id} className="sb-quote">{sample.quoteText}<small> · {sample.chapterTitle}</small> <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.voice.removeSample(sample.id), '已移除文风样段，不改动原章节。')}>移除样段</button></div>)}</article>)}{voices.length === 0 ? <p>还没有文风档案。可以先写一段叙述风格或人物口吻说明。</p> : null}
