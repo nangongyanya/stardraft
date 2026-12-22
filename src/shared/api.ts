@@ -294,7 +294,7 @@ export interface StardraftApi {
     startupStatus(): Promise<Result<StartupStatus>>
     openDataDir(): Promise<Result<null>>
     copyDataDirPath(): Promise<Result<null>>
-    openRepository(): Promise<Result<null>>
+    openRepository(channel: 'gitee' | 'github'): Promise<Result<null>>
     allowClose(): void
     cancelClose(): void
     quit(): void

@@ -141,6 +141,8 @@ export const windowStateSchema = z
 
 export const emptyRequestSchema = z.undefined()
 
+export const openRepositoryRequestSchema = z.object({ channel: z.enum(['gitee', 'github']) }).strict()
+
 export const workIdRequestSchema = z.object({ workId: idSchema }).strict()
 export const workUpdateRequestSchema = z
   .object({ workId: idSchema, input: workInputSchema })

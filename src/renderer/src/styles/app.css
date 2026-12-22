@@ -4263,7 +4263,9 @@ button:focus-visible,
 
 /* v1.0 homepage footer: open-source address and voluntary sponsorship */
 .home-footer { margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--color-border-subtle); display: flex; flex-direction: column; gap: 12px; }
-.repo-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.repo-list { display: flex; flex-direction: column; gap: 12px; }
+.repo-row-head { display: flex; align-items: center; gap: 10px; }
+.repo-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); background: var(--color-bg-paper); }
 .repo-row-copy { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .repo-row-icon { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: var(--radius-md); color: var(--color-accent); background: var(--color-bg-active); }
 .repo-row-copy strong { font-size: 14px; }

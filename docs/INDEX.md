@@ -69,7 +69,7 @@ v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自
 | [v1.0/test-cases.md](./v1.0/test-cases.md) · [test-report.md](./v1.0/test-report.md) | 自动化/性能通过；人工验收通过 | Stage 4：常规 Vitest **223 passed / 9 skipped**；行覆盖 **85.25%**；性能开启 **232/232**；E2E **37/37**；typecheck/lint/build 通过。v1.0 性能：1M字/500章打开目录最大18.8ms、保存最大8.8ms；启动/RSS未测。真实更新源/签名未配置，内部试用包更新默认禁用；人工验收通过 |
 | [v1.0/release-note.md](./v1.0/release-note.md) · [release-plan.md](./v1.0/release-plan.md) | 已生成 | Stage 5：v1.0.0 内部试用说明、升级/回滚、未签名安装包指纹（140,253,775 字节，SHA-256 见 release-plan）；未对外公开，自动更新默认禁用 |
 | [v1.0/assets/sponsor-alipay.jpg](./v1.0/assets/sponsor-alipay.jpg) · [sponsor-wechat.png](./v1.0/assets/sponsor-wechat.png) | 已打包进应用本地资源 | 所有者提供的两张收款码原图（SHA-256 与附件及 renderer 资源一致）；首页赞助展开显示 |
-| [docs/assets/screenshots](./assets/screenshots/) | 已生成（7 张） | 当前版本真实界面截图（1480×940）：welcome/home/sponsor/writing/outline/creative-center/ai-assistant；README 中英文引用，演示数据为合成内容 |
+| [docs/assets/screenshots](./assets/screenshots/) | 已生成（8 张） | 当前版本真实界面截图（1480×940）：welcome/home/sponsor/writing/outline/creative-center/ai-assistant/ai-assistant-quick；README 中英文引用，演示数据为合成内容 |
 
 > v1.0 于 2026-12-20 经所有者确认「人工验收通过」并关闭为内部试用就绪；自动化、构建、文档与反馈修复完成。未签名安装包已存在；真实 HTTPS 更新源、Windows 签名与真更新安装未验证，更新中心在该包显示禁用且零请求。
 

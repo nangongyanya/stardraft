@@ -2,6 +2,20 @@ export const OPEN_SOURCE_REPOSITORY_URL = 'https://gitee.com/nangongyanya/stardr
 export const OPEN_SOURCE_REPOSITORY_LABEL = 'gitee.com/nangongyanya/stardraft'
 export const OPEN_SOURCE_REPOSITORY_DESCRIPTION = '星尘手稿是开源项目'
 
+export type RepositoryChannel = 'gitee' | 'github'
+
+export interface RepositoryChannelMeta {
+  channel: RepositoryChannel
+  platform: string
+  url: string
+  shortLabel: string
+}
+
+export const OPEN_SOURCE_REPOSITORIES: RepositoryChannelMeta[] = [
+  { channel: 'gitee', platform: 'Gitee', url: 'https://gitee.com/nangongyanya/stardraft', shortLabel: 'gitee.com/nangongyanya/stardraft' },
+  { channel: 'github', platform: 'GitHub', url: 'https://github.com/nangongyanya/stardraft', shortLabel: 'github.com/nangongyanya/stardraft' },
+]
+
 export const SPONSOR_TITLE = '投喂作者｜写小说不一定发财，但咖啡可以先喝'
 export const SPONSOR_SUMMARY = '写小说不一定发财，但咖啡可以先喝。'
 export const SPONSOR_BODY_LINES = [

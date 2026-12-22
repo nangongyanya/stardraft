@@ -22,27 +22,25 @@ test('v1.0 homepage shows Gitee, copy/open actions, and playful voluntary sponso
   await expect(footer).toBeVisible()
   await expect(footer.getByText('星尘手稿是开源项目')).toBeVisible()
   await expect(footer.getByText('https://gitee.com/nangongyanya/stardraft', { exact: true })).toHaveCount(0)
-  await expect(footer.locator('code')).toHaveText('gitee.com/nangongyanya/stardraft')
+  await expect(footer.locator('code').nth(0)).toHaveText('gitee.com/nangongyanya/stardraft')
+  await expect(footer.locator('code').nth(1)).toHaveText('github.com/nangongyanya/stardraft')
   await expect(window.getByRole('heading', { name: '还没有作品' })).toBeVisible()
-  await expect(footer.locator('.sponsor-panel')).not.toHaveAttribute('open', '')
+  await expect(footer.locator('.sponsor-panel')).toHaveAttribute('open', '')
   await expect(footer.getByText('投喂作者｜写小说不一定发财，但咖啡可以先喝', { exact: true })).toBeVisible()
-  await expect(footer.getByRole('img', { name: '支付宝赞助收款码' })).toBeHidden()
+  await expect(footer.getByRole('img', { name: '支付宝赞助收款码' })).toBeVisible()
   // Install a local spy on Electron's shell from the test; no browser is actually launched.
   await app.evaluate(({ shell }) => {
     const state = globalThis as unknown as { __openedRepositoryUrls?: string[] }
     state.__openedRepositoryUrls = []
     shell.openExternal = async (url: string): Promise<void> => { state.__openedRepositoryUrls?.push(url) }
   })
-  await footer.getByRole('button', { name: '在浏览器打开' }).click()
+  await footer.getByRole('button', { name: '在浏览器打开 Gitee' }).click()
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as { __openedRepositoryUrls?: string[] }).__openedRepositoryUrls ?? [])).toEqual(['https://gitee.com/nangongyanya/stardraft'])
   await expect(footer.getByRole('status').filter({ hasText: '已请求系统默认浏览器打开仓库' })).toBeVisible()
-  await footer.getByRole('button', { name: '复制地址' }).click()
+  await footer.getByRole('button', { name: '复制 Gitee 地址' }).click()
   await expect(footer.getByRole('button', { name: '已复制地址' })).toBeVisible()
   expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('https://gitee.com/nangongyanya/stardraft')
 
-  await footer.locator('summary').click()
-  await expect(footer.locator('.sponsor-panel')).toHaveAttribute('open', '')
-  await expect(footer.getByRole('img', { name: '支付宝赞助收款码' })).toBeVisible()
   await expect(footer.getByRole('img', { name: '微信支付赞助收款码' })).toBeVisible()
   await expect(footer.getByText('微信支付', { exact: true })).toBeVisible()
   await expect(footer.getByText('支付宝', { exact: true })).toBeVisible()

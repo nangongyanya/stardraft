@@ -26,6 +26,7 @@ import {
   backupRestoreRequestSchema,
   batchRequestSchema,
   emptyRequestSchema,
+  openRepositoryRequestSchema,
   exportRequestSchema,
   snapshotChapterRequestSchema,
   snapshotManualRequestSchema,
@@ -249,7 +250,7 @@ export interface InvokeDependencies {
   revealLast: () => void
   openDataDir: () => Promise<void>
   copyDataDirPath: () => Promise<void>
-  openRepository?: () => Promise<void>
+  openRepository?: (channel: 'gitee' | 'github') => Promise<void>
   getStartupStatus: () => StartupStatus
   getRecoveryNotice: () => 'unclean-exit' | null
   pickTextImportFiles: () => Promise<ImportPickResult>
@@ -300,11 +301,12 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       parseRequest(emptyRequestSchema, payload)
       await deps.copyDataDirPath()
       return null
-    case IPC_CHANNELS.appOpenRepository:
-      parseRequest(emptyRequestSchema, payload)
+    case IPC_CHANNELS.appOpenRepository: {
+      const { channel: repoChannel } = parseRequest(openRepositoryRequestSchema, payload)
       if (deps.openRepository === undefined) throw new AppError('IO_FAILED', '无法打开浏览器，请手动复制仓库地址。')
-      await deps.openRepository()
+      await deps.openRepository(repoChannel)
       return null
+    }
     case IPC_CHANNELS.worksList:
       parseRequest(emptyRequestSchema, payload)
       return listWorks(deps.db)

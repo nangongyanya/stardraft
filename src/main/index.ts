@@ -13,7 +13,7 @@ import {
   type OpenDialogOptions,
 } from 'electron'
 import { APP_ID, APP_NAME } from '@shared/defaults'
-import { OPEN_SOURCE_REPOSITORY_URL } from '@core/home-content'
+import { OPEN_SOURCE_REPOSITORIES } from '@core/home-content'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type {
   AppInfo,
@@ -284,9 +284,13 @@ async function openDataDir(): Promise<void> {
   }
 }
 
-async function openRepository(): Promise<void> {
+const REPOSITORY_URLS = new Map(OPEN_SOURCE_REPOSITORIES.map((repo) => [repo.channel, repo.url] as const))
+
+async function openRepository(channel: 'gitee' | 'github'): Promise<void> {
+  const url = REPOSITORY_URLS.get(channel)
+  if (!url) throw new AppError('IO_FAILED', '无法打开浏览器，请手动复制仓库地址。')
   try {
-    await shell.openExternal(OPEN_SOURCE_REPOSITORY_URL)
+    await shell.openExternal(url)
     logger.info('Opened open-source repository in external browser')
   } catch (error) {
     logger.error('Unable to open open-source repository in external browser', error)
