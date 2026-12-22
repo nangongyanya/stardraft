@@ -67,7 +67,7 @@ const SOURCE_LABELS: Record<AiContextSourceKey, string> = {
 const EMPTY_USAGE: AiUsage = { promptTokens: null, completionTokens: null, totalTokens: null }
 
 function emptyProviderDraft(): AiProviderSaveRequest {
-  return { name: '', baseUrl: '', model: '', apiKey: '' }
+  return { name: '', baseUrl: '', model: '', apiKey: '', reasoningEnabled: true }
 }
 function emptyTemplateDraft(capability: AiCapability = 'continue'): AiTemplateInput {
   return { name: '', capability, promptText: '' }
@@ -259,7 +259,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
         } else {
           setEditingProviderId(row.id)
           setProviderPresetId(findAiProviderPresetByBaseUrl(row.baseUrl)?.id ?? '')
-          setProviderDraft({ id: row.id, name: row.name, baseUrl: row.baseUrl, model: row.model, apiKey: '' })
+          setProviderDraft({ id: row.id, name: row.name, baseUrl: row.baseUrl, model: row.model, apiKey: '', reasoningEnabled: row.reasoningEnabled })
         }
       }
       setConfirmMode('dirty')
@@ -273,7 +273,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
     } else {
       setEditingProviderId(row.id)
       setProviderPresetId(findAiProviderPresetByBaseUrl(row.baseUrl)?.id ?? '')
-      setProviderDraft({ id: row.id, name: row.name, baseUrl: row.baseUrl, model: row.model, apiKey: '' })
+      setProviderDraft({ id: row.id, name: row.name, baseUrl: row.baseUrl, model: row.model, apiKey: '', reasoningEnabled: row.reasoningEnabled })
     }
   }
   function editProviderDraft(next: AiProviderSaveRequest): void {
@@ -296,7 +296,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
       reportDirty(false)
       setEditingProviderId(saved.data.id)
       setProviderPresetId(findAiProviderPresetByBaseUrl(saved.data.baseUrl)?.id ?? '')
-      setProviderDraft({ id: saved.data.id, name: saved.data.name, baseUrl: saved.data.baseUrl, model: saved.data.model, apiKey: '' })
+      setProviderDraft({ id: saved.data.id, name: saved.data.name, baseUrl: saved.data.baseUrl, model: saved.data.model, apiKey: '', reasoningEnabled: saved.data.reasoningEnabled })
       setProviderMessage('配置已保存。API Key 不会再次显示。')
       await reloadMeta()
     } catch (error) {
@@ -750,7 +750,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         <button type="button" className="btn btn-secondary btn-small" onClick={() => editProvider(null)}>＋ 新建配置</button>
                         {providers.map((p) => (
                           <button key={p.id} type="button" className={`ai-provider-item${editingProviderId === p.id ? ' is-selected' : ''}`} onClick={() => editProvider(p)}>
-                            <strong>{p.name}</strong><small>{p.model}{p.isActive ? ' · 当前使用' : ''}</small>
+                            <strong>{p.name}</strong><small>{p.model}{p.isActive ? ' · 当前使用' : ''}{p.reasoningEnabled ? '' : ' · 对话推理关闭'}</small>
                           </button>
                         ))}
                       </div>
@@ -775,6 +775,11 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         <label className="field-label" htmlFor="ai-provider-key">API Key</label>
                         <input id="ai-provider-key" type="password" autoComplete="off" className="input" placeholder={editingProviderId === null ? '远程服务必填；本机回环可留空' : '已保存，留空则保留原密钥'} value={providerDraft.apiKey ?? ''} onChange={(e) => editProviderDraft({ ...providerDraft, apiKey: e.target.value })} />
                         <p className="field-help">只写不读；仅用系统安全存储加密保存，不会明文落盘或回显。</p>
+                        <label className="cc-check-label ai-provider-reasoning" htmlFor="ai-provider-reasoning">
+                          <input id="ai-provider-reasoning" type="checkbox" checked={providerDraft.reasoningEnabled !== false} onChange={(e) => editProviderDraft({ ...providerDraft, reasoningEnabled: e.target.checked })} />
+                          <span>开启对话推理</span>
+                        </label>
+                        <p className="field-help">仅对 DeepSeek 模型生效。开启会让章节规划、一致性审查等复杂任务更稳，但速度较慢、消耗更多 token；关闭后请求不启用思考模式（thinking: disabled），回复更快更省，但复杂规划与生成质量可能下降。简单润色/起名可按需关闭。</p>
                         <div className="ai-form-actions">
                           <button type="button" className="btn btn-primary" disabled={providerBusy} onClick={() => void saveProvider()}>保存配置</button>
                           <button type="button" className="btn btn-secondary" disabled={providerBusy} onClick={() => void testProvider()}>{providerBusy ? '处理中…' : '测试连接'}</button>

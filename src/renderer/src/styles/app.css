@@ -4609,3 +4609,12 @@ button:focus-visible,
 @media (max-width: 900px) {
   .outline-switcher { align-self: stretch; }
 }
+
+
+/* Localized AI plan proposal values */
+.cc-proposal-value { margin: 6px 0; line-height: 1.7; white-space: pre-wrap; }
+.cc-proposal-list { margin: 6px 0; padding-left: 20px; line-height: 1.7; }
+.cc-proposal-scenes { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.cc-proposal-scene { padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-page); }
+.cc-proposal-scene h3 { margin: 0 0 6px; font-size: 14px; }
+.cc-proposal-scene p { margin: 4px 0; line-height: 1.65; }

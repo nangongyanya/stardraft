@@ -61,6 +61,8 @@ export interface ResolvedProvider {
   baseUrl: string
   model: string
   apiKey: string
+  /** Defaults to true for legacy/custom callers; DeepSeek can disable thinking mode when false. */
+  reasoningEnabled?: boolean
 }
 
 function readActiveProviderId(db: Db): string | null {
@@ -121,6 +123,7 @@ function toSummary(
     name: row.name,
     baseUrl: row.baseUrl,
     model: row.model,
+    reasoningEnabled: row.reasoningEnabled,
     hasKey: row.apiKeyCiphertext !== null,
     keyAvailable: canDecryptKey(row, cipher),
     isActive: row.id === activeId,
@@ -174,6 +177,7 @@ export function saveAiProvider(
             name,
             baseUrl,
             model,
+            reasoningEnabled: input.reasoningEnabled ?? true,
             apiKeyCiphertext: encrypted,
             createdAt: nowMs,
             updatedAt: nowMs,
@@ -204,6 +208,7 @@ export function saveAiProvider(
           name,
           baseUrl,
           model,
+          reasoningEnabled: input.reasoningEnabled ?? existing.reasoningEnabled,
           apiKeyCiphertext: encrypted,
           updatedAt: nowMs,
         })
@@ -263,5 +268,5 @@ export function resolveAiProvider(
   if (apiKey.length === 0 && !isLoopbackHost(new URL(row.baseUrl).hostname)) {
     throw validation('远程服务需要 API Key。请在「服务与模板」重新输入密钥。')
   }
-  return { id: row.id, name: row.name, baseUrl: row.baseUrl, model: row.model, apiKey }
+  return { id: row.id, name: row.name, baseUrl: row.baseUrl, model: row.model, apiKey, reasoningEnabled: row.reasoningEnabled }
 }

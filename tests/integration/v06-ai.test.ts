@@ -134,6 +134,17 @@ describe('v0.6 providers, templates and security', () => {
     expect(() => validateAiBaseUrl('https://u:p@example.com/v1')).toThrow(/用户名/)
     expect(() => saveAiProvider(testDb.db, { name: 'bad', baseUrl: 'https://api.example.com/v1', model: 'm' }, 15, cipher)).toThrow(/API Key/)
   })
+  it('stores the reasoning toggle per provider, defaults it on, and preserves it on partial edits', () => {
+    const saved = saveAiProvider(testDb.db, { name: 'local-off', baseUrl: baseUrl(), model: 'deepseek-flash', reasoningEnabled: false }, 16, cipher)
+    expect(saved.reasoningEnabled).toBe(false)
+    const row = testDb.db.select().from(schema.aiProviders).where(eq(schema.aiProviders.id, saved.id)).get()!
+    expect(row.reasoningEnabled).toBe(false)
+    const edited = saveAiProvider(testDb.db, { id: saved.id, name: 'renamed', baseUrl: baseUrl(), model: 'deepseek-flash' }, 17, cipher)
+    expect(edited.reasoningEnabled).toBe(false)
+    const enabled = saveAiProvider(testDb.db, { id: saved.id, name: 'renamed', baseUrl: baseUrl(), model: 'deepseek-flash', reasoningEnabled: true }, 18, cipher)
+    expect(enabled.reasoningEnabled).toBe(true)
+    expect(listAiProviders(testDb.db, cipher).find((item) => item.id === saved.id)?.reasoningEnabled).toBe(true)
+  })
   function getActiveId(): string | null {
     const row = testDb.db.select({ value: schema.settings.valueJson }).from(schema.settings).where(eq(schema.settings.key, 'aiActiveProviderId')).get()
     return row === undefined ? null : JSON.parse(row.value) as string | null

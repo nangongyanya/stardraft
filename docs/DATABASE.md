@@ -371,7 +371,7 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 
 | 表 | 关键字段与约束 | 用途 |
 |---|---|---|
-| `ai_providers` | `id` PK、`name`、`base_url`、`model`、`api_key_ciphertext` BLOB nullable、`created_at`/`updated_at` | OpenAI 兼容服务商配置；API Key 仅 `safeStorage` 密文 BLOB，无明文列，列表只返回 `hasKey`；当前配置 id 存 `settings.aiActiveProviderId` JSON 字符串 |
+| `ai_providers` | `id` PK、`name`、`base_url`、`model`、`reasoning_enabled` INTEGER NOT NULL DEFAULT 1、`api_key_ciphertext` BLOB nullable、`created_at`/`updated_at` | OpenAI 兼容服务商配置；`reasoning_enabled` 控制是否允许对话推理（关闭时 DeepSeek 请求携带 `thinking: disabled`）；API Key 仅 `safeStorage` 密文 BLOB，无明文列，列表只返回 `hasKey`；当前配置 id 存 `settings.aiActiveProviderId` JSON 字符串 |
 | `ai_prompt_templates` | `id` PK、`name`、`capability` CHECK（continue/expand/condense/polish/names/chapter_outline/chapter_body）、`prompt_text`、`created_at`/`updated_at` | 自定义 Prompt 模板；内置模板为代码只读静态数据不落库；变量白名单/长度为服务层校验 |
 | `ai_generations` | `id` PK、`work_id` FK works cascade nullable、`chapter_id` FK chapters set null nullable、`chapter_title` 快照、`capability` CHECK、服务商/模型/模板快照、`instruction`、`context_json` 摘要、`context_chars`/`context_limit`、模板/说明 chars、`rendered_prompt`、`target_json`、`status` running/completed/cancelled/failed、`output_text`、usage tokens、`error_code`/`error_message`、时间戳 | 每次显式生成的历史快照；中断 running 启动时标 failed interrupted；状态机只记终态可应用。明文不保存 API Key |
 | `ai_generation_applications` | `generation_id` PK FK ai_generations cascade、`work_id`/`chapter_id` 文本快照、`target_kind` body/outline、`before_text`/`after_text`、`after_from`/`after_to`、`applied_at`/`reverted_at` | 应用/回退证据；回退仅目标当前仍等于 after（或大纲）时允许，跨章回退自动切回目标章 |

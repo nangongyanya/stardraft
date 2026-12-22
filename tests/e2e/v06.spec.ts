@@ -87,6 +87,8 @@ test('v0.6 AI: configure, stream, polish apply, Ctrl+Z, history rollback, and na
   await dialog.getByRole('button', { name: '保存配置' }).click()
   await expect(dialog.getByText('配置已保存。API Key 不会再次显示。')).toBeVisible()
   await expect(dialog.getByLabel('API Key')).toHaveValue('')
+  await expect(dialog.getByLabel('开启对话推理')).toBeChecked()
+  await expect(dialog.getByText(/仅对 DeepSeek 模型生效/)).toBeVisible()
   await dialog.getByRole('tab', { name: '写作辅助', exact: true }).click()
   await dialog.getByRole('tab', { name: '起名', exact: true }).click()
   await expect(dialog.getByRole('button', { name: '开始生成' })).toBeEnabled({ timeout: 5000 })

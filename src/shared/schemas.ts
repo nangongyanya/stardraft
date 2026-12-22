@@ -984,6 +984,7 @@ export const aiProviderSaveRequestSchema = z
     baseUrl: z.string().trim().min(1, '请输入 Base URL').max(2048, 'Base URL 不能超过 2048 个字符'),
     model: z.string().trim().min(1, '请输入模型名').max(200, '模型名不能超过 200 个字符'),
     apiKey: z.string().max(4096, 'API Key 过长').optional(),
+    reasoningEnabled: z.boolean().optional(),
   })
   .strict()
 

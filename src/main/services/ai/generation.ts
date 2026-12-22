@@ -373,7 +373,8 @@ export async function testAiProviderDirect(
   if (apiKey.length === 0 && !isLoopbackHost(parsed.hostname)) {
     throw validation('远程服务需要 API Key。请填写后再测试。', { apiKey: '远程服务需要 API Key' })
   }
-  const provider: ResolvedProvider = { id: input.id ?? 'test', name: input.name.trim() || '连接测试', baseUrl, model, apiKey }
+  const existing = input.id !== undefined ? getAiProviderRow(db, input.id) : undefined
+  const provider: ResolvedProvider = { id: input.id ?? 'test', name: input.name.trim() || '连接测试', baseUrl, model, apiKey, reasoningEnabled: input.reasoningEnabled ?? existing?.reasoningEnabled ?? true }
   try {
     return await testAiConnection(fetchImpl, provider)
   } catch (error) {

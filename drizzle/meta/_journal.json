@@ -64,6 +64,13 @@
       "when": 1797829192048,
       "tag": "0008_v12_chapter_creation",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797917113462,
+      "tag": "0009_v12_ai_reasoning",
+      "breakpoints": true
     }
   ]
 }

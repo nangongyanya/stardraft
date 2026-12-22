@@ -1,0 +1,1 @@
+ALTER TABLE `ai_providers` ADD `reasoning_enabled` integer DEFAULT true NOT NULL;

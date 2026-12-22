@@ -12,7 +12,10 @@ const TEXT_2 = '楼梯上传来脚步声。\n\n林晚握紧了手里的钥匙。
 test.beforeAll(async () => {
   let index = 0
   const outputs = [
-    JSON.stringify({ schemaVersion: 1, proposals: [{ field: 'threads', value: ['钟楼之灯|回收'], rationale: '按名称与意图给出回收建议' }] }),
+    JSON.stringify({ schemaVersion: 1, proposals: [
+      { field: 'threads', value: ['钟楼之灯|回收'], rationale: '按名称与意图给出回收建议' },
+      { field: 'scenes', value: [{ title: '开场场景', goal: '测试场景目标', obstacle: '测试阻力', turn: '测试转折', result: '测试结果', targetWords: 600, entityIds: ['林晚'], threads: ['钟楼之灯|推进'] }], rationale: '按名称给出场景建议' },
+    ] }),
     JSON.stringify({ schemaVersion: 1, text: TEXT_1 }),
     JSON.stringify({ schemaVersion: 1, text: TEXT_2 }),
     JSON.stringify({ schemaVersion: 1, findings: [{ category: 'voice', title: '口吻略生硬', explanation: '句子偏硬', suggestion: '稍微放柔', quote: '林晚推开了钟楼的门' }] }),
@@ -114,8 +117,15 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
   await expect.poll(async () => window.locator('.story-bible-page').evaluate((element) => element.scrollTop)).toBe(0)
   const planProposalCard = window.locator('.sb-card').filter({ hasText: 'AI 规划候选' })
-  await expect(planProposalCard).toContainText('threads')
-  await expect(planProposalCard).toContainText(seeded.threadId)
+  await expect(planProposalCard).toContainText('本章蓝图 · 需推进 / 回收的情节线与伏笔')
+  await expect(planProposalCard).toContainText('钟楼之灯（回收）')
+  await expect(planProposalCard).toContainText('本章蓝图 · 场景计划')
+  await expect(planProposalCard).toContainText('场景 1：开场场景')
+  await expect(planProposalCard).toContainText('涉及设定实体：林晚')
+  await expect(planProposalCard).toContainText('钟楼之灯（推进）')
+  await expect(planProposalCard).not.toContainText('threadId')
+  await expect(planProposalCard).not.toContainText('entityIds')
+  await expect(planProposalCard).not.toContainText('timeLabel')
   await window.getByRole('button', { name: '锁定蓝图' }).click()
   await expect(window.getByText('已锁定').first()).toBeVisible()
 

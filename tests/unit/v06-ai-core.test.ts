@@ -152,4 +152,20 @@ describe('AI client raw SSE overhead', () => {
     expect(result.outputText).toBe('你好世界')
     expect(result.usage.totalTokens).toBe(30)
   })
+
+  it('sends DeepSeek thinking disabled only when the provider setting is off', async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    const sse = 'data: ' + JSON.stringify({ choices: [{ delta: { content: '好' }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n'
+    const fetchImpl = async (_url: string, init: RequestInit): Promise<Response> => {
+      bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+      return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' } })
+    }
+    const options = { signal: new AbortController().signal, onDelta: () => undefined }
+    await streamAiChat(fetchImpl, { id: 'p', name: 'p', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', apiKey: '', reasoningEnabled: false }, 'test', options)
+    await streamAiChat(fetchImpl, { id: 'p', name: 'p', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', apiKey: '', reasoningEnabled: true }, 'test', options)
+    await streamAiChat(fetchImpl, { id: 'p', name: 'p', baseUrl: 'https://api.example.com/v1', model: 'other-model', apiKey: '', reasoningEnabled: false }, 'test', options)
+    expect(bodies[0]?.thinking).toEqual({ type: 'disabled' })
+    expect(bodies[1]).not.toHaveProperty('thinking')
+    expect(bodies[2]).not.toHaveProperty('thinking')
+  })
 })

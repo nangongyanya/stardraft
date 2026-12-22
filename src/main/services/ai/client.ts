@@ -30,6 +30,14 @@ function emptyUsage(): AiUsage {
   return { promptTokens: null, completionTokens: null, totalTokens: null }
 }
 
+function providerThinkingFields(provider: ResolvedProvider): Record<string, unknown> {
+  if (provider.reasoningEnabled !== false) return {}
+  let host = ''
+  try { host = new URL(provider.baseUrl).hostname.toLowerCase() } catch { /* validated elsewhere */ }
+  const deepSeek = host === 'api.deepseek.com' || host.endsWith('.deepseek.com') || provider.model.toLowerCase().startsWith('deepseek-')
+  return deepSeek ? { thinking: { type: 'disabled' } } : {}
+}
+
 function headersFor(provider: ResolvedProvider, stream: boolean): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -129,6 +137,7 @@ export async function streamAiChat(
         body: JSON.stringify({
           model: provider.model,
           messages: [{ role: 'user', content: prompt }],
+          ...providerThinkingFields(provider),
           stream: true,
         }),
         redirect: 'error',
@@ -263,6 +272,7 @@ export async function testAiConnection(
         body: JSON.stringify({
           model: provider.model,
           messages: [{ role: 'user', content: 'ping' }],
+          ...providerThinkingFields(provider),
           max_tokens: 1,
           stream: false,
         }),

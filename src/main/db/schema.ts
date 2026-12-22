@@ -418,6 +418,7 @@ export const aiProviders = sqliteTable(
     name: text('name').notNull(),
     baseUrl: text('base_url').notNull(),
     model: text('model').notNull(),
+    reasoningEnabled: integer('reasoning_enabled', { mode: 'boolean' }).notNull().default(true),
     apiKeyCiphertext: blob('api_key_ciphertext', { mode: 'buffer' }),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),

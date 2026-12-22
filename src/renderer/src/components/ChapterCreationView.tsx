@@ -149,6 +149,74 @@ function EntityPickerField({ label, value, entities, disabled, onChange }: { lab
   )
 }
 
+const PLAN_PROPOSAL_FIELD_LABELS: Record<'arc' | 'chapter', Record<string, string>> = {
+  arc: { goal: '弧线目标', conflict: '主要冲突', turns: '关键转折', threads: '需推进 / 回收的情节线与伏笔', taboos: '禁忌 / 不做什么' },
+  chapter: {
+    goal: '章节目标', pov: '视角（POV）', timeLabel: '故事时间', place: '地点', entryState: '进入状态', targetWords: '预计字数',
+    mustHappen: '必须发生', mustNotHappen: '禁止发生', threads: '需推进 / 回收的情节线与伏笔', endHook: '结尾钩子', scenes: '场景计划',
+  },
+}
+
+function planProposalFieldLabel(targetKind: 'arc' | 'chapter', field: string): string {
+  return PLAN_PROPOSAL_FIELD_LABELS[targetKind][field] ?? field
+}
+
+function proposalThreadSummary(value: unknown, threads: PlotThreadSummary[]): string {
+  if (!Array.isArray(value) || value.length === 0) return '无'
+  const names = new Map(threads.map((thread) => [thread.id, thread.name]))
+  return value.map((item) => {
+    if (item === null || typeof item !== 'object') return '未知情节线'
+    const record = item as Record<string, unknown>
+    const threadId = typeof record.threadId === 'string' ? record.threadId : ''
+    const name = names.get(threadId) ?? (threadId === '' ? '未知情节线' : '未知情节线（' + threadId.slice(0, 8) + '…）')
+    const intent = record.intent === 'resolve' ? '回收' : '推进'
+    const note = typeof record.note === 'string' && record.note.trim() !== '' ? '：' + record.note.trim() : ''
+    return name + '（' + intent + note + '）'
+  }).join('；')
+}
+
+function proposalEntitySummary(value: unknown, entities: SettingEntitySummary[]): string {
+  if (!Array.isArray(value) || value.length === 0) return '无'
+  const names = new Map(entities.map((entity) => [entity.id, entity.name]))
+  return value.map((item) => typeof item === 'string' ? (names.get(item) ?? '未知实体（' + item.slice(0, 8) + '…）') : '未知实体').join('、')
+}
+
+function PlanProposalValue({ proposal, threads, entities }: { proposal: CreationPlanProposalView; threads: PlotThreadSummary[]; entities: SettingEntitySummary[] }): React.JSX.Element {
+  const value = proposal.value
+  if (proposal.field === 'threads') return <p className="cc-proposal-value">{proposalThreadSummary(value, threads)}</p>
+  if (proposal.field === 'scenes' && Array.isArray(value)) {
+    return (
+      <div className="cc-proposal-scenes">
+        {value.map((rawScene, index) => {
+          const scene = rawScene !== null && typeof rawScene === 'object' ? rawScene as Record<string, unknown> : {}
+          const text = (key: string): string => typeof scene[key] === 'string' && String(scene[key]).trim() !== '' ? String(scene[key]) : '未填写'
+          const targetWords = typeof scene.targetWords === 'number' ? String(scene.targetWords) + ' 字' : '未指定'
+          return (
+            <section key={index} className="cc-proposal-scene">
+              <h3>场景 {index + 1}：{text('title')}</h3>
+              <p><strong>场景目标：</strong>{text('goal')}</p>
+              <p><strong>阻力：</strong>{text('obstacle')}</p>
+              <p><strong>转折：</strong>{text('turn')}</p>
+              <p><strong>结果：</strong>{text('result')}</p>
+              <p><strong>预计字数：</strong>{targetWords}</p>
+              <p><strong>涉及设定实体：</strong>{proposalEntitySummary(scene.entityIds, entities)}</p>
+              <p><strong>需推进 / 回收的情节线与伏笔：</strong>{proposalThreadSummary(scene.threads, threads)}</p>
+            </section>
+          )
+        })}
+      </div>
+    )
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <p className="cc-proposal-value cc-muted">无</p>
+    return <ul className="cc-proposal-list">{value.map((item, index) => <li key={index}>{typeof item === 'string' ? item : JSON.stringify(item)}</li>)}</ul>
+  }
+  if (value === null || value === undefined) return <p className="cc-proposal-value cc-muted">未指定</p>
+  if (typeof value === 'object') return <pre className="cc-pre">{JSON.stringify(value, null, 2)}</pre>
+  const text = String(value)
+  return <p className="cc-proposal-value">{text.trim() === '' ? '未填写' : text}</p>
+}
+
 function RunDialog({ prepared, onCancel, onStart }: { prepared: CreationRunPrepared; onCancel: () => void; onStart: () => void }): React.JSX.Element {
   return (
     <div className="cc-modal-overlay" role="presentation">
@@ -411,8 +479,8 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
           <p className="cc-muted">AI 只提出建议；逐项采用后才写入蓝图草稿，锁定蓝图需先解锁。</p>
           {currentProposals.map((proposal) => (
             <div key={proposal.id} className="sb-item">
-              <div className="sb-row"><span className="sb-badge">{proposal.targetKind === 'arc' ? '弧线' : '蓝图'} · {proposal.field}</span><span className="cc-muted">待确认</span></div>
-              <pre className="cc-pre">{typeof proposal.value === 'string' ? proposal.value : JSON.stringify(proposal.value, null, 2)}</pre>
+              <div className="sb-row"><span className="sb-badge">{proposal.targetKind === 'arc' ? '弧线规划' : '本章蓝图'} · {planProposalFieldLabel(proposal.targetKind, proposal.field)}</span><span className="cc-muted">待确认</span></div>
+              <PlanProposalValue proposal={proposal} threads={threadChoices} entities={entityChoices} />
               {proposal.rationale ? <p className="cc-muted">理由：{proposal.rationale}</p> : null}
               <div className="sb-row">
                 <button type="button" className="btn btn-primary btn-small" disabled={busy || (proposal.targetKind === 'arc' ? arcLocked : chapterLocked)} onClick={() => void resolveProposal(proposal.id, 'accept')}>采用这一项</button>

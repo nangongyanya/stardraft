@@ -631,6 +631,7 @@ export interface AiProviderSummary {
   name: string
   baseUrl: string
   model: string
+  reasoningEnabled: boolean
   hasKey: boolean
   keyAvailable: boolean
   isActive: boolean
@@ -644,6 +645,7 @@ export interface AiProviderSaveRequest {
   baseUrl: string
   model: string
   apiKey?: string
+  reasoningEnabled?: boolean
 }
 
 export interface AiProviderTestRequest {
@@ -652,6 +654,7 @@ export interface AiProviderTestRequest {
   baseUrl: string
   model: string
   apiKey?: string
+  reasoningEnabled?: boolean
 }
 
 export interface AiProviderTestResult {
