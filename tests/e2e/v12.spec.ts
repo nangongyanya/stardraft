@@ -213,8 +213,10 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   const linksPreview = window.getByLabel('定稿自动关联预览')
   await expect(linksPreview).toContainText('设定实体：林晚')
   await expect(linksPreview).toContainText('情节线与伏笔：钟楼之灯')
-  window.once('dialog', (dialog) => void dialog.accept())
-  await window.getByRole('button', { name: '定稿并写入正文…' }).click()
+  await window.getByRole('button', { name: '定稿并写入正文' }).click()
+  const finalDialog = window.getByRole('alertdialog', { name: '确认定稿并写入正文' })
+  await expect(finalDialog).toBeVisible()
+  await finalDialog.getByRole('button', { name: '确认定稿' }).click()
   await expect(window.getByText(/已定稿：《第一章 钟楼》正文已更新/)).toBeVisible({ timeout: 10000 })
   const savedText = await window.evaluate(async () => {
     const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
@@ -243,7 +245,7 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   expect(linked.threadChapterIds).toContain(seeded.chapterId)
 
   // 5) 定稿后才生成记忆提案；接受前是 pending，接受后写入故事圣经
-  await window.getByRole('button', { name: '生成记忆提案…' }).click()
+  await window.getByRole('button', { name: '生成记忆提案' }).click()
   const memoryDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
   await expect(memoryDialog).toContainText('预计请求数：2 个')
   await memoryDialog.getByRole('button', { name: '确认开始' }).click()

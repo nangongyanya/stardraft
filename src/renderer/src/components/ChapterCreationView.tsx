@@ -8,6 +8,7 @@ import type {
 } from '@shared/creation'
 import { diffAiText } from '@core/ai-text'
 import { SETTING_TYPE_ORDER, settingTypeLabel } from '../lib/settingLabels'
+import { ConfirmDialog } from './ConfirmDialog'
 
 interface Props { workId: string; tree: WorkTree; activeChapterId: string | null; onDataChanged?: () => void }
 export interface ChapterCreationViewHandle { hasDirty(): boolean; discardDirty(): void }
@@ -312,6 +313,7 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
   const [run, setRun] = useState<CreationRunView | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [pendingGuard, setPendingGuard] = useState<{ kind: 'tab'; next: Tab } | { kind: 'chapter'; next: string } | null>(null)
   const dirtyRef = useRef(false)
   const topRef = useRef<HTMLDivElement | null>(null)
   const [dirtyState, setDirtyState] = useState(false)
@@ -328,17 +330,25 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
 
   const changeTab = (next: Tab): void => {
     if (next === tab) return
-    if (dirtyRef.current && !window.confirm('当前页有未保存的修改，切换后会丢失，继续吗？')) return
+    if (dirtyRef.current) { setPendingGuard({ kind: 'tab', next }); return }
     markDirty(false)
     setTab(next)
   }
 
   const changeChapter = (next: string): void => {
     if (next === chapterId) return
-    if (dirtyRef.current && !window.confirm('当前章节有未保存的修改，切换后会丢失，继续吗？')) return
+    if (dirtyRef.current) { setPendingGuard({ kind: 'chapter', next }); return }
     markDirty(false)
     setChapterId(next)
     setTab('plan')
+  }
+
+  const confirmGuard = (): void => {
+    if (pendingGuard === null) return
+    markDirty(false)
+    if (pendingGuard.kind === 'tab') setTab(pendingGuard.next)
+    else { setChapterId(pendingGuard.next); setTab('plan') }
+    setPendingGuard(null)
   }
 
   useEffect(() => {
@@ -467,6 +477,16 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
         </>
       )}
       {prepared !== null ? <RunDialog prepared={prepared} onCancel={() => setPrepared(null)} onStart={() => void startRun()} /> : null}
+      <ConfirmDialog
+        open={pendingGuard !== null}
+        title="放弃未保存的修改？"
+        confirmLabel="继续切换"
+        cancelLabel="取消"
+        onCancel={() => setPendingGuard(null)}
+        onConfirm={() => confirmGuard()}
+      >
+        {pendingGuard?.kind === 'chapter' ? '当前章节有未保存的修改，切换后会丢失，继续吗？' : '当前页有未保存的修改，切换后会丢失，继续吗？'}
+      </ConfirmDialog>
     </div>
   )
 })
@@ -742,6 +762,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
   const [scenes, setScenes] = useState<Array<{ id: string; title: string }>>([])
   const [picks, setPicks] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<CreationCandidateView | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -778,9 +799,10 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
     const created = await unwrap(window.stardraft.coCreation.candidates.edit(editing.id, old.updatedAt, editing.text))
     setEditing(null); onDirtyChange?.(false); onSelectCandidate(created.id); setMessage(`已保存为新候选版本 V${created.version}，旧版本保留。`); await load()
   })
-  const remove = (candidate: CreationCandidateView): Promise<void> => run(async () => {
-    if (!window.confirm(`删除候选稿 V${candidate.version}？只删除这份候选，不改正文或正史。`)) return
-    await unwrap(window.stardraft.coCreation.candidates.delete(candidate.id)); if (selectedCandidateId === candidate.id) onSelectCandidate(null); await load()
+  const remove = (candidate: CreationCandidateView): void => { setPendingDelete(candidate) }
+  const doRemove = (): Promise<void> => run(async () => {
+    if (pendingDelete === null) return
+    await unwrap(window.stardraft.coCreation.candidates.delete(pendingDelete.id)); if (selectedCandidateId === pendingDelete.id) onSelectCandidate(null); setPendingDelete(null); await load()
   })
   return (
     <>
@@ -803,7 +825,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
                   <div className="sb-row">
                     <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
                     <button type="button" className="btn btn-ghost btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('review') }}>送去审校</button>
-                    <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void remove(candidate)}>删除…</button>
+                    <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => remove(candidate)}>删除…</button>
                   </div>
                   {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => { setEditing({ id: candidate.id, text: event.target.value }); onDirtyChange?.(true) }} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => { setEditing(null); onDirtyChange?.(false) }}>取消</button></div></div> : null}
                 </div>
@@ -834,13 +856,24 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
                 <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
                 <button type="button" className="btn btn-ghost btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('review') }}>送去审校</button>
                 <button type="button" className="btn btn-primary btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('finalize') }}>去定稿</button>
-                <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void remove(candidate)}>删除…</button>
+                <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => remove(candidate)}>删除…</button>
               </div>
               {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => { setEditing({ id: candidate.id, text: event.target.value }); onDirtyChange?.(true) }} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => { setEditing(null); onDirtyChange?.(false) }}>取消</button></div></div> : null}
             </div>
           ))}
         </> : <p className="cc-muted">还没有章节候选。选择各场景候选版本后点击「组装所选场景」。</p>}
       </section>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="删除候选稿"
+        confirmLabel="删除"
+        cancelLabel="取消"
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void doRemove()}
+      >
+        {pendingDelete !== null ? `删除候选稿 V${pendingDelete.version}？只删除这份候选，不改正文或正史。` : ''}
+      </ConfirmDialog>
     </>
   )
 }
@@ -957,6 +990,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const load = useCallback(async (): Promise<void> => {
     const [list, memories, carryView] = await Promise.all([
       unwrap(window.stardraft.coCreation.candidates.list(chapterId)),
@@ -973,13 +1007,13 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
     const next = await unwrap(window.stardraft.coCreation.finalize.preview(candidateId))
     setPreview(next)
   })
-  const commit = (): Promise<void> => run(async () => {
+  const commit = (): void => { if (preview === null) return; setConfirmOpen(true) }
+  const doCommit = (): Promise<void> => run(async () => {
     if (preview === null) return
-    const linkNote = preview.links.entityNames.length + preview.links.threadNames.length > 0 ? `并自动关联 ${preview.links.entityNames.length} 个设定实体、${preview.links.threadNames.length} 条情节线与伏笔。` : '本次没有需要自动关联的设定实体或情节线。'
-    if (!window.confirm(`将把此候选写入本章正文并创建定稿前快照；${linkNote}候选是纯文本，正文现有的加粗/斜体等富文本格式不会保留（旧稿可从快照恢复）。确认定稿？`)) return
     const saved = await unwrap(window.stardraft.coCreation.finalize.commit(preview.candidateId, preview.baseChapterHash, preview.baseChapterUpdatedAt, preview.candidateHash))
-    setPreview(null); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存；已关联 ${saved.linkedEntityIds.length} 个设定实体、${saved.linkedThreadIds.length} 条情节线与伏笔。`); onRefresh(); onDataChanged?.()
+    setPreview(null); setConfirmOpen(false); setMessage(`已定稿：《${preview.chapterTitle}》正文已更新（${saved.wordCount} 字），定稿前快照已保存；已关联 ${saved.linkedEntityIds.length} 个设定实体、${saved.linkedThreadIds.length} 条情节线与伏笔。`); onRefresh(); onDataChanged?.()
   })
+  const finalizeLinkNote = preview === null ? '' : preview.links.entityNames.length + preview.links.threadNames.length > 0 ? `并自动关联 ${preview.links.entityNames.length} 个设定实体、${preview.links.threadNames.length} 条情节线与伏笔。` : '本次没有需要自动关联的设定实体或情节线。'
   const generateMemory = (): Promise<void> => run(async () => { await onPrepare({ kind: 'memory-steward', workId, chapterId }) })
   const resolveProposals = (decision: 'accept' | 'reject'): Promise<void> => run(async () => {
     if (selected.length === 0) throw new Error('请先勾选待确认的记忆提案。')
@@ -1002,13 +1036,13 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
         <p className="cc-muted">只有你明确确认后，候选稿才会通过既有保存路径写成正文并留下定稿前快照；不会自动接受记忆提案。</p>
         <div className="cc-grid"><div><label className="field-label" htmlFor="cc-final-candidate">定稿来源（章节候选）</label><select id="cc-final-candidate" className="select" value={candidateId} onChange={(event) => { setCandidateId(event.target.value); setPreview(null) }}><option value="">请选择章节候选…</option>{chapterCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>章节候选 V{candidate.version} · {CANDIDATE_ORIGIN_LABEL[candidate.originSkill]} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div></div>
         {chapterCandidates.length === 0 ? <p className="cc-muted">还没有章节候选。请先在「候选稿」页完成场景候选并组装章节候选。</p> : null}
-        <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy || candidateId === ''} onClick={() => void loadPreview()}>预览定稿差异</button><button type="button" className="btn btn-primary" disabled={busy || preview === null} onClick={() => void commit()}>定稿并写入正文…</button></div>
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy || candidateId === ''} onClick={() => void loadPreview()}>预览定稿差异</button><button type="button" className="btn btn-primary" disabled={busy || preview === null} onClick={() => commit()}>定稿并写入正文</button></div>
         {preview !== null ? <FinalizePreviewPanel preview={preview} /> : null}
       </section>
       <section className="sb-card">
-        <div className="sb-row"><h2>定稿后的记忆提案 · {pendingProposals.length} 项待确认</h2><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void generateMemory()}>生成记忆提案…</button></div>
+        <div className="sb-row"><h2>定稿后的记忆提案 · {pendingProposals.length} 项待确认</h2><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void generateMemory()}>生成记忆提案</button></div>
         <p className="cc-muted">AI 提案仅为待确认；接受才经故事圣经规则入账。与锁定/已变化目标冲突的提案会被跳过，需到故事圣经处理。</p>
-        {proposals.length === 0 ? <p className="cc-muted">还没有记忆提案。定稿后点击「生成记忆提案…」。</p> : null}
+        {proposals.length === 0 ? <p className="cc-muted">还没有记忆提案。定稿后点击「生成记忆提案」。</p> : null}
         {proposals.map((proposal) => (
           <div key={proposal.id} className="sb-item">
             <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={selected.includes(proposal.id)} disabled={proposal.status !== 'pending' || proposal.conflictCode !== null} onChange={(event) => setSelected(event.target.checked ? [...selected, proposal.id] : selected.filter((id) => id !== proposal.id))} aria-label={`选择记忆提案：${proposal.kind}`} /> <strong>{proposal.kind} · {proposal.operation}</strong></label><span className="sb-badge">{proposal.status === 'pending' ? (proposal.conflictCode !== null || proposal.stale ? `冲突：${proposal.conflictCode ?? 'STALE_SOURCE'}` : '待确认') : proposal.status === 'accepted' ? '已接受' : '已拒绝'}</span></div>
@@ -1035,6 +1069,18 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
           </>
         )}
       </section>
+      <ConfirmDialog
+        open={confirmOpen && preview !== null}
+        title="确认定稿并写入正文"
+        tone="primary"
+        confirmLabel="确认定稿"
+        cancelLabel="取消"
+        busy={busy}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void doCommit()}
+      >
+        {`将把此候选写入本章正文并创建定稿前快照；${finalizeLinkNote}候选是纯文本，正文现有的加粗/斜体等富文本格式不会保留（旧稿可从快照恢复）。`}
+      </ConfirmDialog>
     </>
   )
 }
