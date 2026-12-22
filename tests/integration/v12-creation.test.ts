@@ -328,6 +328,36 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(scenesProposal.value).toEqual([{ title: '归一化场景', goal: '验证名称', obstacle: '', turn: '', result: '', targetWords: null, entityIds: [ctx.entityId], threads: [{ threadId: ctx.threadId, intent: 'advance' }] }])
   })
 
+  it('accepts AI planner proposals on a chapter/volume that has no saved blueprint yet', async () => {
+    const tree = createWorkFromSample(testDb.db, NOW)
+    const workId = tree.work.id
+    const volumeId = tree.volumes[0]!.id
+    const chapterId = tree.volumes[0]!.chapters[0]!.id
+    installProvider(await startFakeSequence([
+      JSON.stringify({ schemaVersion: 1, proposals: [{ field: 'goal', value: '新建弧线目标', rationale: '首次采用' }] }),
+      JSON.stringify({ schemaVersion: 1, proposals: [
+        { field: 'goal', value: '新建章节目标', rationale: '首次采用' },
+        { field: 'scenes', value: [{ title: '新建场景', goal: '场景目标', obstacle: '', turn: '', result: '', targetWords: null, entityIds: [], threads: [] }], rationale: '首次采用场景' },
+      ] }),
+    ]))
+    const runtime = new CreationRuntime(testDb.db, { fetchImpl: (url, init) => fetch(url, init), send: () => undefined })
+    const ctx: Ctx = { workId, chapterId, volumeId, scenes: [], entityId: '', threadId: '', runtime, events: [] }
+    expect(getChapterPlanView(testDb.db, workId, chapterId).plan).toBeNull()
+    const arcRun = await startRun(ctx, { kind: 'arc-planner', workId, volumeId })
+    expect(arcRun.status).toBe('completed')
+    const arcProposal = listPlanProposals(testDb.db, workId, 'pending').find((item) => item.targetKind === 'arc' && item.field === 'goal')!
+    expect(resolvePlanProposals(testDb.db, [arcProposal.id], 'accept', NOW + 40)).toEqual({ accepted: 1, rejected: 0 })
+    expect(testDb.db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, volumeId)).get()!.goal).toBe('新建弧线目标')
+    const chapterRun = await startRun(ctx, { kind: 'chapter-planner', workId, chapterId })
+    expect(chapterRun.status).toBe('completed')
+    const chapterProposalIds = listPlanProposals(testDb.db, workId, 'pending').filter((item) => item.targetKind === 'chapter').map((item) => item.id)
+    expect(resolvePlanProposals(testDb.db, chapterProposalIds, 'accept', NOW + 41)).toEqual({ accepted: 2, rejected: 0 })
+    const chapterPlan = getChapterPlanView(testDb.db, workId, chapterId)
+    expect(chapterPlan.plan?.goal).toBe('新建章节目标')
+    expect(chapterPlan.scenes.map((scene) => scene.title)).toEqual(['新建场景'])
+    runtime.dispose()
+  })
+
   it('edits/deletes candidates without touching正文, rejects stale finalize commits, and accepts timeline/commitment memory proposals while rejecting summary', async () => {
     const ctx = await prepared()
     const chapterBefore = testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!

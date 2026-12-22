@@ -300,8 +300,16 @@ const CHAPTER_FIELD_SCHEMA = creationChapterFieldsSchema.shape
 
 function setPlanField(db: Db, proposal: schema.CreationPlanProposalRow, now: number): void {
   if (proposal.targetKind === 'arc') {
-    const row = db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, proposal.targetId)).get()
-    if (row === undefined) throw validation('弧线规划不存在。')
+    let row = db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.volumeId, proposal.targetId)).get()
+    if (row === undefined) {
+      ensureVolume(db, proposal.workId, proposal.targetId)
+      const id = randomUUID()
+      db.insert(schema.creationArcPlans).values({
+        id, workId: proposal.workId, volumeId: proposal.targetId, goal: '', conflict: '', turnsJson: '[]', threadsJson: '[]', taboosJson: '[]',
+        status: 'draft', version: 1, createdAt: now, updatedAt: now,
+      }).run()
+      row = db.select().from(schema.creationArcPlans).where(eq(schema.creationArcPlans.id, id)).get()!
+    }
     if (row.status === 'locked') throw new AppError('CONFLICT', '弧线规划已锁定，请先解锁再采用 AI 建议。')
     const field = proposal.field as keyof CreationArcPlanFields
     const schemaField = ARC_FIELD_SCHEMA[field as keyof typeof ARC_FIELD_SCHEMA]
@@ -315,8 +323,16 @@ function setPlanField(db: Db, proposal: schema.CreationPlanProposalRow, now: num
     }).where(eq(schema.creationArcPlans.id, row.id)).run()
     return
   }
-  const row = db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.chapterId, proposal.targetId)).get()
-  if (row === undefined) throw validation('章节蓝图不存在。')
+  let row = db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.chapterId, proposal.targetId)).get()
+  if (row === undefined) {
+    ensureChapter(db, proposal.workId, proposal.targetId)
+    const id = randomUUID()
+    db.insert(schema.creationChapterPlans).values({
+      id, workId: proposal.workId, chapterId: proposal.targetId, goal: '', pov: '', timeLabel: '', place: '', entryState: '', targetWords: null,
+      mustHappenJson: '[]', mustNotHappenJson: '[]', threadsJson: '[]', endHook: '', status: 'draft', version: 1, createdAt: now, updatedAt: now,
+    }).run()
+    row = db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.id, id)).get()!
+  }
   if (row.status === 'locked') throw new AppError('CONFLICT', '章节蓝图已锁定，请先解锁再采用 AI 建议。')
   if (proposal.field === 'scenes') {
     const raw = parseJson<unknown>(proposal.valueJson, null)

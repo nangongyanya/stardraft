@@ -3,6 +3,7 @@ import { normalizeAiOutput } from '@core/ai-text'
 import { AiSseParser, AiSseProtocolError, parseAiNonStreamJson } from '@core/ai-sse'
 import { countCodePoints } from '@core/ai-prompt'
 import { chatCompletionsUrl, type ResolvedProvider } from './providers'
+import { aiReasoningRequestFields } from '@core/ai-reasoning'
 
 export type AiFetch = (url: string, init: RequestInit) => Promise<Response>
 
@@ -31,11 +32,7 @@ function emptyUsage(): AiUsage {
 }
 
 function providerThinkingFields(provider: ResolvedProvider): Record<string, unknown> {
-  if (provider.reasoningEnabled !== false) return {}
-  let host = ''
-  try { host = new URL(provider.baseUrl).hostname.toLowerCase() } catch { /* validated elsewhere */ }
-  const deepSeek = host === 'api.deepseek.com' || host.endsWith('.deepseek.com') || provider.model.toLowerCase().startsWith('deepseek-')
-  return deepSeek ? { thinking: { type: 'disabled' } } : {}
+  return aiReasoningRequestFields(provider.baseUrl, provider.model, provider.reasoningEnabled !== false)
 }
 
 function headersFor(provider: ResolvedProvider, stream: boolean): Record<string, string> {

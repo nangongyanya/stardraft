@@ -11,6 +11,7 @@ import { diffAiText, normalizeAiOutput } from '@core/ai-text'
 import { docTextBetween, proseMirrorContentSize } from '@core/ai-target'
 import { chatCompletionsUrl, validateAiBaseUrl } from '../../src/main/services/ai/providers'
 import { streamAiChat } from '../../src/main/services/ai/client'
+import { aiReasoningRequestFields, inspectAiReasoning } from '@core/ai-reasoning'
 import { AI_PROVIDER_PRESETS, findAiProviderPresetByBaseUrl, getAiProviderPreset } from '@core/ai-provider-presets'
 import type { PmDoc } from '@shared/types'
 
@@ -165,7 +166,54 @@ describe('AI client raw SSE overhead', () => {
     await streamAiChat(fetchImpl, { id: 'p', name: 'p', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', apiKey: '', reasoningEnabled: true }, 'test', options)
     await streamAiChat(fetchImpl, { id: 'p', name: 'p', baseUrl: 'https://api.example.com/v1', model: 'other-model', apiKey: '', reasoningEnabled: false }, 'test', options)
     expect(bodies[0]?.thinking).toEqual({ type: 'disabled' })
-    expect(bodies[1]).not.toHaveProperty('thinking')
+    expect(bodies[1]?.thinking).toEqual({ type: 'enabled' })
     expect(bodies[2]).not.toHaveProperty('thinking')
+  })
+
+  it('maps reasoning on/off fields for every built-in provider family and marks forced-thinking models', () => {
+    const deepseek = 'https://api.deepseek.com/v1'
+    expect(aiReasoningRequestFields(deepseek, 'deepseek-flash', false)).toEqual({ thinking: { type: 'disabled' } })
+    expect(aiReasoningRequestFields(deepseek, 'deepseek-flash', true)).toEqual({ thinking: { type: 'enabled' } })
+    expect(inspectAiReasoning(deepseek, 'deepseek-reasoner').mode).toBe('forced')
+
+    const dashscope = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
+    expect(aiReasoningRequestFields(dashscope, 'qwen-plus', false)).toEqual({ enable_thinking: false })
+    expect(aiReasoningRequestFields(dashscope, 'qwen3.6-plus', true)).toEqual({ enable_thinking: true })
+    expect(aiReasoningRequestFields(dashscope, 'qwen-plus-2025-04-28', false)).toEqual({ enable_thinking: false })
+    expect(aiReasoningRequestFields(dashscope, 'qwen3-235b-a22b-thinking-2507', false)).toEqual({})
+    expect(inspectAiReasoning(dashscope, 'qwen3-235b-a22b-thinking-2507').mode).toBe('forced')
+
+    const moonshot = 'https://api.moonshot.cn/v1'
+    expect(aiReasoningRequestFields(moonshot, 'kimi-k2.6', false)).toEqual({ thinking: { type: 'disabled' } })
+    expect(aiReasoningRequestFields(moonshot, 'kimi-k3', false)).toEqual({})
+    expect(inspectAiReasoning(moonshot, 'kimi-k3').mode).toBe('forced')
+    expect(aiReasoningRequestFields(moonshot, 'moonshot-v1-8k', false)).toEqual({})
+
+    const zhipu = 'https://open.bigmodel.cn/api/paas/v4'
+    expect(aiReasoningRequestFields(zhipu, 'glm-4.6', false)).toEqual({ thinking: { type: 'disabled' } })
+    expect(aiReasoningRequestFields(zhipu, 'glm-5.2', true)).toEqual({ thinking: { type: 'enabled' } })
+    expect(aiReasoningRequestFields(zhipu, 'glm-5.3', false)).toEqual({})
+    expect(inspectAiReasoning(zhipu, 'glm-5.3').mode).toBe('forced')
+
+    const siliconflow = 'https://api.siliconflow.cn/v1'
+    expect(aiReasoningRequestFields(siliconflow, 'Qwen/Qwen3-32B', false)).toEqual({ enable_thinking: false })
+    expect(aiReasoningRequestFields(siliconflow, 'deepseek-ai/DeepSeek-V3.2', false)).toEqual({ enable_thinking: false })
+    expect(aiReasoningRequestFields(siliconflow, 'Qwen/Qwen3-235B-A22B-Thinking-2507', false)).toEqual({})
+    expect(inspectAiReasoning(siliconflow, 'Qwen/Qwen3-235B-A22B-Thinking-2507').mode).toBe('forced')
+
+    const openrouter = 'https://openrouter.ai/api/v1'
+    expect(aiReasoningRequestFields(openrouter, 'x-ai/grok-4', false)).toEqual({ reasoning: { enabled: false } })
+    expect(aiReasoningRequestFields(openrouter, 'x-ai/grok-4', true)).toEqual({ reasoning: { enabled: true } })
+
+    const openai = 'https://api.openai.com/v1'
+    expect(aiReasoningRequestFields(openai, 'gpt-5.1', false)).toEqual({ reasoning_effort: 'none' })
+    expect(aiReasoningRequestFields(openai, 'gpt-5.1', true)).toEqual({ reasoning_effort: 'medium' })
+    expect(aiReasoningRequestFields(openai, 'o3', false)).toEqual({})
+    expect(inspectAiReasoning(openai, 'o3').mode).toBe('forced')
+
+    const ollama = 'http://127.0.0.1:11434/v1'
+    expect(aiReasoningRequestFields(ollama, 'qwen3:8b', false)).toEqual({ reasoning_effort: 'none' })
+    expect(aiReasoningRequestFields(ollama, 'qwen3:8b', true)).toEqual({ reasoning_effort: 'medium' })
+    expect(aiReasoningRequestFields('https://custom.example/v1', 'mystery-model', false)).toEqual({})
   })
 })

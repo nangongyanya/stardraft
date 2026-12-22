@@ -18,6 +18,7 @@ import type {
   AiTemplateInput,
   AiUsage,
 } from '@shared/types'
+import { inspectAiReasoning } from '@core/ai-reasoning'
 import {
   AI_ASSISTANT_CAPABILITIES,
   AI_CAPABILITY_LABELS,
@@ -716,6 +717,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
   const targetValid = target === null ? capability === 'names' : target.kind === 'outline' ? true : context !== null && context.canApplyBody(target)
   const previewPrompt = prepared?.renderedPrompt ?? ''
   const templateCapabilityRetired = !isAiAssistantCapability(templateDraft.capability)
+  const reasoningControl = inspectAiReasoning(providerDraft.baseUrl ?? '', providerDraft.model ?? '')
 
   return (
     <>
@@ -776,10 +778,16 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         <input id="ai-provider-key" type="password" autoComplete="off" className="input" placeholder={editingProviderId === null ? '远程服务必填；本机回环可留空' : '已保存，留空则保留原密钥'} value={providerDraft.apiKey ?? ''} onChange={(e) => editProviderDraft({ ...providerDraft, apiKey: e.target.value })} />
                         <p className="field-help">只写不读；仅用系统安全存储加密保存，不会明文落盘或回显。</p>
                         <label className="cc-check-label ai-provider-reasoning" htmlFor="ai-provider-reasoning">
-                          <input id="ai-provider-reasoning" type="checkbox" checked={providerDraft.reasoningEnabled !== false} onChange={(e) => editProviderDraft({ ...providerDraft, reasoningEnabled: e.target.checked })} />
+                          <input id="ai-provider-reasoning" type="checkbox" checked={reasoningControl.mode === 'forced' ? true : providerDraft.reasoningEnabled !== false} disabled={providerBusy || reasoningControl.mode === 'forced'} onChange={(e) => editProviderDraft({ ...providerDraft, reasoningEnabled: e.target.checked })} />
                           <span>开启对话推理</span>
                         </label>
-                        <p className="field-help">仅对 DeepSeek 模型生效。开启会让章节规划、一致性审查等复杂任务更稳，但速度较慢、消耗更多 token；关闭后请求不启用思考模式（thinking: disabled），回复更快更省，但复杂规划与生成质量可能下降。简单润色/起名可按需关闭。</p>
+                        <p className="field-help">
+                          {reasoningControl.mode === 'supported' ? '已识别：' + reasoningControl.hint + '（开启时显式请求推理，关闭时发送对应的关闭参数）。'
+                            : reasoningControl.mode === 'forced' ? '当前模型始终开启推理，无法关闭：' + reasoningControl.hint + '。'
+                            : reasoningControl.mode === 'none' ? '当前模型未识别为推理模型，此开关不会改变请求。'
+                            : '未识别当前服务商/模型的推理控制参数，关闭可能不会生效；内置服务商的支持范围以这里显示的动态说明为准。'}
+                          开启时复杂任务通常更稳，但更慢且消耗更多 token；关闭更快更省，但章节规划、一致性审查和长文质量可能下降。建议规划与审查保持开启；简单润色/起名可按需关闭。
+                        </p>
                         <div className="ai-form-actions">
                           <button type="button" className="btn btn-primary" disabled={providerBusy} onClick={() => void saveProvider()}>保存配置</button>
                           <button type="button" className="btn btn-secondary" disabled={providerBusy} onClick={() => void testProvider()}>{providerBusy ? '处理中…' : '测试连接'}</button>

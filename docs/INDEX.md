@@ -39,6 +39,7 @@ v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成实现、自
 | [v1.2/test-cases.md](./v1.2/test-cases.md) | 已编写；执行中（未人工验收） | Stage 4 测试用例：core、迁移/隔离、规划/上下文/候选/定稿/记忆/承接、runtime、UI E2E、性能、CC-EVAL 与人工验收清单 |
 | [v1.2/test-report.md](./v1.2/test-report.md) | Stage 4 实现/自检记录（**未人工验收、未发布**） | 已执行 typecheck/lint/build、Vitest **269 passed/11 skipped**、E2E **44/44**、perf **280/280**、coverage 全项目行 **87.64%**（新增 creation 模块合计 **91.97%**）、v1.2 context 性能 **31ms**、作品包 v5 roundtrip；真实模型 CC-EVAL 与部分 UI/错误边界未完成；见报告 §一/§四 |
 | [v1.2/cc-eval.md](./v1.2/cc-eval.md) | 已执行首轮（有限/有失败，**非质量验收**） | DeepSeek `deepseek-chat` 单模型/单合成夹具：chapter-planner completed（3 条 pending 规划建议，含超出作者锁定的扩写）；scene-drafter completed（2 场景候选 700/685 字符，超过预计 550/场景）；组装章节候选 1,387 字符；review **failed**（processed 1/2，模型引句无法逐字定位，零 finding）；后续真实模型 targeted-reviser/定稿/记忆/承接未执行；usage/费用未读取 |
+| [v1.2/ai-reasoning.md](./v1.2/ai-reasoning.md) | 研究记录（2026-12-22） | 内置服务商/模型推理开关兼容表：各服务商关闭参数、仅思考模型限制、应用映射与参数来源；按服务商+模型识别，不再只对 DeepSeek 生效 |
 
 > v1.2 PRD、design、tech 已于 2026-12-21 确认（「v1.2 PRD 通过」「v1.2 design 通过」「v1.2 tech 通过」）；Stage 4 实现与自动化自检进行中。**未人工验收、未打包发布**；报告 §一列出的 CC-EVAL 限制与部分 UI/错误边界仍未补齐，不能宣称 Stage 4 关闭。
 >
