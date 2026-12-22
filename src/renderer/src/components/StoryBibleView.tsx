@@ -524,6 +524,10 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       setNotice(success); await refresh(); return true
     } finally { setBusy(false) }
   }
+  const resolveProposalSelection = async (ids: string[], decision: 'accept' | 'reject', success: string): Promise<void> => {
+    const ok = await act(() => window.stardraft.storyBible.proposals.resolve(ids, decision), success)
+    if (ok) setSelected((current) => current.filter((id) => !ids.includes(id)))
+  }
   const saveEntry = async (input: StoryEntryInput, original: StoryEntryView | null): Promise<void> => {
     const ok = await act(() => original === null ? window.stardraft.storyBible.entries.create(input) : window.stardraft.storyBible.entries.update(original.id, original.version, input), original === null ? '已保存并确认到故事圣经。' : '已保存故事记忆修改。')
     if (ok) { setShowForm(false); setEditing(null) }
@@ -560,6 +564,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
   const findingAction = async (finding: StoryFindingView, status: 'open' | 'handled' | 'ignored' | 'false_positive'): Promise<void> => {
     await act(() => window.stardraft.storyBible.findings.updateStatus(finding.id, status, ''), '已记录你的处理状态。')
   }
+  const pendingProposals = proposals.filter((proposal) => proposal.status === 'pending')
   const localReports = reports.filter((report) => report.mode === 'local')
   const topReport = localReports.find((report) => report.skill === 'continuity-auditor') ?? localReports[0] ?? null
   const visibleEntries = entries.filter((entry) => entryQuery.trim() === '' || `${entry.statement} ${entry.subjectName ?? ''} ${entry.predicateKey} ${entry.kind}`.includes(entryQuery.trim()))
@@ -638,14 +643,14 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       </div>
     </section> : null}
 
-    {tab === 'pending' ? <section className="sb-card sb-list-tab"><h2>待确认候选</h2><p className="field-help">以下是 AI 候选，尚未写入故事圣经。请核对原文依据后确认；AI 也可能出错。</p>{proposals.length === 0 ? <div className="sb-empty">还没有 AI 候选。点击「从正文抽取」后会出现在这里。</div> : proposals.map((p) => <article key={p.id} className="sb-item">
+    {tab === 'pending' ? <section className="sb-card sb-list-tab"><h2>待确认候选</h2><p className="field-help">以下是 AI 候选，尚未写入故事圣经。请核对原文依据后确认；AI 也可能出错。已接受或已拒绝的候选会自动从本列表移除。</p>{pendingProposals.length === 0 ? <div className="sb-empty">当前没有待确认候选。</div> : pendingProposals.map((p) => <article key={p.id} className="sb-item">
       <label><input type="checkbox" checked={selected.includes(p.id)} disabled={p.status !== 'pending'} onChange={(e) => setSelected(e.target.checked ? [...selected, p.id] : selected.filter((id) => id !== p.id))} /> <strong>{KIND_LABEL[p.kind] ?? p.kind} · {p.status === 'pending' ? 'AI 候选' : p.status === 'accepted' ? '已接受' : p.status === 'rejected' ? '已拒绝' : '已过期'}</strong></label>
       <p>{String(p.payload.statement ?? '（此候选类型暂未支持直接入账）')}</p>
       {p.conflict !== null ? <p className="inline-error">待裁决：与已确认/锁定事实冲突，不能直接接受；请核对旧值后再决定拒绝或修改事实。</p> : null}
       {p.evidence.map((ev, i) => <blockquote key={i} className="sb-quote">{ev.quoteText} <small>· {chapters.find((chapter) => chapter.id === ev.chapterId)?.title ?? '来源章节'}</small></blockquote>)}
-      {p.status === 'pending' && p.conflict === null ? <div className="sb-row"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve([p.id], 'accept'), '已接受为已确认故事记忆。')}>接受并写入</button><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve([p.id], 'reject'), '已拒绝该候选，未修改事实。')}>拒绝</button></div> : null}
-      {p.status === 'pending' && p.conflict !== null ? <div className="sb-row"><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve([p.id], 'reject'), '已保留原有事实并拒绝该候选。')}>拒绝并保留原值</button></div> : null}
-    </article>)}{proposals.some((p) => p.status === 'pending') ? <div className="sb-row"><button className="btn btn-secondary" disabled={busy || selected.length === 0 || selected.some((id) => proposals.find((p) => p.id === id)?.conflict != null)} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve(selected, 'accept'), '已批量接受所选候选。')}>接受已勾选（{selected.length}）</button><button className="btn btn-secondary" disabled={busy || selected.length === 0} onClick={() => void act(() => window.stardraft.storyBible.proposals.resolve(selected, 'reject'), '已批量拒绝所选候选。')}>拒绝已勾选</button></div> : null}</section> : null}
+      {p.status === 'pending' && p.conflict === null ? <div className="sb-row"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void resolveProposalSelection([p.id], 'accept', '已接受为已确认故事记忆。')}>接受并写入</button><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void resolveProposalSelection([p.id], 'reject', '已拒绝该候选，未修改事实。')}>拒绝</button></div> : null}
+      {p.status === 'pending' && p.conflict !== null ? <div className="sb-row"><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void resolveProposalSelection([p.id], 'reject', '已保留原有事实并拒绝该候选。')}>拒绝并保留原值</button></div> : null}
+    </article>)}{pendingProposals.length > 0 ? <div className="sb-row"><button className="btn btn-secondary" disabled={busy || selected.length === 0 || selected.some((id) => pendingProposals.find((p) => p.id === id)?.conflict != null)} onClick={() => void resolveProposalSelection(selected, 'accept', '已批量接受所选候选。')}>接受已勾选（{selected.length}）</button><button className="btn btn-secondary" disabled={busy || selected.length === 0} onClick={() => void resolveProposalSelection(selected, 'reject', '已批量拒绝所选候选。')}>拒绝已勾选</button></div> : null}</section> : null}
 
     {tab === 'entries' ? <section className="sb-card"><h2>人物状态、知识与事实规则</h2><p className="field-help">已确认 {entries.filter((entry) => entry.status !== 'void').length} 条（含已锁定；作废条目默认收起）。已锁定的条目不会被 AI 覆盖；修改需先解锁。</p>
       <label className="field-label" htmlFor="sb-entry-filter">筛选故事记忆</label><input id="sb-entry-filter" className="input" value={entryQuery} onChange={(e) => setEntryQuery(e.target.value)} placeholder="按陈述、人物、判定键或类型筛选" />
