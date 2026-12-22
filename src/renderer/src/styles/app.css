@@ -4673,3 +4673,6 @@ button:focus-visible,
 .sb-list-heading h3 { margin: 0; font-size: 15px; }
 .sb-list-heading span { color: var(--color-text-secondary); font-size: 12px; }
 @media (max-width: 900px) { .sb-overview-panels { grid-template-columns: 1fr; } }
+
+.sb-voice-compose { margin-top: 16px; margin-bottom: 0; }
+.sb-voice-compose + .sb-voice-compose { margin-top: 12px; }

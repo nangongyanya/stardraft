@@ -539,10 +539,38 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       {summaries.length === 0 ? <div className="sb-empty">还没有摘要。可以手写当前章摘要，或配置 AI 后生成草稿。</div> : <div className="sb-editor-list">{summaries.map((summary) => <SummaryCard key={summary.id} summary={summary} busy={busy} runAction={act} />)}</div>}
     </section> : null}
 
-    {tab === 'voice' ? <section className="sb-card"><h2>文风档案</h2><p className="field-help">这些是写作参考，不是不可改的硬规则；本版只维护，不会自动检测或修改正文。</p>{voices.map((v) => <article className="sb-item" key={v.id}><strong>{v.name}</strong><p>{v.styleNotes}</p><p className="field-help">{v.scope === 'character' ? '人物口吻' : '叙述文风'} · {v.pov || '未设视角'} · {v.tense || '未设时态'} · {v.samples.length} 条原文样本{v.forbiddenPhrases.length > 0 ? ` · 禁用表达：${v.forbiddenPhrases.join('、')}` : ''}</p>{v.samples.map((sample) => <div key={sample.id} className="sb-quote">{sample.quoteText}<small> · {sample.chapterTitle}</small> <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.voice.removeSample(sample.id), '已移除文风样段，不改动原章节。')}>移除样段</button></div>)}</article>)}{voices.length === 0 ? <p>还没有文风档案。可以先写一段叙述风格或人物口吻说明。</p> : null}
-      <label className="field-label" htmlFor="sb-voice">新增叙述文风档案</label><textarea id="sb-voice" className="textarea" rows={3} value={voiceText} onChange={(e) => setVoiceText(e.target.value)} placeholder="如：第一人称与第三人称交替时保持克制；避免通用抒情套话。" />
-      <button className="btn btn-primary" disabled={busy || voiceText.trim() === ''} onClick={() => void act(() => window.stardraft.storyBible.voice.save({ id: null, workId, scope: 'narrative', entityId: null, name: '叙述文风', pov: '', tense: '', styleNotes: voiceText, forbiddenPhrases: [] }), '文风档案已保存。')}>保存文风档案</button>
-      {voices.length > 0 && activeChapterId !== null ? <><label className="field-label" htmlFor="sb-sample">为「{voices[0]!.name}」添加当前章原文样段</label><textarea id="sb-sample" className="textarea" rows={2} value={sampleQuote} onChange={(e) => setSampleQuote(e.target.value)} placeholder="粘贴当前章节中的连续原句，须逐字一致。" /><button className="btn btn-secondary" disabled={busy || sampleQuote.trim() === ''} onClick={() => void act(async () => { const result = await window.stardraft.storyBible.voice.addSample({ profileId: voices[0]!.id, chapterId: activeChapterId, quoteText: sampleQuote, note: '' }); if (result.ok) setSampleQuote(''); return result }, '已添加并校验原文样段。')}>添加原文样段</button></> : null}
+    {tab === 'voice' ? <section className="sb-card">
+      <h2>文风档案</h2>
+      <p className="field-help">这些是写作参考，不是不可改的硬规则；本版只维护，不会自动检测或修改正文。</p>
+      <div className="sb-editor-list">
+        {voices.map((v) => (
+          <article className="sb-item sb-editor-card sb-voice-card" key={v.id}>
+            <div className="sb-row sb-editor-card-head">
+              <strong>{v.name}</strong>
+              <span className="sb-badge">文风档案</span>
+            </div>
+            <p className="sb-editor-description">{v.styleNotes}</p>
+            <p className="field-help">{v.scope === 'character' ? '人物口吻' : '叙述文风'} · {v.pov || '未设视角'} · {v.tense || '未设时态'} · {v.samples.length} 条原文样本{v.forbiddenPhrases.length > 0 ? ` · 禁用表达：${v.forbiddenPhrases.join('、')}` : ''}</p>
+            {v.samples.length > 0
+              ? <div className="sb-subcard">
+                <h4 className="sb-subcard-title">原文样本 · {v.samples.length} 条</h4>
+                <div className="sb-evidence-items">{v.samples.map((sample) => <div key={sample.id} className="sb-quote">{sample.quoteText}<small> · {sample.chapterTitle}</small> <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.voice.removeSample(sample.id), '已移除文风样段，不改动原章节。')}>移除样段</button></div>)}</div>
+              </div>
+              : <p className="field-help">还没有原文样本；可在下方粘贴当前章的连续原句。</p>}
+          </article>
+        ))}
+        {voices.length === 0 ? <div className="sb-empty">还没有文风档案。可以先写一段叙述风格或人物口吻说明。</div> : null}
+      </div>
+      <div className="sb-compose-card sb-voice-compose">
+        <label className="field-label" htmlFor="sb-voice">新增叙述文风档案</label>
+        <textarea id="sb-voice" className="textarea" rows={3} value={voiceText} onChange={(e) => setVoiceText(e.target.value)} placeholder="如：第一人称与第三人称交替时保持克制；避免通用抒情套话。" />
+        <div className="sb-editor-actions"><button className="btn btn-primary" disabled={busy || voiceText.trim() === ''} onClick={() => void act(() => window.stardraft.storyBible.voice.save({ id: null, workId, scope: 'narrative', entityId: null, name: '叙述文风', pov: '', tense: '', styleNotes: voiceText, forbiddenPhrases: [] }), '文风档案已保存。')}>保存文风档案</button></div>
+      </div>
+      {voices.length > 0 && activeChapterId !== null ? <div className="sb-compose-card sb-voice-compose">
+        <label className="field-label" htmlFor="sb-sample">为「{voices[0]!.name}」添加当前章原文样段</label>
+        <textarea id="sb-sample" className="textarea" rows={2} value={sampleQuote} onChange={(e) => setSampleQuote(e.target.value)} placeholder="粘贴当前章节中的连续原句，须逐字一致。" />
+        <div className="sb-editor-actions"><button className="btn btn-secondary" disabled={busy || sampleQuote.trim() === ''} onClick={() => void act(async () => { const result = await window.stardraft.storyBible.voice.addSample({ profileId: voices[0]!.id, chapterId: activeChapterId, quoteText: sampleQuote, note: '' }); if (result.ok) setSampleQuote(''); return result }, '已添加并校验原文样段。')}>添加原文样段</button></div>
+      </div> : null}
     </section> : null}
 
     {tab === 'reports' ? <section className="sb-card"><h2>审查报告</h2><p className="field-help">只读取，不改稿。硬矛盾/风险只来自本地确定性规则；AI 线索只标“待核对（AI 线索）”，不进入硬矛盾/风险计数。报告可能漏报，结果仅供核对。</p>
