@@ -782,11 +782,13 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                           <span>开启对话推理</span>
                         </label>
                         <p className="field-help">
-                          {reasoningControl.mode === 'supported' ? '已识别：' + reasoningControl.hint + '（开启时显式请求推理，关闭时发送对应的关闭参数）。'
-                            : reasoningControl.mode === 'forced' ? '当前模型始终开启推理，无法关闭：' + reasoningControl.hint + '。'
-                            : reasoningControl.mode === 'none' ? '当前模型未识别为推理模型，此开关不会改变请求。'
-                            : '未识别当前服务商/模型的推理控制参数，关闭可能不会生效；内置服务商的支持范围以这里显示的动态说明为准。'}
-                          开启时复杂任务通常更稳，但更慢且消耗更多 token；关闭更快更省，但章节规划、一致性审查和长文质量可能下降。建议规划与审查保持开启；简单润色/起名可按需关闭。
+                          {reasoningControl.mode === 'supported' ? `已识别：${reasoningControl.hint}。开启后模型先思考再回答，关闭后直接回答。`
+                            : reasoningControl.mode === 'forced' ? `${reasoningControl.hint}，开关无法关闭。`
+                            : reasoningControl.mode === 'none' ? '当前模型不是思考模型，这个开关不会影响请求。'
+                            : '暂未收录当前服务商或模型的思考开关，切换可能不生效。'}
+                        </p>
+                        <p className="field-help">
+                          复杂任务开着更稳，但更慢、更费 token；关闭更快更省，但章节规划、一致性审查和长文质量可能下降。建议规划与审查保持开启，润色、起名等轻任务再关。
                         </p>
                         <div className="ai-form-actions">
                           <button type="button" className="btn btn-primary" disabled={providerBusy} onClick={() => void saveProvider()}>保存配置</button>
