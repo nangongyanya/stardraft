@@ -7,6 +7,7 @@ import type {
   CreationPrepareRequest, CreationReviewFindingView, CreationRunPrepared, CreationRunView,
 } from '@shared/creation'
 import { diffAiText } from '@core/ai-text'
+import { settingTypeLabel } from '../lib/settingLabels'
 
 interface Props { workId: string; tree: WorkTree; activeChapterId: string | null; onDataChanged?: () => void }
 export interface ChapterCreationViewHandle { hasDirty(): boolean; discardDirty(): void }
@@ -137,7 +138,7 @@ function EntityPickerField({ label, value, entities, disabled, onChange }: { lab
               <label key={entity.id} className="cc-check-label cc-association-option">
                 <input type="checkbox" checked={selected.includes(entity.id)} disabled={disabled} onChange={() => toggle(entity.id)} />
                 <span>{entity.name}</span>
-                <span className="cc-muted">· {entity.type}</span>
+                <span className="cc-muted">· {settingTypeLabel(entity.type)}</span>
               </label>
             ))}
           </div>

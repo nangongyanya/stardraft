@@ -4527,3 +4527,10 @@ button:focus-visible,
 }
 .cards-volume-toggle:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
 .cards-volume-heading { align-items: center; gap: 6px; }
+
+
+/* Workspace work switcher */
+.work-switcher-trigger { display: inline-flex; align-items: center; gap: 4px; }
+.work-switcher-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-switcher-menu { min-width: 220px; max-width: 340px; max-height: 420px; overflow-y: auto; }
+.work-switcher-label { padding: 4px 8px; color: var(--color-text-muted); font-size: 12px; font-weight: 600; }

@@ -346,8 +346,8 @@ test('AI 助手收窄为局部写作辅助，整章生成引导到章节共创',
   }
   await expect(dialog.getByRole('tab', { name: '章节大纲', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('tab', { name: '章节正文', exact: true })).toHaveCount(0)
-  await expect(dialog.getByText(/这里只保留续写、扩写、缩写、润色、起名五种局部写作辅助/)).toBeVisible()
-  await expect(dialog.getByText(/当前服务与「章节共创」共用/)).toBeVisible()
+  await expect(dialog.getByText(/AI 助手仅提供续写、扩写、缩写、润色、起名五种局部写作辅助/)).toBeVisible()
+  await expect(dialog.getByText(/只发送下方勾选的内容；不会自动读取章节大纲、作品大纲或全书设定/)).toBeVisible()
   for (const removed of ['当前章节大纲', '作品大纲', '关联设定与线索', '上一章结尾']) {
     await expect(dialog.getByRole('checkbox', { name: removed })).toHaveCount(0)
   }

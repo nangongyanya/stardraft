@@ -313,6 +313,28 @@ describe('v0.6 AiRuntime streaming, history and apply', () => {
     expect(firstOnly.renderedPrompt).not.toContain('上一章《')
     runtime.dispose()
   })
+  it('does not leak chapter outline, work outline or linked settings into bare continue/polish context', () => {
+    const { workId, chapterId } = setup()
+    saveText(chapterId, '第一章', docWith('你好世界'))
+    testDb.db.update(schema.works).set({ outline: '作品总纲-秘密大纲' }).where(eq(schema.works.id, workId)).run()
+    testDb.db.update(schema.chapters).set({ outline: '章节细纲-秘密细纲' }).where(eq(schema.chapters.id, chapterId)).run()
+    const entityId = randomUUID()
+    testDb.db.insert(schema.settingEntities).values({ id: entityId, workId, type: 'character', name: '机密设定实体', summary: '机密设定摘要', details: '机密设定详情', createdAt: 300, updatedAt: 300 }).run()
+    testDb.db.insert(schema.settingEntityChapters).values({ entityId, chapterId }).run()
+    saveAiProvider(testDb.db, { name: 'local', baseUrl: baseUrl(), model: 'ok' }, 10, cipher)
+    const { runtime } = runtimeFor()
+    const bare = runtime.prepare({ capability: 'continue', templateId: 'builtin:continue', workId, chapterId, selection: { from: 5, to: 5 }, instruction: '只写下一句', sourceKeys: [], limitChars: 20000, truncate: 'none' })
+    expect(bare.canStart).toBe(true)
+    expect(bare.sources).toEqual([])
+    expect(bare.contextChars).toBe(0)
+    const secrets = ['作品总纲-秘密大纲', '章节细纲-秘密细纲', '机密设定实体', '机密设定摘要', '机密设定详情']
+    for (const secret of secrets) expect(bare.renderedPrompt).not.toContain(secret)
+    const polish = runtime.prepare({ capability: 'polish', templateId: 'builtin:polish', workId, chapterId, selection: { from: 1, to: 3 }, instruction: '', sourceKeys: [], limitChars: 20000, truncate: 'none' })
+    expect(polish.sources.map((source) => source.key)).toEqual(['selection'])
+    expect(polish.renderedPrompt).toContain('你好')
+    for (const secret of secrets) expect(polish.renderedPrompt).not.toContain(secret)
+    runtime.dispose()
+  })
 })
 
 describe('v0.6 application records and history maintenance', () => {

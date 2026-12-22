@@ -80,6 +80,7 @@ interface WorkspacePageProps {
   workId: string
   autoFocusTitle?: boolean
   onBack: () => void
+  onSwitchWork: (workId: string) => void
   onOpenSettings: (tab?: SettingsTab) => void
   onOpenSearch?: () => void
   pendingSearchHit?: SearchHit | null
@@ -167,6 +168,7 @@ export function WorkspacePage({
   workId,
   autoFocusTitle = false,
   onBack,
+  onSwitchWork,
   onOpenSettings,
   onOpenSearch,
   pendingSearchHit = null,
@@ -174,6 +176,7 @@ export function WorkspacePage({
 }: WorkspacePageProps) {
   const settings = useAppStore((state) => state.settings)
   const today = useAppStore((state) => state.today)
+  const works = useAppStore((state) => state.works)
 
   const [tree, setTree] = useState<WorkTree | null>(null)
   const treeRef = useRef<WorkTree | null>(null)
@@ -221,6 +224,7 @@ export function WorkspacePage({
   const [threadsInitialId, setThreadsInitialId] = useState<string | null>(null)
   const [pendingLeave, setPendingLeave] = useState<WorkspaceView | 'back' | 'search' | null>(null)
   const [collapsedVolumes, setCollapsedVolumes] = useState<Set<string>>(() => new Set())
+  const [pendingSwitchWork, setPendingSwitchWork] = useState<string | null>(null)
   useEffect(() => {
     if (activeChapterId === null) return
     const activeVolume = treeRef.current?.volumes.find((volume) => volume.chapters.some((chapter) => chapter.id === activeChapterId))
@@ -1140,6 +1144,45 @@ export function WorkspacePage({
     })
   }
 
+  async function switchWorkNow(nextWorkId: string): Promise<void> {
+    if (nextWorkId === workId || structureLock.current) return
+    structureLock.current = true
+    setStructureBusy(true)
+    try {
+      const saved = await flushCurrentContent()
+      if (saved) onSwitchWork(nextWorkId)
+    } finally {
+      structureLock.current = false
+      setStructureBusy(false)
+    }
+  }
+
+  function requestSwitchWork(nextWorkId: string): void {
+    if (nextWorkId === workId) return
+    const currentView = viewRef.current
+    if (
+      (currentView === 'threads' && threadsRef.current?.hasDirty()) ||
+      (currentView === 'settings' && settingsRef.current?.hasDirty()) ||
+      (currentView === 'coCreation' && creationRef.current?.hasDirty())
+    ) {
+      setPendingSwitchWork(nextWorkId)
+      return
+    }
+    void switchWorkNow(nextWorkId)
+  }
+
+  function completeWorkSwitch(): void {
+    const target = pendingSwitchWork
+    setPendingSwitchWork(null)
+    if (target === null) return
+    creationRef.current?.discardDirty()
+    settingsRef.current?.discardCurrent()
+    void (async () => {
+      const saved = await controller.flush()
+      if (saved) onSwitchWork(target)
+    })()
+  }
+
   async function createNewChapter(volumeId: string): Promise<void> {
     setCollapsedVolumes((current) => { if (!current.has(volumeId)) return current; const next = new Set(current); next.delete(volumeId); return next })
     await withStructure(async () => {
@@ -1472,14 +1515,29 @@ export function WorkspacePage({
             <ArrowLeft size={16} strokeWidth={1.5} />
             作品列表
           </button>
-          <button
-            type="button"
-            className="work-title-button"
-            title={currentTree.work.title}
-            onClick={() => void openWorkForm()}
-          >
-            {currentTree.work.title}
-          </button>
+          <DropdownMenu.Root onOpenChange={(open) => { if (open) void useAppStore.getState().refreshWorks() }}>
+            <DropdownMenu.Trigger asChild>
+              <button type="button" className="work-title-button work-switcher-trigger" title="切换作品" aria-label={`切换作品：${currentTree.work.title}`}>
+                <span className="work-switcher-title">{currentTree.work.title}</span>
+                <ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="menu-content work-switcher-menu" sideOffset={4} align="start">
+                <DropdownMenu.Label className="work-switcher-label">切换作品</DropdownMenu.Label>
+                {works.filter((item) => item.id !== workId).map((item) => (
+                  <DropdownMenu.Item key={item.id} className="menu-item" onSelect={() => requestSwitchWork(item.id)}>
+                    {item.title}
+                  </DropdownMenu.Item>
+                ))}
+                {works.filter((item) => item.id !== workId).length === 0 ? <DropdownMenu.Item className="menu-item" disabled>书库中还没有其他作品</DropdownMenu.Item> : null}
+                <DropdownMenu.Separator className="menu-separator" />
+                <DropdownMenu.Item className="menu-item" onSelect={() => void openWorkForm()}>
+                  编辑当前作品信息
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
         <div className="workspace-topbar-right">
           <SaveStatusPill snapshot={saveSnapshot} onRetry={() => void controller.flush()} />
@@ -2094,6 +2152,16 @@ export function WorkspacePage({
           onManage={(threadId) => void manageThreadsFromClues(threadId)}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingSwitchWork !== null}
+        title="放弃未保存的修改并切换作品？"
+        confirmLabel="放弃修改并切换"
+        onConfirm={completeWorkSwitch}
+        onCancel={() => setPendingSwitchWork(null)}
+      >
+        <p>当前表单的修改尚未保存。切换作品后这些修改不会写入，且无法恢复；当前正文会先尝试保存。</p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={pendingLeave !== null}

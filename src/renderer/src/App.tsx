@@ -134,9 +134,11 @@ export function App() {
         />
       ) : currentWorkId !== null ? (
         <WorkspacePage
+          key={currentWorkId}
           workId={currentWorkId}
           autoFocusTitle={focusTitleOnOpen}
           onBack={backToLibrary}
+          onSwitchWork={(nextWorkId) => openWork(nextWorkId)}
           onOpenSettings={openSettings}
           onOpenSearch={() => openSearch(currentWorkId)}
           pendingSearchHit={pendingSearchHit}
