@@ -168,6 +168,8 @@ describe('AI client raw SSE overhead', () => {
     expect(bodies[0]?.thinking).toEqual({ type: 'disabled' })
     expect(bodies[1]?.thinking).toEqual({ type: 'enabled' })
     expect(bodies[2]).not.toHaveProperty('thinking')
+    await streamAiChat(fetchImpl, { id: 'p', name: 'p', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', apiKey: '', reasoningEnabled: true }, 'test', { ...options, responseFormat: 'json_object' })
+    expect(bodies[3]?.response_format).toEqual({ type: 'json_object' })
   })
 
   it('maps reasoning on/off fields for every built-in provider family and marks forced-thinking models', () => {

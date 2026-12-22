@@ -78,6 +78,8 @@ export interface StreamChatOptions {
   signal: AbortSignal
   onDelta: (text: string) => void
   onUsage?: (usage: AiUsage) => void
+  /** Request a JSON object response when the caller's prompt/schema expects structured output. */
+  responseFormat?: 'text' | 'json_object'
 }
 
 export async function streamAiChat(
@@ -135,6 +137,7 @@ export async function streamAiChat(
           model: provider.model,
           messages: [{ role: 'user', content: prompt }],
           ...providerThinkingFields(provider),
+          ...(options.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
           stream: true,
         }),
         redirect: 'error',
