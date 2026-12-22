@@ -253,6 +253,8 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await expect(window.getByText(/定稿后的记忆提案 · 2 项待确认/)).toBeVisible({ timeout: 10000 })
   await expect(window.getByText('摘要 · 新增')).toBeVisible()
   await expect(window.getByText('故事记忆 · 新增')).toBeVisible()
+  await window.locator('details', { hasText: '查看提案内容' }).first().locator('summary').click()
+  await expect(window.getByText(/摘要内容|记忆类型/).first()).toBeVisible()
   await window.getByRole('checkbox', { name: '选择记忆提案：摘要 · 新增' }).check()
   await window.getByRole('button', { name: '接受所选' }).click()
   await expect(window.getByText(/已接受 1 项/)).toBeVisible()

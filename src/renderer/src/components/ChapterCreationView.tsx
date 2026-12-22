@@ -36,6 +36,78 @@ const REVIEW_FINDING_STATUS_LABEL: Record<CreationReviewFindingView['status'], s
 const MEMORY_PROPOSAL_KIND_LABEL: Record<string, string> = { summary: '摘要', entry: '故事记忆', timeline: '时间线事件', commitment: '情节线与伏笔' }
 const MEMORY_PROPOSAL_OPERATION_LABEL: Record<string, string> = { create: '新增', update: '更新' }
 const MEMORY_CONFLICT_LABEL: Record<string, string> = { STALE_TARGET: '目标已变化', STALE_SOURCE: '来源章节已变化', LOCKED_TARGET: '目标已锁定' }
+const MEMORY_ENTRY_KIND_LABEL: Record<string, string> = { fact: '事实', state: '状态', rule: '规则', knowledge: '知识', observation: '观察' }
+const MEMORY_TRACKING_LABEL: Record<string, string> = { tracking: '推进中', resolved: '已回收', abandoned: '已放弃' }
+interface MemoryProposalLookups { entities: Record<string, string>; threads: Record<string, string>; chapters: Record<string, string> }
+const EMPTY_MEMORY_LOOKUPS: MemoryProposalLookups = { entities: {}, threads: {}, chapters: {} }
+
+function proposalText(value: unknown): string {
+  return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
+}
+
+function proposalChapterName(lookups: MemoryProposalLookups, value: unknown): string {
+  const id = proposalText(value)
+  if (id === '') return ''
+  return lookups.chapters[id] ?? '已删除或未知章节'
+}
+
+function MemoryProposalDetails({ proposal, lookups }: { proposal: CreationMemoryProposalView; lookups: MemoryProposalLookups }): React.JSX.Element {
+  const payload = proposal.payload !== null && typeof proposal.payload === 'object' && !Array.isArray(proposal.payload)
+    ? proposal.payload as Record<string, unknown>
+    : {}
+  const rows: Array<{ label: string; value: string }> = []
+  const add = (label: string, value: unknown): void => {
+    const text = proposalText(value).trim()
+    if (text !== '') rows.push({ label, value: text })
+  }
+  if (proposal.kind === 'summary') {
+    add('摘要内容', payload.content)
+  } else if (proposal.kind === 'entry') {
+    add('记忆类型', MEMORY_ENTRY_KIND_LABEL[proposalText(payload.entryKind)] ?? payload.entryKind)
+    add('可读陈述', payload.statement)
+    add('判定键', payload.predicateKey)
+    add('值 / 命题', payload.valueText)
+    const subjectEntityId = proposalText(payload.subjectEntityId)
+    if (subjectEntityId !== '') add('关联实体', lookups.entities[subjectEntityId] ?? '未找到对应设定实体')
+    add('故事内时间', payload.storyTimeText)
+    const from = proposalChapterName(lookups, payload.scopeFromChapterId)
+    const to = proposalChapterName(lookups, payload.scopeToChapterId)
+    if (from !== '' || to !== '') rows.push({ label: '生效范围', value: `${from || '未知章节'} 起${to === '' ? '' : `，到 ${to} 前（不含）`}` })
+    add('备注', payload.notes)
+  } else if (proposal.kind === 'timeline') {
+    add('事件标题', payload.title)
+    add('故事时间', payload.timeLabel)
+    add('事件描述', payload.description)
+    const chapterIds = Array.isArray(payload.chapterIds) ? payload.chapterIds : []
+    if (chapterIds.length > 0) add('关联章节', chapterIds.map((id) => proposalChapterName(lookups, id)).filter(Boolean).join('、'))
+  } else if (proposal.kind === 'commitment') {
+    const threadId = proposalText(proposal.targetId) || proposalText(payload.threadId)
+    if (threadId !== '') add('目标', lookups.threads[threadId] ?? '已删除或未知的情节线/伏笔')
+    add('追踪状态', MEMORY_TRACKING_LABEL[proposalText(payload.trackingState)] ?? payload.trackingState)
+    add('预期回收起始章', proposalChapterName(lookups, payload.expectedFromChapterId))
+    add('预期回收截止章', proposalChapterName(lookups, payload.expectedToChapterId))
+    add('最近推进章', proposalChapterName(lookups, payload.lastProgressChapterId))
+    add('回收章', proposalChapterName(lookups, payload.resolvedChapterId))
+    add('说明', payload.reason)
+  }
+  return <div className="cc-proposal-view" style={{ display: 'grid', gap: 5, marginTop: 4 }}>
+    {rows.length === 0 ? <p className="cc-muted">此提案没有可预览的中文字段。</p> : rows.map((row, index) => (
+      <div key={row.label + index} style={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 136px) minmax(0, 1fr)', gap: 10, fontSize: 13, lineHeight: 1.75 }}>
+        <span style={{ color: 'var(--color-text-secondary)' }}>{row.label}</span>
+        <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.value}</span>
+      </div>
+    ))}
+    {proposal.evidence.length > 0 ? <div style={{ marginTop: 8 }}>
+      <div className="cc-muted">原文依据</div>
+      {proposal.evidence.map((evidence, index) => (
+        <blockquote key={evidence.chapterId + index} className="sb-quote">
+          {evidence.quote}
+          <small> · {proposalChapterName(lookups, evidence.chapterId)}</small>
+        </blockquote>
+      ))}
+    </div> : null}
+  </div>
+}
 
 async function unwrap<T>(promise: Promise<ResultLike<T>>): Promise<T> {
   const result = await promise
@@ -994,15 +1066,24 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [lookups, setLookups] = useState<MemoryProposalLookups>(EMPTY_MEMORY_LOOKUPS)
   const load = useCallback(async (): Promise<void> => {
-    const [list, memories, carryView] = await Promise.all([
+    const [list, memories, carryView, entityResult, threadResult, workspaceResult] = await Promise.all([
       unwrap(window.stardraft.coCreation.candidates.list(chapterId)),
       unwrap(window.stardraft.coCreation.memory.proposals.list(chapterId)),
       unwrap(window.stardraft.coCreation.carry.get(chapterId)),
+      window.stardraft.settingLibrary.listEntities(workId),
+      window.stardraft.plotThreads.list({ workId }),
+      window.stardraft.workspace.get(workId),
     ])
     setCandidates(list); setProposals(memories); setCarry(carryView); setCarryItems(carryView?.items.map((item) => ({ ...item, sourceRefs: [...item.sourceRefs] })) ?? [])
+    setLookups({
+      entities: Object.fromEntries(entityResult.ok ? entityResult.data.map((entity) => [entity.id, entity.name] as const) : []),
+      threads: Object.fromEntries(threadResult.ok ? threadResult.data.map((thread) => [thread.id, thread.name] as const) : []),
+      chapters: Object.fromEntries(workspaceResult.ok ? workspaceResult.data.volumes.flatMap((volume) => volume.chapters.map((chapter) => [chapter.id, chapter.title] as const)) : []),
+    })
     setCandidateId((old) => list.some((candidate) => candidate.kind === 'chapter' && candidate.id === old) ? old : (list.find((candidate) => candidate.kind === 'chapter')?.id ?? ''))
-  }, [chapterId])
+  }, [chapterId, workId])
   useEffect(() => { setPreview(null); onDirtyChange?.(false); void load().catch((reason) => setError(errorMessage(reason))) }, [load, refreshKey, onDirtyChange])
   const run = async (task: () => Promise<void>): Promise<void> => { setBusy(true); setError(null); setMessage(null); try { await task() } catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) } }
   const loadPreview = (): Promise<void> => run(async () => {
@@ -1050,7 +1131,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
           <div key={proposal.id} className="sb-item">
             <div className="sb-row"><label className="cc-check-label"><input type="checkbox" checked={selected.includes(proposal.id)} disabled={proposal.status !== 'pending' || proposal.conflictCode !== null} onChange={(event) => setSelected(event.target.checked ? [...selected, proposal.id] : selected.filter((id) => id !== proposal.id))} aria-label={`选择记忆提案：${MEMORY_PROPOSAL_KIND_LABEL[proposal.kind] ?? proposal.kind} · ${MEMORY_PROPOSAL_OPERATION_LABEL[proposal.operation] ?? proposal.operation}`} /> <strong>{MEMORY_PROPOSAL_KIND_LABEL[proposal.kind] ?? proposal.kind} · {MEMORY_PROPOSAL_OPERATION_LABEL[proposal.operation] ?? proposal.operation}</strong></label><span className="sb-badge">{proposal.status === 'pending' ? (proposal.conflictCode !== null || proposal.stale ? `冲突：${MEMORY_CONFLICT_LABEL[proposal.conflictCode ?? 'STALE_SOURCE'] ?? '目标已变化'}` : '待确认') : proposal.status === 'accepted' ? '已接受' : '已拒绝'}</span></div>
             {proposal.rationale ? <p className="cc-muted">理由：{proposal.rationale}</p> : null}
-            <details><summary>查看提案内容</summary><pre className="cc-pre">{JSON.stringify(proposal.payload, null, 2)}</pre></details>
+            <details><summary>查看提案内容</summary><MemoryProposalDetails proposal={proposal} lookups={lookups} /></details>
             {proposal.conflictCode !== null || proposal.stale ? <p className="inline-error">此提案与锁定或已变化的目标/来源冲突，不能直接接受；请重新生成或在故事圣经中处理。</p> : null}
           </div>
         ))}
