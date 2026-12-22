@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SettingEntitySummary, TimelineEvent, TimelineNarrativeRole, TimelineTimeKind, WorkTree } from '@shared/types'
+import { SETTING_TYPE_ORDER, settingTypeLabel } from '../lib/settingLabels'
 import type {
   StoryCommitmentView, StoryEntryInput, StoryEntryRevisionView, StoryEntryView, StoryFindingView, StoryOverview,
   StoryProposalView, StoryReportView, StoryRunPrepareView, StoryRunView, StorySummaryView, StoryVoiceProfileView,
@@ -25,25 +26,25 @@ const PREDICATE_VALUE_FIELDS: Record<string, PredicateValueField> = {
   life_status: {
     mode: 'single',
     options: [
-      { value: 'alive', label: 'alive（存活）' },
-      { value: 'dead', label: 'dead（已死亡）' },
+      { value: 'alive', label: '存活' },
+      { value: 'dead', label: '已死亡' },
     ],
   },
   possession: {
     mode: 'single',
     options: [
-      { value: 'held', label: 'held（持有）' },
-      { value: 'lost', label: 'lost（丢失）' },
-      { value: 'destroyed', label: 'destroyed（损毁）' },
+      { value: 'held', label: '持有' },
+      { value: 'lost', label: '丢失' },
+      { value: 'destroyed', label: '损毁' },
     ],
   },
   acts: {
     mode: 'multi',
     options: [
-      { value: 'present', label: '当前发生 / 在场（present）' },
-      { value: 'flashback', label: '回忆 / 倒叙（flashback）' },
-      { value: 'dream', label: '梦境（dream）' },
-      { value: 'impersonation', label: '冒充（impersonation）' },
+      { value: 'present', label: '当前发生 / 在场' },
+      { value: 'flashback', label: '回忆 / 倒叙' },
+      { value: 'dream', label: '梦境' },
+      { value: 'impersonation', label: '冒充' },
     ],
   },
   uses_item: { mode: 'text', options: [], placeholder: '请输入物品名称' },
@@ -55,6 +56,20 @@ const PREDICATE_VALUE_FIELDS: Record<string, PredicateValueField> = {
   'custom:fact': { mode: 'text', options: [], placeholder: '请输入动作对象 / 简述、规则或其他事实值' },
 }
 
+const PREDICATE_LABEL: Record<string, string> = {
+  life_status: '生死状态',
+  acts: '行动观察',
+  uses_item: '使用物品',
+  possession: '物品持有',
+  location: '位置',
+  applies_knowledge: '运用知识',
+  ability_max: '能力上限',
+  ability_forbidden: '禁用能力',
+  ability_used: '使用能力',
+  'custom:fact': '一般事实',
+}
+const PREDICATE_KEYS = Object.keys(PREDICATE_LABEL)
+
 function predicateValueField(predicateKey: string): PredicateValueField {
   return PREDICATE_VALUE_FIELDS[predicateKey] ?? { mode: 'text', options: [], placeholder: '请输入值 / 命题' }
 }
@@ -64,6 +79,52 @@ function parseMultiValue(value: string): string[] {
 }
 
 
+function StoryEntityPickerField({ value, entities, disabled, onChange }: {
+  value: string | null; entities: SettingEntitySummary[]; disabled?: boolean; onChange: (value: string | null) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
+  const selected = value === null ? null : entities.find((entity) => entity.id === value) ?? null
+  const close = (): void => { setOpen(false); setQuery('') }
+  const choose = (entityId: string | null): void => { onChange(entityId); close() }
+  const normalized = query.trim().toLowerCase()
+  const matches = (entity: SettingEntitySummary): boolean => normalized === '' || entity.name.toLowerCase().includes(normalized) ||
+    settingTypeLabel(entity.type).toLowerCase().includes(normalized) ||
+    entity.aliases.some((alias) => alias.toLowerCase().includes(normalized)) ||
+    entity.tags.some((tag) => tag.toLowerCase().includes(normalized))
+  const groups = SETTING_TYPE_ORDER.map((type) => ({ type, label: settingTypeLabel(type), items: entities.filter((entity) => entity.type === type && matches(entity)) })).filter((group) => group.items.length > 0)
+  const matchedCount = entities.filter(matches).length
+  return <div className="cc-association-field sb-entity-picker">
+    <div className="sb-entity-picker-row">
+      <button type="button" id="sb-subject" className="sb-entity-picker-trigger" aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => { setOpen((current) => !current); setQuery(''); setCollapsedGroups({}) }}>
+        <span className={`sb-entity-picker-value${selected === null ? ' is-placeholder' : ''}`}>{selected?.name ?? (value === null ? '无 / 未关联' : '已删除 / 未知实体')}</span>
+        {selected !== null ? <span className="sb-entity-picker-type">{settingTypeLabel(selected.type)}</span> : null}
+        <span className="sb-entity-picker-caret" aria-hidden="true">▾</span>
+      </button>
+      {value !== null ? <button type="button" className="btn btn-ghost btn-small" disabled={disabled} onClick={() => onChange(null)}>清空关联</button> : null}
+    </div>
+    {open ? <div className="cc-association-picker" role="dialog" aria-label="关联实体选择器">
+      <div className="cc-association-toolbar">
+        <input className="input cc-association-search" type="search" aria-label="筛选关联实体" placeholder="搜索名称、别名、标签或类型…" value={query} onChange={(event) => setQuery(event.target.value)} disabled={disabled} autoFocus />
+        <span className="cc-muted">匹配 {matchedCount} / {entities.length}</span>
+      </div>
+      <div className="cc-association-options">
+        <button type="button" className={`cc-association-option sb-entity-single-option${value === null ? ' is-selected' : ''}`} aria-pressed={value === null} disabled={disabled} onClick={() => choose(null)}><span>无 / 未关联</span>{value === null ? <span className="cc-muted">已选</span> : null}</button>
+        {entities.length === 0 ? <p className="cc-muted">还没有设定实体，请先到「设定」创建。</p> : groups.length === 0 ? <p className="cc-muted">没有匹配的设定实体。</p> : groups.map((group) => (
+          <div key={group.type} className="cc-association-group" role="group" aria-label={group.label + '分组'}>
+            <button type="button" className="cc-association-group-head" aria-expanded={!collapsedGroups[group.type]} onClick={() => setCollapsedGroups((previous) => ({ ...previous, [group.type]: !previous[group.type] }))}><span className="cc-association-caret" aria-hidden="true">{collapsedGroups[group.type] ? '▸' : '▾'}</span><span className="cc-association-group-title">{group.label}</span><span className="cc-muted">{group.items.length} 项</span></button>
+            {!collapsedGroups[group.type] ? <div className="cc-association-group-items">{group.items.map((entity) => (
+              <button key={entity.id} type="button" className={`cc-association-option sb-entity-single-option${value === entity.id ? ' is-selected' : ''}`} aria-pressed={value === entity.id} disabled={disabled} onClick={() => choose(entity.id)}><span>{entity.name}</span>{value === entity.id ? <span className="cc-muted">已选</span> : null}</button>
+            ))}</div> : null}
+          </div>
+        ))}
+      </div>
+      <div className="sb-row"><span className="cc-muted">单选；点击实体即可选中并收起。可按类型展开 / 收起分组。</span><button type="button" className="btn btn-secondary btn-small" onClick={close}>完成</button></div>
+    </div> : null}
+  </div>
+}
+
 type ActionResult = { ok: boolean; error?: { message: string } }
 type RunAction = (task: () => Promise<ActionResult>, success: string) => Promise<boolean>
 
@@ -71,6 +132,7 @@ const KIND_LABEL: Record<string, string> = { fact: '事实', state: '状态', ru
 const TRACKING_LABEL: Record<string, string> = { tracking: '推进中', resolved: '已回收', abandoned: '已放弃' }
 const LEGACY_STATUS_LABEL: Record<string, string> = { not_started: '未开始', in_progress: '推进中', resolved: '已回收', not_planted: '未埋设', planted: '已埋设', paid_off: '已回收' }
 const TIME_KIND_LABEL: Record<TimelineTimeKind, string> = { ordered: '明确有序', relative: '相对', unknown: '未知' }
+const NARRATIVE_ROLE_LABEL: Record<TimelineNarrativeRole, string> = { present: '当前发生', flashback: '回忆 / 倒叙', mentioned: '仅提及' }
 const SEVERITY_LABEL: Record<string, string> = { hard: '硬矛盾', risk: '风险', suggestion: '建议', unverified: '待核对（AI 线索）' }
 const ACTOR_LABEL: Record<string, string> = { author_manual: '作者手动', author_proposal_accept: '接受候选', author_conflict_resolve: '冲突裁决' }
 
@@ -117,7 +179,7 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
     <label className="field-label" htmlFor="sb-kind">类型</label>
     <select id="sb-kind" className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as StoryEntryInput['kind'] })}><option value="state">人物/物品状态</option><option value="observation">章节观察（角色行动）</option><option value="fact">事实</option><option value="knowledge">人物知识边界</option><option value="rule">世界规则/能力约束</option></select>
     <label className="field-label" htmlFor="sb-subject">关联实体</label>
-    <select id="sb-subject" className="select" value={form.subjectEntityId ?? ''} onChange={(e) => setForm({ ...form, subjectEntityId: e.target.value === '' ? null : e.target.value })}><option value="">无 / 未关联</option>{entities.map((entity) => <option key={entity.id} value={entity.id}>{entity.name}（{entity.type}）</option>)}</select>
+    <StoryEntityPickerField value={form.subjectEntityId} entities={entities} disabled={busy} onChange={(subjectEntityId) => setForm({ ...form, subjectEntityId })} />
     <label className="field-label" htmlFor="sb-predicate">判定键</label>
     <select id="sb-predicate" className="select" value={form.predicateKey} onChange={(e) => {
         const nextKey = e.target.value
@@ -126,9 +188,9 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
         setForm({ ...form, predicateKey: nextKey, valueText: defaultValue })
         if (nextKey === 'acts') setNarrativeMode('present')
       }}>
-      <option value="life_status">life_status（生死）</option><option value="acts">acts（行动观察）</option><option value="uses_item">uses_item（使用物品）</option><option value="possession">possession（物品持有）</option><option value="location">location（位置）</option><option value="applies_knowledge">applies_knowledge（运用知识）</option><option value="ability_max">ability_max（能力上限）</option><option value="ability_forbidden">ability_forbidden（禁用能力）</option><option value="ability_used">ability_used（使用能力）</option><option value="custom:fact">custom:fact（一般事实）</option>
+      {PREDICATE_KEYS.map((key) => <option key={key} value={key}>{PREDICATE_LABEL[key]}</option>)}
     </select>
-    {form.kind === 'knowledge' ? <><label className="field-label" htmlFor="sb-mode">知识模式</label><select id="sb-mode" className="select" value={knowledgeMode} onChange={(e) => setKnowledgeMode(e.target.value)}><option value="unaware">不知道 unaware</option><option value="knows">知道 knows</option><option value="believes">误信 believes</option></select></> : null}
+    {form.kind === 'knowledge' ? <><label className="field-label" htmlFor="sb-mode">知识模式</label><select id="sb-mode" className="select" value={knowledgeMode} onChange={(e) => setKnowledgeMode(e.target.value)}><option value="unaware">不知道</option><option value="knows">知道</option><option value="believes">误信</option></select></> : null}
     {form.kind === 'observation' ? <><label className="field-label" htmlFor="sb-narrative-mode">观察叙事模式</label><select id="sb-narrative-mode" className="select" value={narrativeMode} onChange={(e) => { const next = e.target.value; setNarrativeMode(next); if (form.predicateKey === 'acts') setForm({ ...form, valueText: next }) }}><option value="present">当前发生</option><option value="flashback">回忆/倒叙</option><option value="dream">梦境</option><option value="impersonation">冒充</option></select></> : null}
     {form.kind === 'rule' ? <p className="field-help">只有已锁定、可比较的数值上限或禁用能力规则参与硬结论；例外由结构化规则数据确认。</p> : null}
     {valueField.mode === 'single' ? (
@@ -187,7 +249,7 @@ function EntryCard({ entry, busy, runAction, onEdit }: { entry: StoryEntryView; 
   }
   return <article className="sb-item">
     <div className="sb-row"><strong>{entry.statement}</strong><span className={`sb-badge sb-${entry.status}`}>{entry.status === 'locked' ? '已锁定' : entry.status === 'confirmed' ? '已确认' : '已作废'}</span></div>
-    <p className="field-help">{KIND_LABEL[entry.kind] ?? entry.kind} · {entry.predicateKey} · {entry.subjectName ?? '未关联实体'} · 从 {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，到 ${entry.scopeToTitle} 前` : ''}{entry.scopeFromChapterId === null ? '（无范围，不参与硬规则）' : ''}{entry.origin === 'ai_confirmed' ? ' · 来源：AI 候选经作者确认' : ' · 来源：作者手动'}</p>
+    <p className="field-help">{KIND_LABEL[entry.kind] ?? entry.kind} · {PREDICATE_LABEL[entry.predicateKey] ?? entry.predicateKey} · {entry.subjectName ?? '未关联实体'} · 从 {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，到 ${entry.scopeToTitle} 前` : ''}{entry.scopeFromChapterId === null ? '（无范围，不参与硬规则）' : ''}{entry.origin === 'ai_confirmed' ? ' · 来源：AI 候选经作者确认' : ' · 来源：作者手动'}</p>
     {entry.evidence.map((ev) => <blockquote key={ev.id} className="sb-quote">{ev.quoteText} <small>· {ev.chapterTitle} · {ev.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small></blockquote>)}
     {entry.evidence.length === 0 ? <p className="field-help">未提供依据：可阅读与手工参考，不用于确定性硬结论。</p> : null}
     <div className="sb-row">
@@ -237,7 +299,7 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
     <div className="sb-field-grid">
       <div className="sb-field">
         <label className="field-label" htmlFor={`sb-commit-state-${commitment.threadId}`}>追踪状态</label>
-        <select id={`sb-commit-state-${commitment.threadId}`} className="select" value={trackingState} onChange={(e) => setTrackingState(e.target.value as StoryCommitmentView['trackingState'])}><option value="tracking">推进中 tracking</option><option value="resolved">已回收 resolved</option><option value="abandoned">已放弃 abandoned</option></select>
+        <select id={`sb-commit-state-${commitment.threadId}`} className="select" value={trackingState} onChange={(e) => setTrackingState(e.target.value as StoryCommitmentView['trackingState'])}>{Object.entries(TRACKING_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       </div>
       <div className="sb-field">
         <label className="field-label" htmlFor={`sb-commit-from-${commitment.threadId}`}>预期回收起始章（可不设）</label>
@@ -307,11 +369,11 @@ function TimelineCard({ event, chapters, busy, runAction }: { event: TimelineEve
     <div className="sb-field-grid">
       <div className="sb-field">
         <label className="field-label" htmlFor={`sb-time-kind-${event.id}`}>故事时间类型</label>
-        <select id={`sb-time-kind-${event.id}`} className="select" value={timeKind} onChange={(e) => setTimeKind(e.target.value as TimelineTimeKind)}><option value="ordered">明确有序 ordered（可参与时间线矛盾规则）</option><option value="relative">相对 relative</option><option value="unknown">未知 unknown</option></select>
+        <select id={`sb-time-kind-${event.id}`} className="select" value={timeKind} onChange={(e) => setTimeKind(e.target.value as TimelineTimeKind)}>{(Object.keys(TIME_KIND_LABEL) as TimelineTimeKind[]).map((kind) => <option key={kind} value={kind}>{TIME_KIND_LABEL[kind]}</option>)}</select>
       </div>
       {event.chapterIds.map((chapterId) => <div key={chapterId} className="sb-field">
         <label className="field-label" htmlFor={`sb-role-${event.id}-${chapterId}`}>事件「{event.title}」在「{title(chapterId)}」的叙述角色</label>
-        <select id={`sb-role-${event.id}-${chapterId}`} className="select" value={roles[chapterId] ?? 'present'} onChange={(e) => setRoles({ ...roles, [chapterId]: e.target.value as TimelineNarrativeRole })}><option value="present">当前发生 present</option><option value="flashback">回忆 flashback（不判叙述顺序矛盾）</option><option value="mentioned">仅提及 mentioned</option></select>
+        <select id={`sb-role-${event.id}-${chapterId}`} className="select" value={roles[chapterId] ?? 'present'} onChange={(e) => setRoles({ ...roles, [chapterId]: e.target.value as TimelineNarrativeRole })}>{(Object.keys(NARRATIVE_ROLE_LABEL) as TimelineNarrativeRole[]).map((role) => <option key={role} value={role}>{NARRATIVE_ROLE_LABEL[role]}</option>)}</select>
       </div>)}
     </div>
     <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void save()}>保存时间线设置</button></div>
@@ -371,7 +433,7 @@ function ChapterScopePicker({ volumes, selectedIds, activeChapterId, disabled, o
     <div className="sb-scope-controls">
       <button type="button" className={`btn btn-secondary btn-small${currentSelected ? ' is-selected' : ''}`} disabled={disabled || !canCurrent} onClick={() => { if (activeChapterId !== null) { onChange([activeChapterId]); close() } }}>当前章</button>
       <button type="button" className={`btn btn-secondary btn-small${allSelected ? ' is-selected' : ''}`} disabled={disabled || allIds.length === 0} onClick={() => { onChange(allIds); close() }}>全部章节</button>
-      <button type="button" className="btn btn-secondary btn-small" disabled={disabled || allIds.length === 0} aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (open) close(); else setOpen(true) }}>选择章节…</button>
+      <button type="button" className="btn btn-secondary btn-small" disabled={disabled || allIds.length === 0} aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (open) close(); else setOpen(true) }}>选择章节</button>
     </div>
     {open ? <div className="sb-scope-popover" role="dialog" aria-label="选择章节范围">
       <div className="sb-scope-popover-head">

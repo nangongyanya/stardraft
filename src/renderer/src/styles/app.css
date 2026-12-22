@@ -4725,3 +4725,20 @@ button:focus-visible,
 .cc-association-caret { color: var(--color-text-muted); font-size: 11px; line-height: 1; }
 .cc-association-group-title { margin: 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
 .cc-association-group-items { display: flex; flex-direction: column; gap: 3px; }
+
+
+/* Story Bible single-select entity picker */
+.sb-entity-picker { gap: 6px; }
+.sb-entity-picker-row { display: flex; align-items: center; gap: 8px; }
+.sb-entity-picker-trigger { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-paper); color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+.sb-entity-picker-trigger:hover { border-color: var(--color-accent); }
+.sb-entity-picker-trigger:focus-visible { border-color: var(--color-accent); outline: none; box-shadow: 0 0 0 2px var(--color-focus-ring); }
+.sb-entity-picker-trigger:disabled { cursor: default; opacity: 0.65; }
+.sb-entity-picker-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-entity-picker-value.is-placeholder { color: var(--color-text-secondary); }
+.sb-entity-picker-type { flex-shrink: 0; color: var(--color-text-secondary); font-size: 12px; }
+.sb-entity-picker-caret { flex-shrink: 0; color: var(--color-text-muted); }
+.sb-entity-single-option { width: 100%; border: 0; border-radius: 6px; background: transparent; color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+.sb-entity-single-option:hover { background: var(--color-bg-hover); }
+.sb-entity-single-option.is-selected { color: var(--color-accent); font-weight: 600; }
+.sb-entity-single-option:disabled { cursor: default; opacity: 0.6; }
