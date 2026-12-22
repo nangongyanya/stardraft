@@ -427,7 +427,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       <h2>从这里开始</h2>
       <p>先建立可信的故事事实，再运行本地规则审查。AI 只能把候选放入「待确认」，不会直接写入。</p>
       {overview === null || overview.provider === null ? <p className="inline-notice">尚未配置 AI 服务。仍可手动维护并运行本地规则；AI 抽取与摘要需先配置模型服务。</p> : <p className="field-help">当前 AI 服务：{overview.provider.name} · {overview.provider.model}</p>}
-      <p className="field-help">零误报门禁：硬矛盾/风险只由本地确定性规则产生；AI 语义审校只显示“待核对（AI 线索）”，不会被当作明确错误。</p>
+      {/* <p className="field-help">零误报门禁：硬矛盾/风险只由本地确定性规则产生；AI 语义审校只显示“待核对（AI 线索）”，不会被当作明确错误。</p> */}
       <div className="sb-row"><button className="btn btn-secondary" onClick={() => setTab('entries')}>查看故事记忆</button><button className="btn btn-secondary" onClick={() => setTab('summaries')}>查看摘要覆盖</button></div>
       <h3>当前章可核对的记忆{activeChapterId !== null && chapters[activeIndex] ? `（${chapters[activeIndex]!.title}）` : ''}</h3>
       {activeChapterId === null ? <p className="field-help">请先在写作视图选择一章，再回到这里查看「此刻」的已确认状态。</p> : currentEntries.length === 0 ? <p className="field-help">当前章没有带有有效原文证据、生效范围覆盖本章的已确认/已锁定条目。未知字段不显示为“没有问题”。</p> : <ul>{currentEntries.map((entry) => <li key={entry.id}><strong>{entry.statement}</strong><span className="field-help">（{KIND_LABEL[entry.kind] ?? entry.kind} · {entry.scopeFromTitle ?? '未知章节'} 起{entry.scopeToTitle !== null ? `，至 ${entry.scopeToTitle} 前` : ''} · {entry.status === 'locked' ? '已锁定' : '已确认'}）</span></li>)}</ul>}

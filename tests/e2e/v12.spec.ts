@@ -148,14 +148,14 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
 
   // 3) 审校 → 定向修订（新候选版本）
   await expect(window.getByRole('heading', { name: '候选稿审校' })).toBeVisible()
-  await window.getByRole('button', { name: '运行审校…' }).click()
+  await window.getByRole('button', { name: '运行审校' }).click()
   const reviewDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
   await expect(reviewDialog).toContainText('预计请求数：2 个')
   await reviewDialog.getByRole('button', { name: '确认开始' }).click()
   await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
   await expect(window.getByText('口吻略生硬')).toBeVisible()
   await window.getByRole('button', { name: '用此引句作为选区' }).click()
-  await window.getByRole('button', { name: '确认并生成修订候选…' }).click()
+  await window.getByRole('button', { name: '确认并生成修订候选' }).click()
   const revisionDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
   await expect(revisionDialog).toContainText('预计请求数：1 个')
   await revisionDialog.getByRole('button', { name: '确认开始' }).click()

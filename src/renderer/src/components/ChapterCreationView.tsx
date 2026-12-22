@@ -20,6 +20,12 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'review', label: '④ 审校' }, { id: 'finalize', label: '⑤ 定稿与承接' },
 ]
 const DEFAULT_BUDGET = 20000
+const CANDIDATE_ORIGIN_LABEL: Record<CreationCandidateView['originSkill'], string> = {
+  'scene-drafter': 'AI 起草',
+  'targeted-reviser': '定向修订',
+  manual: '作者编辑',
+  assemble: '组装',
+}
 
 async function unwrap<T>(promise: Promise<ResultLike<T>>): Promise<T> {
   const result = await promise
@@ -691,7 +697,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
       {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
       {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
       <section className="sb-card">
-        <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选…</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
+        <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
         <p className="cc-muted">候选稿与正文/正史隔离，不计字数、不进入搜索或快照；只有作者定稿才写正文。</p>
         {scenes.length === 0 ? <p className="cc-muted">还没有已锁定的场景计划，请先到「规划」页补全并锁定蓝图。</p> : null}
         {scenes.map((scene) => {
@@ -699,10 +705,10 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
           return (
             <div key={scene.id} className="sb-item">
               <div className="sb-row"><strong>{scene.title || '未命名场景'}</strong><span className="cc-muted">{list.length} 个候选版本</span></div>
-              {list.length === 0 ? <p className="cc-muted">还没有场景候选。可以点上方「生成全部场景候选…」，或回上下文页确认生成。</p> : null}
+              {list.length === 0 ? <p className="cc-muted">还没有场景候选。可以点上方「生成全部场景候选」，或回上下文页确认生成。</p> : null}
               {list.map((candidate) => (
                 <div key={candidate.id} className={`cc-candidate${selectedCandidateId === candidate.id ? ' cc-current' : ''}`}>
-                  <div className="sb-row"><span><span className="sb-badge">候选 V{candidate.version}</span> <span className="cc-muted">{candidate.originSkill === 'scene-drafter' ? 'AI 起草' : candidate.originSkill === 'targeted-reviser' ? '定向修订' : '作者编辑'} · {candidate.model ?? '本地'} · {new Date(candidate.createdAt).toLocaleString()}</span></span><span className="sb-badge">候选稿（未定稿）</span></div>
+                  <div className="sb-row"><span><span className="sb-badge">候选 V{candidate.version}</span> <span className="cc-muted">{CANDIDATE_ORIGIN_LABEL[candidate.originSkill]} · {candidate.model ?? '本地'} · {new Date(candidate.createdAt).toLocaleString()}</span></span><span className="sb-badge">候选稿（未定稿）</span></div>
                   <details><summary>查看候选正文（{candidate.contentText.length} 字符）</summary><pre className="cc-pre cc-candidate-text">{candidate.contentText}</pre></details>
                   <div className="sb-row">
                     <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
@@ -724,7 +730,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
             <label className="field-label" htmlFor={`cc-pick-${scene.id}`}>{scene.title || '未命名场景'}</label>
             <select id={`cc-pick-${scene.id}`} className="select" value={picks[scene.id] ?? ''} onChange={(event) => setPicks({ ...picks, [scene.id]: event.target.value })}>
               <option value="">请选择候选版本…</option>
-              {sceneCandidates.filter((candidate) => candidate.sceneId === scene.id).map((candidate) => <option key={candidate.id} value={candidate.id}>V{candidate.version} · {candidate.originSkill} · {new Date(candidate.createdAt).toLocaleString()}</option>)}
+              {sceneCandidates.filter((candidate) => candidate.sceneId === scene.id).map((candidate) => <option key={candidate.id} value={candidate.id}>V{candidate.version} · {CANDIDATE_ORIGIN_LABEL[candidate.originSkill]} · {new Date(candidate.createdAt).toLocaleString()}</option>)}
             </select>
           </div>
         ))}
@@ -732,7 +738,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
           <h2>章节候选</h2>
           {chapterCandidates.map((candidate) => (
             <div key={candidate.id} className={`cc-candidate${selectedCandidateId === candidate.id ? ' cc-current' : ''}`}>
-              <div className="sb-row"><span><span className="sb-badge">章节候选 V{candidate.version}</span> <span className="cc-muted">{new Date(candidate.createdAt).toLocaleString()}</span></span><span className="sb-badge">候选稿（未定稿）</span></div>
+              <div className="sb-row"><span><span className="sb-badge">章节候选 V{candidate.version}</span> <span className="cc-muted">{CANDIDATE_ORIGIN_LABEL[candidate.originSkill]} · {new Date(candidate.createdAt).toLocaleString()}</span></span><span className="sb-badge">候选稿（未定稿）</span></div>
               <pre className="cc-pre cc-candidate-text">{candidate.contentText}</pre>
               <div className="sb-row">
                 <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
@@ -787,9 +793,9 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
         <div className="sb-row"><h2>候选稿审校</h2><span className="sb-badge">待核对（AI 线索）</span></div>
         <p className="cc-muted">AI 审校只产生待核对线索，不是本地规则的 hard/risk 结论，也不会自动改稿。</p>
         <div className="cc-grid">
-          <div><label className="field-label" htmlFor="cc-review-candidate">审校对象</label><select id="cc-review-candidate" className="select" value={selectedCandidateId ?? ''} onChange={(event) => { onSelectCandidate(event.target.value || null); setStart('0'); setEnd('0') }}><option value="">请选择候选稿…</option>{candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.kind === 'chapter' ? '章节候选' : `场景 ${candidate.sceneTitleSnapshot}`} V{candidate.version} · {candidate.originSkill} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div>
+          <div><label className="field-label" htmlFor="cc-review-candidate">审校对象</label><select id="cc-review-candidate" className="select" value={selectedCandidateId ?? ''} onChange={(event) => { onSelectCandidate(event.target.value || null); setStart('0'); setEnd('0') }}><option value="">请选择候选稿…</option>{candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.kind === 'chapter' ? '章节候选' : `场景 ${candidate.sceneTitleSnapshot}`} V{candidate.version} · {CANDIDATE_ORIGIN_LABEL[candidate.originSkill]} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div>
         </div>
-        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selectedCandidateId === null} onClick={() => void startReview()}>运行审校…</button>{selected !== null ? <span className="cc-muted">对象：{selected.kind === 'chapter' ? '章节候选' : '场景候选'} V{selected.version}</span> : <span className="cc-muted">先到「候选稿」页生成或组装候选。</span>}</div>
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selectedCandidateId === null} onClick={() => void startReview()}>运行审校</button>{selected !== null ? <span className="cc-muted">对象：{selected.kind === 'chapter' ? '章节候选' : '场景候选'} V{selected.version}</span> : <span className="cc-muted">先到「候选稿」页生成或组装候选。</span>}</div>
       </section>
       <section className="sb-card">
         <h2>待核对线索 · {findings.length}</h2>
@@ -819,7 +825,7 @@ function ReviewTab({ workId, chapterId, refreshKey, selectedCandidateId, onSelec
         </div>
         <label className="field-label" htmlFor="cc-rev-instruction">修改要求（可选，最多 1000 字）</label>
         <textarea id="cc-rev-instruction" className="textarea" rows={2} value={instruction} onChange={(event) => setInstruction(event.target.value)} />
-        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selectedCandidateId === null} onClick={() => void revise()}>确认并生成修订候选…</button></div>
+        <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy || selectedCandidateId === null} onClick={() => void revise()}>确认并生成修订候选</button></div>
       </section>
     </>
   )
@@ -879,7 +885,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
       <section className="sb-card">
         <h2>作者定稿</h2>
         <p className="cc-muted">只有你明确确认后，候选稿才会通过既有保存路径写成正文并留下定稿前快照；不会自动接受记忆提案。</p>
-        <div className="cc-grid"><div><label className="field-label" htmlFor="cc-final-candidate">定稿来源（章节候选）</label><select id="cc-final-candidate" className="select" value={candidateId} onChange={(event) => { setCandidateId(event.target.value); setPreview(null) }}><option value="">请选择章节候选…</option>{chapterCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>章节候选 V{candidate.version} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div></div>
+        <div className="cc-grid"><div><label className="field-label" htmlFor="cc-final-candidate">定稿来源（章节候选）</label><select id="cc-final-candidate" className="select" value={candidateId} onChange={(event) => { setCandidateId(event.target.value); setPreview(null) }}><option value="">请选择章节候选…</option>{chapterCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>章节候选 V{candidate.version} · {CANDIDATE_ORIGIN_LABEL[candidate.originSkill]} · {new Date(candidate.createdAt).toLocaleString()}</option>)}</select></div></div>
         {chapterCandidates.length === 0 ? <p className="cc-muted">还没有章节候选。请先在「候选稿」页完成场景候选并组装章节候选。</p> : null}
         <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy || candidateId === ''} onClick={() => void loadPreview()}>预览定稿差异</button><button type="button" className="btn btn-primary" disabled={busy || preview === null} onClick={() => void commit()}>定稿并写入正文…</button></div>
         {preview !== null ? <FinalizePreviewPanel preview={preview} /> : null}
