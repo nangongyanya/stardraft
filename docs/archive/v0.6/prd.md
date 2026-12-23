@@ -7,7 +7,7 @@
 **阶段：** Stage 1 — 产品需求  
 **状态：** 已确认（2026-12-20，Rimon）
 
-**关联文档：** [版本计划](../misc/task-plan.md) · [当前进度](../misc/progress.md) · [系统架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md) · [v0.5 PRD](../v0.5/prd.md) · [v0.5 测试报告](../v0.5/test-report.md)
+**关联文档：** [版本计划](../../misc/task-plan.md) · [当前进度](../../misc/progress.md) · [系统架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md) · [v0.5 PRD](../v0.5/prd.md) · [v0.5 测试报告](../v0.5/test-report.md)
 
 ---
 

@@ -343,7 +343,7 @@ DTO 中所有 DTO 包含 `id/workId/chapterId/...`、时间、version、来源/�
 ### 附-1 迁移 0010（`creation_candidates.kind`、`origin` 扩展）
 - `creation_candidates.kind` 增加 `chapter`；`origin_skill` 增加 `chapter-drafter`、`manual`；`scene_id` 允许为空（整章候选与外部粘贴候选不属于单一场景）。
 - 迁移实现要点（踩坑记录）：SQLite 不支持直接改 CHECK，必须先重建父表。直接 `CREATE __new → copy → DROP 旧表` 会因 `ON DELETE CASCADE` 清空 `creation_candidate_scenes`、`creation_review_findings`、`creation_memory_proposals` 等子表；`ALTER TABLE ... RENAME` 在 CHECK 使用自限定列名（`"creation_candidates"."kind"`）时会报表重命名解析错误。最终方案：`PRAGMA defer_foreign_keys=ON` → `CREATE TABLE hold_* AS SELECT *` 备份 5 张子表并 `DELETE` → 备份父表 → `DROP` 父表 → 以最终表名重建（CHECK 用非限定列名）→ 回填 → 重建索引 → 恢复子表 → `DROP hold_*`。
-- 校验脚本：`node scripts/verify-migration-0010.mjs [library.db]`（默认读 `.dev-data/library.db`，只读源库、在临时副本上迁移）。实测 14 候选 / 8 关联 / 66 线索 / 9 提案 / 11 规划建议 / 1 承接包 行数不变，`foreign_key_check` 无问题，新枚举可插入、非法枚举仍被拒。
+- 校验结果：实测 14 候选 / 8 关联 / 66 线索 / 9 提案 / 11 规划建议 / 1 承接包 行数不变，`foreign_key_check` 无问题，新枚举可插入、非法枚举仍被拒（当时的校验脚本已按所有者要求删除，复跑需从 git 历史 `02b9e27` 取回）。
 - **已知缺口：** `drizzle/meta` 未生成 0010 snapshot；后续若执行 `pnpm db:generate` 需先补齐快照，否则生成的迁移会以旧快照为基准。
 
 ### 附-2 提示词单一来源 `src/main/services/creationPrompts.ts`

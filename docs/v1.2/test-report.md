@@ -134,7 +134,7 @@
 | 单元+集成 | `pnpm test` | **285 passed / 11 skipped**（46 文件：39 通过 / 7 个性能条件跳过）；新增 `tests/integration/v121-creation-improvements.test.ts` 5/5、`tests/integration/backups-and-startup.test.ts` 新增「临时目录缺失时仍能迁移」回归用例 7/7 |
 | 覆盖率 | `pnpm test:coverage` | 全项目行 **87.31%**、语句 80.74%、分支 66.31%、函数 88.57%（门禁 ≥80%） |
 | 构建 | `pnpm build` | 通过（main/preload/renderer 全部产出） |
-| 迁移校验 | `node scripts/verify-migration-0010.mjs` | 通过：子表 0 行丢失、`foreign_key_check` 无问题、新枚举可插入、非法枚举被拒 |
+| 迁移校验 | 一次性脚本（已按所有者要求于 2026-12-23 删除，可从 `02b9e27` 取回） | 通过：子表 0 行丢失、`foreign_key_check` 无问题、新枚举可插入、非法枚举被拒 |
 | E2E | `pnpm test:e2e` | **44 passed / 2 failed（2.3m）**；失败的 2 个为既有缺陷（`app.spec.ts:62` 新建作品后列表不出现、`v10.spec.ts:19` 复制仓库地址按钮文案时序），已在 HEAD 基线上对照确认非 1.2.1 回归。原 4 个既有失败中的 `v06.spec.ts:67` 与 `v12.spec.ts:42` 已在本轮修好（见下节）。详见下节 |
 
 ### E2E 执行记录：直接从受限 shell 启动会失败，改用交互式计划任务后正常
@@ -204,7 +204,7 @@
 
 **范围：** 所有者批准「全项目按钮样式统一」（S1 样式基座 / S2 危险语义收口 / S3 主次重排 / S4 组件族合并 / S5 规范与验证），并复核 `scripts/verify-migration-0010.mjs`、`scripts/capture-readme-screenshots.mjs` 两个脚本的去留。
 
-**脚本结论（不删）：** `verify-migration-0010.mjs` 被 `docs/DATABASE.md`、`docs/RUNBOOKS.md`、`docs/v1.2/tech.md`、`docs/v1.2/test-cases.md`、`docs/v1.2/test-report.md` 五处以「0010 迁移可复现证据」引用；`capture-readme-screenshots.mjs` 是 `pnpm screenshots:readme`，生成 README 引用的 11 张截图。两者都在用。
+**脚本结论：** `capture-readme-screenshots.mjs` 保留（`pnpm screenshots:readme`，生成 README 引用的 11 张截图）。`verify-migration-0010.mjs` 当轮判为「不删」，但**所有者随后要求删除**（2026-12-23），故已删除并同步改掉 `DATABASE.md`、`v1.2/tech.md`、`v1.2/test-cases.md` 与本文的引用；0010 的实测结论仍以本节下面的迁移校验行为准，复跑需从 `02b9e27` 取回脚本。
 
 **0010 快照为何以前生成不出来：** 不是漏执行，而是 `src/main/db/schema.ts` 没跟着 0010 改——`creation_runs.skill` 与 `creation_candidates.origin` 的 CHECK 都缺 `chapter-drafter`，`drizzle-kit generate` 因此认为「无 schema 变化」。补上两个枚举值后 `pnpm db:generate` 正常产出 snapshot；随后丢弃它自动生成的表重建 SQL，恢复手写 hold 表版迁移并改回 journal tag。复跑 `pnpm db:generate` → `No schema changes, nothing to migrate`。验证：`pnpm typecheck` 通过；`vitest run tests/integration/backups-and-startup.test.ts tests/integration/v121-creation-improvements.test.ts tests/integration/v12-creation.test.ts` → 3 文件 / 24 用例通过（5.80s）。
 

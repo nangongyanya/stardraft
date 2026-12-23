@@ -7,7 +7,7 @@
 **阶段：** Stage 1 — 产品需求  
 **状态：** 已确认（2026-12-19，Rimon）
 
-**关联文档：** [版本计划](../misc/task-plan.md) · [系统架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md) · [v0.3 PRD](../v0.3/prd.md) · [v0.3 发布说明](../v0.3/release-note.md)
+**关联文档：** [版本计划](../../misc/task-plan.md) · [系统架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md) · [v0.3 PRD](../v0.3/prd.md) · [v0.3 发布说明](../v0.3/release-note.md)
 
 ---
 
@@ -405,5 +405,5 @@ v0.1–v0.3 的写作、自动保存、保存失败保护、字数与目标、�
 
 ## 变更记录
 
-- 2026-12-19：初稿。基于 [版本计划](../misc/task-plan.md) v0.4「设定」范围、v0.3 已验收基线与 [ARCHITECTURE](../ARCHITECTURE.md) 术语起草；待项目所有者评审。
+- 2026-12-19：初稿。基于 [版本计划](../../misc/task-plan.md) v0.4「设定」范围、v0.3 已验收基线与 [ARCHITECTURE](../../ARCHITECTURE.md) 术语起草；待项目所有者评审。
 - 2026-12-19：项目所有者 Rimon 在对话中确认「v0.4 PRD 通过」，无修改；状态改为已确认，进入 Stage 2 交互设计。

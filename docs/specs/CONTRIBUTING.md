@@ -2,8 +2,7 @@
 
 > 星尘手稿（Stardraft）· 代码贡献与协作规范
 
-**版本：** v0.1  
-**更新：** 2026-12-18
+**性质：** 长期有效文档，随实现与工具链同步；版本状态与门禁见 [progress](../misc/progress.md)。
 
 ---
 
@@ -102,7 +101,7 @@ docs: instantiate project engineering standards
 
 | 约定 | 要求 |
 |---|---|
-| 技术栈与版本 | 以 [TECH_STACK.md](./TECH_STACK.md) 和 [tech.md](../v0.1/tech.md) §2.2 为准；精确版本、无 `^`/`~`；升级需在 TECH_STACK §4 留决策记录 |
+| 技术栈与版本 | 以 [TECH_STACK.md](./TECH_STACK.md) 和 [tech.md](../archive/v0.1/tech.md) §2.2 为准；精确版本、无 `^`/`~`；升级需在 TECH_STACK §4 留决策记录 |
 | 包管理 | 只能用 pnpm 11.28.5；`pnpm-workspace.yaml` 维持 `nodeLinker: hoisted` 与 allowBuilds，不改成 symlink 布局，不混用 npm/yarn |
 | 路径别名 | `@shared/*` → `src/shared/*`，`@core/*` → `src/core/*`；在 electron-vite、tsconfig、Vitest 中保持一致 |
 | 主进程 | 唯一数据写入者；数据库、文件、系统对话框、剪贴板、窗口操作只在主进程；使用同步 better-sqlite3 + Drizzle 事务 |
@@ -161,7 +160,7 @@ docs: instantiate project engineering standards
 
 ## 五、发布流程
 
-v0.1 没有服务器部署；发布形态是本机 Windows NSIS 安装包。构建、验证、回滚与数据留档见 [RUNBOOKS §五](../RUNBOOKS.md#五构建发布与回滚)；用户侧说明和团队发布清单见 `docs/v0.1/release-note.md`、`docs/v0.1/release-plan.md`（Stage 5）。
+v0.1 没有服务器部署；发布形态是本机 Windows NSIS 安装包。构建、验证、回滚与数据留档见 [RUNBOOKS §五](../RUNBOOKS.md#五构建发布与回滚)；用户侧说明和团队发布清单见 `docs/archive/v0.1/release-note.md`、`docs/archive/v0.1/release-plan.md`（Stage 5）。
 
 ```powershell
 pnpm verify

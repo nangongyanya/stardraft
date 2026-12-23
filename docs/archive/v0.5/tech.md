@@ -7,7 +7,7 @@
 **阶段：** Stage 3 — 技术方案  
 **状态：** 已确认（2026-12-19，Rimon）
 
-**输入：** [v0.5 PRD](./prd.md) · [v0.5 交互与界面设计](./design.md) · [v0.4 tech](../v0.4/tech.md) · [ARCHITECTURE](../ARCHITECTURE.md) · [DATABASE](../DATABASE.md) · [TECH_STACK](../specs/TECH_STACK.md)
+**输入：** [v0.5 PRD](./prd.md) · [v0.5 交互与界面设计](./design.md) · [v0.4 tech](../v0.4/tech.md) · [ARCHITECTURE](../../ARCHITECTURE.md) · [DATABASE](../../DATABASE.md) · [TECH_STACK](../../specs/TECH_STACK.md)
 
 > 本方案只实现已确认的 v0.5 PRD 与 design，不扩大可见范围。数据库、文件、系统对话框与长任务只由 Electron 主进程操作；渲染进程继续只通过 preload 白名单 IPC 访问。v0.1–v0.4 的自动保存、快照、回收站、备份、导入导出、搜索、设定库、情节线等行为必须保留。**v0.5 不新增运行/开发依赖，不引入网络请求，不改全文检索索引范围。**
 
@@ -32,12 +32,12 @@
 | TipTap | 沿用 3.35.2，用已有 `insertContentAt` / 事务/undo 机制；不改编辑扩展或文档格式 |
 | 名称生成 | `src/core/name-generator.ts` 纯 TS；生产渲染层用浏览器 Web Crypto `crypto.getRandomValues` 生成随机整数，测试注入可重现的 `randomInt`；不新增 faker/姓名库依赖 |
 | 敏感词匹配 | `src/core/preflight.ts` 内自研确定性 Aho–Corasick 多模式匹配（纯 TS，约 100–150 行）+ 显式标点规则；数据库规模 10,000 词，不依赖正则拼接或外部服务 |
-| 内置数据 | `src/core/name-data.ts`、`src/core/work-templates.ts`、`src/core/builtin-sensitive-words.ts`；只含本项目建设性整理的中文姓氏/名字、题材骨架与基础词表。来源和许可在 [TECH_STACK](../specs/TECH_STACK.md) 决策记录中说明；不复制来源不明词库 |
+| 内置数据 | `src/core/name-data.ts`、`src/core/work-templates.ts`、`src/core/builtin-sensitive-words.ts`；只含本项目建设性整理的中文姓氏/名字、题材骨架与基础词表。来源和许可在 [TECH_STACK](../../specs/TECH_STACK.md) 决策记录中说明；不复制来源不明词库 |
 | 本地日期 | 复用 `src/core/local-day.ts` 的 `localDayKey(nowMs)`；纯日期加减用 UTC 构造的日历运算避免 DST 漂移 |
 | 剪贴板 | 渲染层复用现有浏览器 Clipboard 写入方式（复制姓名/整批）；无新 IPC、不写正文 |
 | 新依赖 | **0 个运行依赖、0 个开发依赖**。若实现中发现必须新增，先回 TECH_STACK 决策，不静默引入 |
 
-> 错别字检查：v0.5 PRD 明确不做；[TECH_STACK](../specs/TECH_STACK.md) 中该项 TBD 在 tech 确认后的实现阶段标记为延后候选，不因它阻塞 v0.5。
+> 错别字检查：v0.5 PRD 明确不做；[TECH_STACK](../../specs/TECH_STACK.md) 中该项 TBD 在 tech 确认后的实现阶段标记为延后候选，不因它阻塞 v0.5。
 
 ---
 

@@ -7,7 +7,7 @@
 **阶段：** Stage 2 — 产品设计  
 **状态：** 已评审通过（2026-12-18，Rimon）
 
-**输入：** [v0.1 PRD](./prd.md) · [系统架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md) · [版本计划](../misc/task-plan.md)
+**输入：** [v0.1 PRD](./prd.md) · [系统架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md) · [版本计划](../../misc/task-plan.md)
 
 > 本文只定义 v0.1 的界面结构、交互、状态与视觉令牌；不新增 PRD 之外的功能。数据库、IPC、组件实现与依赖细节由 `tech.md` 决定。
 
@@ -575,4 +575,4 @@
 
 **状态：** 已评审通过 — 2026-12-18，Rimon（对话确认）。
 
-评审通过后进入 Stage 3，并已生成 [tech.md](./tech.md)；技术方案亦于 2026-12-18 经 Rimon 评审通过。后续按 [task-plan](../misc/task-plan.md) §五 进入 Stage 4（测试与实现）。
+评审通过后进入 Stage 3，并已生成 [tech.md](./tech.md)；技术方案亦于 2026-12-18 经 Rimon 评审通过。后续按 [task-plan](../../misc/task-plan.md) §五 进入 Stage 4（测试与实现）。

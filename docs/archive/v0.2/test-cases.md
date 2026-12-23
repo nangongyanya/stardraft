@@ -7,7 +7,7 @@
 **阶段：** Stage 4 — 测试与实现  
 **状态：** 用例已实现；自动化结果与人工验收结论见 [test-report.md](./test-report.md)。人工验收于 2026-12-19 由项目所有者确认通过
 
-**依据：** [PRD](./prd.md) · [design](./design.md) · [tech](./tech.md) · [测试规范](../specs/TEST_STANDARDS.md)
+**依据：** [PRD](./prd.md) · [design](./design.md) · [tech](./tech.md) · [测试规范](../../specs/TEST_STANDARDS.md)
 
 > 覆盖率与实测结果在 [test-report.md](./test-report.md) 中记录。状态「通过」表示对应自动化路径已通过；「部分通过」表示主要路径已通过但仍有未覆盖分支，缺口在测试报告 §四列明；人工验收项不得以自动化通过替代。
 

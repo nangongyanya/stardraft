@@ -7,7 +7,7 @@
 **阶段：** Stage 1 — 产品需求  
 **状态：** 已确认（2026-12-18，Rimon）
 
-**关联文档：** [版本计划](../misc/task-plan.md) · [系统架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md) · [术语表](../ARCHITECTURE.md#glossary)
+**关联文档：** [版本计划](../../misc/task-plan.md) · [系统架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md) · [术语表](../../ARCHITECTURE.md#glossary)
 
 ---
 
@@ -377,7 +377,7 @@ v0.1 是**内部试用版本**，只解决“能写、写得下去、写的东�
 - 交付物：Windows 安装包、可运行源码、`docs/v0.1/test-cases.md`、`docs/v0.1/test-report.md`、`docs/v0.1/release-note.md`、`docs/v0.1/release-plan.md`。
 - 交付前：`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 全部通过；核心业务逻辑与持久化/IPC 处理行覆盖率 ≥ 80%；测试报告与本 PRD 验收项可一一对应。
 - 安装包：在 Windows 10 x64 与 Windows 11 x64 上完成安装、启动，以及卸载后重装的数据保留检查。
-- v0.1 完成后只进入内部验收；是否开始 v0.2 由人工在验收后决定（见 [task-plan](../misc/task-plan.md) §五）。
+- v0.1 完成后只进入内部验收；是否开始 v0.2 由人工在验收后决定（见 [task-plan](../../misc/task-plan.md) §五）。
 - 本 PRD 经人工确认前，不进入交互设计、技术方案与编码。
 
 ---

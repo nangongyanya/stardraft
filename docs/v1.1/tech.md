@@ -2,12 +2,12 @@
 
 > 星尘手稿（Stardraft）· 以已确认事实、证据和确定性规则为地基；AI 只提议，不冒充裁判
 
-**版本：** v1.1 / 1.1.0（计划）  
+**版本：** v1.1 / 1.1.0（已确认 2026-12-21；已人工验收，内部试用就绪）  
 **日期：** 2026-12-21  
 **阶段：** Stage 3–4 — 技术方案已确认，进入测试设计与实现  
 **状态：** ✅ 已确认（2026-12-21，项目所有者确认四点取舍并回复「v1.1 tech 通过」）；进入 Stage 4，按本方案实现并验证。
 
-**输入：** [v1.1 PRD](./prd.md)（已确认）· [v1.1 design](./design.md)（已通过）· [v1.0 tech](../v1.0/tech.md) · [v0.6 tech](../v0.6/tech.md) · [DATABASE](../DATABASE.md) · [TECH_STACK](../specs/TECH_STACK.md) · [TEST_STANDARDS](../specs/TEST_STANDARDS.md) · 现有主进程/渲染层代码。
+**输入：** [v1.1 PRD](./prd.md)（已确认）· [v1.1 design](./design.md)（已通过）· [v1.0 tech](../v1.0/tech.md) · [v0.6 tech](../archive/v0.6/tech.md) · [DATABASE](../DATABASE.md) · [TECH_STACK](../specs/TECH_STACK.md) · [TEST_STANDARDS](../specs/TEST_STANDARDS.md) · 现有主进程/渲染层代码。
 
 ---
 

@@ -7,7 +7,7 @@
 **阶段：** Stage 2 — 产品设计  
 **状态：** 已评审通过（2026-12-20，Rimon）
 
-**输入：** [v0.6 PRD](./prd.md)（已确认）· [v0.5 design](../v0.5/design.md) · [设计规范](../specs/DESIGN.md) · [架构](../ARCHITECTURE.md)
+**输入：** [v0.6 PRD](./prd.md)（已确认）· [v0.5 design](../v0.5/design.md) · [设计规范](../../specs/DESIGN.md) · [架构](../../ARCHITECTURE.md)
 
 ---
 

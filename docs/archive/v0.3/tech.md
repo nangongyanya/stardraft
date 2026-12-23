@@ -7,7 +7,7 @@
 **阶段：** Stage 3 — 技术方案  
 **状态：** 已评审通过（2026-12-19，Rimon）
 
-**输入：** [v0.3 PRD](./prd.md) · [v0.3 design](./design.md) · [v0.2 tech](../v0.2/tech.md) · [架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md)
+**输入：** [v0.3 PRD](./prd.md) · [v0.3 design](./design.md) · [v0.2 tech](../v0.2/tech.md) · [架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md)
 
 > 本方案覆盖已确认的 v0.3 PRD 与 design，不扩大用户可见范围。所有数据库、索引和文件写操作仍只发生在 Electron 主进程；渲染进程继续只通过 preload 白名单 IPC 访问。PRD 确认的单章最长 **50,000 字**、基准 **约 100 万字 / 500 章** 是搜索与性能验证的基线。
 

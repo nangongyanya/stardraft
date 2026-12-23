@@ -7,7 +7,7 @@
 **阶段：** Stage 4 — 测试设计  
 **状态：** 已编写并执行；项目所有者人工验收通过（2026-12-19）
 
-**输入：** [v0.4 PRD](./prd.md) · [v0.4 design](./design.md) · [v0.4 tech](./tech.md) · [测试标准](../specs/TEST_STANDARDS.md)
+**输入：** [v0.4 PRD](./prd.md) · [v0.4 design](./design.md) · [v0.4 tech](./tech.md) · [测试标准](../../specs/TEST_STANDARDS.md)
 
 ---
 

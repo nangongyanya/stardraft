@@ -4,7 +4,7 @@
 > **状态：** ✅ 已确认（所有者 2026-12-23「v1.3 tech 通过」；同日二次修订为「原样保留 + 预览」口径）。上游已确认：[prd.md](./prd.md)、[design.md](./design.md)。
 > **本文档不确定产品范围**；与 PRD 冲突以 PRD 为准，与 design 冲突以 design 为准。
 
-**版本：** v1.3 / 1.3.0（计划）
+**版本：** v1.3 / 1.3.0（已确认；2026-12-23 人工验收通过，未打包）
 **当前基线：** package `1.2.1`，HEAD `77e08f9`；Electron 45.8.2 / React 19.3.1 / TipTap 3.35.2 / better-sqlite3 13.2.0 / TypeScript 5.9.3 / Vitest 5 / Playwright。
 
 ---

@@ -7,7 +7,7 @@
 **阶段：** Stage 4 — 测试设计与实现、人工验收与关闭  
 **状态：** 已执行（自动化与性能通过；项目所有者人工验收通过）
 
-**输入：** [v0.5 PRD](./prd.md) · [v0.5 design](./design.md) · [v0.5 tech](./tech.md) · [测试标准](../specs/TEST_STANDARDS.md)
+**输入：** [v0.5 PRD](./prd.md) · [v0.5 design](./design.md) · [v0.5 tech](./tech.md) · [测试标准](../../specs/TEST_STANDARDS.md)
 
 > 本文定义测试设计与通过标准；实际执行结果、数量、覆盖率与性能数字记录在 [test-report.md](./test-report.md)，人工验收结果已由项目负责人确认通过。行为口径冲突时按 PRD > design > tech 处理；自动化落点以最终实现文件为准。
 
@@ -26,7 +26,7 @@
 - **隔离：** 集成每例在系统临时目录新建真实 SQLite 文件并跑真实 Drizzle 迁移，结束关闭并删除；E2E 单 worker、每例独立 `STARDRAFT_USER_DATA_DIR`，不得触碰真实 `%APPDATA%`。
 - **故障注入：** 仅 `STARDRAFT_E2E=1` 的测试钩子按既有约定挂载；集成用受控时钟、服务端口或临时库触发器；正常启动与打包版本不得暴露注入入口。
 - **执行命令（均已执行通过）：** `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:coverage`；`pnpm build` 后 `pnpm test:e2e`；性能用 `STARDRAFT_PERF=1` 单独跑 `v05-perf`。
-- **覆盖门控：** 沿用 [TEST_STANDARDS](../specs/TEST_STANDARDS.md) 的分母，核心、持久化与 IPC（含共享 schema）合并行覆盖率 ≥80%；`skip`/`todo`、降低分母或只跑部分套件不算通过。
+- **覆盖门控：** 沿用 [TEST_STANDARDS](../../specs/TEST_STANDARDS.md) 的分母，核心、持久化与 IPC（含共享 schema）合并行覆盖率 ≥80%；`skip`/`todo`、降低分母或只跑部分套件不算通过。
 
 ## 二、BDD 场景（US-01–US-08）
 
@@ -262,5 +262,5 @@
 
 ## 变更记录
 
-- 2026-12-19：初稿。依据已确认的 [PRD](./prd.md)、[design](./design.md)、[tech](./tech.md) 与 [TEST_STANDARDS](../specs/TEST_STANDARDS.md) 编写测试设计。
+- 2026-12-19：初稿。依据已确认的 [PRD](./prd.md)、[design](./design.md)、[tech](./tech.md) 与 [TEST_STANDARDS](../../specs/TEST_STANDARDS.md) 编写测试设计。
 - 2026-12-20：项目所有者确认 v0.5 人工验收通过；自动化与人工验收门控均已完成，v0.5 关闭为内部试用就绪。

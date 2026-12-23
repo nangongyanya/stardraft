@@ -2,8 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术选型权威文档
 
-**版本：** v0.3
-**更新：** 2026-12-19
+**性质：** 长期有效文档，随实现与工具链同步；版本状态与门禁见 [progress](../misc/progress.md)。
 
 ---
 
@@ -18,7 +17,7 @@
 
 **凡未在「2. § 已确认技术栈」中明确写定的内容，均视为 TBD，不得在代码、文档或部署说明中提前固化。**
 
-本文件记录 v0.1 的技术选型基线；v0.1 的直接依赖精确版本见 [tech.md](../v0.1/tech.md) §2.2，实际安装以 `pnpm-lock.yaml` 为准。版本规划见 [task-plan](../misc/task-plan.md)，系统结构见 [ARCHITECTURE](../ARCHITECTURE.md)。
+本文件记录 v0.1 的技术选型基线；v0.1 的直接依赖精确版本见 [tech.md](../archive/v0.1/tech.md) §2.2，实际安装以 `pnpm-lock.yaml` 为准。版本规划见 [task-plan](../misc/task-plan.md)，系统结构见 [ARCHITECTURE](../ARCHITECTURE.md)。
 
 ---
 
@@ -85,8 +84,8 @@
 | 2026-12-18 | 图标库 | lucide-react / 手写 SVG / 图标字体 | 选择 lucide-react 1.94.0；理由：统一线性风格、按需引入、无网络字体依赖；尺寸与描边遵循 design | 项目负责人 |
 | 2026-12-18 | better-sqlite3 加载策略（Stage 0 实测） | Node-API 预编译 / 为 Electron 重建 | 13.2.0 自带 win32-x64 Node-API 预编译（`gypfile: false`），在 Node 24.22.3 与 Electron 45.8.2 中均加载成功（SQLite 3.54.1，FTS5 enabled）；不执行 electron-rebuild、不添加 install-app-deps；Vitest 直接用 Node 24 | 项目负责人 |
 | 2026-12-18 | pnpm 链接器（Stage 0 实测） | symlink / hoisted | pnpm 11.28.5 的默认 symlink 布局在本机触发 `ERR_PNPM_SYMLINK_FAILED`（symlinkAllModules 栈溢出）；改用 `nodeLinker: hoisted` 后安装成功；`allowBuilds` 放行 esbuild、electron-winstaller；根 postinstall 下载 Electron 运行时 | 项目负责人 |
-| 2026-12-19 | v0.2 DOCX/EPUB/Markdown 导出选型 | docx / docxtemplater / Pandoc 外部进程；Epub 生成库；Markdown 库 | 采用 `docx@9.18.0`（MIT，Node ≥16）生成 DOCX；`fflate@0.8.4`（MIT，零依赖）生成 EPUB 与作品包 ZIP；不引入 Markdown 解析库与 diff 库（项目内处理段落与段级 LCS）；不使用 Pandoc/Office；见 [v0.2 tech](../v0.2/tech.md) §二 | 项目所有者（v0.2 tech 评审通过，2026-12-19） |
-| 2026-12-19 | v0.3 中文全文检索选型 | SQLite FTS5 trigram + 主进程精确回退 / 分词后建 FTS5 / 外部搜索引擎 | 选择 SQLite FTS5 trigram 候选 + 主进程 Unicode 精确匹配回退；2 字词/含标点查询不能只靠 trigram；**不新增运行依赖、不启动外部服务**；索引为派生数据，使用持久队列 + 可重建状态机，不拖累正文保存；见 [v0.3 tech](../v0.3/tech.md) §二、§四 | 项目所有者（v0.3 tech 评审通过，2026-12-19） |
+| 2026-12-19 | v0.2 DOCX/EPUB/Markdown 导出选型 | docx / docxtemplater / Pandoc 外部进程；Epub 生成库；Markdown 库 | 采用 `docx@9.18.0`（MIT，Node ≥16）生成 DOCX；`fflate@0.8.4`（MIT，零依赖）生成 EPUB 与作品包 ZIP；不引入 Markdown 解析库与 diff 库（项目内处理段落与段级 LCS）；不使用 Pandoc/Office；见 [v0.2 tech](../archive/v0.2/tech.md) §二 | 项目所有者（v0.2 tech 评审通过，2026-12-19） |
+| 2026-12-19 | v0.3 中文全文检索选型 | SQLite FTS5 trigram + 主进程精确回退 / 分词后建 FTS5 / 外部搜索引擎 | 选择 SQLite FTS5 trigram 候选 + 主进程 Unicode 精确匹配回退；2 字词/含标点查询不能只靠 trigram；**不新增运行依赖、不启动外部服务**；索引为派生数据，使用持久队列 + 可重建状态机，不拖累正文保存；见 [v0.3 tech](../archive/v0.3/tech.md) §二、§四 | 项目所有者（v0.3 tech 评审通过，2026-12-19） |
 | 2026-12-23 | v1.3 Markdown 只读预览渲染 | 自研行级解析 / `marked` / `markdown-it` | 采用 `marked@18.4.1`（精确锁定，MIT，零运行时依赖）；只用 `lexer()` 的 token 树，渲染层自写 token→React（不生成 HTML、不用 `innerHTML`/`dangerouslySetInnerHTML`、不引 sanitizer；链接不产出 `<a>`、图片不产出 `<img>`）；**字段内容原样存取，不做任何 Markdown→纯文本转换**，`marked` 仅服务于只读预览；导出侧继续用既有自研段落序列化；`marked` 只允许在渲染层 import（主进程用 `externalizeDepsPlugin` + ESM-only 包有加载风险）；与 2026-12-19「不引入 Markdown 解析库」记录并存，那条约束的是导出侧；见 [v1.3 tech](../v1.3/tech.md) §二 | 项目所有者（v1.3 tech 评审通过，2026-12-23） |
 
 ---

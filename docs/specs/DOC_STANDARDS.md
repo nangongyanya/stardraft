@@ -2,8 +2,7 @@
 
 > 星尘手稿（Stardraft）· 文档写作与维护准则
 
-**版本：** v0.2  
-**更新：** 2026-12-19
+**性质：** 长期有效文档，随实现与工具链同步；版本状态与门禁见 [progress](../misc/progress.md)。
 
 ---
 
@@ -14,18 +13,18 @@
 | 知识库入口 | `AGENTS.md` | 英文 | AI Agent 上下文注入与工程护栏；当前只有根目录一层 |
 | 系统文档 | `docs/*.md` | 中文 | 架构、数据模型、运行手册等长期文档 |
 | 规范文档 | `docs/specs/*.md` | 中文 | 技术选型、视觉规范、贡献/文档/测试标准 |
-| 版本文档 | `docs/v0.1/*.md` | 中文 | 当前版本的 PRD、设计、技术方案与测试/发布产物 |
+| 版本文档 | `docs/archive/v0.1/*.md` | 中文 | 当前版本的 PRD、设计、技术方案与测试/发布产物 |
 | 规划与进度 | `docs/misc/task-plan.md`、`progress.md` | 中文 | 版本范围、门控、成本规则与当前状态 |
 | 导航 | `docs/INDEX.md` | 中文 | 全部文档的唯一索引入口 |
 | 模块自述 | `*/README.md` | 中文 | 可选；当前 v0.1 未设模块 README |
 
-**当前已实例化的文档：** [AGENTS](../../AGENTS.md)、[ARCHITECTURE](../ARCHITECTURE.md)、[DATABASE](../DATABASE.md)、[RUNBOOKS](../RUNBOOKS.md)、[TECH_STACK](./TECH_STACK.md)、[DESIGN](./DESIGN.md)、[CONTRIBUTING](./CONTRIBUTING.md)、[DOC_STANDARDS](./DOC_STANDARDS.md)、[TEST_STANDARDS](./TEST_STANDARDS.md)、[INDEX](../INDEX.md)、[task-plan](../misc/task-plan.md)、[progress](../misc/progress.md)、以及 `docs/v0.1/` 下的版本产物。原 `.template.md` 文件均已实例化并移除。
+**当前已实例化的文档：** [AGENTS](../../AGENTS.md)、[ARCHITECTURE](../ARCHITECTURE.md)、[DATABASE](../DATABASE.md)、[RUNBOOKS](../RUNBOOKS.md)、[TECH_STACK](./TECH_STACK.md)、[DESIGN](./DESIGN.md)、[CONTRIBUTING](./CONTRIBUTING.md)、[DOC_STANDARDS](./DOC_STANDARDS.md)、[TEST_STANDARDS](./TEST_STANDARDS.md)、[INDEX](../INDEX.md)、[task-plan](../misc/task-plan.md)、[progress](../misc/progress.md)、以及 `docs/archive/v0.1/` 下的版本产物。原 `.template.md` 文件均已实例化并移除。
 
 ---
 
 ## 二、版本文档规则
 
-当前版本为 **v0.2「不丢」**，目录 `docs/v0.2/`；v0.1 已验收并作为历史版本保留在 `docs/v0.1/`。流程与成本规则见 [task-plan](../misc/task-plan.md) §五/§六。
+当前版本为 **v0.2「不丢」**，目录 `docs/archive/v0.2/`；v0.1 已验收并作为历史版本保留在 `docs/archive/v0.1/`。流程与成本规则见 [task-plan](../misc/task-plan.md) §五/§六。
 
 ### 版本文档类型
 
@@ -109,9 +108,11 @@ docs/
 
 > 星尘手稿（Stardraft）· 文档副标题
 
-**版本：** v0.1  
-**更新：** YYYY-MM-DD
+**性质：** 长期有效文档，随实现与工具链同步；版本状态与门禁见 [progress](../misc/progress.md)。
 ```
+
+- 长期/规范文档（`ARCHITECTURE`、`DATABASE`、`RUNBOOKS`、`specs/*`）**不写版本号**：状态只写一处，见 `docs/misc/progress.md`。
+- 版本目录内的文档（`docs/vX.Y/prd|design|tech|test-report`）写 `**版本：**` 与 `**状态：**`，状态必须与当前事实一致（已确认 / 已人工验收 / 未验收），不得保留「（计划）」「可起草下一步」之类的过时推进语。
 
 ### 章节编号
 
@@ -150,13 +151,13 @@ docs/
 
 | 变更类型 | 需更新的文档 |
 |----------|-------------|
-| 新增/删除/升级依赖 | `docs/specs/TECH_STACK.md` §4 + `docs/v0.1/tech.md` §2.2 |
+| 新增/删除/升级依赖 | `docs/specs/TECH_STACK.md` §4 + `docs/archive/v0.1/tech.md` §2.2 |
 | 修改脚本/命令/环境要求 | `docs/RUNBOOKS.md`、`AGENTS.md` 的验证期望 |
-| 修改安装/发布/回滚方式 | `docs/RUNBOOKS.md`、`docs/v0.1/release-plan.md` |
-| 新增/修改/重命名数据库表或字段 | `docs/DATABASE.md`、`docs/v0.1/tech.md`、迁移 SQL |
-| 新增模块/目录/依赖方向 | `docs/ARCHITECTURE.md`、`docs/v0.1/tech.md`（若属于当前版本） |
-| 新增/修改视觉令牌或组件模式 | `docs/specs/DESIGN.md`、`docs/v0.1/design.md`、`src/renderer/src/styles/tokens.css` |
-| 修改测试策略/覆盖率/隔离方式 | `docs/specs/TEST_STANDARDS.md`、`docs/v0.1/tech.md` §9 |
+| 修改安装/发布/回滚方式 | `docs/RUNBOOKS.md`、`docs/archive/v0.1/release-plan.md` |
+| 新增/修改/重命名数据库表或字段 | `docs/DATABASE.md`、`docs/archive/v0.1/tech.md`、迁移 SQL |
+| 新增模块/目录/依赖方向 | `docs/ARCHITECTURE.md`、`docs/archive/v0.1/tech.md`（若属于当前版本） |
+| 新增/修改视觉令牌或组件模式 | `docs/specs/DESIGN.md`、`docs/archive/v0.1/design.md`、`src/renderer/src/styles/tokens.css` |
+| 修改测试策略/覆盖率/隔离方式 | `docs/specs/TEST_STANDARDS.md`、`docs/archive/v0.1/tech.md` §9 |
 | 修改分支/提交/PR 约定 | `docs/specs/CONTRIBUTING.md` |
 | 阶段/门控/状态变化 | `docs/misc/progress.md`、`docs/misc/task-plan.md`、`docs/INDEX.md` |
 | 新增/删除 `docs/` 下文档 | `docs/INDEX.md`（同一变更） |

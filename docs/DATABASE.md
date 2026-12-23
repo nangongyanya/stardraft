@@ -2,8 +2,7 @@
 
 > 星尘手稿（Stardraft）· 数据模型
 
-**版本：** v1.0
-**更新：** 2026-12-20
+**性质：** 长期有效文档，随实现与工具链同步；版本状态与门禁见 [progress](./misc/progress.md)。
 
 ---
 
@@ -13,7 +12,7 @@
 
 - 改表结构前必读本文（见根 `AGENTS.md` §7：变更表结构须同步更新本文）。
 - 表结构与本文不一致时，以代码里的 schema / 迁移文件为准，并立即回填本文。
-- 当前状态：v0.1/v0.2 的 `0000_mighty_saracen.sql`、`0001_mushy_the_hand.sql` 与 v0.3 的 `0002_v03_schema.sql`、`0003_search_fts.sql` 已落地为 `src/main/db/schema.ts` 与 `drizzle/` 迁移。v0.3 新增大纲/状态列、`plot_threads`、`plot_thread_chapters`、FTS5 `search_fts`、`search_index_meta`、`search_index_queue`。集成测试用真实 SQLite 临时库执行迁移并验证约束、级联、事务回滚与 v0.2 升级（见 `tests/integration/`、[v0.3 tech](v0.3/tech.md) 与 [v0.3 test-report](v0.3/test-report.md)）。
+- 当前状态：v0.1/v0.2 的 `0000_mighty_saracen.sql`、`0001_mushy_the_hand.sql` 与 v0.3 的 `0002_v03_schema.sql`、`0003_search_fts.sql` 已落地为 `src/main/db/schema.ts` 与 `drizzle/` 迁移。v0.3 新增大纲/状态列、`plot_threads`、`plot_thread_chapters`、FTS5 `search_fts`、`search_index_meta`、`search_index_queue`。集成测试用真实 SQLite 临时库执行迁移并验证约束、级联、事务回滚与 v0.2 升级（见 `tests/integration/`、[v0.3 tech](archive/v0.3/tech.md) 与 [v0.3 test-report](archive/v0.3/test-report.md)）。
 
 ---
 
@@ -329,7 +328,7 @@ v0.3 起，恢复快照仍只改标题/正文/字数/时间，**不改变章节�
 
 ## 六、数据字典维护规则
 
-- 新增表 / 字段 → 同一提交更新本文「三、表清单」与「四、表详情」，并同步 `docs/v0.1/tech.md` 的数据模型。
+- 新增表 / 字段 → 同一提交更新本文「三、表清单」与「四、表详情」，并同步 `docs/archive/v0.1/tech.md` 的数据模型。
 - 删除或重命名 → 本文同步删除/改名，不保留历史残留条目。
 - 敏感字段（密钥、身份证号等）只记录“存在且加密存储”，**禁止在本文写入真实值**。
 - 任何 schema 改变必须由 drizzle-kit 生成新迁移并评审；本文不单独修改字段含义。
@@ -429,6 +428,6 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 
 **实现方式（必须遵守）：** SQLite 不能修改 CHECK，只能重建父表。因为 `creation_candidate_scenes`、`creation_review_findings`、`creation_memory_proposals`、`creation_plan_proposals`、`creation_carry_packs` 对父表是 `ON DELETE CASCADE`，所以迁移先用 `CREATE TABLE hold_* AS SELECT *` 把 5 张子表内容与两张父表内容备份并清空，再 `DROP` 父表、用**最终表名**重建（CHECK 使用**非限定列名**）、回填、重建索引、恢复子表、删除 `hold_*`。整个迁移依赖 drizzle 的单事务包裹，首行 `PRAGMA defer_foreign_keys = ON` 才生效。**不要**改成 `ALTER TABLE RENAME`（自限定 CHECK 会触发 `no such column` 错误），也**不要**直接 `DROP` 旧表不备份子表（会清空线索与提案）。
 
-**校验：** `node scripts/verify-migration-0010.mjs [library.db]`（默认 `.dev-data/library.db`，只读源库、在临时副本上迁移）应输出 `migration 0010 verification passed`。
+**校验：** 0010 的迁移前校验脚本已按所有者要求删除（2026-12-23）。当时的实测结论——14 候选 / 8 关联 / 66 线索 / 9 提案 / 11 规划建议 / 1 承接包行数不变、`foreign_key_check` 无问题、新枚举可插入而非法枚举被拒——记录在 [v1.2 test-report](./v1.2/test-report.md)。需要复跑时从 git 历史 `02b9e27` 取回该脚本。
 
 **已知缺口：** `drizzle/meta/` 未生成 `0010_snapshot.json`；下次 `pnpm db:generate` 前需补齐快照。

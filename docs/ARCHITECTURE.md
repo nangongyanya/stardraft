@@ -2,8 +2,7 @@
 
 > 星尘手稿（Stardraft）· 技术架构文档
 
-**版本：** v1.1（最新已验收，内部试用就绪）
-**更新：** 2026-12-21
+**性质：** 长期有效文档，随实现与工具链同步；版本状态与门禁见 [progress](./misc/progress.md)。
 
 ---
 
@@ -15,7 +14,7 @@
 - 架构变更与本文更新同一次提交。
 - 本文描述 v0.1 起的目标架构；逐版本的数据结构、IPC 契约与界面细节写在对应版本的 `docs/{version}/tech.md` 中。
 
-**当前仓库状态：** v0.1、v0.2、v0.3、v0.4、v0.5、v0.6、v1.0 与 v1.1 均已完成并关闭，生成发布文档；**最新已验收版本为 v1.1 / 1.1.0（内部试用就绪，未对外公开发布）**。v1.1 已由所有者在 2026-12-21 确认「人工验收通过」：0007 迁移、`story-rules` 确定性规则/证据（40 例 SB-EVAL 自动零误报基准）、`StoryBibleRuntime` prepare/AI 线索/取消、typed IPC/preload、故事圣经渲染界面、作品包 v4、备份 roundtrip、时间线/承诺扩展、性能与全部门控记录于 [v1.1 test-report](./v1.1/test-report.md)；真实模型 SB-EVAL 已在所有者配置的 DeepSeek `deepseek-chat` 上对 5 章合成夹具实跑（一次完整成功 + 稳定性/质量限制，见 [sb-eval](./v1.1/sb-eval.md)）。已按所有者指示中文提交/推送、构建未签名 `release/Stardraft-1.1.0-setup.exe`（140,303,327 字节，SHA-256 见 [release-plan](./v1.1/release-plan.md)）并通过打包产物冒烟；**未对外公开发布**，应用内更新默认禁用。上一已验收版本为 v1.0 / 1.0.0；其报告见 [v1.0 test-report](./v1.0/test-report.md)。v0.7 同步在 v1.x+候选池，不在排期。
+**当前仓库状态：** v0.1–v0.6、v1.0 与 v1.1 已关闭（内部试用，未对外发布）；**v1.3 / 1.3.0 已于 2026-12-23 人工验收通过（未打包、未发布）**；v1.2「章节共创」仍停在 Stage 4（未人工验收）。范围、门禁与证据见 [progress](./misc/progress.md) 与各版本 `test-report.md`。
 
 ---
 
@@ -164,11 +163,11 @@ AI 生成的网络请求发生在主进程；渲染进程只发送带有业务�
 | 应用骨架 | 已实现，v0.1 已验收 | Electron 主进程/预加载/渲染层、SQLite+Drizzle、IPC、构建与 NSIS 打包；人工验收通过，内部试用就绪 |
 | 作品 / 卷 / 章管理与编辑 | 已实现，v0.1 已验收 | 作品列表、工作台、目录拖拽、TipTap 正文、设置；人工验收通过 |
 | 自动保存与字数统计 | 已实现（自动化通过） | 800ms/5s 自动保存、失败阻止切换与关闭阻断、章节/卷/全书字数、今日新增、目标进度、TXT 导出 |
-| 快照、回收站、备份、导入导出 | 已实现，v0.2 已验收（内部试用就绪） | 章节快照与差异/恢复、软删除回收站、本地备份与校验恢复、启动完整性/异常退出提示、TXT/Markdown/DOCX/EPUB 导出、TXT/Markdown 导入、`.stardraft` 作品包；见 [v0.2 测试报告](./v0.2/test-report.md) |
-| 全文检索、大纲、情节线 | v0.3 已验收（内部试用就绪） | 新增 `core/search`、`main/services/{search,outlines,plotThreads}` 与 renderer `WorkspaceViewBar/SearchDialog/OutlineView/ChapterCardsView/PlotThreadsView/ChapterCluesPopover`；schema 0002/0003 与 `DATABASE.md` 已更新；见 [v0.3 test-report](./v0.3/test-report.md) 与 [release-plan](./v0.3/release-plan.md) |
-| 设定库与关联 | v0.4：已验收关闭（内部试用就绪） | `settingLibrary` 服务/IPC、6 张普通表、作品包 v3、SettingLibraryView、SettingQuickLookup、写作侧栏速查；见 [test-report](./v0.4/test-report.md)、[release-note](./v0.4/release-note.md) |
-| 素材、模板、发布前检查与统计 | v0.5 Stage 4：实现及自动化/性能验证通过，已完成关闭 | `src/core/{writing-stats,preflight,builtin-sensitive-words,name-generator,name-data,work-templates,material-insert}.ts`；主进程 `services/{materials,preflight,writingStats,workTemplates}.ts`；集成 `CreativeCenterDialog`、`PreflightDialog`、`WorkFormDialog` 模板选择与 `ChapterEditor` 素材插入；`drizzle/0005_v05_tools.sql`；证据见 [test-report](./v0.5/test-report.md) |
-| AI 辅助 | v0.6 已验收关闭（内部试用就绪） | 七个能力、服务商预设与 safeStorage 密钥、模板、上下文（含上一章结尾）、流式/取消、历史/应用/回退、可读性改版；`drizzle/0006_v06_ai.sql`；见 [test-report](./v0.6/test-report.md)、[release-plan](./v0.6/release-plan.md) |
+| 快照、回收站、备份、导入导出 | 已实现，v0.2 已验收（内部试用就绪） | 章节快照与差异/恢复、软删除回收站、本地备份与校验恢复、启动完整性/异常退出提示、TXT/Markdown/DOCX/EPUB 导出、TXT/Markdown 导入、`.stardraft` 作品包；见 [v0.2 测试报告](./archive/v0.2/test-report.md) |
+| 全文检索、大纲、情节线 | v0.3 已验收（内部试用就绪） | 新增 `core/search`、`main/services/{search,outlines,plotThreads}` 与 renderer `WorkspaceViewBar/SearchDialog/OutlineView/ChapterCardsView/PlotThreadsView/ChapterCluesPopover`；schema 0002/0003 与 `DATABASE.md` 已更新；见 [v0.3 test-report](./archive/v0.3/test-report.md) 与 [release-plan](./archive/v0.3/release-plan.md) |
+| 设定库与关联 | v0.4：已验收关闭（内部试用就绪） | `settingLibrary` 服务/IPC、6 张普通表、作品包 v3、SettingLibraryView、SettingQuickLookup、写作侧栏速查；见 [test-report](./archive/v0.4/test-report.md)、[release-note](./archive/v0.4/release-note.md) |
+| 素材、模板、发布前检查与统计 | v0.5 Stage 4：实现及自动化/性能验证通过，已完成关闭 | `src/core/{writing-stats,preflight,builtin-sensitive-words,name-generator,name-data,work-templates,material-insert}.ts`；主进程 `services/{materials,preflight,writingStats,workTemplates}.ts`；集成 `CreativeCenterDialog`、`PreflightDialog`、`WorkFormDialog` 模板选择与 `ChapterEditor` 素材插入；`drizzle/0005_v05_tools.sql`；证据见 [test-report](./archive/v0.5/test-report.md) |
+| AI 辅助 | v0.6 已验收关闭（内部试用就绪） | 七个能力、服务商预设与 safeStorage 密钥、模板、上下文（含上一章结尾）、流式/取消、历史/应用/回退、可读性改版；`drizzle/0006_v06_ai.sql`；见 [test-report](./archive/v0.6/test-report.md)、[release-plan](./archive/v0.6/release-plan.md) |
 | 同步 | 候选池（原 v0.7，未排期、未实现） | 已移出 v0.x；不承诺进入 v1.0，见 task-plan §九 |
 | 发布、自动更新与平台适配 | v1.0 已人工验收，内部试用就绪 | 首次引导/只读示例、F1 快捷键帮助、首页 Gitee/自愿赞助、更新状态机、升级/性能/无障碍；`electron-updater@6.8.11` 已增但内部试用包默认禁用更新；见 [test-report](./v1.0/test-report.md)、[release-plan](./v1.0/release-plan.md) |
 

@@ -7,7 +7,7 @@
 **阶段：** Stage 3 — 技术方案  
 **状态：** 已确认（2026-12-19，Rimon）
 
-**输入：** [v0.4 PRD](./prd.md) · [v0.4 design](./design.md) · [v0.3 tech](../v0.3/tech.md) · [架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md)
+**输入：** [v0.4 PRD](./prd.md) · [v0.4 design](./design.md) · [v0.3 tech](../v0.3/tech.md) · [架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md)
 
 > 本方案只实现已确认的 v0.4 PRD 与 design，不扩大可见范围。所有数据库、文件和 OS 操作仍只在 Electron 主进程；渲染进程继续只通过 preload 白名单 IPC 访问。v0.1–v0.3 的自动保存、快照、回收站、备份、导入导出、全文搜索、大纲、卡片、状态与情节线行为必须保留。**v0.4 不新增运行依赖，不改全文搜索索引范围。**
 

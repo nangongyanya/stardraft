@@ -7,7 +7,7 @@
 **阶段：** Stage 2 — 产品设计  
 **状态：** 已评审通过（2026-12-19，Rimon）
 
-**输入：** [v0.2 PRD](./prd.md) · [v0.1 设计](../v0.1/design.md) · [设计规范](../specs/DESIGN.md) · [技术栈](../specs/TECH_STACK.md)
+**输入：** [v0.2 PRD](./prd.md) · [v0.1 设计](../v0.1/design.md) · [设计规范](../../specs/DESIGN.md) · [技术栈](../../specs/TECH_STACK.md)
 
 > 本文沿用 [v0.1 设计](../v0.1/design.md) 的色彩、字体、间距、对话框和键盘模式，只增加 v0.2 PRD 所需的新入口、面板与状态。数据库、IPC、依赖与具体算法由 `tech.md` 决定。
 

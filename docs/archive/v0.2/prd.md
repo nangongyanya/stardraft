@@ -7,7 +7,7 @@
 **阶段：** Stage 1 — 产品需求  
 **状态：** 已确认（2026-12-19，Rimon）
 
-**关联文档：** [版本计划](../misc/task-plan.md) · [系统架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md) · [v0.1 PRD](../v0.1/prd.md) · [v0.1 发布说明](../v0.1/release-note.md)
+**关联文档：** [版本计划](../../misc/task-plan.md) · [系统架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md) · [v0.1 PRD](../v0.1/prd.md) · [v0.1 发布说明](../v0.1/release-note.md)
 
 ---
 
@@ -279,7 +279,7 @@ v0.1 的建书、目录、编辑、自动保存、保存失败保护、字数与
 
 - 坚持 v0.1 的本地优先和零网络：无账号、无遥测、无上传、无远程字体/资源、无自动更新网络请求。
 - v0.2 仅支持 Windows 10/11 x64，沿用 v0.1 的 Electron 安全基线（sandbox/contextIsolation/CSP）；新能力只能经主进程和白名单 IPC 访问文件与数据库。
-- 导出 DOCX/EPUB/Markdown 和导入不要求用户安装 Office、Pandoc 或其它外部程序；依赖必须遵守 [TECH_STACK](../specs/TECH_STACK.md) 的 TBD 评审流程。
+- 导出 DOCX/EPUB/Markdown 和导入不要求用户安装 Office、Pandoc 或其它外部程序；依赖必须遵守 [TECH_STACK](../../specs/TECH_STACK.md) 的 TBD 评审流程。
 
 ### 5.3 可用性与性能
 
@@ -386,5 +386,5 @@ v0.1 的建书、目录、编辑、自动保存、保存失败保护、字数与
 
 ## 变更记录
 
-- 2026-12-19：初稿。基于 [版本计划](../misc/task-plan.md) 的 v0.2「不丢」范围整理；待项目所有者确认。
+- 2026-12-19：初稿。基于 [版本计划](../../misc/task-plan.md) 的 v0.2「不丢」范围整理；待项目所有者确认。
 - 2026-12-19：项目所有者 Rimon 在对话中确认「v0.2 PRD 通过」，状态改为已确认；进入 Stage 2 交互设计。

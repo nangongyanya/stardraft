@@ -7,7 +7,7 @@
 **阶段：** Stage 3 — 技术方案  
 **状态：** 已评审通过（2026-12-18，Rimon）
 
-**输入：** [PRD](./prd.md) · [交互与界面设计](./design.md) · [ARCHITECTURE](../ARCHITECTURE.md) · [TECH_STACK](../specs/TECH_STACK.md) · [版本计划](../misc/task-plan.md)
+**输入：** [PRD](./prd.md) · [交互与界面设计](./design.md) · [ARCHITECTURE](../../ARCHITECTURE.md) · [TECH_STACK](../../specs/TECH_STACK.md) · [版本计划](../../misc/task-plan.md)
 
 > 本文定义 v0.1 的实现边界、依赖版本、数据模型、IPC 契约、核心流程与验证方式。**不新增产品需求**；与 PRD/design 冲突时以 PRD 为准，并回到人工确认流程。评审通过前不写实现代码。
 
@@ -751,7 +751,7 @@ type ExportOutcome = { canceled: true } | { canceled: false; path: string };
 
 ## 十一、TECH_STACK 同步项
 
-本次 v0.1 技术方案新增/锁定的依赖与版本已在 [TECH_STACK](../specs/TECH_STACK.md) 记录：图标库 `lucide-react`、Radix 原语清单、测试/质量工具版本，以及运行时/Electron/TypeScript 的版本取舍。后续任何依赖增删与版本升级，必须先在 TECH_STACK §4 留决策记录。
+本次 v0.1 技术方案新增/锁定的依赖与版本已在 [TECH_STACK](../../specs/TECH_STACK.md) 记录：图标库 `lucide-react`、Radix 原语清单、测试/质量工具版本，以及运行时/Electron/TypeScript 的版本取舍。后续任何依赖增删与版本升级，必须先在 TECH_STACK §4 留决策记录。
 
 ---
 

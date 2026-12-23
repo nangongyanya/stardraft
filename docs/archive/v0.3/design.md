@@ -7,7 +7,7 @@
 **阶段：** Stage 2 — 交互与界面设计  
 **状态：** 已评审通过（2026-12-19，Rimon）
 
-**输入：** [v0.3 PRD](./prd.md) · [v0.2 设计](../v0.2/design.md) · [v0.1 设计](../v0.1/design.md) · [设计规范](../specs/DESIGN.md) · [技术栈](../specs/TECH_STACK.md)
+**输入：** [v0.3 PRD](./prd.md) · [v0.2 设计](../v0.2/design.md) · [v0.1 设计](../v0.1/design.md) · [设计规范](../../specs/DESIGN.md) · [技术栈](../../specs/TECH_STACK.md)
 
 > 本文沿用 [v0.2 设计](../v0.2/design.md) 和 [v0.1 设计](../v0.1/design.md) 的视觉令牌、应用外壳、对话框与保存保护，只增加 v0.3 PRD 所需的视图、入口与状态。中文全文检索、数据表、IPC 与性能实现由 `tech.md` 决定。v0.3 PRD 确认的「单章最长 50,000 字、约 100 万字 / 500 章基准」在本文的搜索与卡片体验中按最大规模考虑。
 

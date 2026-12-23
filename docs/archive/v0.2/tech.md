@@ -7,7 +7,7 @@
 **阶段：** Stage 3 — 技术方案  
 **状态：** 已确认（2026-12-19，Rimon）
 
-**输入：** [v0.2 PRD](./prd.md) · [v0.2 design](./design.md) · [v0.1 tech](../v0.1/tech.md) · [架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md)
+**输入：** [v0.2 PRD](./prd.md) · [v0.2 design](./design.md) · [v0.1 tech](../v0.1/tech.md) · [架构](../../ARCHITECTURE.md) · [技术栈](../../specs/TECH_STACK.md)
 
 > 本方案覆盖 v0.2 PRD 的 8 个用户故事与启动完整性要求，不扩大用户可见范围。所有文件与数据库写操作只发生在主进程；渲染进程继续只通过 preload 白名单 IPC 访问。设计中的界面与文案见 `design.md`。
 

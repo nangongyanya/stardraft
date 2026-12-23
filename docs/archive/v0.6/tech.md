@@ -7,7 +7,7 @@
 **阶段：** Stage 3 — 技术方案  
 **状态：** 已确认（2026-12-20，Rimon）
 
-**输入：** [v0.6 PRD](./prd.md)（已确认）· [v0.6 design](./design.md)（已评审通过）· [v0.5 tech](../v0.5/tech.md) · [DATABASE](../DATABASE.md) · [TECH_STACK](../specs/TECH_STACK.md) · [TEST_STANDARDS](../specs/TEST_STANDARDS.md)
+**输入：** [v0.6 PRD](./prd.md)（已确认）· [v0.6 design](./design.md)（已评审通过）· [v0.5 tech](../v0.5/tech.md) · [DATABASE](../../DATABASE.md) · [TECH_STACK](../../specs/TECH_STACK.md) · [TEST_STANDARDS](../../specs/TEST_STANDARDS.md)
 
 ---
 

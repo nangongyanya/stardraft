@@ -2,10 +2,9 @@
 
 > 星尘手稿（Stardraft）· 测试分层、覆盖率和 BDD/TDD 规则
 
-**版本：** v0.1  
-**更新：** 2026-12-18
+**性质：** 长期有效文档，随实现与工具链同步；版本状态与门禁见 [progress](../misc/progress.md)。
 
-> 本文是 v0.1 测试相关规范的唯一权威入口。各层工具与命令与 [tech.md §9](../v0.1/tech.md#九测试与验证计划)、[RUNBOOKS §四](../RUNBOOKS.md#四构建与测试) 保持一致。v0.1 的单元、组件、集成与 E2E 已编写并运行；实际数量、覆盖率与人工待验项见 [test-report.md](../v0.1/test-report.md) 与 [test-cases.md](../v0.1/test-cases.md)。
+> 本文是所有版本测试规范的唯一权威入口。各层工具与命令见 [RUNBOOKS §四](../RUNBOOKS.md)；具体门禁结果写在当前版本的 `test-report.md`，汇总见 [progress](../misc/progress.md)。
 
 ---
 
@@ -77,7 +76,7 @@ v0.1 不含 AI、爬虫等不可靠外部数据组件，**不设专项抽样验�
 
 - **框架：** `@playwright/test` 的 Electron 支持（`_electron.launch`）。
 - **覆盖范围：** 从真实 Electron 窗口的用户操作到最终结果（DB、窗口状态、导出文件），而不是直接调用内部 store。
-- **写作时机（BDD）：** 从 `prd.md` 的 8 个用户故事（US-01–US-08）及验收标准出发，先在 `docs/v0.1/test-cases.md` 写 Given/When/Then 场景（每故事至少一个 happy path + 一个关键失败场景），再实现并运行。
+- **写作时机（BDD）：** 从 `prd.md` 的 8 个用户故事（US-01–US-08）及验收标准出发，先在 `docs/archive/v0.1/test-cases.md` 写 Given/When/Then 场景（每故事至少一个 happy path + 一个关键失败场景），再实现并运行。
 - **前置：** `pnpm build` 产出 `out/`；Windows 桌面会话；Electron 运行时已下载。E2E 每次用独立的临时 `STARDRAFT_USER_DATA_DIR`。
 - **目录：** `tests/e2e/`。
 - **通过标准：** `test-cases.md` 中标记“已实现”的场景全部通过；未实现场景标记“待实现”并写明原因。测试报告记录 E2E 结果与失败截图路径。
@@ -129,7 +128,7 @@ pnpm verify
 
 - `pnpm test` 运行全部 Vitest（单元+组件+集成），不启动 Electron 窗口。
 - `pnpm test:e2e` 单独运行 Playwright；先 `pnpm build`。`pnpm verify` = typecheck → lint → test → test:e2e。
-- **测试报告：** 当前版本的 `docs/{version}/test-report.md`（v0.1 见 `docs/v0.1/test-report.md`），记录日期、环境（OS build/架构、Node、pnpm、Electron）、各层通过数、覆盖率数值、E2E 场景状态、未实现/跳过原因、故障注入结果、人工验收结果与未覆盖高风险项。
+- **测试报告：** 当前版本的 `docs/{version}/test-report.md`（v0.1 见 `docs/archive/v0.1/test-report.md`），记录日期、环境（OS build/架构、Node、pnpm、Electron）、各层通过数、覆盖率数值、E2E 场景状态、未实现/跳过原因、故障注入结果、人工验收结果与未覆盖高风险项。
 - 报告中的失败截图等产物放 `test-results/` 或 `playwright-report/`（不提交）；报告只引用路径。
 
 ---
@@ -187,7 +186,7 @@ pnpm verify
 
 ## 八、证据留存清单
 
-每个版本 `docs/v0.1/test-report.md` 必须包含：
+每个版本 `docs/archive/v0.1/test-report.md` 必须包含：
 
 - [ ] 执行日期与执行环境（OS build/架构、Node、pnpm、Electron、本地/受限沙箱等）
 - [ ] 各层测试通过数、失败数、跳过数；`pnpm test:coverage` 的行覆盖率数值

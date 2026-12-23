@@ -4,7 +4,7 @@
 
 星尘手稿（Stardraft）把长篇创作从灵感、设定、大纲到成稿留在同一台电脑：正文、快照、设定、素材与 AI 生成历史都保存在本机 SQLite 数据库里，不需要账号，写作全程可离线。只有你配置了自己的 OpenAI 兼容服务并主动点击生成，它才会联网。
 
-**当前版本：** 1.2.0「章节共创」（内测中）· 最近通过人工验收的版本：1.1.0「故事圣经」（内部试用就绪，未公开发布）
+**当前版本：** 1.2.1（含 v1.3「AI 文本落地」：大纲/细纲/设定等字段原样保留 Markdown 并提供只读预览，已人工验收，尚未打包）· 最近打包发放：1.1.0「故事圣经」（内测，未公开发布）
 
 **项目仓库：** [Gitee · nangongyanya/stardraft](https://gitee.com/nangongyanya/stardraft) · [GitHub · nangongyanya/stardraft](https://github.com/nangongyanya/stardraft)
 
