@@ -38,7 +38,9 @@ test('v1.0 homepage shows Gitee, copy/open actions, and playful voluntary sponso
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as { __openedRepositoryUrls?: string[] }).__openedRepositoryUrls ?? [])).toEqual(['https://gitee.com/nangongyanya/stardraft'])
   await expect(footer.getByRole('status').filter({ hasText: '已请求系统默认浏览器打开仓库' })).toBeVisible()
   await footer.getByRole('button', { name: '复制 Gitee 地址' }).click()
-  await expect(footer.getByRole('button', { name: '已复制地址' })).toBeVisible()
+  await expect(footer.getByRole('button', { name: '已复制 Gitee 地址' })).toBeVisible()
+  await expect(footer.getByRole('button', { name: '已复制 Gitee 地址' })).toContainText('已复制地址')
+  await expect(footer.getByRole('button', { name: '复制 GitHub 地址' })).toBeVisible()
   expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('https://gitee.com/nangongyanya/stardraft')
 
   await expect(footer.getByRole('img', { name: '微信支付赞助收款码' })).toBeVisible()

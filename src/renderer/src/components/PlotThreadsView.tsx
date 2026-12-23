@@ -296,7 +296,7 @@ export const PlotThreadsView = forwardRef<PlotThreadsViewHandle, PlotThreadsView
           <h1>情节线与伏笔</h1>
           <p>把贯穿全书的情节线与伏笔，与相关章节关联起来。</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={requestNew}>
+        <button type="button" className="btn btn-primary" onClick={requestNew}>
           <Plus size={15} strokeWidth={1.7} /> 新建条目
         </button>
       </div>
@@ -386,7 +386,7 @@ export const PlotThreadsView = forwardRef<PlotThreadsViewHandle, PlotThreadsView
                 {!creating && selectedId !== null ? (
                   <button
                     type="button"
-                    className="btn btn-ghost btn-small threads-delete-button"
+                    className="btn btn-ghost btn-small btn-text-danger threads-delete-button"
                     onClick={() => setDeleteTargetId(selectedId)}
                   >
                     删除条目

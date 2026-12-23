@@ -196,5 +196,46 @@
 - 服务商「成功完成后写回」只有集成层验证（`runtime.setTaskProvider` + `prepare` 解析），未在真实模型上验完整链路。
 - 提示词预览的复制按钮依赖 `navigator.clipboard`，已在失败时回退 `document.execCommand('copy')`，但未做自动化点击验证。
 - 故事圣经与章节共创的服务商下拉「渲染与选项文案」已有 E2E 断言（v11、v12）；但「在下拉里切到某个服务商 → 用该服务商成功完成一次运行 → 写回配置」的完整链路仍只有集成层证据，未在真实模型上验。
-- `drizzle/meta` 无 0010 snapshot，本轮未执行 `pnpm db:generate`。
+- `drizzle/meta` 的 0010 snapshot 已补齐（2026-12-23 追加，见下节「按钮统一与 0010 快照」）：`0010_snapshot.json` 由 `pnpm db:generate` 生成，`prevId` 指向 0009，复跑 `pnpm db:generate` 输出 `No schema changes, nothing to migrate`；手写的 `0010_v121_chapter_drafter.sql`（hold 表版）保留，drizzle 自动生成的表重建 SQL 已丢弃（会因 CASCADE 清空子表）。
+
+---
+
+## 按钮样式统一与 0010 快照（2026-12-23 追加）
+
+**范围：** 所有者批准「全项目按钮样式统一」（S1 样式基座 / S2 危险语义收口 / S3 主次重排 / S4 组件族合并 / S5 规范与验证），并复核 `scripts/verify-migration-0010.mjs`、`scripts/capture-readme-screenshots.mjs` 两个脚本的去留。
+
+**脚本结论（不删）：** `verify-migration-0010.mjs` 被 `docs/DATABASE.md`、`docs/RUNBOOKS.md`、`docs/v1.2/tech.md`、`docs/v1.2/test-cases.md`、`docs/v1.2/test-report.md` 五处以「0010 迁移可复现证据」引用；`capture-readme-screenshots.mjs` 是 `pnpm screenshots:readme`，生成 README 引用的 11 张截图。两者都在用。
+
+**0010 快照为何以前生成不出来：** 不是漏执行，而是 `src/main/db/schema.ts` 没跟着 0010 改——`creation_runs.skill` 与 `creation_candidates.origin` 的 CHECK 都缺 `chapter-drafter`，`drizzle-kit generate` 因此认为「无 schema 变化」。补上两个枚举值后 `pnpm db:generate` 正常产出 snapshot；随后丢弃它自动生成的表重建 SQL，恢复手写 hold 表版迁移并改回 journal tag。复跑 `pnpm db:generate` → `No schema changes, nothing to migrate`。验证：`pnpm typecheck` 通过；`vitest run tests/integration/backups-and-startup.test.ts tests/integration/v121-creation-improvements.test.ts tests/integration/v12-creation.test.ts` → 3 文件 / 24 用例通过（5.80s）。
+
+**按钮统一改了什么（代码）：**
+
+- `app.css`：新增 `.btn-text-danger`（透明底 + `--color-danger` 字，hover `danger-soft` 底），删除 `.btn-danger-text` 与两处 `.danger-text`（其中一处带 `!important`）；`.link-button` 改名为 `.btn-link` 并纳入 `.btn` 体系（`height: auto`，不改变行高）；删除被后文完全覆盖的旧 `.outline-switch-button` 盒模型块；`.btn` 区新增「六变体 + 三档尺寸 + 六条规则」注释，作为后续新增按钮的唯一入口。
+- 选中态统一：页签（`.sb-tab` / `.creative-center-tab` / `.workspace-view-tab` / `.setting-library-tab`）统一 13px / 500、选中 accent 字 + accent 下划线 + 600；`.segmented-button-active`、`.history-tabs button.is-selected`、`.settings-type-option-active`、`.sb-scope-controls .btn.is-selected` 统一 `bg-active` 底 + accent 字（去掉 `shadow-card`）；列表行选中统一 `bg-active` 底 + `inset 2px 0 0 accent`（`.history-item`、`.material-list-item`、`.threads-list-item`、`.settings-timeline-row`）；`.theme-option-selected` 去掉多余 inset 阴影。
+- Token 修复：4 处 `var(--color-border)`（不存在的令牌，导致边框不渲染——这就是「有些新建按钮看起来没样式」的根因之一）改为 `var(--color-border-subtle)`。
+- TSX 语义重排：故事圣经两处保存 → primary；发布前检查「重新检查」→ primary small；情节线「新建条目」→ primary；数据安全「立即备份」→ primary small；设定库空态「新建实体」→ secondary（顶部工具栏保持 primary）；作品页「返回作品列表」「导出」→ ghost；历史「取消」、回收站「恢复」→ secondary small；回收站「清空回收站」补 `btn-small` 并统一红字；AI 助手「删除模板」→ ghost + 红字、「取消生成」→ ghost、「关闭预览」→ secondary；创作中心工具栏「新建素材」→ secondary small、「重试」→ ghost small；设定库三处删除实体/关系/事件补红字；章节共创「生成全部场景候选」「保存承接包」→ primary，预览弹窗「关闭」→ secondary，场景/候选「删除…」补红字，预览弹窗右上角改 `icon-button`；关闭失败弹窗「放弃未保存修改并关闭」→ `btn-danger` 红底（该按钮位于确认框内，属最终不可逆动作）。
+
+**本轮门禁实测：**
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm typecheck` | 通过（exit 0） |
+| `pnpm lint` | 通过（exit 0） |
+| `pnpm build` | 通过（`out/renderer/assets/index-*.css` 146.57 kB、`index-*.js` 2800.63 kB） |
+| `pnpm test` | **285 passed / 11 skipped（46 文件，17.35s）** |
+| `pnpm exec playwright test app v05 v06 v10 v11 v12`（WMI 拉起 cmd，非沙箱父进程） | 按钮改完 **40 passed / 2 failed（2.3m）**；修完三条失败后**全量 46 passed / 46（2.2m）** |
+
+三条既有失败的处理（本轮一并修掉）：
+
+1. **`v05.spec.ts:111`（发布前检查报到 3 章）** —— 根因是新建章节的焦点竞态：`createNewChapter` 建完章后靠 `requestAnimationFrame` 把焦点移到标题输入框，若此时测试/用户的 Enter 已经按下，事件落在仍持有焦点的「新建章节」按钮上并再次触发创建，于是多出一个空章节（`空章节 1`→`2`、`重复标题 2`→`3`）。修复：`createNewChapter` / `createNewVolume` 开头加守卫——"刚建出、等命名的这一条还没提交标题（`editing.isNew`）时，重复触发直接返回"，新建动作因此可重入安全，一次点击 + 一次 Enter 只会产生一章。
+2. **`v10.spec.ts:19`（复制仓库地址后找不到「已复制地址」）** —— 根因是 `HomeFooter` 的复制按钮 `aria-label` 固定写成「复制 X 地址」，可访问名不随状态变化，可见文案变成「已复制地址」也匹配不到。修复：`aria-label` 改为随状态变化（`复制 Gitee 地址` / `已复制 Gitee 地址`），spec 断言随之对齐，并补一条「另一个仓库按钮仍是未复制状态」的断言。
+3. **`app.spec.ts:62`（新建作品后找不到「长夜行」按钮）** —— 这是 spec 落后于产品行为：v1.2 起新建作品会直接进入写作工作台（标题获得焦点），不再停在作品列表；而用例仍在找列表里的裸标题按钮（列表卡片本来就是 `打开作品：X`，工作台标题是 `切换作品：X`，都不叫 `长夜行`）。修复：用例改为先断言已进入工作台（`作品列表` + `切换作品：长夜行`），再回列表用卡片菜单「编辑作品信息」改书名，后续删除流程保持不变。
+
+**文档同步：** `docs/specs/DESIGN.md` 的「按钮层级」行改为指向新增的「按钮变体与使用规则」（六变体表 + 三档尺寸 + 六条规则）；`docs/v1.2/design.md` 的 v1.2.1 增量追加第 6 条（按钮统一与本章节页的落点）。
+
+**未覆盖/风险：**
+
+- 按钮统一尚无自动化视觉回归（无截图比对），仅靠 E2E 的行为断言 + 人工 eyeball；`docs/assets/screenshots/` 那批 README 截图仍是旧配色，需在人工验收前重跑 `pnpm screenshots:readme`。
+- `CloseFailureDialog`「放弃未保存修改并关闭」由红字升级为红底，属语义强化，所有者未单独确认。
+- 本轮改动未提交、未人工验收、未打包。
 - 真实模型成本/质量对比（整章直出 vs 逐场景）尚未实测：1.2.1 的「低成本高质量」目标需要所有者在真实服务商上跑同一章做对照。

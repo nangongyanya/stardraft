@@ -263,7 +263,7 @@ function EntryCard({ entry, busy, runAction, onEdit }: { entry: StoryEntryView; 
     <div className="sb-row">
       {entry.status === 'confirmed' ? <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'lock'), '已锁定。')}>锁定</button> : null}
       {entry.status === 'locked' ? <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'unlock'), '已解锁，可编辑。')}>解锁</button> : null}
-      {entry.status !== 'void' ? <><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => onEdit(entry)}>编辑</button><button className="btn btn-ghost btn-small danger-text" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'void'), '已作废并归档。')}>作废</button></> : <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'restore'), '已恢复为已确认。')}>恢复</button>}
+      {entry.status !== 'void' ? <><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => onEdit(entry)}>编辑</button><button className="btn btn-ghost btn-small btn-text-danger" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'void'), '已作废并归档。')}>作废</button></> : <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.entries.setStatus(entry.id, entry.version, 'restore'), '已恢复为已确认。')}>恢复</button>}
       <button className="btn btn-ghost btn-small" onClick={() => void loadHistory()}>{history === null ? '查看修订历史' : '收起修订历史'}</button>
     </div>
     {history !== null ? <div className="sb-history"><p className="field-help">共 {history.length} 条已保存版本（旧值不会被覆盖）。</p>{history.map((item) => <p key={item.id} className="field-help">v{item.version} · {ACTOR_LABEL[item.actorKind] ?? item.actorKind} · {new Date(item.changedAt).toLocaleString('zh-CN')} · 变更：{Object.keys(item.changedFields).join('、') || '（无字段差异）'}</p>)}</div> : null}
@@ -330,12 +330,12 @@ function CommitmentCard({ commitment, chapters, busy, runAction }: { commitment:
         <input id={`sb-commit-reason-${commitment.threadId}`} className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：本卷暂不回收，已与编辑确认延后。" />
       </div>
     </div>
-    <div className="sb-editor-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void save()}>保存回收追踪设置</button></div>
+    <div className="sb-editor-actions"><button className="btn btn-primary" disabled={busy} onClick={() => void save()}>保存回收追踪设置</button></div>
     <div className="sb-subcard">
       <h4 className="sb-subcard-title">推进与回收证据 · {commitment.evidence.length} 条</h4>
       {commitment.evidence.length === 0
         ? <p className="field-help">尚无推进或回收证据。可按下方类型补录逐字原文。</p>
-        : <div className="sb-evidence-items">{commitment.evidence.map((item) => <div key={item.id} className="sb-quote">{item.quoteText}<small> · {item.chapterTitle} · {item.kind === 'resolved' ? '回收证据' : '推进证据'} · {item.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small> <button className="btn btn-ghost btn-small" aria-label={`移除「${commitment.name}」的推进/回收证据`} disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.commitments.removeEvidence(item.id), '已移除推进/回收证据，未改动正文。')}>移除证据</button></div>)}</div>}
+        : <div className="sb-evidence-items">{commitment.evidence.map((item) => <div key={item.id} className="sb-quote">{item.quoteText}<small> · {item.chapterTitle} · {item.kind === 'resolved' ? '回收证据' : '推进证据'} · {item.evidenceCurrent ? '来源有效' : '来源已变更/不可用'}</small> <button className="btn btn-ghost btn-small btn-text-danger" aria-label={`移除「${commitment.name}」的推进/回收证据`} disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.commitments.removeEvidence(item.id), '已移除推进/回收证据，未改动正文。')}>移除证据</button></div>)}</div>}
       <div className="sb-field-grid">
         <div className="sb-field">
           <label className="field-label" htmlFor={`sb-commit-kind-${commitment.threadId}`}>新增证据类型</label>
@@ -384,7 +384,7 @@ function TimelineCard({ event, chapters, busy, runAction }: { event: TimelineEve
         <select id={`sb-role-${event.id}-${chapterId}`} className="select" value={roles[chapterId] ?? 'present'} onChange={(e) => setRoles({ ...roles, [chapterId]: e.target.value as TimelineNarrativeRole })}>{(Object.keys(NARRATIVE_ROLE_LABEL) as TimelineNarrativeRole[]).map((role) => <option key={role} value={role}>{NARRATIVE_ROLE_LABEL[role]}</option>)}</select>
       </div>)}
     </div>
-    <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void save()}>保存时间线设置</button></div>
+    <div className="sb-editor-actions"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void save()}>保存时间线设置</button></div>
   </article>
 }
 
@@ -397,7 +397,7 @@ function SummaryCard({ summary, busy, runAction }: { summary: StorySummaryView; 
     <div className="sb-row sb-editor-card-head"><strong>{summary.targetTitle} · {label}</strong>{summary.stale ? <span className="sb-badge warn">可能过期：正文或顺序已变化</span> : null}</div>
     <p className="sb-summary-content">{summary.content}</p>
     {summary.origin === 'ai' ? <p className="field-help">AI 草稿来源：{summary.providerName ?? '模型服务'} · {summary.model ?? '未知模型'}{summary.status === 'draft' ? '；采用前不会覆盖已确认摘要。' : ''}</p> : null}
-    {summary.status === 'draft' ? <div className="sb-editor-actions"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.adopt(summary.id), '已采用为已确认摘要。')}>采用为已确认</button><button className="btn btn-secondary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.deleteDraft(summary.id), '已丢弃摘要草稿。')}>丢弃草稿</button></div> : null}
+    {summary.status === 'draft' ? <div className="sb-editor-actions"><button className="btn btn-primary btn-small" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.adopt(summary.id), '已采用为已确认摘要。')}>采用为已确认</button><button className="btn btn-ghost btn-small btn-text-danger" disabled={busy} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.deleteDraft(summary.id), '已丢弃摘要草稿。')}>丢弃草稿</button></div> : null}
     {summary.status === 'confirmed' ? <details className="sb-history" open={editingOpen} onToggle={(event) => setEditingOpen(event.currentTarget.open)}><summary>编辑已确认摘要</summary>
       {editingOpen ? <div className="sb-summary-editor">
         <label className="field-label" htmlFor={`sb-summary-edit-${summary.id}`}>编辑摘要：{summary.targetTitle}</label>
@@ -760,7 +760,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
             {v.samples.length > 0
               ? <div className="sb-subcard">
                 <h4 className="sb-subcard-title">原文样本 · {v.samples.length} 条</h4>
-                <div className="sb-evidence-items">{v.samples.map((sample) => <div key={sample.id} className="sb-quote">{sample.quoteText}<small> · {sample.chapterTitle}</small> <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.voice.removeSample(sample.id), '已移除文风样段，不改动原章节。')}>移除样段</button></div>)}</div>
+                <div className="sb-evidence-items">{v.samples.map((sample) => <div key={sample.id} className="sb-quote">{sample.quoteText}<small> · {sample.chapterTitle}</small> <button className="btn btn-ghost btn-small btn-text-danger" disabled={busy} onClick={() => void act(() => window.stardraft.storyBible.voice.removeSample(sample.id), '已移除文风样段，不改动原章节。')}>移除样段</button></div>)}</div>
               </div>
               : <p className="field-help">还没有原文样本；可在下方粘贴当前章的连续原句。</p>}
           </article>

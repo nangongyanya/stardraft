@@ -52,7 +52,7 @@ export function CloseFailureDialog({
           <div className="dialog-actions close-failure-actions">
             <button
               type="button"
-              className="btn btn-danger-text"
+              className="btn btn-danger"
               disabled={busy}
               onClick={onDiscard}
             >

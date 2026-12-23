@@ -847,7 +847,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
         return (
           <div className="threads-empty">
             <PaneEmpty>{entities.length === 0 ? '尚未创建设定实体' : '从左侧选择实体，或新建一个'}</PaneEmpty>
-            <button type="button" className="btn btn-primary" onClick={() => applyNewEntity()}>
+            <button type="button" className="btn btn-secondary" onClick={() => applyNewEntity()}>
               <Plus size={14} /> 新建实体
             </button>
           </div>
@@ -861,7 +861,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               {notice !== null ? <p className="threads-saved-notice" role="status">{notice}</p> : null}
             </div>
             {!entityCreating ? (
-              <button type="button" className="btn btn-ghost btn-small" onClick={requestDelete}>
+              <button type="button" className="btn btn-ghost btn-small btn-text-danger" onClick={requestDelete}>
                 <Trash2 size={14} /> 删除实体
               </button>
             ) : null}
@@ -1046,7 +1046,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               {notice !== null ? <p className="threads-saved-notice" role="status">{notice}</p> : null}
             </div>
             {!relationshipCreating ? (
-              <button type="button" className="btn btn-ghost btn-small" onClick={requestDelete}>
+              <button type="button" className="btn btn-ghost btn-small btn-text-danger" onClick={requestDelete}>
                 <Trash2 size={14} /> 删除关系
               </button>
             ) : null}
@@ -1136,7 +1136,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
                 <button type="button" className="btn btn-ghost btn-small" disabled={index < 0 || index >= timeline.length - 1 || saving} aria-label="下移事件" onClick={() => selectedTimelineId !== null && void moveTimeline(selectedTimelineId, 1)}>
                   <ArrowDown size={14} /> 下移
                 </button>
-                <button type="button" className="btn btn-ghost btn-small" onClick={requestDelete}>
+                <button type="button" className="btn btn-ghost btn-small btn-text-danger" onClick={requestDelete}>
                   <Trash2 size={14} /> 删除事件
                 </button>
               </div>

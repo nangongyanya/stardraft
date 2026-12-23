@@ -794,7 +794,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                           <button type="button" className="btn btn-primary" disabled={providerBusy} onClick={() => void saveProvider()}>保存配置</button>
                           <button type="button" className="btn btn-secondary" disabled={providerBusy} onClick={() => void testProvider()}>{providerBusy ? '处理中…' : '测试连接'}</button>
                           {editingProviderId !== null && providers.find((p) => p.id === editingProviderId)?.isActive !== true ? <button type="button" className="btn btn-secondary" disabled={providerBusy} onClick={() => { if (editingProviderId !== null) void setActiveProvider(editingProviderId) }}>设为当前</button> : null}
-                          {editingProviderId !== null ? <button type="button" className="btn btn-ghost danger-text" disabled={providerBusy} onClick={askDeleteProvider}>删除配置</button> : null}
+                          {editingProviderId !== null ? <button type="button" className="btn btn-ghost btn-text-danger" disabled={providerBusy} onClick={askDeleteProvider}>删除配置</button> : null}
                         </div>
                       </div>
                     </div>
@@ -827,7 +827,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                             <div className="ai-variable-chips">{AI_PROMPT_VARIABLES.map((variable) => <button key={variable} type="button" className="chip ai-variable-chip" title={AI_PROMPT_VARIABLE_LABELS[variable]} onClick={() => insertVariable(variable)}>{`{{${variable}}}`}</button>)}</div>
                             <div className="ai-form-actions">
                               <button type="button" className="btn btn-primary" disabled={templateBusy || templateCapabilityRetired} onClick={() => void saveTemplate()}>保存模板</button>
-                              {editingTemplateId !== null ? <button type="button" className="btn btn-secondary" onClick={() => { pendingAction.current = () => { void deleteTemplate() }; setConfirmMode('delete-template') }}>删除模板</button> : null}
+                              {editingTemplateId !== null ? <button type="button" className="btn btn-ghost btn-text-danger" onClick={() => { pendingAction.current = () => { void deleteTemplate() }; setConfirmMode('delete-template') }}>删除模板</button> : null}
                             </div>
                           </>
                         ) : <pre className="ai-template-readonly">{activeTemplate.promptText}</pre>}
@@ -909,7 +909,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                     ) : null}
                     {applyMessage !== null ? <p className="inline-error" role="alert">{applyMessage}</p> : null}
                     {result?.status === 'streaming' || result?.status === 'cancelling' ? (
-                      <button type="button" className="btn btn-secondary ai-generate-button" disabled={result.status === 'cancelling'} onClick={() => void cancelGeneration()}>{result.status === 'cancelling' ? '正在取消…' : '取消生成'}</button>
+                      <button type="button" className="btn btn-ghost ai-generate-button" disabled={result.status === 'cancelling'} onClick={() => void cancelGeneration()}>{result.status === 'cancelling' ? '正在取消…' : '取消生成'}</button>
                     ) : (
                       <button type="button" className="btn btn-primary ai-generate-button" disabled={starting || prepBusy || prepared === null || !prepared.canStart} onClick={() => void startGeneration()}>{starting ? '正在准备…' : '开始生成'}</button>
                     )}
@@ -942,7 +942,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
               {tab === 'history' ? (
                 <div className="ai-history-layout">
                   <div className="ai-history-list">
-                    <div className="ai-history-top"><strong>{context?.workId !== null && context?.workId !== undefined ? `生成历史 · ${context.workTitle}` : '生成历史 · 未关联作品'}</strong><button type="button" className="btn btn-ghost btn-small danger-text" disabled={history.length === 0} onClick={askClearHistory}>清空历史</button></div>
+                    <div className="ai-history-top"><strong>{context?.workId !== null && context?.workId !== undefined ? `生成历史 · ${context.workTitle}` : '生成历史 · 未关联作品'}</strong><button type="button" className="btn btn-ghost btn-small btn-text-danger" disabled={history.length === 0} onClick={askClearHistory}>清空历史</button></div>
                     <p className="field-help">保留最近 200 条，仅本机保存。</p>
                     {historyMessage !== null ? <p className="inline-notice" role="status">{historyMessage}</p> : null}
                     {history.length === 0 ? <div className="panel-empty"><p>还没有生成记录</p><p className="field-help">每次点击开始生成后，结果会保存在这里，方便回看或复制。</p></div> : history.map((item) => (
@@ -968,7 +968,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                         </div> : null}
                         <div className="ai-result-actions">
                           {historyDetail.outputText.length > 0 ? <button type="button" className="btn btn-secondary" onClick={() => void copyResult(historyDetail.outputText)}>复制结果</button> : null}
-                          <button type="button" className="btn btn-ghost danger-text" onClick={() => askDeleteHistory(historyDetail.id)}>删除记录</button>
+                          <button type="button" className="btn btn-ghost btn-text-danger" onClick={() => askDeleteHistory(historyDetail.id)}>删除记录</button>
                         </div>
                       </>
                     )}
@@ -999,7 +999,7 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
             <pre className="ai-full-prompt" tabIndex={0} aria-label="完整发送内容">{previewPrompt}</pre>
             <div className="ai-preview-actions">
               <button type="button" className="btn btn-secondary" onClick={() => { void copyText(previewPrompt).then((copied) => setPromptCopied(copied)) }}>{promptCopied ? '已复制完整内容' : '复制完整内容'}</button>
-              <Dialog.Close asChild><button type="button" className="btn btn-primary">关闭预览</button></Dialog.Close>
+              <Dialog.Close asChild><button type="button" className="btn btn-secondary">关闭预览</button></Dialog.Close>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

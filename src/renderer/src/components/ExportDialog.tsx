@@ -313,10 +313,10 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
                     <div className="export-section-header">
                       <h3 className="export-section-title">导出范围</h3>
                       <div className="export-select-actions">
-                        <button type="button" className="link-button" onClick={selectAll} disabled={busy}>
+                        <button type="button" className="btn btn-link" onClick={selectAll} disabled={busy}>
                           全选
                         </button>
-                        <button type="button" className="link-button" onClick={clearAll} disabled={busy}>
+                        <button type="button" className="btn btn-link" onClick={clearAll} disabled={busy}>
                           清空
                         </button>
                       </div>

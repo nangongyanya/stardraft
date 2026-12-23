@@ -1129,6 +1129,8 @@ export function WorkspacePage({
   }
 
   async function createNewVolume(): Promise<void> {
+    // 刚建出、还在等命名的卷未提交标题时，重复触发（按钮仍持有焦点、Enter 又把它激活了一次）不再新建。
+    if (editingRef.current?.kind === 'volume' && editingRef.current.isNew) return
     await withStructure(async () => {
       const previousIds = new Set(treeRef.current?.volumes.map((volume) => volume.id) ?? [])
       const result = await window.stardraft.volumes.create(workId)
@@ -1184,6 +1186,8 @@ export function WorkspacePage({
   }
 
   async function createNewChapter(volumeId: string): Promise<void> {
+    // 刚建出、还在等命名的章节未提交标题时，重复触发（按钮仍持有焦点、Enter 又把它激活了一次）不再新建。
+    if (editingRef.current?.kind === 'chapter' && editingRef.current.isNew) return
     setCollapsedVolumes((current) => { if (!current.has(volumeId)) return current; const next = new Set(current); next.delete(volumeId); return next })
     await withStructure(async () => {
       const previousIds = new Set(
@@ -1470,7 +1474,7 @@ export function WorkspacePage({
         <h1>暂时无法打开作品</h1>
         <p>{loadError}</p>
         <div className="dialog-actions-centered">
-          <button type="button" className="btn btn-secondary" onClick={onBack}>
+          <button type="button" className="btn btn-ghost" onClick={onBack}>
             返回作品列表
           </button>
           <button
@@ -1569,7 +1573,7 @@ export function WorkspacePage({
             </span>
             排版
           </button>
-          <button type="button" className="btn btn-secondary" onClick={() => void openExport()}>
+          <button type="button" className="btn btn-ghost topbar-action" onClick={() => void openExport()}>
             <Download size={15} strokeWidth={1.5} />
             导出
           </button>

@@ -63,7 +63,7 @@ export function HomeFooter() {
             </div>
             <div className="repo-row-actions">
               <button type="button" className="btn btn-secondary btn-small" aria-label={`在浏览器打开 ${repo.platform}`} onClick={() => void openRepository(repo.channel, repo.url)}><ExternalLink size={15} strokeWidth={1.5} aria-hidden="true" />在浏览器打开</button>
-              <button type="button" className="btn btn-ghost btn-small" aria-label={`复制 ${repo.platform} 地址`} onClick={() => void copyRepository(repo.channel, repo.url)}>{copiedChannel === repo.channel ? <Check size={15} strokeWidth={1.5} aria-hidden="true" /> : <Copy size={15} strokeWidth={1.5} aria-hidden="true" />}{copiedChannel === repo.channel ? '已复制地址' : '复制地址'}</button>
+              <button type="button" className="btn btn-ghost btn-small" aria-label={`${copiedChannel === repo.channel ? '已复制' : '复制'} ${repo.platform} 地址`} onClick={() => void copyRepository(repo.channel, repo.url)}>{copiedChannel === repo.channel ? <Check size={15} strokeWidth={1.5} aria-hidden="true" /> : <Copy size={15} strokeWidth={1.5} aria-hidden="true" />}{copiedChannel === repo.channel ? '已复制地址' : '复制地址'}</button>
             </div>
           </div>
         ))}

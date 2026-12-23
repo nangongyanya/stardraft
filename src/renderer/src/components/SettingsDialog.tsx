@@ -395,7 +395,7 @@ export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, on
                     </p>
                   </div>
 
-                  <button type="button" className="link-button" onClick={resetTypography}>
+                  <button type="button" className="btn btn-link" onClick={resetTypography}>
                     恢复默认排版
                   </button>
                 </section>

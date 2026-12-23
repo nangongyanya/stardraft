@@ -319,7 +319,7 @@ export function PreflightDialog({
                   <>
                     <div className="preflight-summary">
                       <div><strong>检查完成 · 共 {formatNumber(report.issues.length)} 个问题</strong><span>共检查 {report.totalChapters} 章</span></div>
-                      <button type="button" className="btn btn-secondary btn-small" onClick={() => void beginCheck()}>重新检查</button>
+                      <button type="button" className="btn btn-primary btn-small" onClick={() => void beginCheck()}>重新检查</button>
                     </div>
                     <div className="preflight-counts">
                       <span>敏感词 {counts?.sensitive ?? 0}</span>
@@ -373,7 +373,7 @@ export function PreflightDialog({
                     {terms.map((term) => (
                       <li key={term.termKey}>
                         <span>{term.term}</span>
-                        <button type="button" className="btn btn-ghost btn-small danger-text" aria-label={`移除词条：${term.term}`} disabled={lexiconBusy} onClick={() => void removeTerm(term.termKey)}>移除</button>
+                        <button type="button" className="btn btn-ghost btn-small btn-text-danger" aria-label={`移除词条：${term.term}`} disabled={lexiconBusy} onClick={() => void removeTerm(term.termKey)}>移除</button>
                       </li>
                     ))}
                   </ul>

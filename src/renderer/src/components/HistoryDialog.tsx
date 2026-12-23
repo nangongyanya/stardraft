@@ -244,7 +244,7 @@ export function HistoryDialog({
                       <span>{note.length} / 100</span>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-small"
+                        className="btn btn-secondary btn-small"
                         disabled={creating}
                         onClick={() => {
                           setNoteOpen(false)

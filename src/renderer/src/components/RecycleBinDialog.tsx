@@ -199,7 +199,7 @@ export function RecycleBinDialog({ open, onClose, onChanged }: RecycleBinDialogP
                     <div className="recycle-actions">
                       <button
                         type="button"
-                        className="btn btn-ghost btn-small"
+                        className="btn btn-secondary btn-small"
                         aria-label={`恢复：${item.displayName}`}
                         disabled={busyId !== null || busy || item.restoreBlockedBy !== null}
                         onClick={() => void restoreItem(item)}
@@ -209,7 +209,7 @@ export function RecycleBinDialog({ open, onClose, onChanged }: RecycleBinDialogP
                       </button>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-small danger-text"
+                        className="btn btn-ghost btn-small btn-text-danger"
                         aria-label={`永久删除：${item.displayName}`}
                         disabled={busyId !== null || busy}
                         onClick={() => setConfirm({ kind: 'delete', item })}
@@ -225,7 +225,7 @@ export function RecycleBinDialog({ open, onClose, onChanged }: RecycleBinDialogP
               {items.length > 0 ? (
                 <button
                   type="button"
-                  className="btn btn-ghost danger-text"
+                  className="btn btn-ghost btn-small btn-text-danger"
                   disabled={busy || busyId !== null}
                   onClick={() => setConfirm({ kind: 'empty' })}
                 >

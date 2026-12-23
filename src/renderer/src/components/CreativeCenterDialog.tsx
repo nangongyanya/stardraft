@@ -448,7 +448,7 @@ function MaterialLibraryPanel({
                 <option key={tag} value={tag}>{tag}</option>
               ))}
             </select>
-            <button type="button" className="btn btn-primary btn-small" onClick={newMaterial}>
+            <button type="button" className="btn btn-secondary btn-small" onClick={newMaterial}>
               <Plus size={14} /> 新建素材
             </button>
           </div>
@@ -459,7 +459,7 @@ function MaterialLibraryPanel({
           {listError !== null ? (
             <div className="inline-error panel-state" role="alert">
               <span>素材库加载失败：{listError}</span>
-              <button type="button" className="btn btn-secondary btn-small" onClick={() => setRefreshToken((v) => v + 1)}>重试</button>
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setRefreshToken((v) => v + 1)}>重试</button>
             </div>
           ) : null}
           {!listLoading && listError === null && data.items.length === 0 ? (
@@ -508,7 +508,7 @@ function MaterialLibraryPanel({
             <div className="material-form-head">
               <h2>{isNew ? '新建素材' : '编辑素材'}</h2>
               {!isNew && detail !== null ? (
-                <button type="button" className="btn btn-ghost btn-small danger-text" aria-label="删除素材" onClick={() => setDeleteOpen(true)}>
+                <button type="button" className="btn btn-ghost btn-small btn-text-danger" aria-label="删除素材" onClick={() => setDeleteOpen(true)}>
                   <Trash2 size={14} /> 删除素材
                 </button>
               ) : null}

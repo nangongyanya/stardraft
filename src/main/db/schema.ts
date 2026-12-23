@@ -981,7 +981,7 @@ export const creationRuns = sqliteTable(
   },
   (table) => [
     index('idx_creation_runs_work_status').on(table.workId, table.status),
-    check('creation_runs_skill', sql`${table.skill} IN ('arc-planner','chapter-planner','scene-drafter','review','targeted-reviser','memory-steward')`),
+    check('creation_runs_skill', sql`${table.skill} IN ('arc-planner','chapter-planner','chapter-drafter','scene-drafter','review','targeted-reviser','memory-steward')`),
     check('creation_runs_status', sql`${table.status} IN ('running','completed','cancelled','failed')`),
     check('creation_runs_json', sql`json_valid(${table.scopeJson}) AND (${table.contextManifestJson} IS NULL OR json_valid(${table.contextManifestJson}))`),
     check('creation_runs_counts', sql`${table.processed} >= 0 AND ${table.total} >= 0 AND (${table.estimatedRequests} IS NULL OR ${table.estimatedRequests} >= 0)`),
@@ -1015,7 +1015,7 @@ export const creationCandidates = sqliteTable(
     index('idx_creation_candidates_chapter_status').on(table.chapterId, table.kind, table.status),
     index('idx_creation_candidates_scene').on(table.sceneId),
     check('creation_candidates_kind', sql`${table.kind} IN ('scene','chapter')`),
-    check('creation_candidates_origin', sql`${table.originSkill} IN ('scene-drafter','targeted-reviser','manual','assemble')`),
+    check('creation_candidates_origin', sql`${table.originSkill} IN ('scene-drafter','chapter-drafter','targeted-reviser','manual','assemble')`),
     check('creation_candidates_status', sql`${table.status} IN ('active','applied','deleted')`),
     check('creation_candidates_version', sql`${table.version} >= 1`),
     check('creation_candidates_length', sql`length(${table.contentText}) BETWEEN 1 AND 200000`),

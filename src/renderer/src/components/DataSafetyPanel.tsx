@@ -109,7 +109,7 @@ export function DataSafetyPanel({ active, onBusyChange }: DataSafetyPanelProps) 
           <p>{latest !== null ? `上次备份：${formatDateTime(latest.createdAt)}` : '尚未生成备份'}</p>
           <small>每 24 小时检查一次；有修改时生成自动备份，保留最近 10 份。</small>
         </div>
-        <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => void createManualBackup()}>
+        <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void createManualBackup()}>
           {busy ? '正在备份…' : '立即备份'}
         </button>
       </div>

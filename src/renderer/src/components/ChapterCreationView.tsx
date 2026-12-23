@@ -391,7 +391,7 @@ function PromptPreviewDialog({ request, onClose }: { request: CreationPrepareReq
   return (
     <div className="cc-modal-overlay" role="presentation">
       <div className="cc-modal cc-modal-wide" role="dialog" aria-modal="true" aria-labelledby="cc-prompt-dialog-title">
-        <div className="sb-row"><h2 id="cc-prompt-dialog-title">本次将发送的提示词</h2><button type="button" className="btn btn-ghost btn-small" aria-label="关闭" onClick={onClose}><X size={16} /></button></div>
+        <div className="sb-row"><h2 id="cc-prompt-dialog-title">本次将发送的提示词</h2><button type="button" className="icon-button" aria-label="关闭" onClick={onClose}><X size={16} /></button></div>
         <p className="cc-muted">这里的内容与实际发送完全一致。可以整段复制到任意免费网页版模型里使用，再回到「候选稿 → 粘贴外部正文」形成闭环。</p>
         {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
         {preview === null ? (error === null ? <p className="cc-muted">正在生成预览…</p> : null) : (
@@ -415,7 +415,7 @@ function PromptPreviewDialog({ request, onClose }: { request: CreationPrepareReq
             ))}
           </>
         )}
-        <div className="sb-row cc-dialog-actions"><button type="button" className="btn btn-primary" onClick={onClose}>关闭</button></div>
+        <div className="sb-row cc-dialog-actions"><button type="button" className="btn btn-secondary" onClick={onClose}>关闭</button></div>
       </div>
     </div>
   )
@@ -828,7 +828,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
             {draft.scenes.length === 0 ? <p className="cc-muted">还没有场景计划。添加一个场景，或让 AI 建议蓝图后再修改。</p> : null}
             {draft.scenes.map((scene, index) => (
               <div className="cc-scene" key={scene.id ?? `new-${index}`}>
-                <div className="sb-row"><strong>场景 {index + 1}</strong><span className="sb-row"><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === 0} onClick={() => moveScene(index, -1)}>上移</button><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === draft.scenes.length - 1} onClick={() => moveScene(index, 1)}>下移</button><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || busy} onClick={() => setDraft({ ...draft, scenes: draft.scenes.filter((_, itemIndex) => itemIndex !== index) })}>删除</button></span></div>
+                <div className="sb-row"><strong>场景 {index + 1}</strong><span className="sb-row"><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === 0} onClick={() => moveScene(index, -1)}>上移</button><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === draft.scenes.length - 1} onClick={() => moveScene(index, 1)}>下移</button><button type="button" className="btn btn-ghost btn-small btn-text-danger" disabled={chapterLocked || busy} onClick={() => setDraft({ ...draft, scenes: draft.scenes.filter((_, itemIndex) => itemIndex !== index) })}>删除</button></span></div>
                 <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-title-${index}`}>场景标题</label><input id={`cc-scene-title-${index}`} className="input" value={scene.title} readOnly={chapterLocked} onChange={(event) => setScene(index, { title: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-words-${index}`}>预计字数</label><input id={`cc-scene-words-${index}`} className="input" inputMode="numeric" value={scene.targetWords} readOnly={chapterLocked} onChange={(event) => setScene(index, { targetWords: event.target.value })} /></div></div>
                 <label className="field-label" htmlFor={`cc-scene-goal-${index}`}>场景目标</label><textarea id={`cc-scene-goal-${index}`} className="textarea" rows={2} value={scene.goal} readOnly={chapterLocked} onChange={(event) => setScene(index, { goal: event.target.value })} />
                 <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-obstacle-${index}`}>阻力</label><textarea id={`cc-scene-obstacle-${index}`} className="textarea" rows={2} value={scene.obstacle} readOnly={chapterLocked} onChange={(event) => setScene(index, { obstacle: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-turn-${index}`}>转折</label><textarea id={`cc-scene-turn-${index}`} className="textarea" rows={2} value={scene.turn} readOnly={chapterLocked} onChange={(event) => setScene(index, { turn: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-result-${index}`}>结果</label><textarea id={`cc-scene-result-${index}`} className="textarea" rows={2} value={scene.result} readOnly={chapterLocked} onChange={(event) => setScene(index, { result: event.target.value })} /></div></div>
@@ -1011,7 +1011,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
       <CcError error={error} />
       {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
       <section className="sb-card">
-        <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setPasteOpen(true)}>粘贴外部正文…</button><button type="button" className="btn btn-secondary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
+        <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setPasteOpen(true)}>粘贴外部正文…</button><button type="button" className="btn btn-primary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
         <p className="cc-muted">候选稿与正文/正史隔离，不计字数、不进入搜索或快照；只有作者定稿才写正文。用网页版模型写好的整章正文可以「粘贴外部正文」收进来，再照常审校、定稿并生成记忆提案。</p>
         {scenes.length === 0 ? <p className="cc-muted">还没有已锁定的场景计划，请先到「规划」页补全并锁定蓝图。</p> : null}
         {scenes.map((scene) => {
@@ -1027,7 +1027,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
                   <div className="sb-row">
                     <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
                     <button type="button" className="btn btn-ghost btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('review') }}>送去审校</button>
-                    <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => remove(candidate)}>删除…</button>
+                    <button type="button" className="btn btn-ghost btn-small btn-text-danger" disabled={busy} onClick={() => remove(candidate)}>删除…</button>
                   </div>
                   {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => { setEditing({ id: candidate.id, text: event.target.value }); onDirtyChange?.(true) }} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => { setEditing(null); onDirtyChange?.(false) }}>取消</button></div></div> : null}
                 </div>
@@ -1058,7 +1058,7 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
                 <button type="button" className="btn btn-secondary btn-small" onClick={() => { onSelectCandidate(candidate.id); setEditing({ id: candidate.id, text: candidate.contentText }) }}>编辑候选</button>
                 <button type="button" className="btn btn-ghost btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('review') }}>送去审校</button>
                 <button type="button" className="btn btn-primary btn-small" onClick={() => { onSelectCandidate(candidate.id); onTab('finalize') }}>去定稿</button>
-                <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => remove(candidate)}>删除…</button>
+                <button type="button" className="btn btn-ghost btn-small btn-text-danger" disabled={busy} onClick={() => remove(candidate)}>删除…</button>
               </div>
               {editing?.id === candidate.id ? <div className="cc-edit-panel"><label className="field-label" htmlFor={`cc-edit-${candidate.id}`}>编辑候选（保存为新版本，不影响正文）</label><textarea id={`cc-edit-${candidate.id}`} className="textarea" rows={8} value={editing.text} onChange={(event) => { setEditing({ id: candidate.id, text: event.target.value }); onDirtyChange?.(true) }} /><div className="sb-row"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void saveEdit()}>保存为新版本</button><button type="button" className="btn btn-secondary btn-small" onClick={() => { setEditing(null); onDirtyChange?.(false) }}>取消</button></div></div> : null}
             </div>
@@ -1315,7 +1315,7 @@ function FinalizeTab({ workId, chapterId, refreshKey, onPrepare, onRefresh, onDa
                 <textarea id={`cc-carry-text-${item.id}`} className="textarea" aria-label={`承接内容 ${index + 1}`} rows={2} value={item.text} onChange={(event) => { setCarryItems(carryItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, text: event.target.value, edited: true } : entry)); setCarryNotice(null); onDirtyChange?.(true) }} />
               </div>
             ))}
-            <div className="sb-row cc-action-row"><button type="button" className="btn btn-secondary" disabled={busy} aria-busy={carrySaving} onClick={() => void saveCarry()}>{carrySaving ? '正在保存承接包…' : '保存承接包'}</button></div>
+            <div className="sb-row cc-action-row"><button type="button" className="btn btn-primary" disabled={busy} aria-busy={carrySaving} onClick={() => void saveCarry()}>{carrySaving ? '正在保存承接包…' : '保存承接包'}</button></div>
             {carryNotice !== null ? <p className="cc-notice" role="status" aria-live="polite" style={{ marginTop: 8 }}>{carryNotice}</p> : null}
           </>
         )}

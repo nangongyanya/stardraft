@@ -79,10 +79,16 @@ test('validates work forms, edits metadata, and deletes a work only after confir
   await window.getByLabel('类型').fill('玄幻')
   await window.getByLabel('简介').fill('一段简介')
   await createDialog.getByRole('button', { name: '创建作品' }).click()
+  // v1.2 起新建作品直接进入写作工作台（焦点落到章节标题），再回作品列表核对卡片。
   await expect(window.getByRole('button', { name: '作品列表' })).toBeVisible()
-  await expect(window.getByRole('button', { name: '长夜行', exact: true })).toBeVisible()
+  await expect(window.getByRole('button', { name: '切换作品：长夜行' })).toBeVisible()
+  await window.getByRole('button', { name: '作品列表' }).click()
 
-  await window.getByRole('button', { name: '长夜行', exact: true }).click()
+  const createdCard = window.getByRole('button', { name: '打开作品：长夜行' })
+  await expect(createdCard).toBeVisible()
+
+  await window.getByRole('button', { name: '作品操作：长夜行' }).click()
+  await window.getByRole('menuitem', { name: '编辑作品信息' }).click()
   const editDialog = window.getByRole('dialog', { name: '编辑作品信息' })
   await expect(editDialog).toBeVisible()
   await expect(editDialog.getByLabel('书名')).toHaveValue('长夜行')
@@ -90,9 +96,7 @@ test('validates work forms, edits metadata, and deletes a work only after confir
   await editDialog.getByLabel('目标字数').fill('')
   await editDialog.getByRole('button', { name: '保存修改' }).click()
   await expect(editDialog).toBeHidden()
-  await expect(window.getByRole('button', { name: '长夜行·改', exact: true })).toBeVisible()
 
-  await window.getByRole('button', { name: '作品列表' }).click()
   const card = window.getByRole('button', { name: '打开作品：长夜行·改' })
   await expect(card).toBeVisible()
   await expect(card).toContainText('未设目标')
