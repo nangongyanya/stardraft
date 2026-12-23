@@ -21,7 +21,7 @@
 
 | 日期 | 事项 | 结论 |
 |---|---|---|
-| 2026-12-24 | v1.4 Stage 4 实现 | 按 tech §十一 七步完成：`core/import-split.ts` + `core/export-file-names.ts`、`moveChapters` 单事务、新 IPC 契约（imports preview/edit、chapters move、export runFiles/pickDirectory/progress）、三段导入向导、`ChapterMoveDialog`、导出「每章一个文件」；Vitest 341/11、行覆盖 86.11%、E2E 55/55；修掉 `chapters:move` 漏拼 `tree` 的接口缺陷。三处偏差记入 test-report（规则不持久化、无规则直达导入、拆分面板用段落序号）；未提交、未打包 |
+| 2026-12-24 | v1.4 Stage 4 实现 | 按 tech §十一 七步完成：`core/import-split.ts` + `core/export-file-names.ts`、`moveChapters` 单事务、新 IPC 契约（imports preview/edit、chapters move、export runFiles/pickDirectory/progress）、三段导入向导、`ChapterMoveDialog`、导出「每章一个文件」；Vitest 341/11、行覆盖 86.11%、E2E 55/55；修掉 `chapters:move` 漏拼 `tree` 的接口缺陷。三处偏差记入 test-report（规则不持久化、无规则直达导入、拆分面板用段落序号）；已提交（b50efbe）双推、未打包 |
 | 2026-12-24 | v1.4 tech 口径裁定 | 所有者裁定 tech 三处口径：**T-1 选 A**（不做移动前快照，单事务 + 失败全不动）、**T-2 选 A + 建议条**（默认三类拆章规则全不勾，大文件靠静默预检给「按标题拆分」按钮）、**T-3** 按建议（仅支持 UTF-8）。PRD §2.2/§2.6/§六、design §3.1/§5.4 与文案表已同步改；tech 标记为「口径已裁定，待『通过』」。未动代码 |
 | 2026-12-24 | v1.4 tech 起草 | 起草 `docs/v1.4/tech.md`（零迁移、拆章纯函数与内存批次、移动单事务、分文件导出逐章落盘 + 进度事件）；同时暴露三处与 PRD/design 的口径冲突：T-1 移动快照不可实现、T-2 导入默认规则破坏既有流程、T-3 编码仅 UTF-8（当日已由所有者裁定，见上一行）。未动代码 |
 | 2026-12-24 | v1.4 design 起草 | 按已确认 PRD 起草 `docs/v1.4/design.md`：导入三段向导（规则 → 预览校正 → 确认写入）、忽略内容同窗展开、目录选择态与批量移动、单章/批量共用移动对话框（落点仅卷末/某章之前）、导出「每章一个文件」（编号/标题/卷子目录/重名策略 + 命名示例）。未动代码 |
