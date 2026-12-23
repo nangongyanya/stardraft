@@ -33,7 +33,13 @@ export function getSettings(db: Db): SettingsDto {
   const rows = db
     .select({ key: schema.settings.key, valueJson: schema.settings.valueJson })
     .from(schema.settings)
-    .where(inArray(schema.settings.key, [SETTING_KEYS.theme, SETTING_KEYS.typography, SETTING_KEYS.dailyGoal]))
+    .where(
+      inArray(schema.settings.key, [
+        SETTING_KEYS.theme,
+        SETTING_KEYS.typography,
+        SETTING_KEYS.dailyGoal,
+      ]),
+    )
     .all()
 
   const values = new Map(rows.map((row) => [row.key, row.valueJson]))

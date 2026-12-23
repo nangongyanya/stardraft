@@ -10,6 +10,12 @@ import type {
   AiProviderSummary,
   AiProviderTestRequest,
   AiProviderTestResult,
+  BatchReplaceApplyRequest,
+  BatchReplaceApplyResult,
+  BatchReplacePrepareResult,
+  BatchReplacePreviewRequest,
+  BatchReplacePreviewResult,
+  BatchReplaceUndoResult,
   AiRevertPlan,
   AiStartRequest,
   AiStarted,
@@ -104,6 +110,12 @@ export interface StardraftApi {
   outlines: {
     saveWork(workId: string, text: string): Promise<Result<WorkTree>>
     saveChapter(chapterId: string, text: string): Promise<Result<WorkTree>>
+  }
+  batchReplace: {
+    preview(request: BatchReplacePreviewRequest): Promise<Result<BatchReplacePreviewResult>>
+    prepare(workId: string): Promise<Result<BatchReplacePrepareResult>>
+    applyChunk(request: BatchReplaceApplyRequest): Promise<Result<BatchReplaceApplyResult>>
+    undo(batchId: string): Promise<Result<BatchReplaceUndoResult>>
   }
   volumes: {
     create(workId: string): Promise<Result<WorkTree>>
@@ -298,6 +310,7 @@ export interface StardraftApi {
     startupStatus(): Promise<Result<StartupStatus>>
     openDataDir(): Promise<Result<null>>
     copyDataDirPath(): Promise<Result<null>>
+    copyText(text: string): Promise<Result<boolean>>
     openRepository(channel: 'gitee' | 'github'): Promise<Result<null>>
     allowClose(): void
     cancelClose(): void

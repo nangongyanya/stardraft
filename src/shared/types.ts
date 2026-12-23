@@ -893,3 +893,103 @@ export interface AppErrorPayload {
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: AppErrorPayload }
+
+// --- v1.3 批量替换（batch replace） -------------------------------------
+
+export type BatchTargetKind =
+  | 'work_outline'
+  | 'chapter_outline'
+  | 'chapter_body'
+  | 'setting_summary'
+  | 'setting_detail'
+  | 'setting_relationship'
+  | 'setting_timeline'
+  | 'story_readable'
+  | 'story_summary'
+  | 'story_voice'
+  | 'material_body'
+
+export interface BatchReplaceOptions {
+  caseSensitive: boolean
+  regex: boolean
+}
+
+export interface BatchReplaceScope {
+  workOutline: boolean
+  chapterOutlines: boolean
+  settingLibrary: { summary: boolean; detail: boolean; relationship: boolean; timeline: boolean } | null
+  storyBible: { readable: boolean; summaryDraft: boolean; voiceNote: boolean } | null
+  materials: boolean
+  chapterBody: 'none' | 'all' | 'volume' | 'selected'
+  volumeId?: string
+  chapterIds?: string[]
+}
+
+export interface BatchHitRow {
+  kind: BatchTargetKind
+  targetId: string | null
+  title: string
+  excerpt: string
+  hits: number
+}
+
+export interface BatchTextTarget {
+  kind: BatchTargetKind
+  id: string
+  field: string
+  hits: number
+}
+
+export interface BatchReplacePreviewRequest {
+  workId: string
+  query: string
+  replacement: string
+  options: BatchReplaceOptions
+  scope: BatchReplaceScope
+}
+
+export interface BatchReplacePreviewResult {
+  totalHits: number
+  chapterCount: number
+  estimatedChars: number
+  skippedCrossParagraph: number
+  quoteHits: number
+  groups: { kind: BatchTargetKind; hits: number; items: number }[]
+  hits: BatchHitRow[]
+  more: number
+  chapterIds: string[]
+  textTargets: BatchTextTarget[]
+  warnings: string[]
+}
+
+export interface BatchReplacePrepareResult {
+  batchId: string
+  backupId: string
+}
+
+export interface BatchReplaceApplyRequest {
+  workId: string
+  batchId: string
+  query: string
+  replacement: string
+  options: BatchReplaceOptions
+  chapterIds: string[]
+  textTargets?: BatchTextTarget[]
+}
+
+export interface BatchReplaceApplyResult {
+  batchId: string
+  chaptersDone: number
+  hits: number
+  skippedCrossParagraph: number
+  currentChapterStale: boolean
+}
+
+export interface BatchReplaceUndoRequest {
+  batchId: string
+}
+
+export interface BatchReplaceUndoResult {
+  chaptersRestored: number
+  textFieldsRestored: number
+}

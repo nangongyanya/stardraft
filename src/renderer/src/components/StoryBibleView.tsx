@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SettingEntitySummary, TimelineEvent, TimelineNarrativeRole, TimelineTimeKind, WorkTree } from '@shared/types'
 import { SETTING_TYPE_ORDER, settingTypeLabel } from '../lib/settingLabels'
+import { MarkdownPreviewButton } from './MarkdownFieldPreview'
 import type {
   StoryCommitmentView, StoryEntryInput, StoryEntryRevisionView, StoryEntryView, StoryFindingView, StoryOverview,
   StoryProposalView, StoryReportView, StoryRunPrepareView, StoryRunView, StorySummaryView, StoryVoiceProfileView,
@@ -236,7 +237,11 @@ function EntryForm({ workId, chapters, entities, initial, activeChapterId, busy,
         <input id="sb-value" className="input" value={form.valueText} onChange={(e) => setForm({ ...form, valueText: e.target.value })} placeholder={valueField.placeholder ?? '请输入值 / 命题'} />
       </>
     )}
-    <label className="field-label" htmlFor="sb-statement">可读陈述</label><textarea id="sb-statement" className="textarea" rows={2} value={form.statement} onChange={(e) => setForm({ ...form, statement: e.target.value })} placeholder="如：林昭在第 8 章已确认死亡，且没有复活记录。" />
+    <label className="field-label" htmlFor="sb-statement">可读陈述</label>
+    <textarea id="sb-statement" className="textarea" rows={2} value={form.statement} onChange={(e) => setForm({ ...form, statement: e.target.value })} placeholder="如：林昭在第 8 章已确认死亡，且没有复活记录。" />
+    <div className="field-actions">
+      <MarkdownPreviewButton source={form.statement} title="可读陈述" />
+    </div>
     <label className="field-label" htmlFor="sb-from">生效从哪一章起</label>
     <select id="sb-from" className="select" value={form.scopeFromChapterId ?? ''} onChange={(e) => setForm({ ...form, scopeFromChapterId: e.target.value === '' ? null : e.target.value })}><option value="">未知 / 不限</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select>
     <label className="field-label" htmlFor="sb-to">生效到哪一章前（不含，可不设）</label>
@@ -402,6 +407,9 @@ function SummaryCard({ summary, busy, runAction }: { summary: StorySummaryView; 
       {editingOpen ? <div className="sb-summary-editor">
         <label className="field-label" htmlFor={`sb-summary-edit-${summary.id}`}>编辑摘要：{summary.targetTitle}</label>
         <textarea id={`sb-summary-edit-${summary.id}`} className="textarea" rows={3} value={edit} onChange={(e) => setEdit(e.target.value)} />
+        <div className="field-actions">
+          <MarkdownPreviewButton source={edit} title="摘要" />
+        </div>
         <div className="sb-editor-actions"><button className="btn btn-secondary btn-small" disabled={busy || edit.trim() === ''} onClick={() => void runAction(() => window.stardraft.storyBible.summaries.save({ id: summary.id, workId: summary.workId, targetKind: summary.targetKind, targetId: summary.targetId, content: edit }), '摘要已更新。')}>保存摘要修改</button></div>
       </div> : null}
     </details> : null}
@@ -770,6 +778,9 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       <div className="sb-compose-card sb-voice-compose">
         <label className="field-label" htmlFor="sb-voice">新增叙述文风档案</label>
         <textarea id="sb-voice" className="textarea" rows={3} value={voiceText} onChange={(e) => setVoiceText(e.target.value)} placeholder="如：第一人称与第三人称交替时保持克制；避免通用抒情套话。" />
+        <div className="field-actions">
+          <MarkdownPreviewButton source={voiceText} title="文风说明" />
+        </div>
         <div className="sb-editor-actions"><button className="btn btn-primary" disabled={busy || voiceText.trim() === ''} onClick={() => void act(() => window.stardraft.storyBible.voice.save({ id: null, workId, scope: 'narrative', entityId: null, name: '叙述文风', pov: '', tense: '', styleNotes: voiceText, forbiddenPhrases: [] }), '文风档案已保存。')}>保存文风档案</button></div>
       </div>
       {voices.length > 0 && activeChapterId !== null ? <div className="sb-compose-card sb-voice-compose">

@@ -10,6 +10,7 @@ import type {
 import { diffAiText } from '@core/ai-text'
 import { SETTING_TYPE_ORDER, settingTypeLabel } from '../lib/settingLabels'
 import { ConfirmDialog } from './ConfirmDialog'
+import { MarkdownPreviewButton } from './MarkdownFieldPreview'
 
 interface Props { workId: string; tree: WorkTree; activeChapterId: string | null; onDataChanged?: () => void }
 export interface ChapterCreationViewHandle { hasDirty(): boolean; discardDirty(): void }
@@ -830,8 +831,7 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
               <div className="cc-scene" key={scene.id ?? `new-${index}`}>
                 <div className="sb-row"><strong>场景 {index + 1}</strong><span className="sb-row"><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === 0} onClick={() => moveScene(index, -1)}>上移</button><button type="button" className="btn btn-ghost btn-small" disabled={chapterLocked || index === draft.scenes.length - 1} onClick={() => moveScene(index, 1)}>下移</button><button type="button" className="btn btn-ghost btn-small btn-text-danger" disabled={chapterLocked || busy} onClick={() => setDraft({ ...draft, scenes: draft.scenes.filter((_, itemIndex) => itemIndex !== index) })}>删除</button></span></div>
                 <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-title-${index}`}>场景标题</label><input id={`cc-scene-title-${index}`} className="input" value={scene.title} readOnly={chapterLocked} onChange={(event) => setScene(index, { title: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-words-${index}`}>预计字数</label><input id={`cc-scene-words-${index}`} className="input" inputMode="numeric" value={scene.targetWords} readOnly={chapterLocked} onChange={(event) => setScene(index, { targetWords: event.target.value })} /></div></div>
-                <label className="field-label" htmlFor={`cc-scene-goal-${index}`}>场景目标</label><textarea id={`cc-scene-goal-${index}`} className="textarea" rows={2} value={scene.goal} readOnly={chapterLocked} onChange={(event) => setScene(index, { goal: event.target.value })} />
-                <div className="cc-grid"><div><label className="field-label" htmlFor={`cc-scene-obstacle-${index}`}>阻力</label><textarea id={`cc-scene-obstacle-${index}`} className="textarea" rows={2} value={scene.obstacle} readOnly={chapterLocked} onChange={(event) => setScene(index, { obstacle: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-turn-${index}`}>转折</label><textarea id={`cc-scene-turn-${index}`} className="textarea" rows={2} value={scene.turn} readOnly={chapterLocked} onChange={(event) => setScene(index, { turn: event.target.value })} /></div><div><label className="field-label" htmlFor={`cc-scene-result-${index}`}>结果</label><textarea id={`cc-scene-result-${index}`} className="textarea" rows={2} value={scene.result} readOnly={chapterLocked} onChange={(event) => setScene(index, { result: event.target.value })} /></div></div>
+                <SceneMarkdownFields index={index} scene={scene} disabled={chapterLocked} onChange={(patch) => setScene(index, patch)} />
                 <EntityPickerField label="涉及设定实体" value={scene.entityIds} entities={entityChoices} disabled={chapterLocked} onChange={(entityIds) => setScene(index, { entityIds })} />
                 <ThreadPickerField label="需推进 / 回收的情节线与伏笔" value={scene.threads} threads={threadChoices} disabled={chapterLocked} onChange={(threads) => setScene(index, { threads })} />
               </div>
@@ -848,6 +848,44 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
         )}
       </section>
     </div>
+  )
+}
+
+function SceneMarkdownFields({ index, scene, disabled, onChange }: {
+  index: number
+  scene: SceneDraft
+  disabled: boolean
+  onChange: (patch: Partial<SceneDraft>) => void
+}): React.JSX.Element {
+  const actions = (source: string, title: string): React.JSX.Element => (
+    <div className="field-actions cc-field-actions">
+      <MarkdownPreviewButton source={source} title={title} />
+    </div>
+  )
+
+  return (
+    <>
+      <label className="field-label" htmlFor={`cc-scene-goal-${index}`}>场景目标</label>
+      <textarea id={`cc-scene-goal-${index}`} className="textarea" rows={2} value={scene.goal} readOnly={disabled} onChange={(event) => onChange({ goal: event.target.value })} />
+      {actions(scene.goal, '场景目标')}
+      <div className="cc-grid">
+        <div>
+          <label className="field-label" htmlFor={`cc-scene-obstacle-${index}`}>阻力</label>
+          <textarea id={`cc-scene-obstacle-${index}`} className="textarea" rows={2} value={scene.obstacle} readOnly={disabled} onChange={(event) => onChange({ obstacle: event.target.value })} />
+          {actions(scene.obstacle, '场景阻力')}
+        </div>
+        <div>
+          <label className="field-label" htmlFor={`cc-scene-turn-${index}`}>转折</label>
+          <textarea id={`cc-scene-turn-${index}`} className="textarea" rows={2} value={scene.turn} readOnly={disabled} onChange={(event) => onChange({ turn: event.target.value })} />
+          {actions(scene.turn, '场景转折')}
+        </div>
+        <div>
+          <label className="field-label" htmlFor={`cc-scene-result-${index}`}>结果</label>
+          <textarea id={`cc-scene-result-${index}`} className="textarea" rows={2} value={scene.result} readOnly={disabled} onChange={(event) => onChange({ result: event.target.value })} />
+          {actions(scene.result, '场景结果')}
+        </div>
+      </div>
+    </>
   )
 }
 

@@ -2,6 +2,7 @@ export const IPC_CHANNELS = {
   appBootstrap: 'app:bootstrap',
   appOpenDataDir: 'app:openDataDir',
   appCopyDataDirPath: 'app:copyDataDirPath',
+  appCopyText: 'app:copyText',
   appAllowClose: 'app:allowClose',
   appCancelClose: 'app:cancelClose',
   appQuit: 'app:quit',
@@ -165,6 +166,11 @@ export const IPC_CHANNELS = {
   updatesCancelDownload: 'updates:cancelDownload',
   updatesInstall: 'updates:install',
   updatesEvent: 'updates:event',
+
+  batchReplacePreview: 'batchReplace:preview',
+  batchReplacePrepare: 'batchReplace:prepare',
+  batchReplaceApplyChunk: 'batchReplace:applyChunk',
+  batchReplaceUndo: 'batchReplace:undo',
 } as const
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

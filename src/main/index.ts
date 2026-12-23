@@ -671,6 +671,7 @@ function makeDependencies(db: Db): InvokeDependencies {
     revealLast: revealLastExport,
     openDataDir,
     copyDataDirPath,
+    writeClipboard: (text: string) => clipboard.writeText(text),
     openRepository,
     getStartupStatus,
     getRecoveryNotice: () => recoveryNotice,

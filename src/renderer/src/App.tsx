@@ -9,6 +9,7 @@ import { WorkspacePage } from './components/WorkspacePage'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { StartupErrorScreen } from './components/StartupErrorScreen'
 import { SearchDialog } from './components/SearchDialog'
+import { BatchReplaceDialog } from './components/BatchReplaceDialog'
 import { OnboardingDialog } from './components/OnboardingDialog'
 import { ShortcutHelpDialog } from './components/ShortcutHelpDialog'
 import { SampleWorkDialog } from './components/SampleWorkDialog'
@@ -31,6 +32,10 @@ export function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const [sampleOpen, setSampleOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [batchReplaceOpen, setBatchReplaceOpen] = useState(false)
+  const [batchReplaceWorkId, setBatchReplaceWorkId] = useState<string | null>(null)
+  const [batchReplaceQuery, setBatchReplaceQuery] = useState('')
+  const [externalChangeSignal, setExternalChangeSignal] = useState(0)
   const [createSignal, setCreateSignal] = useState(0)
 
   useEffect(() => {
@@ -143,6 +148,7 @@ export function App() {
           onOpenSearch={() => openSearch(currentWorkId)}
           pendingSearchHit={pendingSearchHit}
           onSearchHitHandled={() => setPendingSearchHit(null)}
+          externalChangeSignal={externalChangeSignal}
         />
       ) : null}
       <SearchDialog
@@ -150,7 +156,22 @@ export function App() {
         initialWorkId={searchInitialWorkId}
         onClose={() => setSearchOpen(false)}
         onSelectHit={selectSearchHit}
+        onOpenBatchReplace={(query, workId) => {
+          setSearchOpen(false)
+          setBatchReplaceQuery(query)
+          setBatchReplaceWorkId(workId ?? currentWorkId)
+          setBatchReplaceOpen(true)
+        }}
       />
+      {batchReplaceWorkId !== null ? (
+        <BatchReplaceDialog
+          open={batchReplaceOpen}
+          workId={batchReplaceWorkId}
+          initialQuery={batchReplaceQuery}
+          onClose={() => setBatchReplaceOpen(false)}
+          onApplied={() => setExternalChangeSignal((value) => value + 1)}
+        />
+      ) : null}
       <SettingsDialog
         open={settingsOpen}
         initialTab={settingsTab}

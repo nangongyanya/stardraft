@@ -24,6 +24,7 @@ import type {
 import { formatNumber, formatSignedNumber } from '../lib/format'
 import { generateNames, type GeneratedName } from '@core/name-generator'
 import { ConfirmDialog } from './ConfirmDialog'
+import { MarkdownSplitPane, MarkdownSplitToggle } from './MarkdownFieldPreview'
 
 export type CreativeCenterTab = 'materials' | 'names' | 'stats'
 
@@ -229,6 +230,7 @@ function MaterialLibraryPanel({
   const [busy, setBusy] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const requestToken = useRef(0)
+  const [bodyPreviewOpen, setBodyPreviewOpen] = useState(false)
   const detailToken = useRef(0)
 
   useEffect(() => {
@@ -521,8 +523,14 @@ function MaterialLibraryPanel({
               {fieldErrors.title ? <p className="field-error" role="alert">{fieldErrors.title}</p> : null}
             </div>
             <div className="form-field">
-              <label className="field-label" htmlFor="material-body">正文</label>
-              <textarea id="material-body" className="textarea material-body-input" rows={8} value={draft.body} onChange={(event) => markDraft({ ...draft, body: event.target.value })} />
+              <div className="field-label-row">
+                <label className="field-label" htmlFor="material-body">正文</label>
+                <MarkdownSplitToggle open={bodyPreviewOpen} onToggle={() => setBodyPreviewOpen((open) => !open)} />
+              </div>
+              <div className="md-split">
+                <textarea id="material-body" className="textarea material-body-input" rows={8} value={draft.body} onChange={(event) => markDraft({ ...draft, body: event.target.value })} />
+                <MarkdownSplitPane open={bodyPreviewOpen} source={draft.body} label="素材正文预览" />
+              </div>
               {fieldErrors.body ? <p className="field-error" role="alert">{fieldErrors.body}</p> : null}
             </div>
             <div className="form-field">

@@ -85,6 +85,8 @@ interface WorkspacePageProps {
   onOpenSearch?: () => void
   pendingSearchHit?: SearchHit | null
   onSearchHitHandled?: () => void
+  /** Incremented by the shell after an outside write (e.g. batch replace) that should reload the open chapter. */
+  externalChangeSignal?: number
 }
 
 type Editing =
@@ -172,6 +174,7 @@ export function WorkspacePage({
   onOpenSettings,
   onOpenSearch,
   pendingSearchHit = null,
+  externalChangeSignal,
   onSearchHitHandled,
 }: WorkspacePageProps) {
   const settings = useAppStore((state) => state.settings)
@@ -708,6 +711,16 @@ export function WorkspacePage({
       setActionError('正文已定稿，但重新读取工作区失败；请切换到写作视图后重试。')
     }
   }
+
+  useEffect(() => {
+    if (externalChangeSignal === undefined || externalChangeSignal === 0) return
+    void (async () => {
+      await reloadAfterCreationChange()
+      setEditorRevision((value) => value + 1)
+    })()
+    // The signal is the trigger; reloadAfterCreationChange is recreated each render by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalChangeSignal])
 
   useEffect(() => {
     let cancelled = false

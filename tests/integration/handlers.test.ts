@@ -84,6 +84,7 @@ beforeEach(() => {
     revealLast: vi.fn(),
     openDataDir: vi.fn(async () => undefined),
     copyDataDirPath: vi.fn(async () => undefined),
+    writeClipboard: vi.fn(),
     getStartupStatus: vi.fn(() => ({ dataDir: 'C:/data', backupsDir: 'C:/data/backups', failure: null })),
     getRecoveryNotice: vi.fn(() => null),
     pickTextImportFiles: vi.fn(async () => ({ canceled: true as const })),

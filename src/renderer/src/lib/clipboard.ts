@@ -1,26 +1,17 @@
+/**
+ * Copies plain text to the OS clipboard through the main process.
+ *
+ * The sandboxed renderer denies every optional permission (main installs
+ * `setPermissionCheckHandler(() => false)`), so `navigator.clipboard.writeText`
+ * can resolve without writing, and the `execCommand` fallback is unreliable
+ * inside Radix modals where focus is trapped. Main owns the OS clipboard, so the
+ * write goes through the typed IPC channel instead.
+ */
 export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text)
-    return true
+    const result = await window.stardraft.app.copyText(text)
+    return result.ok && result.data
   } catch {
-    // Packaged renderer denies optional clipboard permission. A user-gesture
-    // execCommand fallback still copies to the OS clipboard without weakening it.
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    area.style.pointerEvents = 'none'
-    document.body.appendChild(area)
-    area.select()
-    let copied: boolean
-    try {
-      copied = document.execCommand('copy')
-    } catch {
-      area.remove()
-      return false
-    }
-    area.remove()
-    return copied
+    return false
   }
 }

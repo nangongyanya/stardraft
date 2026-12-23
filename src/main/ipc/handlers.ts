@@ -26,6 +26,7 @@ import {
   backupRestoreRequestSchema,
   batchRequestSchema,
   emptyRequestSchema,
+  copyTextRequestSchema,
   openRepositoryRequestSchema,
   exportRequestSchema,
   snapshotChapterRequestSchema,
@@ -43,6 +44,10 @@ import {
   plotThreadUpdateRequestSchema,
   saveDraftRequestSchema,
   setDailyGoalRequestSchema,
+  batchReplaceApplyRequestSchema,
+  batchReplacePrepareRequestSchema,
+  batchReplacePreviewRequestSchema,
+  batchReplaceUndoRequestSchema,
   setThemeRequestSchema,
   setTypographyRequestSchema,
   volumeCreateRequestSchema,
@@ -109,6 +114,7 @@ import {
   setTheme,
   setTypography,
 } from '../services/settings'
+import { applyBatchReplaceChunk, prepareBatchReplace, previewBatchReplace, undoBatchReplace } from '../services/batchReplace'
 import { getTodayStats } from '../services/stats'
 import type { AiRuntime } from '../services/ai/generation'
 import {
@@ -251,6 +257,7 @@ export interface InvokeDependencies {
   revealLast: () => void
   openDataDir: () => Promise<void>
   copyDataDirPath: () => Promise<void>
+  writeClipboard: (text: string) => void
   openRepository?: (channel: 'gitee' | 'github') => Promise<void>
   getStartupStatus: () => StartupStatus
   getRecoveryNotice: () => 'unclean-exit' | null
@@ -302,6 +309,11 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       parseRequest(emptyRequestSchema, payload)
       await deps.copyDataDirPath()
       return null
+    case IPC_CHANNELS.appCopyText: {
+      const { text } = parseRequest(copyTextRequestSchema, payload)
+      deps.writeClipboard(text)
+      return true
+    }
     case IPC_CHANNELS.appOpenRepository: {
       const { channel: repoChannel } = parseRequest(openRepositoryRequestSchema, payload)
       if (deps.openRepository === undefined) throw new AppError('IO_FAILED', '无法打开浏览器，请手动复制仓库地址。')
@@ -374,6 +386,24 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.outlinesSaveChapter: {
       const { chapterId, text } = parseRequest(chapterOutlineSaveRequestSchema, payload)
       return saveChapterOutline(deps.db, chapterId, text, deps.now())
+    }
+    case IPC_CHANNELS.batchReplacePreview: {
+      const request = parseRequest(batchReplacePreviewRequestSchema, payload)
+      return previewBatchReplace(deps.db, request)
+    }
+    case IPC_CHANNELS.batchReplacePrepare: {
+      parseRequest(batchReplacePrepareRequestSchema, payload)
+      const backup = await deps.createManualBackup()
+      const prepared = await prepareBatchReplace(deps.getAppInfo().dataDir, deps.now())
+      return { batchId: prepared.batchId, backupId: backup.id }
+    }
+    case IPC_CHANNELS.batchReplaceApplyChunk: {
+      const request = parseRequest(batchReplaceApplyRequestSchema, payload)
+      return applyBatchReplaceChunk(deps.db, deps.getAppInfo().dataDir, request, deps.now())
+    }
+    case IPC_CHANNELS.batchReplaceUndo: {
+      const { batchId } = parseRequest(batchReplaceUndoRequestSchema, payload)
+      return undoBatchReplace(deps.db, deps.getAppInfo().dataDir, batchId, deps.now())
     }
     case IPC_CHANNELS.volumesCreate: {
       const { workId } = parseRequest(volumeCreateRequestSchema, payload)

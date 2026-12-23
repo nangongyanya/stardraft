@@ -141,6 +141,9 @@ export const windowStateSchema = z
 
 export const emptyRequestSchema = z.undefined()
 
+/** Upper bound mirrors the clipboard payloads we already send (bundle copy, prompt copy). */
+export const copyTextRequestSchema = z.object({ text: z.string().max(5_000_000) })
+
 export const openRepositoryRequestSchema = z.object({ channel: z.enum(['gitee', 'github']) }).strict()
 
 export const workIdRequestSchema = z.object({ workId: idSchema }).strict()
@@ -1060,3 +1063,77 @@ export function zodFieldErrors(error: z.ZodError): Record<string, string> {
   }
   return fieldErrors
 }
+
+export const batchReplaceOptionsSchema = z
+  .object({ caseSensitive: z.boolean(), regex: z.boolean() })
+  .strict()
+
+export const batchReplaceScopeSchema = z
+  .object({
+    workOutline: z.boolean(),
+    chapterOutlines: z.boolean(),
+    settingLibrary: z
+      .object({
+        summary: z.boolean(),
+        detail: z.boolean(),
+        relationship: z.boolean(),
+        timeline: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+    storyBible: z
+      .object({ readable: z.boolean(), summaryDraft: z.boolean(), voiceNote: z.boolean() })
+      .strict()
+      .nullable(),
+    materials: z.boolean(),
+    chapterBody: z.enum(['none', 'all', 'volume', 'selected']),
+    volumeId: idSchema.optional(),
+    chapterIds: z.array(idSchema).optional(),
+  })
+  .strict()
+
+export const batchReplacePreviewRequestSchema = z
+  .object({
+    workId: idSchema,
+    query: z.string().min(1, '查找内容不能为空。').max(200),
+    replacement: z.string().max(2000),
+    options: batchReplaceOptionsSchema,
+    scope: batchReplaceScopeSchema,
+  })
+  .strict()
+
+export const batchReplacePrepareRequestSchema = z.object({ workId: idSchema }).strict()
+
+export const batchTextTargetSchema = z
+  .object({
+    kind: z.enum([
+      'work_outline',
+      'chapter_outline',
+      'setting_summary',
+      'setting_detail',
+      'setting_relationship',
+      'setting_timeline',
+      'story_readable',
+      'story_summary',
+      'story_voice',
+      'material_body',
+    ]),
+    id: idSchema,
+    field: z.string().min(1).max(40),
+    hits: z.number().int().nonnegative(),
+  })
+  .strict()
+
+export const batchReplaceApplyRequestSchema = z
+  .object({
+    workId: idSchema,
+    batchId: z.string().min(8).max(80),
+    query: z.string().min(1).max(200),
+    replacement: z.string().max(2000),
+    options: batchReplaceOptionsSchema,
+    chapterIds: z.array(idSchema).max(50),
+    textTargets: z.array(batchTextTargetSchema).optional(),
+  })
+  .strict()
+
+export const batchReplaceUndoRequestSchema = z.object({ batchId: z.string().min(8).max(80) }).strict()

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { LoaderCircle, Search, X } from 'lucide-react'
+import { LoaderCircle, Replace, Search, X } from 'lucide-react'
 import type { SearchField, SearchHit, SearchQueryResult } from '@shared/types'
 import { useAppStore } from '../stores/appStore'
 
@@ -9,6 +9,8 @@ interface SearchDialogProps {
   initialWorkId: string | null
   onClose: () => void
   onSelectHit: (hit: SearchHit) => void
+  /** Opens the batch-replace dialog, carrying the current query and work filter. */
+  onOpenBatchReplace?: (query: string, workId: string | null) => void
 }
 
 const FIELD_LABELS: Record<SearchField, string> = {
@@ -18,7 +20,7 @@ const FIELD_LABELS: Record<SearchField, string> = {
   work_outline: '作品大纲',
 }
 
-export function SearchDialog({ open, initialWorkId, onClose, onSelectHit }: SearchDialogProps) {
+export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpenBatchReplace }: SearchDialogProps) {
   const works = useAppStore((state) => state.works)
   const [query, setQuery] = useState('')
   const [workFilter, setWorkFilter] = useState('')
@@ -220,11 +222,23 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit }: Sear
         >
           <div className="search-header">
             <Dialog.Title className="dialog-title">搜索作品</Dialog.Title>
-            <Dialog.Close asChild>
-              <button type="button" className="icon-button" aria-label="关闭搜索">
-                <X size={18} strokeWidth={1.5} />
-              </button>
-            </Dialog.Close>
+            <div className="search-header-actions">
+              {onOpenBatchReplace !== undefined ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => onOpenBatchReplace(query, workFilter === '' ? initialWorkId : workFilter)}
+                >
+                  <Replace size={16} strokeWidth={1.6} aria-hidden="true" />
+                  批量替换
+                </button>
+              ) : null}
+              <Dialog.Close asChild>
+                <button type="button" className="icon-button" aria-label="关闭搜索">
+                  <X size={18} strokeWidth={1.5} />
+                </button>
+              </Dialog.Close>
+            </div>
           </div>
           <div className="search-input-row">
             <Search size={18} strokeWidth={1.5} aria-hidden="true" />

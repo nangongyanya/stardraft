@@ -27,6 +27,7 @@ import type {
 } from '@shared/types'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SETTING_TYPE_META, SETTING_TYPE_ORDER } from '../lib/settingLabels'
+import { MarkdownPreviewButton } from './MarkdownFieldPreview'
 
 export interface SettingLibraryViewHandle {
   hasDirty: () => boolean
@@ -847,7 +848,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
         return (
           <div className="threads-empty">
             <PaneEmpty>{entities.length === 0 ? '尚未创建设定实体' : '从左侧选择实体，或新建一个'}</PaneEmpty>
-            <button type="button" className="btn btn-secondary" onClick={() => applyNewEntity()}>
+            <button type="button" className="btn btn-primary" onClick={() => applyNewEntity()}>
               <Plus size={14} /> 新建实体
             </button>
           </div>
@@ -861,9 +862,11 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               {notice !== null ? <p className="threads-saved-notice" role="status">{notice}</p> : null}
             </div>
             {!entityCreating ? (
-              <button type="button" className="btn btn-ghost btn-small btn-text-danger" onClick={requestDelete}>
-                <Trash2 size={14} /> 删除实体
-              </button>
+              <div className="threads-form-heading-actions">
+                <button type="button" className="btn btn-ghost btn-small btn-text-danger" onClick={requestDelete}>
+                  <Trash2 size={14} /> 删除实体
+                </button>
+              </div>
             ) : null}
           </div>
           {formError !== null ? <p className="inline-error" role="alert">{formError}</p> : null}
@@ -925,7 +928,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               onChange={(tags) => setEntityForm({ ...entityForm, tags })}
             />
           </div>
-          <label className="threads-form-field">
+          <div className="threads-form-field">
             <span>摘要</span>
             <textarea
               aria-label="摘要"
@@ -934,8 +937,11 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               disabled={saving}
               onChange={(event) => setEntityForm({ ...entityForm, summary: event.target.value })}
             />
-          </label>
-          <label className="threads-form-field">
+            <div className="field-actions">
+              <MarkdownPreviewButton source={entityForm.summary} title="摘要" />
+            </div>
+          </div>
+          <div className="threads-form-field">
             <span>详细描述</span>
             <textarea
               aria-label="详细描述"
@@ -944,7 +950,10 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               disabled={saving}
               onChange={(event) => setEntityForm({ ...entityForm, details: event.target.value })}
             />
-          </label>
+            <div className="field-actions">
+              <MarkdownPreviewButton source={entityForm.details} title="详细描述" />
+            </div>
+          </div>
           <div className="threads-form-field">
             <div className="threads-field-label-row">
               <span>出场章节</span>
@@ -1083,7 +1092,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               onChange={(event) => setRelationshipForm({ ...relationshipForm, name: event.target.value })}
             />
           </label>
-          <label className="threads-form-field">
+          <div className="threads-form-field">
             <span>关系说明</span>
             <textarea
               aria-label="关系说明"
@@ -1092,7 +1101,10 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               disabled={saving}
               onChange={(event) => setRelationshipForm({ ...relationshipForm, description: event.target.value })}
             />
-          </label>
+            <div className="field-actions">
+              <MarkdownPreviewButton source={relationshipForm.description} title="关系说明" />
+            </div>
+          </div>
           <p className="settings-help">关系是无向记录；同一对人物可以保存多条不同名称的关系。</p>
           <div className="settings-form-actions">
             <span>{dirty ? '有未保存修改' : '已保存'}</span>
@@ -1152,10 +1164,19 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
             <input aria-label="时间标签" type="text" maxLength={50} value={timelineForm.timeLabel} disabled={saving} onChange={(event) => setTimelineForm({ ...timelineForm, timeLabel: event.target.value })} />
             <span className="settings-field-hint">仅作为文本显示，不会自动解析日期或改变排序。</span>
           </label>
-          <label className="threads-form-field">
+          <div className="threads-form-field">
             <span>描述</span>
-            <textarea aria-label="事件描述" rows={6} value={timelineForm.description} disabled={saving} onChange={(event) => setTimelineForm({ ...timelineForm, description: event.target.value })} />
-          </label>
+            <textarea
+              aria-label="事件描述"
+              rows={6}
+              value={timelineForm.description}
+              disabled={saving}
+              onChange={(event) => setTimelineForm({ ...timelineForm, description: event.target.value })}
+            />
+            <div className="field-actions">
+              <MarkdownPreviewButton source={timelineForm.description} title="事件描述" />
+            </div>
+          </div>
           <div className="threads-form-field">
             <div className="threads-field-label-row">
               <span>关联章节</span>

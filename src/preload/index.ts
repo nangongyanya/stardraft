@@ -56,6 +56,12 @@ const api: StardraftApi = {
     setDailyGoal: (dailyGoal) => invoke('settings:setDailyGoal', { dailyGoal }),
     markOnboardingSeen: () => invoke('settings:markOnboardingSeen'),
   },
+  batchReplace: {
+    preview: (request) => invoke('batchReplace:preview', request),
+    prepare: (workId) => invoke('batchReplace:prepare', { workId }),
+    applyChunk: (request) => invoke('batchReplace:applyChunk', request),
+    undo: (batchId) => invoke('batchReplace:undo', { batchId }),
+  },
   sample: {
     get: () => invoke('sample:get'),
     create: () => invoke('sample:create'),
@@ -310,6 +316,7 @@ const api: StardraftApi = {
     startupStatus: () => invoke('app:startupStatus'),
     openDataDir: () => invoke('app:openDataDir'),
     copyDataDirPath: () => invoke('app:copyDataDirPath'),
+    copyText: (text: string) => invoke('app:copyText', { text }),
     openRepository: (channel: 'gitee' | 'github') => invoke('app:openRepository', { channel }),
     allowClose: () => ipcRenderer.send(IPC_CHANNELS.appAllowClose),
     cancelClose: () => ipcRenderer.send(IPC_CHANNELS.appCancelClose),

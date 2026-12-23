@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import type { WorkTree } from '@shared/types'
 import { formatNumber } from '../lib/format'
+import { MarkdownSplitPane, MarkdownSplitToggle } from './MarkdownFieldPreview'
 
 export interface OutlineViewHandle {
   flush: () => Promise<boolean>
@@ -47,6 +48,8 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
   const [chapterSaved, setChapterSavedState] = useState(initialChapterOutline)
   const [chapterStatus, setChapterStatus] = useState<SaveState>({ status: 'idle', message: null })
   const [outlinePane, setOutlinePane] = useState<'chapter' | 'work'>('chapter')
+  const [workPreviewOpen, setWorkPreviewOpen] = useState(false)
+  const [chapterPreviewOpen, setChapterPreviewOpen] = useState(false)
   const workDraftRef = useRef(workDraft)
   const workSavedRef = useRef(workSaved)
   const chapterDraftRef = useRef(chapterDraft)
@@ -327,23 +330,34 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
             <h2>作品大纲</h2>
             <p className="outline-panel-hint">整部作品的故事主线与设定；不会计入正文字数。</p>
           </div>
-          {statusLine(workStatus, workDirty, () => void saveWork())}
+          <div className="outline-panel-actions">
+            <MarkdownSplitToggle
+              open={workPreviewOpen}
+              onToggle={() => setWorkPreviewOpen((open) => !open)}
+            />
+            {statusLine(workStatus, workDirty, () => void saveWork())}
+          </div>
         </div>
-        <textarea
-          ref={workInputRef}
-          className="outline-textarea"
-          aria-label="作品大纲"
-          placeholder="写下作品的核心设定、主线与走向……"
-          value={workDraft}
-          readOnly={readOnly}
-          spellCheck={false}
-          onChange={(event) => {
-            setWorkDraft(event.target.value)
-            setWorkStatus({ status: 'idle', message: null })
-            armWorkSave()
-          }}
-        />
-        <p className="outline-count">{formatNumber(Array.from(workDraft).length)} 字符</p>
+        <div className="md-split">
+          <textarea
+            ref={workInputRef}
+            className="outline-textarea"
+            aria-label="作品大纲"
+            placeholder="写下作品的核心设定、主线与走向……"
+            value={workDraft}
+            readOnly={readOnly}
+            spellCheck={false}
+            onChange={(event) => {
+              setWorkDraft(event.target.value)
+              setWorkStatus({ status: 'idle', message: null })
+              armWorkSave()
+            }}
+          />
+          <MarkdownSplitPane open={workPreviewOpen} source={workDraft} label="作品大纲预览" />
+        </div>
+        <div className="outline-panel-footer">
+          <p className="outline-count">{formatNumber(Array.from(workDraft).length)} 字符</p>
+        </div>
       </section>
 
       <section className="outline-panel" aria-label="章节大纲" hidden={outlinePane !== 'chapter'}>
@@ -352,7 +366,13 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
             <h2>章节大纲</h2>
             <p className="outline-panel-hint">只记录本章的安排，不会改变正文字数或快照。</p>
           </div>
-          {activeChapterId !== null ? statusLine(chapterStatus, chapterDirty, () => void saveChapter()) : null}
+          <div className="outline-panel-actions">
+            <MarkdownSplitToggle
+              open={chapterPreviewOpen}
+              onToggle={() => setChapterPreviewOpen((open) => !open)}
+            />
+            {activeChapterId !== null ? statusLine(chapterStatus, chapterDirty, () => void saveChapter()) : null}
+          </div>
         </div>
         <label className="outline-chapter-select">
           <span>当前章节</span>
@@ -378,21 +398,28 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
           <p className="outline-empty">当前作品没有章节。先在「写作」里新建章节，再记录章节大纲。</p>
         ) : (
           <>
-            <textarea
-              ref={chapterInputRef}
-              className="outline-textarea outline-textarea-chapter"
-              aria-label="章节大纲"
-              placeholder="这一章要发生什么、留下哪些线索？"
-              value={chapterDraft}
-              readOnly={readOnly}
-              spellCheck={false}
-              onChange={(event) => {
-                setChapterDraft(event.target.value)
-                setChapterStatus({ status: 'idle', message: null })
-                armChapterSave()
-              }}
-            />
-            <p className="outline-count">{formatNumber(Array.from(chapterDraft).length)} 字符 · {currentChapter.volumeTitle}</p>
+            <div className="md-split">
+              <textarea
+                ref={chapterInputRef}
+                className="outline-textarea outline-textarea-chapter"
+                aria-label="章节大纲"
+                placeholder="这一章要发生什么、留下哪些线索？"
+                value={chapterDraft}
+                readOnly={readOnly}
+                spellCheck={false}
+                onChange={(event) => {
+                  setChapterDraft(event.target.value)
+                  setChapterStatus({ status: 'idle', message: null })
+                  armChapterSave()
+                }}
+              />
+              <MarkdownSplitPane open={chapterPreviewOpen} source={chapterDraft} label="章节大纲预览" />
+            </div>
+            <div className="outline-panel-footer">
+              <p className="outline-count">
+                {formatNumber(Array.from(chapterDraft).length)} 字符 · {currentChapter.volumeTitle}
+              </p>
+            </div>
           </>
         )}
       </section>
