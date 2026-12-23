@@ -688,9 +688,9 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
             <textarea id="cc-arc-taboos" className="textarea" rows={2} value={arcDraft.taboos} readOnly={arcLocked || !editable} onChange={(event) => setArcDraft({ ...arcDraft, taboos: event.target.value })} />
             <div className="sb-row cc-action-row">
               <button type="button" className="btn btn-primary" disabled={busy || arcLocked || !editable} onClick={() => void saveArc()}>保存弧线规划</button>
-              {arcView.plan === null ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'arc-planner', workId, volumeId })}>AI 建议弧线…</button> : null}
               {arcView.plan !== null && arcView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy || !editable} onClick={() => void toggleArcLock(true)}>锁定规划</button> : null}
               {arcView.plan !== null && arcView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleArcLock(false)}>解锁</button> : null}
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'arc-planner', workId, volumeId })}>AI 建议弧线</button>
             </div>
           </div>
         )}
@@ -731,18 +731,12 @@ function PlanTab({ workId, chapterId, volumeId, refreshKey, onPrepare, onDirtyCh
               </div>
             ))}
             </div>
-            <div className="sb-row cc-action-row cc-chapter-action-row">
-              <div className="cc-action-group cc-action-left">
-                <button type="button" className="btn btn-primary" disabled={busy || chapterLocked} onClick={() => void saveChapter()}>保存蓝图草稿</button>
-              </div>
-              <div className="cc-action-group cc-action-center">
-                {chapterView.plan !== null && chapterView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(true)}>锁定蓝图</button> : null}
-                {chapterView.plan !== null && chapterView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(false)}>解锁</button> : null}
-              </div>
-              <div className="cc-action-group cc-action-right">
-                <button type="button" className="btn btn-secondary" disabled={busy || chapterLocked} onClick={addScene}>添加场景</button>
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'chapter-planner', workId, chapterId })}>AI 建议蓝图</button>
-              </div>
+            <div className="sb-row cc-action-row">
+              <button type="button" className="btn btn-primary" disabled={busy || chapterLocked} onClick={() => void saveChapter()}>保存蓝图草稿</button>
+              {chapterView.plan !== null && chapterView.plan.status === 'draft' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(true)}>锁定蓝图</button> : null}
+              {chapterView.plan !== null && chapterView.plan.status === 'locked' ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void toggleChapterLock(false)}>解锁</button> : null}
+              <button type="button" className="btn btn-secondary" disabled={busy || chapterLocked} onClick={addScene}>添加场景</button>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onPrepare({ kind: 'chapter-planner', workId, chapterId })}>AI 建议蓝图</button>
             </div>
           </div>
         )}

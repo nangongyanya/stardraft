@@ -4749,10 +4749,3 @@ button:focus-visible,
 .sb-entity-single-option:hover { background: var(--color-bg-hover); }
 .sb-entity-single-option.is-selected { color: var(--color-accent); font-weight: 600; }
 .sb-entity-single-option:disabled { cursor: default; opacity: 0.6; }
-
-
-/* Chapter blueprint three-column action row */
-.sb-card .sb-row.cc-chapter-action-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
-.cc-chapter-action-row .cc-action-left { justify-self: start; }
-.cc-chapter-action-row .cc-action-center { justify-self: center; }
-.cc-chapter-action-row .cc-action-right { justify-self: end; }
