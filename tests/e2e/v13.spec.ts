@@ -21,7 +21,7 @@ async function waitForSaved(window: Page): Promise<void> {
 
 test('keeps Markdown source in the outline and renders it beside the field', async ({ window }) => {
   await createWork(window, '预览之书')
-  await window.getByRole('tab', { name: '大纲', exact: true }).click()
+  await window.getByRole('tab', { name: '作品大纲', exact: true }).click()
   await window.getByRole('button', { name: /^作品大纲/ }).click()
 
   const outline = window.getByRole('textbox', { name: '作品大纲' })

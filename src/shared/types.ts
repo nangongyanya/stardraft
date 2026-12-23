@@ -124,6 +124,8 @@ export interface ExportRequest {
   includeVolumeTitles: boolean
   titleFormat: TitleFormat
   includeWorkInfo: boolean
+  /** Defaults to 'single' so existing callers keep working (tech §4.2). */
+  mode?: 'single' | 'perChapter'
 }
 
 export type ExportOutcome = { canceled: true } | { canceled: false; path: string }
@@ -183,31 +185,146 @@ export interface BackupSummary {
   unavailableReason?: string
 }
 
-export type ImportFileErrorCode = 'read_failed' | 'encoding' | 'empty' | 'too_large'
+export type ImportFileErrorCode =
+  | 'read_failed'
+  | 'encoding'
+  | 'empty'
+  | 'too_large'
+  | 'regex_invalid'
+
+export type ImportHeadingPattern = 'di-nzhang' | 'chapter-n' | 'markdown-h2' | 'bracket' | 'custom'
+
+export interface ImportSplitRules {
+  heading: { pattern: ImportHeadingPattern; custom: string } | null
+  separator: { tokens: string[] } | null
+}
+
+export type ImportCandidateFlag = 'no_title' | 'title_too_long' | 'duplicate' | 'exists'
+
+export interface ImportCandidateSummary {
+  candidateId: string
+  title: string
+  head: string
+  tail: string
+  wordCount: number
+  paragraphCount: number
+  flags: ImportCandidateFlag[]
+  ignored: boolean
+}
+
+export interface ImportIgnoredSummary {
+  line: number
+  text: string
+}
 
 export interface ImportFilePreview {
   clientId: string
   fileName: string
   path: string
-  title: string
-  wordCount: number
   error?: { code: ImportFileErrorCode; message: string }
+  candidates: ImportCandidateSummary[]
+  ignored: ImportIgnoredSummary[]
 }
 
-export type ImportPickResult =
-  | { canceled: true }
-  | { canceled: false; batchId: string; files: ImportFilePreview[] }
+export interface ImportPreviewRequest {
+  paths: string[]
+  rules: ImportSplitRules
+  volumeId: string | null
+}
+
+export interface ImportPreviewResult {
+  batchId: string
+  files: ImportFilePreview[]
+}
+
+export type ImportPreviewEditOp =
+  | 'merge'
+  | 'split'
+  | 'rename'
+  | 'ignore'
+  | 'restore'
+  | 'reset'
+  | 'setIgnoreTarget'
+
+export interface ImportPreviewEditRequest {
+  batchId: string
+  op: ImportPreviewEditOp
+  candidateIds: string[]
+  title?: string
+  paragraphIndex?: number
+  ignoredLine?: number
+  target?: 'prev' | 'next' | null
+}
+
+export type ImportPickResult = { canceled: true } | { canceled: false; paths: string[] }
+
+export interface ImportCommitItem {
+  candidateId: string
+  title: string
+}
 
 export interface ImportCommitRequest {
   batchId: string
   volumeId: string
-  orderedClientIds: string[]
+  items: ImportCommitItem[]
+  conflict: 'append' | 'skip'
 }
 
 export interface ImportCommitResult {
   tree: WorkTree
   today: TodayStats
   importedChapterIds: string[]
+  skippedCount: number
+}
+
+export interface ChapterMoveRequest {
+  chapterIds: string[]
+  targetVolumeId: string
+  beforeChapterId: string | null
+}
+
+export interface ChapterMoveResult {
+  tree: WorkTree
+  movedCount: number
+}
+
+export type ExportMode = 'single' | 'perChapter'
+
+export interface ExportFileNameOptions {
+  seqWidth: 4 | 2 | 0
+  includeTitle: boolean
+  volumeFolders: boolean
+}
+
+export interface ExportFilesRequest {
+  workId: string
+  format: ExportFormat
+  selectedChapterIds: string[]
+  nameOptions: ExportFileNameOptions
+  conflict: 'addSuffix' | 'skip'
+  includeVolumeTitles: boolean
+  titleFormat: TitleFormat
+  includeWorkInfo: boolean
+}
+
+export interface ExportFileFailure {
+  fileName: string
+  reason: string
+}
+
+export type ExportFilesOutcome =
+  | { canceled: true }
+  | {
+      canceled: false
+      directory: string
+      written: string[]
+      failures: ExportFileFailure[]
+    }
+
+export interface ExportProgress {
+  done: number
+  total: number
+  currentTitle: string
 }
 
 export interface WorkPackagePreview {

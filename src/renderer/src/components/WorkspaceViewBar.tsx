@@ -12,7 +12,7 @@ interface WorkspaceViewBarProps {
 
 const TABS: Array<{ value: Exclude<WorkspaceView, 'write'>; label: string; Icon: typeof LayoutGrid }> = [
   { value: 'cards', label: '章节卡片', Icon: LayoutGrid },
-  { value: 'outline', label: '大纲', Icon: NotebookPen },
+  { value: 'outline', label: '作品大纲', Icon: NotebookPen },
   { value: 'threads', label: '情节线与伏笔', Icon: Waypoints },
   { value: 'settings', label: '设定', Icon: Library },
   { value: 'storyBible', label: '故事圣经', Icon: BookOpenCheck },

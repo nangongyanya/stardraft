@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { CheckCircle2, FolderOpen, TriangleAlert, X } from 'lucide-react'
-import type { ExportFormat, TitleFormat, WorkTree } from '@shared/types'
+import type { ExportFormat, ExportProgress, TitleFormat, WorkTree } from '@shared/types'
+import { buildChapterExportFileName } from '@core/export-file-names'
 import { formatNumber } from '../lib/format'
 
 interface ExportDialogProps {
@@ -66,6 +67,17 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
   const [exportedPath, setExportedPath] = useState<string | null>(null)
   const [revealError, setRevealError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
+  const [mode, setMode] = useState<'single' | 'perChapter'>('single')
+  const [seqWidth, setSeqWidth] = useState<4 | 2 | 0>(4)
+  const [nameIncludeTitle, setNameIncludeTitle] = useState(true)
+  const [volumeFolders, setVolumeFolders] = useState(false)
+  const [conflictMode, setConflictMode] = useState<'addSuffix' | 'skip'>('addSuffix')
+  const [progress, setProgress] = useState<ExportProgress | null>(null)
+  const [filesResult, setFilesResult] = useState<{
+    directory: string
+    written: number
+    failures: { fileName: string; reason: string }[]
+  } | null>(null)
 
   useEffect(() => {
     if (!open || workId === null) return
@@ -82,6 +94,13 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
     setFormat('txt')
     setIncludeWorkInfo(false)
     setSelectedIds(new Set())
+    setMode('single')
+    setSeqWidth(4)
+    setNameIncludeTitle(true)
+    setVolumeFolders(false)
+    setConflictMode('addSuffix')
+    setProgress(null)
+    setFilesResult(null)
     setLoading(true)
 
     void window.stardraft.workspace
@@ -110,6 +129,12 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
       cancelled = true
     }
   }, [open, workId, reloadToken])
+
+  useEffect(() => {
+    if (!open) return
+    const unsubscribe = window.stardraft.exports.onProgress((next) => setProgress(next))
+    return unsubscribe
+  }, [open])
 
   const chapters = tree?.volumes.flatMap((volume) => volume.chapters) ?? []
   const selectedChapters = chapters.filter((chapter) => selectedIds.has(chapter.id))
@@ -158,6 +183,29 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
       const selectedInTreeOrder = chapters
         .filter((chapter) => selectedIds.has(chapter.id))
         .map((chapter) => chapter.id)
+      if (mode === 'perChapter') {
+        const result = await window.stardraft.exports.runFiles({
+          workId,
+          format,
+          selectedChapterIds: selectedInTreeOrder,
+          nameOptions: { seqWidth, includeTitle: nameIncludeTitle, volumeFolders },
+          conflict: conflictMode,
+          includeVolumeTitles,
+          titleFormat,
+          includeWorkInfo,
+        })
+        if (!result.ok) {
+          setError(`${result.error.message}`)
+          return
+        }
+        if (result.data.canceled) return
+        setFilesResult({
+          directory: result.data.directory,
+          written: result.data.written.length,
+          failures: result.data.failures,
+        })
+        return
+      }
       const result = await window.stardraft.exports.run({
         workId,
         format,
@@ -177,6 +225,7 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
       setError('导出失败：无法与主进程通信，请重试。')
     } finally {
       setBusy(false)
+      setProgress(null)
     }
   }
 
@@ -192,6 +241,19 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
 
   const canClose = !busy
   const success = exportedPath !== null
+  const extension =
+    format === 'markdown' ? 'md' : format === 'docx' ? 'docx' : format === 'epub' ? 'epub' : 'txt'
+  const exampleNames = chapters
+    .filter((chapter) => selectedIds.has(chapter.id))
+    .slice(0, 3)
+    .map((chapter, index) =>
+      buildChapterExportFileName(index + 1, chapter.title, extension, {
+        seqWidth,
+        includeTitle: nameIncludeTitle,
+      }),
+    )
+  const examplePrefix = volumeFolders ? `${tree?.volumes[0]?.title ?? '第一卷'}\\` : ''
+  const canExport = selectedChapters.length > 0
 
   return (
     <Dialog.Root
@@ -224,7 +286,72 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
             选择导出格式与要导出的卷、章节。
           </Dialog.Description>
 
-          {success ? (
+          {filesResult !== null && filesResult.written === 0 && filesResult.failures.length > 0 ? (
+            <div className="export-success export-failure">
+              <div className="export-success-icon export-failure-icon">
+                <TriangleAlert size={32} strokeWidth={1.5} />
+              </div>
+              <h3>导出失败</h3>
+              <code className="export-success-path">{filesResult.directory}</code>
+              <p className="export-summary">
+                {filesResult.failures.length} 个文件都没有写出来。常见原因：目标文件夹没有写入权限、磁盘空间不足，或同名文件被其他程序占用。
+              </p>
+              <div className="export-failure-list">
+                <h4>未能写入的文件</h4>
+                {filesResult.failures.slice(0, 20).map((failure) => (
+                  <p key={failure.fileName}>
+                    <code>{failure.fileName}</code> — {failure.reason}
+                  </p>
+                ))}
+                {filesResult.failures.length > 20 ? (
+                  <p>其余 {filesResult.failures.length - 20} 条未列出。</p>
+                ) : null}
+              </div>
+              <div className="dialog-actions-centered">
+                <button type="button" className="btn btn-secondary" onClick={onClose}>
+                  关闭
+                </button>
+              </div>
+            </div>
+          ) : filesResult !== null ? (
+            <div className="export-success">
+              <div className="export-success-icon">
+                <CheckCircle2 size={32} strokeWidth={1.5} />
+              </div>
+              <h3>导出完成</h3>
+              <code className="export-success-path">{filesResult.directory}</code>
+              <p className="export-summary">
+                成功 {filesResult.written} 个 · 失败 {filesResult.failures.length} 个
+              </p>
+              {filesResult.failures.length > 0 ? (
+                <div className="export-failure-list">
+                  <h4>未能写入的文件</h4>
+                  {filesResult.failures.slice(0, 20).map((failure) => (
+                    <p key={failure.fileName}>
+                      <code>{failure.fileName}</code> — {failure.reason}
+                    </p>
+                  ))}
+                  {filesResult.failures.length > 20 ? (
+                    <p>其余 {filesResult.failures.length - 20} 条见目标文件夹。</p>
+                  ) : null}
+                </div>
+              ) : null}
+              {revealError !== null ? (
+                <p className="field-error" role="alert">
+                  {revealError}
+                </p>
+              ) : null}
+              <div className="dialog-actions-centered">
+                <button type="button" className="btn btn-secondary" onClick={() => void revealExport()}>
+                  <FolderOpen size={16} strokeWidth={1.5} />
+                  打开所在文件夹
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={onClose}>
+                  完成
+                </button>
+              </div>
+            </div>
+          ) : success ? (
             <div className="export-success">
               <div className="export-success-icon">
                 <CheckCircle2 size={32} strokeWidth={1.5} />
@@ -241,10 +368,24 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
                   <FolderOpen size={16} strokeWidth={1.5} />
                   打开所在文件夹
                 </button>
-                <button type="button" className="btn btn-primary" onClick={onClose}>
+                <button type="button" className="btn btn-secondary" onClick={onClose}>
                   完成
                 </button>
               </div>
+            </div>
+          ) : busy && progress !== null ? (
+            <div className="export-progress" role="status" aria-live="polite">
+              <p>
+                正在导出 {progress.done} / {progress.total}
+              </p>
+              <div className="progress-track">
+                <span
+                  style={{
+                    width: `${progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)}%`,
+                  }}
+                />
+              </div>
+              <p className="export-progress-title">{progress.currentTitle}</p>
             </div>
           ) : loading ? (
             <div className="dialog-loading" role="status">
@@ -270,12 +411,6 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
           ) : tree === null ? null : (
             <>
               <p className="export-lead">选择导出格式与要导出的卷、章节。</p>
-
-              {error !== null ? (
-                <div className="inline-error export-inline-error" role="alert">
-                  {error}
-                </div>
-              ) : null}
 
               {chapters.length === 0 ? (
                 <div className="export-empty">
@@ -365,6 +500,130 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
                     </p>
                   </section>
 
+                  <section aria-label="导出方式">
+                    <h3 className="export-section-title">导出方式</h3>
+                    <fieldset className="export-radio-group export-mode-group" disabled={busy}>
+                      <label className="export-radio-row">
+                        <input
+                          type="radio"
+                          name="export-mode"
+                          value="single"
+                          checked={mode === 'single'}
+                          onChange={() => setMode('single')}
+                        />
+                        <span>
+                          单个文件
+                          <small>把所选章节合成一个文件（现有行为）</small>
+                        </span>
+                      </label>
+                      <label className="export-radio-row">
+                        <input
+                          type="radio"
+                          name="export-mode"
+                          value="perChapter"
+                          checked={mode === 'perChapter'}
+                          onChange={() => setMode('perChapter')}
+                        />
+                        <span>
+                          每章一个文件
+                          <small>每章写成独立文件，保存到指定文件夹</small>
+                        </span>
+                      </label>
+                    </fieldset>
+
+                    {mode === 'perChapter' ? (
+                      <div className="export-files-options">
+                        <label className="export-checkbox-row">
+                          <input
+                            type="checkbox"
+                            className="checkbox-input"
+                            checked={seqWidth !== 0}
+                            disabled={busy}
+                            onChange={(event) => setSeqWidth(event.target.checked ? 4 : 0)}
+                          />
+                          <span>
+                            序号
+                            <small>按本次导出顺序连号</small>
+                          </span>
+                        </label>
+                        {seqWidth !== 0 ? (
+                          <label className="export-checkbox-row">
+                            <input
+                              type="checkbox"
+                              className="checkbox-input"
+                              checked={seqWidth === 2}
+                              disabled={busy}
+                              onChange={(event) => setSeqWidth(event.target.checked ? 2 : 4)}
+                            />
+                            <span>
+                              序号用 2 位
+                              <small>默认 4 位；2 位适合不足百章的作品</small>
+                            </span>
+                          </label>
+                        ) : null}
+                        <label className="export-checkbox-row">
+                          <input
+                            type="checkbox"
+                            className="checkbox-input"
+                            checked={nameIncludeTitle}
+                            disabled={busy}
+                            onChange={(event) => setNameIncludeTitle(event.target.checked)}
+                          />
+                          <span>
+                            章节标题
+                            <small>文件名里带章节标题</small>
+                          </span>
+                        </label>
+                        <label className="export-checkbox-row">
+                          <input
+                            type="checkbox"
+                            className="checkbox-input"
+                            checked={volumeFolders}
+                            disabled={busy}
+                            onChange={(event) => setVolumeFolders(event.target.checked)}
+                          />
+                          <span>
+                            按卷建子文件夹
+                            <small>每个卷一个子文件夹</small>
+                          </span>
+                        </label>
+                        <fieldset className="export-radio-group" disabled={busy}>
+                          <legend className="export-section-title">重名处理</legend>
+                          <label className="export-radio-row">
+                            <input
+                              type="radio"
+                              name="export-conflict"
+                              value="addSuffix"
+                              checked={conflictMode === 'addSuffix'}
+                              onChange={() => setConflictMode('addSuffix')}
+                            />
+                            <span>自动加序号</span>
+                          </label>
+                          <label className="export-radio-row">
+                            <input
+                              type="radio"
+                              name="export-conflict"
+                              value="skip"
+                              checked={conflictMode === 'skip'}
+                              onChange={() => setConflictMode('skip')}
+                            />
+                            <span>跳过同名文件</span>
+                          </label>
+                        </fieldset>
+                        <p className="field-help">
+                          示例：
+                          {exampleNames.map((name) => `${examplePrefix}${name}`).join(' / ')}
+                        </p>
+                        <p className="field-help">非法字符（\ / : * ? " &lt; &gt; |）会被替换为短横线</p>
+                        {format === 'epub' ? (
+                          <p className="field-help">
+                            EPUB 会为每章生成一个独立电子书文件（每本只含该章）。
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </section>
+
                   <section className="export-options">
                     <label className="export-checkbox-row">
                       <input
@@ -421,18 +680,26 @@ export function ExportDialog({ open, workId, onClose }: ExportDialogProps) {
                     </fieldset>
                   </section>
 
-                  <div className="dialog-actions">
-                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>
-                      取消
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={busy || selectedChapters.length === 0}
-                      onClick={() => void handleExport()}
-                    >
-                      {busy ? '正在导出…' : '导出…'}
-                    </button>
+                  {/* 操作行与提示固定在底部：报错时视线就在「导出」按钮旁，不用回顶部找，也不用再往下滚。 */}
+                  <div className="export-footer">
+                    {error !== null ? (
+                      <div className="inline-error export-inline-error" role="alert" aria-live="assertive">
+                        {error}
+                      </div>
+                    ) : null}
+                    <div className="dialog-actions">
+                      <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busy || !canExport}
+                        onClick={() => void handleExport()}
+                      >
+                        {busy ? '正在导出' : '导出'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

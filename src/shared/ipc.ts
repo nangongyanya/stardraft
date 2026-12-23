@@ -24,6 +24,7 @@ export const IPC_CHANNELS = {
   chaptersRename: 'chapters:rename',
   chaptersDelete: 'chapters:delete',
   chaptersReorder: 'chapters:reorder',
+  chaptersMove: 'chapters:move',
   chaptersSetStatus: 'chapters:setStatus',
 
   outlinesSaveWork: 'outlines:saveWork',
@@ -55,7 +56,11 @@ export const IPC_CHANNELS = {
 
   exportRun: 'export:run',
   exportRevealLast: 'export:revealLast',
+  exportRunFiles: 'export:runFiles',
+  exportProgress: 'export:progress',
   importsPick: 'imports:pick',
+  importsPreview: 'imports:preview',
+  importsPreviewEdit: 'imports:previewEdit',
   importsCommit: 'imports:commit',
   importsCancel: 'imports:cancel',
   workPackagesExport: 'workPackages:export',

@@ -9,8 +9,9 @@ import { createChapter, saveDraft } from '../../src/main/services/chapters'
 import {
   cancelTextImportBatch,
   commitTextImport,
-  createTextImportBatch,
+  createSplitPreviewBatch,
 } from '../../src/main/services/imports'
+import type { ImportSplitRules } from '@shared/types'
 import {
   buildWorkPackageForExport,
   cancelWorkPackageBatch,
@@ -49,6 +50,11 @@ function writeText(name: string, text: string): string {
   return path
 }
 
+const NO_RULES: ImportSplitRules = {
+  heading: null,
+  separator: null,
+}
+
 describe('TXT/Markdown import service', () => {
   it('previews files, imports one chapter per file in chosen order, and adds today words', async () => {
     const t0 = localTime(2026, 12, 18, 10)
@@ -59,16 +65,32 @@ describe('TXT/Markdown import service', () => {
     const firstPath = writeText('01-开篇.txt', '一二三四五\n六七八\n')
     const secondPath = writeText('02-后记.md', '九十一二')
 
-    const picked = await createTextImportBatch([firstPath, secondPath], t0 + 1000)
-    expect(picked.files.map((file) => [file.title, file.wordCount])).toEqual([
-      ['01-开篇', 8],
-      ['02-后记', 4],
+    const picked = await createSplitPreviewBatch(
+      testDb.db,
+      [firstPath, secondPath],
+      NO_RULES,
+      volumeId,
+      t0 + 1000,
+    )
+    expect(picked.files.map((file) => [file.fileName, file.candidates.length])).toEqual([
+      ['01-开篇.txt', 1],
+      ['02-后记.md', 1],
     ])
+    expect(picked.files.map((file) => file.candidates[0]?.wordCount)).toEqual([8, 4])
     expect(picked.files.every((file) => file.error === undefined)).toBe(true)
-    const ordered = [picked.files[1]!.clientId, picked.files[0]!.clientId]
+
+    const orderedItems = [
+      { candidateId: picked.files[1]!.candidates[0]!.candidateId, title: '' },
+      { candidateId: picked.files[0]!.candidates[0]!.candidateId, title: '' },
+    ]
     const result = commitTextImport(
       testDb.db,
-      { batchId: picked.batchId, volumeId, orderedClientIds: ordered },
+      {
+        batchId: picked.batchId,
+        volumeId,
+        items: orderedItems,
+        conflict: 'append',
+      },
       t0 + 2000,
     )
     expect(result.importedChapterIds).toHaveLength(2)
@@ -83,36 +105,36 @@ describe('TXT/Markdown import service', () => {
     expect(getTodayStats(testDb.db, t0 + 2000).words).toBe(16)
   })
 
-  it('reports invalid files per row, blocks invalid commits, and requires a live batch', async () => {
+  it('reports invalid files per row and requires a live batch to commit', async () => {
     const t0 = localTime(2026, 12, 18, 10)
     const tree = createWork(testDb.db, input, t0)
+    const volumeId = tree.volumes[0]!.id
     const badEncoding = join(filesDir, 'bad.txt')
     writeFileSync(badEncoding, new Uint8Array([0xff, 0xfe, 0xfd]))
     const empty = writeText('empty.md', '  \n\t')
     const good = writeText('good.txt', '正文')
-    const batch = await createTextImportBatch([badEncoding, empty, good], t0)
+    const batch = await createSplitPreviewBatch(
+      testDb.db,
+      [badEncoding, empty, good],
+      NO_RULES,
+      volumeId,
+      t0,
+    )
     expect(batch.files.map((file) => file.error?.code)).toEqual(['encoding', 'empty', undefined])
-    expect(() =>
-      commitTextImport(
-        testDb.db,
-        {
-          batchId: batch.batchId,
-          volumeId: tree.volumes[0]!.id,
-          orderedClientIds: batch.files.map((file) => file.clientId),
-        },
-        t0 + 1000,
-      ),
-    ).toThrowError(/无法读取|移除/)
-    expect(getWorkTree(testDb.db, tree.work.id)?.volumes[0]?.chapters).toHaveLength(1)
+    const goodItem = {
+      candidateId: batch.files[2]!.candidates[0]!.candidateId,
+      title: '',
+    }
 
     cancelTextImportBatch(batch.batchId)
     expect(() =>
       commitTextImport(
         testDb.db,
-        { batchId: batch.batchId, volumeId: tree.volumes[0]!.id, orderedClientIds: [batch.files[2]!.clientId] },
+        { batchId: batch.batchId, volumeId, items: [goodItem], conflict: 'append' },
         t0 + 1000,
       ),
     ).toThrowError(/失效/)
+    expect(getWorkTree(testDb.db, tree.work.id)?.volumes[0]?.chapters).toHaveLength(1)
   })
 
   it('rolls back the whole batch if any chapter insert fails', async () => {
@@ -122,7 +144,17 @@ describe('TXT/Markdown import service', () => {
     saveDraft(testDb.db, { chapterId: tree.activeChapterId!, title: '原章节', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '一' }] }] } }, t0)
     const first = writeText('a.txt', '甲')
     const second = writeText('b.txt', '乙')
-    const batch = await createTextImportBatch([first, second], t0)
+    const batch = await createSplitPreviewBatch(
+      testDb.db,
+      [first, second],
+      NO_RULES,
+      volumeId,
+      t0,
+    )
+    const items = batch.files.map((file) => ({
+      candidateId: file.candidates[0]!.candidateId,
+      title: '',
+    }))
     // Existing chapter is sort order 0; fail the second imported chapter (sort order 2).
     testDb.handle.sqlite.exec(
       "CREATE TRIGGER fail_second_import BEFORE INSERT ON chapters WHEN NEW.sort_order = 2 BEGIN SELECT RAISE(ABORT, 'boom'); END;",
@@ -130,7 +162,7 @@ describe('TXT/Markdown import service', () => {
     expect(() =>
       commitTextImport(
         testDb.db,
-        { batchId: batch.batchId, volumeId, orderedClientIds: batch.files.map((file) => file.clientId) },
+        { batchId: batch.batchId, volumeId, items, conflict: 'append' },
         t0 + 1000,
       ),
     ).toThrow()

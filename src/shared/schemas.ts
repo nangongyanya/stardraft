@@ -215,6 +215,78 @@ export const exportRequestSchema = z
     includeVolumeTitles: z.boolean(),
     titleFormat: z.enum(['original', 'numbered']),
     includeWorkInfo: z.boolean(),
+    mode: z.enum(['single', 'perChapter']).optional(),
+  })
+  .strict()
+
+export const exportFilesRequestSchema = z
+  .object({
+    workId: idSchema,
+    format: z.enum(['txt', 'markdown', 'docx', 'epub']),
+    selectedChapterIds: z.array(idSchema).min(1),
+    nameOptions: z
+      .object({
+        seqWidth: z.union([z.literal(4), z.literal(2), z.literal(0)]),
+        includeTitle: z.boolean(),
+        volumeFolders: z.boolean(),
+      })
+      .strict(),
+    conflict: z.enum(['addSuffix', 'skip']),
+    includeVolumeTitles: z.boolean(),
+    titleFormat: z.enum(['original', 'numbered']),
+    includeWorkInfo: z.boolean(),
+  })
+  .strict()
+  .refine((value) => value.nameOptions.seqWidth !== 0 || value.nameOptions.includeTitle, {
+    message: '序号与章节标题至少要保留一个。',
+  })
+
+export const importHeadingPatternSchema = z.enum([
+  'di-nzhang',
+  'chapter-n',
+  'markdown-h2',
+  'bracket',
+  'custom',
+])
+
+export const importSplitRulesSchema = z
+  .object({
+    heading: z
+      .object({ pattern: importHeadingPatternSchema, custom: z.string().max(200) })
+      .strict()
+      .nullable(),
+    separator: z
+      .object({ tokens: z.array(z.string().max(20)).max(10) })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+
+export const importPreviewRequestSchema = z
+  .object({
+    paths: z.array(z.string().min(1).max(1000)).min(1).max(50),
+    rules: importSplitRulesSchema,
+    volumeId: idSchema.nullable(),
+  })
+  .strict()
+
+export const importPreviewEditRequestSchema = z
+  .object({
+    batchId: z.uuid(),
+    op: z.enum(['merge', 'split', 'rename', 'ignore', 'restore', 'reset', 'setIgnoreTarget']),
+    candidateIds: z.array(z.uuid()).max(500),
+    title: z.string().max(200).optional(),
+    paragraphIndex: z.number().int().min(0).max(100_000).optional(),
+    ignoredLine: z.number().int().min(0).max(1_000_000).optional(),
+    target: z.enum(['prev', 'next']).nullable().optional(),
+  })
+  .strict()
+
+export const chapterMoveRequestSchema = z
+  .object({
+    chapterIds: z.array(idSchema).min(1).max(2000),
+    targetVolumeId: idSchema,
+    beforeChapterId: idSchema.nullable(),
   })
   .strict()
 
@@ -236,7 +308,10 @@ export const textImportCommitRequestSchema = z
   .object({
     batchId: z.uuid(),
     volumeId: idSchema,
-    orderedClientIds: z.array(z.uuid()).min(1),
+    items: z
+      .array(z.object({ candidateId: z.uuid(), title: z.string().max(200) }).strict())
+      .min(1),
+    conflict: z.enum(['append', 'skip']),
   })
   .strict()
 

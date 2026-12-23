@@ -17,6 +17,8 @@ interface OutlineViewProps {
   tree: WorkTree
   activeChapterId: string | null
   readOnly: boolean
+  pane: 'chapter' | 'work'
+  onPaneChange: (pane: 'chapter' | 'work') => void
   onTreeUpdated: (tree: WorkTree) => void
   onSelectChapter: (chapterId: string) => Promise<void>
 }
@@ -32,7 +34,7 @@ function stateLabel(status: SaveState['status'], dirty: boolean): string {
 }
 
 export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(function OutlineView(
-  { tree, activeChapterId, readOnly, onTreeUpdated, onSelectChapter },
+  { tree, activeChapterId, readOnly, pane, onPaneChange, onTreeUpdated, onSelectChapter },
   ref,
 ) {
   const chapters = tree.volumes.flatMap((volume) =>
@@ -47,7 +49,6 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
   const [chapterDraft, setChapterDraftState] = useState(initialChapterOutline)
   const [chapterSaved, setChapterSavedState] = useState(initialChapterOutline)
   const [chapterStatus, setChapterStatus] = useState<SaveState>({ status: 'idle', message: null })
-  const [outlinePane, setOutlinePane] = useState<'chapter' | 'work'>('chapter')
   const [workPreviewOpen, setWorkPreviewOpen] = useState(false)
   const [chapterPreviewOpen, setChapterPreviewOpen] = useState(false)
   const workDraftRef = useRef(workDraft)
@@ -229,11 +230,17 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
     hasUnsaved: () =>
       workDraftRef.current !== workSavedRef.current || chapterDraftRef.current !== chapterSavedRef.current,
     focusText: (field, offset, length) => {
-      const target = field === 'work_outline' ? workInputRef.current : chapterInputRef.current
-      if (target === null) return
-      target.focus()
-      target.setSelectionRange(offset, offset + length)
-      target.scrollIntoView({ block: 'center' })
+      const nextPane = field === 'work_outline' ? 'work' : 'chapter'
+      onPaneChange(nextPane)
+      const apply = (): void => {
+        const target = field === 'work_outline' ? workInputRef.current : chapterInputRef.current
+        if (target === null) return
+        target.focus()
+        target.setSelectionRange(offset, offset + length)
+        target.scrollIntoView({ block: 'center' })
+      }
+      // 面板是 hidden 切换出来的，等一帧再聚焦，否则隐藏元素拿不到焦点。
+      requestAnimationFrame(() => requestAnimationFrame(apply))
     },
     applyAiOutline: (chapterId, text) => {
       if (readOnly) return { ok: false, error: '当前大纲为只读状态。' }
@@ -309,22 +316,22 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
     <div className="outline-view">
       <div className="outline-view-header">
         <div>
-          <h1>大纲</h1>
-          <p>分别管理当前章节大纲与作品大纲，保存后用于写作与章节共创。</p>
+          <h1>{pane === 'work' ? '作品大纲' : '章节大纲'}</h1>
+          <p>{pane === 'work' ? '整部作品的主线与走向，保存后用于写作与章节共创。' : '当前章节的细纲，保存后用于写作与章节共创。'}</p>
         </div>
       </div>
       <div className="outline-switcher" role="group" aria-label="切换大纲">
-        <button type="button" className={`outline-switch-button${outlinePane === 'chapter' ? ' is-active' : ''}`} aria-pressed={outlinePane === 'chapter'} onClick={() => setOutlinePane('chapter')}>
+        <button type="button" className={`outline-switch-button${pane === 'chapter' ? ' is-active' : ''}`} aria-pressed={pane === 'chapter'} onClick={() => onPaneChange('chapter')}>
           <span>章节大纲</span>
           <small>{currentChapter === null ? '当前作品暂无章节' : `${currentChapter.title} · ${formatNumber(Array.from(chapterDraft).length)} 字${chapterDirty ? ' · 未保存' : ''}`}</small>
         </button>
-        <button type="button" className={`outline-switch-button${outlinePane === 'work' ? ' is-active' : ''}`} aria-pressed={outlinePane === 'work'} onClick={() => setOutlinePane('work')}>
+        <button type="button" className={`outline-switch-button${pane === 'work' ? ' is-active' : ''}`} aria-pressed={pane === 'work'} onClick={() => onPaneChange('work')}>
           <span>作品大纲</span>
           <small>{formatNumber(Array.from(workDraft).length)} 字{workDirty ? ' · 未保存' : ''}</small>
         </button>
       </div>
       <div className="outline-panels">
-      <section className="outline-panel" aria-label="作品大纲" hidden={outlinePane !== 'work'}>
+      <section className="outline-panel" aria-label="作品大纲" hidden={pane !== 'work'}>
         <div className="outline-panel-header">
           <div>
             <h2>作品大纲</h2>
@@ -360,7 +367,7 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
         </div>
       </section>
 
-      <section className="outline-panel" aria-label="章节大纲" hidden={outlinePane !== 'chapter'}>
+      <section className="outline-panel" aria-label="章节大纲" hidden={pane !== 'chapter'}>
         <div className="outline-panel-header">
           <div>
             <h2>章节大纲</h2>

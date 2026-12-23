@@ -298,7 +298,7 @@ test('exports the selected range as TXT and shows an inline export failure', asy
   await expect(dialog.getByLabel('选择章节：雪落')).toBeChecked()
   await expect(dialog.getByLabel('选择卷：第一卷')).toBeChecked()
   await dialog.getByLabel('第N章 原标题').check()
-  await dialog.getByRole('button', { name: '导出…' }).click()
+  await dialog.getByRole('button', { name: '导出', exact: true }).click()
 
   await expect(dialog.getByRole('heading', { name: '导出完成' })).toBeVisible()
   expect(readFileSync(exportPath, 'utf8')).toBe(
@@ -311,11 +311,11 @@ test('exports the selected range as TXT and shows an inline export failure', asy
   await window.getByRole('button', { name: '导出', exact: true }).click()
   dialog = window.getByRole('dialog', { name: '导出', exact: true })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: '导出…' }).click()
+  await dialog.getByRole('button', { name: '导出', exact: true }).click()
   await expect(dialog.locator('.export-inline-error')).toContainText(
     '导出失败：模拟导出失败：无法写入测试文件。',
   )
-  await expect(dialog.getByRole('button', { name: '导出…' })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: '导出', exact: true })).toBeEnabled()
   await dialog.getByRole('button', { name: '取消' }).click()
   await expect(dialog).toBeHidden()
 })
@@ -691,7 +691,7 @@ test('exports Markdown, DOCX and EPUB with chapter headings and work information
       .getByRole('radio', { name: format === 'markdown' ? /Markdown/ : new RegExp(format, 'i') })
       .check()
     await dialog.getByRole('checkbox', { name: /包含作品信息/ }).check()
-    await dialog.getByRole('button', { name: '导出…' }).click()
+    await dialog.getByRole('button', { name: '导出', exact: true }).click()
     await expect(dialog.getByRole('heading', { name: '导出完成' })).toBeVisible()
 
     if (format === 'markdown') {

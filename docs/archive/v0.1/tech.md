@@ -641,7 +641,7 @@ type ExportOutcome = { canceled: true } | { canceled: false; path: string };
    - 筛选器 `{ name: '文本文件', extensions: ['txt'] }`；用户取消 → `{canceled:true}`，不显示错误。对话框异常 → `EXPORT_FAILED`。
 3. 用户选定路径后，从数据库读所选章节（与保存后的最新提交一致），用 `core/txt-export.ts` 构建文本。选定后若文件读库/构建失败 → `EXPORT_FAILED`。
 4. 写入同目录临时文件（`<target>.tmp-<random>`），`fs.promises.writeFile(temp, text, 'utf8')` 后 `fs.promises.rename(temp, target)`。任何失败清理临时文件，不留半成品、不修改原 DB；目标文件已存在时由系统保存对话框确认覆盖。记录 `lastExportPath` 供 `export:revealLast`。
-5. 返回 `{canceled:false, path}`；渲染层切换到成功态显示完整路径与「打开所在文件夹」。若用户点击，调用 `export:revealLast`（`shell.showItemInFolder`）。失败消息映射到导出对话框内联错误条，允许重试「导出…」。
+5. 返回 `{canceled:false, path}`；渲染层切换到成功态显示完整路径与「打开所在文件夹」。若用户点击，调用 `export:revealLast`（`shell.showItemInFolder`）。失败消息映射到导出对话框内联错误条，允许重试「导出」。
 
 **文本格式（与 PRD FR-08.4/design §八 一致，`core/txt-export.ts` 纯函数，可单测）：**
 

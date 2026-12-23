@@ -3,7 +3,7 @@
 **版本：** v1.2  
 **日期：** 2026-12-21  
 **阶段：** Stage 4 — 测试用例（先于实现编写；执行结果见 `test-report.md`）  
-**状态：** 🟡 测试用例已编写；实现/自动执行结果见 [test-report.md](./test-report.md)（部分边界未覆盖；未人工验收）
+**状态：** ✅ 用例已执行；自动化结果见 [test-report.md](./test-report.md)；2026-12-23 所有者指示随 v1.2 关闭为已验收（部分边界未覆盖，记为已知限制）
 
 **输入：** [v1.2 PRD](./prd.md) · [v1.2 design](./design.md) · [v1.2 tech](./tech.md) · [测试规范](../specs/TEST_STANDARDS.md)
 

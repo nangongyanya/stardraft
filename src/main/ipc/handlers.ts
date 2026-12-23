@@ -2,9 +2,14 @@ import type {
   AppInfo,
   BackupSummary,
   BootstrapData,
+  ExportFilesOutcome,
+  ExportFilesRequest,
   ExportOutcome,
   ExportRequest,
   ImportPickResult,
+  ImportPreviewEditRequest,
+  ImportPreviewRequest,
+  ImportPreviewResult,
   Result,
   SearchQueryRequest,
   SearchQueryResult,
@@ -29,6 +34,10 @@ import {
   copyTextRequestSchema,
   openRepositoryRequestSchema,
   exportRequestSchema,
+  exportFilesRequestSchema,
+  importPreviewRequestSchema,
+  importPreviewEditRequestSchema,
+  chapterMoveRequestSchema,
   snapshotChapterRequestSchema,
   snapshotManualRequestSchema,
   snapshotRequestSchema,
@@ -103,6 +112,7 @@ import {
   deleteChapter,
   getChapter,
   markChapterOpened,
+  moveChapters,
   renameChapter,
   reorderChapters,
   saveDraft,
@@ -253,6 +263,7 @@ export interface InvokeDependencies {
   getAppInfo: () => AppInfo
   applyTheme: (theme: Theme) => void
   exportWithDialog: (request: ExportRequest) => Promise<ExportOutcome>
+  exportFilesWithDialog: (request: ExportFilesRequest) => Promise<ExportFilesOutcome>
   workPackageExportWithDialog: (workId: string) => Promise<ExportOutcome>
   revealLast: () => void
   openDataDir: () => Promise<void>
@@ -262,6 +273,8 @@ export interface InvokeDependencies {
   getStartupStatus: () => StartupStatus
   getRecoveryNotice: () => 'unclean-exit' | null
   pickTextImportFiles: () => Promise<ImportPickResult>
+  previewTextImport: (request: ImportPreviewRequest) => Promise<ImportPreviewResult>
+  editTextImportPreview: (request: ImportPreviewEditRequest) => ImportPreviewResult
   pickWorkPackageFile: () => Promise<WorkPackagePickResult>
   pickCustomLexiconFile?: () => Promise<{ canceled: true } | { canceled: false; path: string }>
   createManualBackup: () => Promise<BackupSummary>
@@ -527,6 +540,10 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       const request = parseRequest(exportRequestSchema, payload)
       return deps.exportWithDialog(request)
     }
+    case IPC_CHANNELS.exportRunFiles: {
+      const request = parseRequest(exportFilesRequestSchema, payload)
+      return deps.exportFilesWithDialog(request)
+    }
     case IPC_CHANNELS.exportRevealLast:
       parseRequest(emptyRequestSchema, payload)
       deps.revealLast()
@@ -534,6 +551,25 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.importsPick:
       parseRequest(emptyRequestSchema, payload)
       return deps.pickTextImportFiles()
+    case IPC_CHANNELS.importsPreview: {
+      const request = parseRequest(importPreviewRequestSchema, payload)
+      return deps.previewTextImport(request)
+    }
+    case IPC_CHANNELS.importsPreviewEdit: {
+      const request = parseRequest(importPreviewEditRequestSchema, payload)
+      return deps.editTextImportPreview(request)
+    }
+    case IPC_CHANNELS.chaptersMove: {
+      const request = parseRequest(chapterMoveRequestSchema, payload)
+      const moved = moveChapters(
+        deps.db,
+        request.chapterIds,
+        request.targetVolumeId,
+        request.beforeChapterId ?? null,
+        deps.now(),
+      )
+      return { tree: getWorkTree(deps.db, moved.workId), movedCount: moved.movedCount }
+    }
     case IPC_CHANNELS.importsCommit: {
       const request = parseRequest(textImportCommitRequestSchema, payload)
       return commitTextImport(deps.db, request, deps.now())

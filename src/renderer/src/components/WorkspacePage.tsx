@@ -21,6 +21,7 @@ import {
 import type {
   ChapterContent,
   ChapterMeta,
+  ChapterMoveResult,
   ImportCommitResult,
   PlotThreadDetail,
   PreflightIssue,
@@ -56,6 +57,7 @@ import { CloseFailureDialog } from './CloseFailureDialog'
 import { HistoryDialog } from './HistoryDialog'
 import { RecycleBinDialog } from './RecycleBinDialog'
 import { ImportChaptersDialog } from './ImportChaptersDialog'
+import { ChapterMoveDialog } from './ChapterMoveDialog'
 import type { SettingsTab } from './SettingsDialog'
 import { OutlineView, type OutlineViewHandle } from './OutlineView'
 import { ChapterCardsView } from './ChapterCardsView'
@@ -206,6 +208,10 @@ export function WorkspacePage({
   } | null>(null)
   const [recycleOpen, setRecycleOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedChapters, setSelectedChapters] = useState<Set<string>>(() => new Set())
+  const [moveTarget, setMoveTarget] = useState<string[] | null>(null)
+  const [flashChapterId, setFlashChapterId] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget>(null)
   const [editing, setEditingState] = useState<Editing>(null)
@@ -236,6 +242,7 @@ export function WorkspacePage({
   }, [activeChapterId])
   const [closeThreadGuard, setCloseThreadGuard] = useState(false)
   const outlineRef = useRef<OutlineViewHandle | null>(null)
+  const [outlinePane, setOutlinePane] = useState<'chapter' | 'work'>('work')
   const threadsRef = useRef<PlotThreadsViewHandle | null>(null)
   const settingsRef = useRef<SettingLibraryViewHandle | null>(null)
   const creationRef = useRef<ChapterCreationViewHandle | null>(null)
@@ -984,6 +991,7 @@ export function WorkspacePage({
 
   async function selectChapter(chapterId: string): Promise<void> {
     if (structureLock.current || chapterId === activeIdRef.current) return
+    if (selectionMode) exitSelection()
     structureLock.current = true
     setStructureBusy(true)
     try {
@@ -1013,6 +1021,7 @@ export function WorkspacePage({
   async function openOutlineFromCards(chapterId: string): Promise<void> {
     if (activeIdRef.current !== chapterId) await selectChapter(chapterId)
     if (activeIdRef.current !== chapterId) return
+    setOutlinePane('chapter')
     await attemptViewChange('outline')
   }
 
@@ -1134,6 +1143,72 @@ export function WorkspacePage({
     useAppStore.getState().setToday(result.today)
     setActionNotice(`已导入 ${result.importedChapterIds.length} 章`)
   }
+
+  function exitSelection(): void {
+    setSelectionMode(false)
+    setSelectedChapters(new Set())
+  }
+
+  function toggleSelection(chapterId: string): void {
+    setSelectedChapters((previous) => {
+      const next = new Set(previous)
+      if (next.has(chapterId)) next.delete(chapterId)
+      else next.add(chapterId)
+      return next
+    })
+  }
+
+  function selectedIdsInTreeOrder(): string[] {
+    const treeNow = treeRef.current
+    if (treeNow === null) return []
+    const ids: string[] = []
+    for (const volume of treeNow.volumes) {
+      for (const chapterMeta of volume.chapters) {
+        if (selectedChapters.has(chapterMeta.id)) ids.push(chapterMeta.id)
+      }
+    }
+    return ids
+  }
+
+  function selectedWordCount(): number {
+    const treeNow = treeRef.current
+    if (treeNow === null) return 0
+    let total = 0
+    for (const volume of treeNow.volumes) {
+      for (const chapterMeta of volume.chapters) {
+        if (selectedChapters.has(chapterMeta.id)) total += chapterMeta.wordCount
+      }
+    }
+    return total
+  }
+
+  async function openMoveForChapter(chapterId: string): Promise<void> {
+    await withStructure(async () => {
+      setMoveTarget([chapterId])
+    })
+  }
+
+  async function openBatchMove(): Promise<void> {
+    const ordered = selectedIdsInTreeOrder()
+    if (ordered.length === 0) return
+    await withStructure(async () => {
+      setMoveTarget(ordered)
+    })
+  }
+
+  async function handleMoved(result: ChapterMoveResult, movedIds: string[]): Promise<void> {
+    applyTree(result.tree)
+    exitSelection()
+    const first = movedIds[0]
+    if (first !== undefined) setFlashChapterId(first)
+    setActionNotice(`已移动 ${result.movedCount} 章`)
+  }
+
+  useEffect(() => {
+    if (flashChapterId === null) return
+    const timer = window.setTimeout(() => setFlashChapterId(null), 1500)
+    return () => window.clearTimeout(timer)
+  }, [flashChapterId])
 
   async function openWorkForm(): Promise<void> {
     await withStructure(async () => {
@@ -1616,6 +1691,8 @@ export function WorkspacePage({
           disabled={structureBusy}
           onSelect={(next) => {
             if (next === 'threads') setThreadsInitialId(null)
+            // 工具栏的「作品大纲」直接落到作品大纲面板；章节大纲只从「本章大纲 / 编辑章节大纲」进入。
+            if (next === 'outline') setOutlinePane('work')
             void attemptViewChange(next)
           }}
           onOpenSearch={() => openSearchRef.current()}
@@ -1684,6 +1761,18 @@ export function WorkspacePage({
               <button
                 type="button"
                 className="btn btn-ghost btn-small"
+                aria-pressed={selectionMode}
+                disabled={structureBusy}
+                onClick={() => {
+                  if (selectionMode) exitSelection()
+                  else setSelectionMode(true)
+                }}
+              >
+                {selectionMode ? '取消选择' : '选择'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
                 title="导入 TXT/Markdown"
                 disabled={structureBusy}
                 onClick={() => void openImport()}
@@ -1702,6 +1791,30 @@ export function WorkspacePage({
               </button>
             </div>
           </div>
+          {selectionMode ? (
+            <div className="directory-selection-bar">
+              <div className="directory-selection-text">
+                <span aria-live="polite">
+                  已选 {selectedChapters.size} 章
+                  {selectedChapters.size > 0
+                    ? ` · 约 ${formatNumber(selectedWordCount())} 字`
+                    : ''}
+                </span>
+                <small>选择态下点击标题会勾选该章，不会打开章节。</small>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-small"
+                disabled={structureBusy || selectedChapters.size === 0}
+                onClick={() => void openBatchMove()}
+              >
+                批量移动到…
+              </button>
+              <button type="button" className="btn btn-secondary btn-small" onClick={exitSelection}>
+                取消选择
+              </button>
+            </div>
+          ) : null}
           <div className="outline-list">
             {currentTree.volumes.map((volume) => {
               const editingVolume = editing?.kind === 'volume' && editing.id === volume.id ? editing : null
@@ -1836,21 +1949,31 @@ export function WorkspacePage({
                       editing?.kind === 'chapter' && editing.id === chapterMeta.id ? editing : null
                     return (
                       <div
-                        className={`outline-row outline-chapter-row${isActive ? ' chapter-active' : ''}${dropKey === `chapter:${chapterMeta.id}` ? ' drag-over-top' : ''}`}
+                        className={`outline-row outline-chapter-row${isActive ? ' chapter-active' : ''}${dropKey === `chapter:${chapterMeta.id}` ? ' drag-over-top' : ''}${flashChapterId === chapterMeta.id ? ' row-flash' : ''}`}
                         key={chapterMeta.id}
                         onDragOver={(event) => dragOverChapter(event, chapterMeta.id, volume.id)}
                         onDrop={(event) => dropOnChapter(event, chapterMeta.id, volume.id)}
                       >
-                        <span
-                          className="drag-handle"
-                          draggable
-                          title="拖动排序"
-                          aria-hidden="true"
-                          onDragStart={(event) => handleChapterDragStart(event, chapterMeta.id, volume.id)}
-                          onDragEnd={endDrag}
-                        >
-                          <GripVertical size={14} strokeWidth={1.5} />
-                        </span>
+                        {selectionMode ? (
+                          <input
+                            type="checkbox"
+                            className="outline-select-checkbox"
+                            aria-label={`选择章节：${chapterMeta.title}`}
+                            checked={selectedChapters.has(chapterMeta.id)}
+                            onChange={() => toggleSelection(chapterMeta.id)}
+                          />
+                        ) : (
+                          <span
+                            className="drag-handle"
+                            draggable
+                            title="拖动排序"
+                            aria-hidden="true"
+                            onDragStart={(event) => handleChapterDragStart(event, chapterMeta.id, volume.id)}
+                            onDragEnd={endDrag}
+                          >
+                            <GripVertical size={14} strokeWidth={1.5} />
+                          </span>
+                        )}
                         {editingChapter !== null ? (
                           <div className="inline-edit-wrap">
                             <input
@@ -1882,14 +2005,21 @@ export function WorkspacePage({
                             type="button"
                             className="outline-chapter-name"
                             title={chapterMeta.title}
-                            aria-current={isActive ? 'true' : undefined}
-                            onClick={() => void selectChapter(chapterMeta.id)}
-                            onDoubleClick={() => startEditingChapter(chapterMeta)}
+                            aria-current={!selectionMode && isActive ? 'true' : undefined}
+                            aria-pressed={selectionMode ? selectedChapters.has(chapterMeta.id) : undefined}
+                            onClick={() => {
+                              if (selectionMode) toggleSelection(chapterMeta.id)
+                              else void selectChapter(chapterMeta.id)
+                            }}
+                            onDoubleClick={() => {
+                              if (!selectionMode) startEditingChapter(chapterMeta)
+                            }}
                           >
                             {chapterMeta.title}
                           </button>
                         )}
                         <span className="outline-words">{formatNumber(chapterMeta.wordCount)} 字</span>
+                        {selectionMode ? null : (
                         <DropdownMenu.Root>
                           <DropdownMenu.Trigger asChild>
                             <button
@@ -1922,6 +2052,12 @@ export function WorkspacePage({
                               </DropdownMenu.Item>
                               <DropdownMenu.Item
                                 className="menu-item"
+                                onSelect={() => void openMoveForChapter(chapterMeta.id)}
+                              >
+                                移动到…
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
+                                className="menu-item"
                                 onSelect={() => void openHistoryForChapter(chapterMeta.id)}
                               >
                                 历史快照…
@@ -1935,6 +2071,7 @@ export function WorkspacePage({
                             </DropdownMenu.Content>
                           </DropdownMenu.Portal>
                         </DropdownMenu.Root>
+                        )}
                       </div>
                     )
                   })}
@@ -1976,7 +2113,10 @@ export function WorkspacePage({
                   onCompositionChange={(composing) => controller.setComposing(composing)}
                   onOpenHistory={() => void openHistoryForChapter(chapter.id)}
                   onStatusChange={(next) => void changeActiveChapterStatus(next)}
-                  onOpenOutline={() => void attemptViewChange('outline')}
+                  onOpenOutline={() => {
+                    setOutlinePane('chapter')
+                    void attemptViewChange('outline')
+                  }}
                   onOpenClues={() => openCluesForChapter(chapter.id)}
                   onOpenMaterialLibrary={() => openCreativeCenter('materials')}
                   onToggleSettingLookup={() => setQuickLookupOpen((value) => !value)}
@@ -2019,6 +2159,8 @@ export function WorkspacePage({
               tree={currentTree}
               activeChapterId={activeChapterId}
               readOnly={structureBusy}
+              pane={outlinePane}
+              onPaneChange={setOutlinePane}
               onTreeUpdated={applyTree}
               onSelectChapter={selectChapter}
             />
@@ -2115,6 +2257,14 @@ export function WorkspacePage({
         }
         onClose={() => setImportOpen(false)}
         onImported={handleImported}
+      />
+
+      <ChapterMoveDialog
+        open={moveTarget !== null}
+        tree={currentTree}
+        chapterIds={moveTarget ?? []}
+        onClose={() => setMoveTarget(null)}
+        onMoved={(result) => handleMoved(result, moveTarget ?? [])}
       />
 
       <ConfirmDialog

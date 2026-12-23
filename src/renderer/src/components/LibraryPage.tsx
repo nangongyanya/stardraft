@@ -421,7 +421,7 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSi
                             编辑作品信息
                           </DropdownMenu.Item>
                           <DropdownMenu.Item className="menu-item" onSelect={() => void requestExport(work.id)}>
-                            导出…
+                            导出
                           </DropdownMenu.Item>
                           <DropdownMenu.Item className="menu-item" onSelect={() => void requestExportPackage(work.id)}>
                             导出作品包…

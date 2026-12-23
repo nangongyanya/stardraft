@@ -5,7 +5,7 @@
 **版本：** v1.2  
 **日期：** 2026-12-21  
 **阶段：** Stage 3 — 技术方案（已确认）  
-**状态：** ✅ 已确认（2026-12-21，项目所有者回复「v1.2 tech 通过」）；Stage 3 关闭，进入 Stage 4：先写 test-cases/测试，后实现
+**状态：** ✅ 已确认（2026-12-21「v1.2 tech 通过」）；Stage 4 已实现，2026-12-23 所有者指示随 v1.2 关闭为已验收（遗留项见 [progress](../misc/progress.md)「v1.2 关闭说明」）
 
 **输入：** [v1.2 PRD](./prd.md)（已确认）· [v1.2 design](./design.md)（已评审通过）· [v1.1 tech](../v1.1/tech.md)（已实现基线）· [架构](../ARCHITECTURE.md) · [技术栈](../specs/TECH_STACK.md) · [数据库](../DATABASE.md)
 

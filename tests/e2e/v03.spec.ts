@@ -28,7 +28,8 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
   await window.keyboard.type('雪落无声的正文，abc。')
   await waitForSaved(window)
 
-  await window.getByRole('tab', { name: '大纲', exact: true }).click()
+  await window.getByRole('tab', { name: '作品大纲', exact: true }).click()
+  await window.getByRole('button', { name: /^章节大纲/ }).click()
   await window.getByRole('textbox', { name: '章节大纲' }).fill('雪落埋下脚印伏笔')
   await window.getByRole('button', { name: /^作品大纲/ }).click()
   const workOutline = window.getByRole('textbox', { name: '作品大纲' })
@@ -57,14 +58,14 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
   await expect.poll(() => window.locator('.status-left').textContent()).toBe(wordsBefore)
 
   // Search from the outline view. The result jumps into the chapter outline and selects the match.
-  await window.getByRole('tab', { name: '大纲', exact: true }).click()
+  await window.getByRole('tab', { name: '作品大纲', exact: true }).click()
   await window.locator('.workspace-view-bar').getByRole('button', { name: '搜索', exact: true }).click()
   await searchInput.fill('脚印伏笔')
   const chapterOutlineHit = dialog.locator('.search-result').filter({ hasText: '脚印伏笔' }).first()
   await expect(chapterOutlineHit).toContainText('章节大纲')
   await chapterOutlineHit.click()
   await expect(dialog).toBeHidden()
-  await expect(window.getByRole('tab', { name: '大纲', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByRole('tab', { name: '作品大纲', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect
     .poll(() =>
       window.locator('textarea[aria-label="章节大纲"]').evaluate((element) => ({
@@ -103,7 +104,8 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
   await window.getByRole('button', { name: '作品列表' }).click()
   await expect(window.getByRole('button', { name: '打开作品：检索之书' })).toBeVisible()
   await window.getByRole('button', { name: '打开作品：检索之书' }).click()
-  await window.getByRole('tab', { name: '大纲', exact: true }).click()
+  await window.getByRole('tab', { name: '作品大纲', exact: true }).click()
+  await window.getByRole('button', { name: /^章节大纲/ }).click()
   await expect(window.getByRole('textbox', { name: '章节大纲' })).toHaveValue('雪落埋下脚印伏笔')
   await window.getByRole('button', { name: /^作品大纲/ }).click()
   await expect(window.getByRole('textbox', { name: '作品大纲' })).toHaveValue('雪落之夜的秘密主线')
@@ -142,7 +144,7 @@ test('chapter cards show outlines and status filters, allow same-volume drag sor
   // Edit the chapter outline from a card, then return to see the summary on the card.
   const firstCard = window.locator('.chapter-card').filter({ hasText: '第一章 雪落' })
   await firstCard.getByRole('button', { name: '编辑章节大纲' }).click()
-  await expect(window.getByRole('tab', { name: '大纲', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByRole('tab', { name: '作品大纲', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(window.locator('.outline-chapter-select select option:checked')).toHaveText('第一章 雪落')
   await window.getByRole('textbox', { name: '章节大纲' }).fill('雪落留下线索')
   await window.getByRole('tab', { name: '章节卡片', exact: true }).click()

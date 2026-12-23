@@ -37,6 +37,14 @@ import type {
   ImportCommitRequest,
   ImportCommitResult,
   ImportPickResult,
+  ImportPreviewEditRequest,
+  ImportPreviewRequest,
+  ImportPreviewResult,
+  ChapterMoveRequest,
+  ChapterMoveResult,
+  ExportFilesOutcome,
+  ExportFilesRequest,
+  ExportProgress,
   PlotThreadCreateRequest,
   PlotThreadDetail,
   PlotThreadListRequest,
@@ -105,6 +113,7 @@ export interface StardraftApi {
     rename(chapterId: string, title: string): Promise<Result<WorkTree>>
     delete(chapterId: string): Promise<Result<WorkTree>>
     reorder(volumeId: string, orderedChapterIds: string[]): Promise<Result<WorkTree>>
+    move(request: ChapterMoveRequest): Promise<Result<ChapterMoveResult>>
     setStatus(chapterId: string, status: ChapterStatus): Promise<Result<WorkTree>>
   }
   outlines: {
@@ -165,9 +174,13 @@ export interface StardraftApi {
   exports: {
     run(request: ExportRequest): Promise<Result<ExportOutcome>>
     revealLast(): Promise<Result<null>>
+    runFiles(request: ExportFilesRequest): Promise<Result<ExportFilesOutcome>>
+    onProgress(listener: (progress: ExportProgress) => void): () => void
   }
   imports: {
     pickFiles(): Promise<Result<ImportPickResult>>
+    preview(request: ImportPreviewRequest): Promise<Result<ImportPreviewResult>>
+    previewEdit(request: ImportPreviewEditRequest): Promise<Result<ImportPreviewResult>>
     commit(request: ImportCommitRequest): Promise<Result<ImportCommitResult>>
     cancel(batchId: string): Promise<Result<null>>
   }

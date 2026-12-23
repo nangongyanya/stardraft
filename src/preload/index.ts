@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { StardraftApi } from '@shared/api'
 import { IPC_CHANNELS } from '@shared/ipc'
-import type { AiStreamEvent, Result, UpdateStatus } from '@shared/types'
+import type { AiStreamEvent, ExportProgress, Result, UpdateStatus } from '@shared/types'
 import type { StoryRunEvent } from '@shared/story'
 import type { CreationInvokeRequest, CreationResultMap, CreationRunView } from '@shared/creation'
 
@@ -37,6 +37,7 @@ const api: StardraftApi = {
     delete: (chapterId) => invoke('chapters:delete', { chapterId }),
     reorder: (volumeId, orderedChapterIds) =>
       invoke('chapters:reorder', { volumeId, orderedChapterIds }),
+    move: (request) => invoke('chapters:move', request),
     setStatus: (chapterId, status) => invoke('chapters:setStatus', { chapterId, status }),
   },
   outlines: {
@@ -104,9 +105,18 @@ const api: StardraftApi = {
   exports: {
     run: (request) => invoke('export:run', request),
     revealLast: () => invoke('export:revealLast'),
+    runFiles: (request) => invoke('export:runFiles', request),
+    onProgress: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, payload: ExportProgress): void =>
+        listener(payload)
+      ipcRenderer.on(IPC_CHANNELS.exportProgress, wrapped)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.exportProgress, wrapped)
+    },
   },
   imports: {
     pickFiles: () => invoke('imports:pick'),
+    preview: (request) => invoke('imports:preview', request),
+    previewEdit: (request) => invoke('imports:previewEdit', request),
     commit: (request) => invoke('imports:commit', request),
     cancel: (batchId) => invoke('imports:cancel', { batchId }),
   },

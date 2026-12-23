@@ -84,6 +84,8 @@ export async function callTestHook(
     | 'failNextSave'
     | 'failNextExport'
     | 'setNextExportPath'
+    | 'setNextExportDirectory'
+    | 'failNextExportFile'
     | 'setNextImportPaths'
     | 'setNextWorkPackageImportPath'
     | 'setNextLexiconImportPath'

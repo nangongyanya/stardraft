@@ -1,6 +1,6 @@
 # v1.2 测试报告 — 章节共创
 
-**版本：** v1.2 / 1.2.0（Stage 4 自动化门禁通过；**未人工验收、未打包、未发布**）  
+**版本：** v1.2 / 1.2.0（Stage 4 自动化门禁通过；**2026-12-23 所有者指示关闭为已验收**；未打包、未发布）  
 **日期：** 2026-12-21（初轮）；2026-12-22（AI 助手定位收窄增量）
 **环境：** Windows 11 x64；Node.js **v24.22.3**；pnpm **11.28.5**；Electron 45.8.2；Vitest 5.1.2；Playwright 1.66  
 **输入：** [v1.2 test-cases.md](./test-cases.md) · [v1.2 tech.md](./tech.md) · [v1.2 design.md](./design.md) · [v1.2 PRD](./prd.md)
@@ -9,7 +9,7 @@
 
 ## 一、阶段结论（截至本轮）
 
-**Stage 4 实现与全部项目自动门禁已通过；内部覆盖率目标与 v1.2 上下文性能基准已补齐。仍不得关闭为内部试用、打包发布或宣称人工验收通过——已执行首轮真实模型 CC-EVAL（部分成功/审校失败）；章节共创 dirty 守卫已接入 WorkspacePage 并 E2E 验证。剩余为部分 UI/错误边界及真实模型质量改进。**
+**Stage 4 实现与全部项目自动门禁已通过；内部覆盖率目标与 v1.2 上下文性能基准已补齐。2026-12-23 所有者指示将 v1.2 关闭为已验收（以本文件记录的自动化门禁与 v1.2.1 实际交付为准），但未打包、未发布；首轮真实模型 CC-EVAL（部分成功/审校失败）与部分 UI/错误边界作为已知限制保留，见 §四/§五。**
 
 - 已实现：`creation_*` 10 张新表 / `0008_v12_chapter_creation.sql`、弧线与章节蓝图/场景、锁定/解锁与规划提案、确定性上下文编译、`CreationRuntime`（arc/chapter planner、分场景 scene-drafter、review、targeted-reviser、memory-steward）、候选版本/编辑/删除/组装、定稿预览/提交/快照、定稿后记忆提案与冲突拦截、下一章承接、作品包 v5、typed IPC/preload、章节共创五页签 Renderer。
 - 已验证：typecheck、lint、build、全量 Vitest、coverage、E2E 44/44、性能开启全量 280/280、新 v1.2 上下文编译性能基准（31ms / 阈值≤300ms）。
@@ -75,9 +75,9 @@
 3. **错误/取消边界未全部自动化**：cancel/timeout/stale prepare/restart 的逻辑在 runtime 中实现但未有完整 Vitest/E2E 分支覆盖（只间接覆盖 start 失效与非法 JSON）；同 work 并发互斥的取消路径也未完全验证。
 4. **性能覆盖范围**：只新增 context compile 基准；保存/候选/组装/finalize preview/commit 等其余阈值没有大书稿测量断言。分文件 `creationContext.ts` 68.75%/`creationMemory.ts` 82.92% 行覆盖低于 85%（creation 模块合计 91.97% 达标）。
 5. **实现简化**：UI 交互与 design 的完整细节仍有距离（如自持 dirty 守卫、运行取消的显式 UI 流程/完整焦点管理）；不做过度宣称。
-6. **未打包**：版本已在 package.json 升为 1.2.0，但未执行 `pnpm dist:win`、未更新安装包、未做人工验收、未发布。
+6. **未打包**：`package.json` 现为 1.2.1（含 v1.2.1 增量），但始终未执行 `pnpm dist:win`、未更新安装包、未发布；人工验收以 2026-12-23 所有者指示关闭的方式确认。
 
-## 五、下一步（Stage 4 内/验收前）
+## 五、下一步（已知限制与可选改进；本版已按要求关闭，不阻塞 v1.4）
 
 - 若要继续真实模型质量改进：基于 `cc-eval.md` 记录的问题（规划扩写/字数偏离/审校引句定位失败）改进 prompts/校验并重跑新样本，记录 token/费用/多模型结果；不改样本迎合结论；仍由所有者人工验收。
 - 已补章节共创 dirty guard 到 WorkspacePage 现有离开/关闭守卫（E2E 验证）；继续补 keyboard/narrow/focus 的检查与 cancel/stale/restart 测试。

@@ -11,6 +11,7 @@ import {
   deleteChapter,
   getChapter,
   markChapterOpened,
+  moveChapters,
   renameChapter,
   reorderChapters,
   saveDraft,
@@ -299,5 +300,110 @@ describe('chapters service: ordering and active state', () => {
     expect(tree.volumes[1]?.chapters).toHaveLength(1)
     expect(tree.activeChapterId).toBe(tree.volumes[1]?.chapters[0]?.id)
     expect(volumeId).toBeTruthy()
+  })
+})
+
+describe('chapters service: cross-volume move', () => {
+  function seedTwoVolumes() {
+    const tree = createWork(testDb.db, workInput, localTime(2026, 11, 18, 9))
+    const workId = tree.work.id
+    const firstVolumeId = tree.volumes[0]!.id
+    createChapter(testDb.db, firstVolumeId, localTime(2026, 11, 18, 10))
+    createChapter(testDb.db, firstVolumeId, localTime(2026, 11, 18, 11))
+    const withSecond = createVolume(testDb.db, workId, localTime(2026, 11, 18, 12))
+    const secondVolumeId = withSecond.volumes[1]!.id
+    createChapter(testDb.db, secondVolumeId, localTime(2026, 11, 18, 13))
+    const treeAfter = getWorkTree(testDb.db, workId)!
+    return { workId, firstVolumeId, secondVolumeId, tree: treeAfter }
+  }
+
+  it('moves one chapter to the end of another volume and keeps both volumes contiguous', () => {
+    const { firstVolumeId, secondVolumeId, tree } = seedTwoVolumes()
+    const firstChapter = tree.volumes[0]!.chapters[0]!
+    const result = moveChapters(
+      testDb.db,
+      [firstChapter.id],
+      secondVolumeId,
+      null,
+      localTime(2026, 11, 18, 14),
+    )
+    expect(result.movedCount).toBe(1)
+
+    const after = getWorkTree(testDb.db, result.workId)!
+    expect(after.volumes[0]?.chapters.map((chapter) => chapter.id)).toEqual(
+      tree.volumes[0]!.chapters.slice(1).map((chapter) => chapter.id),
+    )
+    expect(after.volumes[1]?.chapters.map((chapter) => chapter.id)).toEqual([
+      tree.volumes[1]!.chapters[0]!.id,
+      firstChapter.id,
+    ])
+    const sortOrders = (volumeId: string) =>
+      testDb.db
+        .select({ sortOrder: schema.chapters.sortOrder })
+        .from(schema.chapters)
+        .where(eq(schema.chapters.volumeId, volumeId))
+        .all()
+        .map((row) => row.sortOrder)
+        .sort((a, b) => a - b)
+    const sourceOrders = sortOrders(tree.volumes[0]!.id)
+    expect(sourceOrders).toEqual(sourceOrders.map((_, index) => index))
+    expect(sortOrders(secondVolumeId)).toEqual([0, 1])
+    expect(after.work.updatedAt).toBe(localTime(2026, 11, 18, 14))
+    expect(firstVolumeId).toBeTruthy()
+  })
+
+  it('moves several chapters in the given order before a target chapter', () => {
+    const { secondVolumeId, tree } = seedTwoVolumes()
+    const chapterIds = tree.volumes[0]!.chapters.slice(0, 2).map((chapter) => chapter.id)
+    const remaining = tree.volumes[0]!.chapters.slice(2).map((chapter) => chapter.id)
+    const before = tree.volumes[1]!.chapters[0]!.id
+
+    moveChapters(testDb.db, [chapterIds[1]!, chapterIds[0]!], secondVolumeId, before, localTime(2026, 11, 18, 15))
+
+    const after = getWorkTree(testDb.db, tree.work.id)!
+    expect(after.volumes[0]?.chapters.map((chapter) => chapter.id)).toEqual(remaining)
+    expect(after.volumes[1]?.chapters.map((chapter) => chapter.id)).toEqual([
+      chapterIds[1],
+      chapterIds[0],
+      before,
+    ])
+  })
+
+  it('is idempotent when the chapters already sit at the requested position', () => {
+    const { secondVolumeId, tree } = seedTwoVolumes()
+    const movedId = tree.volumes[0]!.chapters[0]!.id
+    moveChapters(testDb.db, [movedId], secondVolumeId, null, localTime(2026, 11, 18, 14))
+    const once = getWorkTree(testDb.db, tree.work.id)!
+    moveChapters(testDb.db, [movedId], secondVolumeId, null, localTime(2026, 11, 18, 16))
+    const twice = getWorkTree(testDb.db, tree.work.id)!
+    expect(twice.volumes[1]?.chapters.map((chapter) => chapter.id)).toEqual(
+      once.volumes[1]?.chapters.map((chapter) => chapter.id),
+    )
+  })
+
+  it('rejects deleted targets, foreign works and empty selections without writing', () => {
+    const { workId, secondVolumeId, tree } = seedTwoVolumes()
+    const chapterId = tree.volumes[0]!.chapters[0]!.id
+    const before = getWorkTree(testDb.db, workId)!
+
+    expect(() => moveChapters(testDb.db, [], secondVolumeId, null, Date.now())).toThrowError(/至少/)
+    expect(() =>
+      moveChapters(
+        testDb.db,
+        [chapterId],
+        '00000000-0000-4000-8000-000000000000',
+        null,
+        Date.now(),
+      ),
+    ).toThrowError(/不存在/)
+
+    const other = createWork(testDb.db, workInput, localTime(2026, 11, 18, 20))
+    expect(() => moveChapters(testDb.db, [chapterId], other.volumes[0]!.id, null, Date.now())).toThrowError(
+      /不存在/,
+    )
+    const after = getWorkTree(testDb.db, workId)!
+    expect(after.volumes[0]?.chapters.map((chapter) => chapter.id)).toEqual(
+      before.volumes[0]?.chapters.map((chapter) => chapter.id),
+    )
   })
 })

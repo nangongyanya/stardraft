@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type {
   ChapterContent,
   SaveDraftRequest,
@@ -19,7 +19,7 @@ import {
   getWorkWordCount,
   type Db,
 } from '../db/repositories'
-import { AppError, asPersistence, conflict, notFound } from '../errors'
+import { AppError, asPersistence, conflict, notFound, validation } from '../errors'
 import { maybeCreateAutoSnapshot } from './snapshots'
 import { addDailyWordsDelta, getTodayStats } from './stats'
 import { markChapterSearchDirty } from './search'
@@ -241,8 +241,142 @@ export function reorderChapters(
   return readTreeOrThrow(db, workId)
 }
 
-export function markChapterOpened(db: Db, workId: string, chapterId: string): void {
-  asPersistence(() => {
+export interface MoveChaptersResult {
+  workId: string
+  movedCount: number
+}
+
+/**
+ * Moves one or more chapters into another volume (or another position of the
+ * same volume). Only `volumeId` and `sortOrder` are written; content, word
+ * counts, status, outline and today's stats stay untouched (tech §5.2).
+ */
+export function moveChapters(
+  db: Db,
+  chapterIds: string[],
+  targetVolumeId: string,
+  beforeChapterId: string | null,
+  nowMs: number,
+): MoveChaptersResult {
+  if (chapterIds.length === 0) throw validation('请选择至少一章。')
+  if (new Set(chapterIds).size !== chapterIds.length) {
+    throw validation('所选章节有重复，请刷新后重试。')
+  }
+
+  return asPersistence(() =>
+    db.transaction((tx) => {
+      const movedRows = tx
+        .select({
+          id: schema.chapters.id,
+          volumeId: schema.chapters.volumeId,
+          sortOrder: schema.chapters.sortOrder,
+          workId: schema.volumes.workId,
+        })
+        .from(schema.chapters)
+        .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
+        .innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId))
+        .where(
+          and(
+            inArray(schema.chapters.id, chapterIds),
+            isNull(schema.chapters.deletedAt),
+            isNull(schema.volumes.deletedAt),
+            isNull(schema.works.deletedAt),
+          ),
+        )
+        .all()
+      if (movedRows.length !== chapterIds.length) {
+        throw notFound('部分章节不存在或已被删除，请刷新后重试。')
+      }
+      const workId = movedRows[0]?.workId
+      if (workId === undefined) throw notFound('章节不存在或已被删除。')
+      if (movedRows.some((row) => row.workId !== workId)) {
+        throw validation('所选章节不属于同一作品。')
+      }
+
+      const targetVolume = tx
+        .select({ id: schema.volumes.id })
+        .from(schema.volumes)
+        .where(
+          and(
+            eq(schema.volumes.id, targetVolumeId),
+            eq(schema.volumes.workId, workId),
+            isNull(schema.volumes.deletedAt),
+          ),
+        )
+        .get()
+      if (targetVolume === undefined) throw notFound('目标卷不存在或已被删除。')
+
+      const movedSet = new Set(chapterIds)
+      if (beforeChapterId !== null && movedSet.has(beforeChapterId)) {
+        throw validation('目标位置已失效，请刷新后重试。')
+      }
+
+      const orderedInVolume = (volumeId: string): string[] => {
+        const rows = tx
+          .select({ id: schema.chapters.id, sortOrder: schema.chapters.sortOrder })
+          .from(schema.chapters)
+          .where(and(eq(schema.chapters.volumeId, volumeId), isNull(schema.chapters.deletedAt)))
+          .all()
+        return rows
+          .sort((a, b) =>
+            a.sortOrder === b.sortOrder ? a.id.localeCompare(b.id) : a.sortOrder - b.sortOrder,
+          )
+          .map((row) => row.id)
+      }
+
+      const targetRest = orderedInVolume(targetVolume.id).filter((id) => !movedSet.has(id))
+      if (beforeChapterId !== null && !targetRest.includes(beforeChapterId)) {
+        throw validation('目标位置已失效，请刷新后重试。')
+      }
+      const insertAt =
+        beforeChapterId === null ? targetRest.length : targetRest.indexOf(beforeChapterId)
+      const targetOrder = [
+        ...targetRest.slice(0, insertAt),
+        ...chapterIds,
+        ...targetRest.slice(insertAt),
+      ]
+
+      const sourceVolumeIds = Array.from(new Set(movedRows.map((row) => row.volumeId)))
+
+      for (const volumeId of sourceVolumeIds) {
+        if (volumeId === targetVolume.id) continue
+        const rest = orderedInVolume(volumeId).filter((id) => !movedSet.has(id))
+        rest.forEach((id, index) => {
+          tx.update(schema.chapters)
+            .set({ sortOrder: index })
+            .where(eq(schema.chapters.id, id))
+            .run()
+        })
+      }
+
+      targetOrder.forEach((id, index) => {
+        if (movedSet.has(id)) {
+          tx.update(schema.chapters)
+            .set({ volumeId: targetVolume.id, sortOrder: index, updatedAt: nowMs })
+            .where(eq(schema.chapters.id, id))
+            .run()
+          return
+        }
+        const current = tx
+          .select({ sortOrder: schema.chapters.sortOrder, volumeId: schema.chapters.volumeId })
+          .from(schema.chapters)
+          .where(eq(schema.chapters.id, id))
+          .get()
+        if (current === undefined) return
+        if (current.sortOrder === index && current.volumeId === targetVolume.id) return
+        tx.update(schema.chapters)
+          .set({ sortOrder: index })
+          .where(eq(schema.chapters.id, id))
+          .run()
+      })
+
+      tx.update(schema.works).set({ updatedAt: nowMs }).where(eq(schema.works.id, workId)).run()
+      return { workId, movedCount: chapterIds.length }
+    }),
+  )
+}
+
+export function markChapterOpened(db: Db, workId: string, chapterId: string): void {  asPersistence(() => {
     db.transaction((tx) => {
       const row = tx
         .select({ workId: schema.volumes.workId })

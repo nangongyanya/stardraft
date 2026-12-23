@@ -15,6 +15,8 @@ import type {
   ChapterContent,
   ImportCommitResult,
   ImportPickResult,
+  ImportPreviewResult,
+  ChapterMoveResult,
   SaveDraftResult,
   SnapshotDetail,
   SnapshotMeta,
@@ -29,7 +31,7 @@ import type {
 import { dispatchInvoke, type InvokeDependencies } from '../../src/main/ipc/handlers'
 import { failureFromError, ok, parseRequest } from '../../src/main/ipc/envelope'
 import { AppError } from '../../src/main/errors'
-import { createTextImportBatch } from '../../src/main/services/imports'
+import { createSplitPreviewBatch } from '../../src/main/services/imports'
 import {
   buildWorkPackageForExport,
   createWorkPackageBatchFromFile,
@@ -80,6 +82,12 @@ beforeEach(() => {
     })),
     applyTheme: vi.fn(),
     exportWithDialog: vi.fn(async () => ({ canceled: false as const, path: 'C:/draft.txt' })),
+    exportFilesWithDialog: vi.fn(async () => ({
+      canceled: false as const,
+      directory: 'C:/out',
+      written: [],
+      failures: [],
+    })),
     workPackageExportWithDialog: vi.fn(async () => ({ canceled: false as const, path: 'C:/draft.stardraft' })),
     revealLast: vi.fn(),
     openDataDir: vi.fn(async () => undefined),
@@ -88,6 +96,8 @@ beforeEach(() => {
     getStartupStatus: vi.fn(() => ({ dataDir: 'C:/data', backupsDir: 'C:/data/backups', failure: null })),
     getRecoveryNotice: vi.fn(() => null),
     pickTextImportFiles: vi.fn(async () => ({ canceled: true as const })),
+    previewTextImport: vi.fn(async () => ({ batchId: 'batch', files: [] })),
+    editTextImportPreview: vi.fn(() => ({ batchId: 'batch', files: [] })),
     pickWorkPackageFile: vi.fn(async () => ({ canceled: true as const })),
     createManualBackup: vi.fn(async () => ({
       id: 'stardraft-manual-1',
@@ -188,6 +198,16 @@ describe('IPC dispatch: complete user flow', () => {
       ).volumes.map((volume) => volume.id),
     ).toEqual([secondVolumeId, volumeId])
     expect(unwrap<WorkTree>(await dispatchInvoke(deps, IPC_CHANNELS.volumesDelete, { volumeId: secondVolumeId })).volumes).toHaveLength(1)
+
+    const moved = unwrap<ChapterMoveResult>(
+      await dispatchInvoke(deps, IPC_CHANNELS.chaptersMove, {
+        chapterIds: [chapterId],
+        targetVolumeId: volumeId,
+        beforeChapterId: null,
+      }),
+    )
+    expect(moved.movedCount).toBe(1)
+    expect(moved.tree.volumes[0]?.chapters.map((chapter) => chapter.id)).toEqual([chapterId])
 
     expect(unwrap<TodayStats>(await dispatchInvoke(deps, IPC_CHANNELS.statsGetToday, undefined)).words).toBe(4)
 
@@ -430,20 +450,37 @@ describe('IPC dispatch: v0.2 safety and transfer channels', () => {
 
     const textPath = join(testDb.dir, '导入.txt')
     writeFileSync(textPath, '导入正文', 'utf8')
-    const textBatch = await createTextImportBatch([textPath], now)
     deps.pickTextImportFiles = vi.fn(async () => ({
       canceled: false as const,
-      batchId: textBatch.batchId,
-      files: textBatch.files,
+      paths: [textPath],
     }))
+    deps.previewTextImport = vi.fn(async () =>
+      createSplitPreviewBatch(
+        testDb.db,
+        [textPath],
+        { heading: null, separator: null },
+        volumeId,
+        now,
+      ),
+    )
     const picked = unwrap<ImportPickResult>(await dispatchInvoke(deps, IPC_CHANNELS.importsPick, undefined))
     expect(picked.canceled).toBe(false)
     if (picked.canceled) throw new Error('expected a text batch')
+    const preview = unwrap<ImportPreviewResult>(
+      await dispatchInvoke(deps, IPC_CHANNELS.importsPreview, {
+        paths: picked.paths,
+        rules: { heading: null, separator: null },
+        volumeId,
+      }),
+    )
+    expect(preview.files).toHaveLength(1)
+    const candidateId = preview.files[0]!.candidates[0]!.candidateId
     const committed = unwrap<ImportCommitResult>(
       await dispatchInvoke(deps, IPC_CHANNELS.importsCommit, {
-        batchId: picked.batchId,
+        batchId: preview.batchId,
         volumeId,
-        orderedClientIds: picked.files.map((file) => file.clientId),
+        items: [{ candidateId, title: '' }],
+        conflict: 'append',
       }),
     )
     expect(committed.importedChapterIds).toHaveLength(1)

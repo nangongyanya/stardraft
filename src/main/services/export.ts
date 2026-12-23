@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import type { ExportFormat, ExportRequest, PmDoc } from '@shared/types'
+import type { ExportFormat, ExportRequest, PmDoc, TitleFormat, WorkTree } from '@shared/types'
 import { pmDocSchema } from '@shared/schemas'
 import { buildDocxExport } from '@core/docx-export'
 import { buildEpubExport } from '@core/epub-export'
@@ -40,11 +40,7 @@ function readStoredDoc(contentJson: string, chapterTitle: string): PmDoc {
   return result.data
 }
 
-export async function prepareExport(
-  db: Db,
-  request: ExportRequest,
-  nowMs = Date.now(),
-): Promise<PreparedExport> {
+function collectExportChapters(db: Db, request: ExportRequest): { tree: WorkTree; chapters: ExportChapter[] } {
   const tree = getWorkTree(db, request.workId)
   if (tree === null) throw notFound('作品不存在或已被删除。')
 
@@ -78,6 +74,57 @@ export async function prepareExport(
   }
 
   if (ordered.length === 0) throw validation('至少选择一章。')
+  return { tree, chapters: ordered }
+}
+
+/**
+ * Preflight for per-chapter export: reads every selected chapter and validates
+ * its stored document, so a bad chapter never leaves half a folder written.
+ */
+export function preflightPerChapterExport(db: Db, request: ExportRequest): ExportChapter[] {
+  return collectExportChapters(db, request).chapters
+}
+
+/** Builds one chapter file payload; each format renders a single-chapter document. */
+export async function buildOneChapterFile(
+  chapter: ExportChapter,
+  format: ExportFormat,
+  options: {
+    includeVolumeTitles: boolean
+    titleFormat: TitleFormat
+    includeWorkInfo: boolean
+  },
+  workInfo: ExportWorkInfo,
+  nowMs: number,
+): Promise<string | Uint8Array> {
+  switch (format) {
+    case 'txt':
+      return buildTxtExportWithInfo([chapter], options, workInfo, options.includeWorkInfo)
+    case 'markdown':
+      return buildMarkdownExport([chapter], options, workInfo)
+    case 'docx':
+      return buildDocxExport([chapter], options, workInfo)
+    case 'epub':
+      return buildEpubExport([chapter], options, workInfo, nowMs)
+  }
+}
+
+export function exportWorkInfo(db: Db, request: ExportRequest): ExportWorkInfo {
+  const tree = getWorkTree(db, request.workId)
+  if (tree === null) throw notFound('作品不存在或已被删除。')
+  return {
+    title: tree.work.title,
+    genre: tree.work.genre,
+    synopsis: tree.work.synopsis,
+  }
+}
+
+export async function prepareExport(
+  db: Db,
+  request: ExportRequest,
+  nowMs = Date.now(),
+): Promise<PreparedExport> {
+  const { tree, chapters: ordered } = collectExportChapters(db, request)
 
   const workInfo: ExportWorkInfo = {
     title: tree.work.title,
@@ -136,3 +183,5 @@ export async function writeFileAtomically(
 export async function writeTextFileAtomically(targetPath: string, text: string): Promise<void> {
   await writeFileAtomically(targetPath, text)
 }
+
+export type { ExportChapter, ExportWorkInfo } from '@core/export-common'

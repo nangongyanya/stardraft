@@ -1,5 +1,7 @@
 import { join } from 'node:path'
-import { rm } from 'node:fs/promises'
+import { readdirSync } from 'node:fs'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import {
   app,
   BrowserWindow,
@@ -18,10 +20,17 @@ import { IPC_CHANNELS } from '@shared/ipc'
 import type {
   AppInfo,
   BackupSummary,
+  ExportFileFailure,
+  ExportFilesOutcome,
+  ExportFilesRequest,
   ExportFormat,
   ExportOutcome,
+  ExportProgress,
   ExportRequest,
   ImportPickResult,
+  ImportPreviewEditRequest,
+  ImportPreviewRequest,
+  ImportPreviewResult,
   StartupFailure,
   StartupStatus,
   WorkPackagePickResult,
@@ -50,8 +59,20 @@ import {
   swapDatabaseFile,
   verifyBackupFile,
 } from './services/backups'
-import { prepareExport, writeFileAtomically } from './services/export'
-import { createTextImportBatch } from './services/imports'
+import {
+  buildOneChapterFile,
+  exportWorkInfo,
+  prepareExport,
+  preflightPerChapterExport,
+  writeFileAtomically,
+} from './services/export'
+import type { ExportChapter } from './services/export'
+import { createSplitPreviewBatch, editSplitPreviewBatch } from './services/imports'
+import {
+  buildChapterExportFileName,
+  maxBaseLengthForDirectory,
+  withUniqueSuffix,
+} from '@core/export-file-names'
 import {
   getBackupsDir,
   latestKnownMigrationMillis,
@@ -111,6 +132,8 @@ const testState = {
   failNextSave: false,
   failNextExport: false,
   nextExportPath: null as string | null,
+  nextExportDirectory: null as string | null,
+  failNextExportFile: null as number | null,
   nextImportPaths: null as string[] | null,
   nextWorkPackageImportPath: null as string | null,
   nextLexiconImportPath: null as string | null,
@@ -452,8 +475,183 @@ async function pickTextImportFiles(): Promise<ImportPickResult> {
     paths = result.filePaths
   }
   if (paths.length === 0) return { canceled: true }
-  const batch = await createTextImportBatch(paths, Date.now())
-  return { canceled: false, batchId: batch.batchId, files: batch.files }
+  return { canceled: false, paths }
+}
+
+async function previewTextImport(db: Db, request: ImportPreviewRequest): Promise<ImportPreviewResult> {
+  const batch = await createSplitPreviewBatch(
+    db,
+    request.paths,
+    request.rules,
+    request.volumeId,
+    Date.now(),
+  )
+  return { batchId: batch.batchId, files: batch.files }
+}
+
+function editTextImportPreview(request: ImportPreviewEditRequest): ImportPreviewResult {
+  const batch = editSplitPreviewBatch(request, Date.now())
+  return { batchId: batch.batchId, files: batch.files }
+}
+
+async function pickExportDirectory(): Promise<string | null> {
+  if (isE2E && testState.nextExportDirectory !== null) {
+    const directory = testState.nextExportDirectory
+    testState.nextExportDirectory = null
+    return directory
+  }
+  const options = {
+    title: '选择导出目录',
+    properties: ['openDirectory', 'createDirectory'] as const,
+  }
+  try {
+    const owner = mainWindow
+    const result =
+      owner !== null && !owner.isDestroyed()
+        ? await dialog.showOpenDialog(owner, { ...options, properties: [...options.properties] })
+        : await dialog.showOpenDialog({ ...options, properties: [...options.properties] })
+    if (result.canceled || result.filePaths.length === 0) return null
+    return result.filePaths[0] ?? null
+  } catch (error) {
+    throw new AppError('EXPORT_FAILED', '无法打开目录选择对话框，请重试。', { cause: error })
+  }
+}
+
+function sendExportProgress(progress: ExportProgress): void {
+  if (mainWindow === null || mainWindow.isDestroyed()) return
+  mainWindow.webContents.send(IPC_CHANNELS.exportProgress, progress)
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof AppError) return error.message
+  if (error instanceof Error) return error.message
+  return '未知错误'
+}
+
+type ExportNameOptions = ExportFilesRequest['nameOptions']
+
+function chapterFileNames(
+  chapters: ExportChapter[],
+  extension: string,
+  options: ExportNameOptions,
+  directory: string,
+): { chapter: ExportChapter; volumeFolder: string | null; baseName: string }[] {
+  const maxBaseLength = maxBaseLengthForDirectory(directory, extension)
+  return chapters.map((chapter, index) => ({
+    chapter,
+    volumeFolder: options.volumeFolders ? chapter.volumeTitle : null,
+    baseName: buildChapterExportFileName(
+      index + 1,
+      chapter.title,
+      extension,
+      { seqWidth: options.seqWidth, includeTitle: options.includeTitle },
+      maxBaseLength,
+    ),
+  }))
+}
+
+/** Names already on disk in one folder, lowercased, loaded once per folder. */
+function takenNamesInFolder(folder: string, cache: Map<string, Set<string>>): Set<string> {
+  const cached = cache.get(folder)
+  if (cached !== undefined) return cached
+  const names = new Set<string>()
+  try {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isFile()) names.add(entry.name.toLowerCase())
+    }
+  } catch {
+    // Missing folder: the write step reports the real failure.
+  }
+  cache.set(folder, names)
+  return names
+}
+
+/** One tiny probe file:无写入权限时立刻失败，而不是逐个文件写出 N 条失败。 */
+async function assertDirectoryWritable(directory: string): Promise<void> {
+  const probe = join(directory, `.stardraft-write-probe-${randomUUID()}.tmp`)
+  try {
+    await writeFile(probe, '')
+  } catch (error) {
+    throw new AppError(
+      'EXPORT_FAILED',
+      '目标文件夹不可写（没有写入权限或磁盘已满），请换一个文件夹。',
+      { cause: error },
+    )
+  } finally {
+    await rm(probe, { force: true }).catch(() => undefined)
+  }
+}
+
+async function exportFilesWithDialog(
+  db: Db,
+  request: ExportFilesRequest,
+): Promise<ExportFilesOutcome> {
+  const exportRequest: ExportRequest = {
+    workId: request.workId,
+    format: request.format,
+    selectedChapterIds: request.selectedChapterIds,
+    includeVolumeTitles: request.includeVolumeTitles,
+    titleFormat: request.titleFormat,
+    includeWorkInfo: request.includeWorkInfo,
+  }
+  const preflight = preflightPerChapterExport(db, exportRequest)
+  const workInfo = exportWorkInfo(db, exportRequest)
+
+  const directory = await pickExportDirectory()
+  if (directory === null) return { canceled: true }
+
+  await assertDirectoryWritable(directory)
+
+  const extension = EXPORT_FORMATS[request.format].extension
+  const planned = chapterFileNames(preflight, extension, request.nameOptions, directory)
+  const written: string[] = []
+  const failures: ExportFileFailure[] = []
+  const takenCache = new Map<string, Set<string>>()
+  const total = planned.length
+  let done = 0
+
+  for (const [index, plan] of planned.entries()) {
+    const folder = plan.volumeFolder === null ? directory : join(directory, plan.volumeFolder)
+    let fileName = plan.baseName
+    try {
+      if (plan.volumeFolder !== null) await mkdir(folder, { recursive: true })
+      const taken = takenNamesInFolder(folder, takenCache)
+      if (taken.has(fileName.toLowerCase())) {
+        if (request.conflict === 'skip') continue
+        const unique = withUniqueSuffix(fileName, taken)
+        if (unique === null) throw new AppError('EXPORT_FAILED', '同名文件过多，请更换命名规则。')
+        fileName = unique
+      }
+      taken.add(fileName.toLowerCase())
+
+      if (isE2E && testState.failNextExportFile !== null && testState.failNextExportFile === index) {
+        testState.failNextExportFile = null
+        throw new AppError('EXPORT_FAILED', '模拟导出失败：无法写入测试文件。')
+      }
+      const data = await buildOneChapterFile(
+        plan.chapter,
+        request.format,
+        {
+          includeVolumeTitles: request.includeVolumeTitles,
+          titleFormat: request.titleFormat,
+          includeWorkInfo: request.includeWorkInfo,
+        },
+        workInfo,
+        Date.now(),
+      )
+      const filePath = join(folder, fileName)
+      await writeFileAtomically(filePath, data)
+      written.push(filePath)
+      lastExportPath = filePath
+    } catch (error) {
+      failures.push({ fileName, reason: messageOf(error) })
+    } finally {
+      done += 1
+      sendExportProgress({ done, total, currentTitle: plan.chapter.title })
+    }
+  }
+
+  return { canceled: false, directory, written, failures }
 }
 
 async function pickWorkPackageFile(): Promise<WorkPackagePickResult> {
@@ -667,6 +865,7 @@ function makeDependencies(db: Db): InvokeDependencies {
     getAppInfo: appInfo,
     applyTheme,
     exportWithDialog: (request) => exportWithDialog(db, request),
+    exportFilesWithDialog: (request) => exportFilesWithDialog(db, request),
     workPackageExportWithDialog: (workId) => workPackageExportWithDialog(db, workId),
     revealLast: revealLastExport,
     openDataDir,
@@ -676,6 +875,8 @@ function makeDependencies(db: Db): InvokeDependencies {
     getStartupStatus,
     getRecoveryNotice: () => recoveryNotice,
     pickTextImportFiles,
+    previewTextImport: (request) => previewTextImport(db, request),
+    editTextImportPreview,
     pickWorkPackageFile,
     pickCustomLexiconFile,
     createManualBackup: createManualBackupNow,
@@ -845,6 +1046,12 @@ if (!gotTheLock) {
       },
       setNextImportPaths: (paths: string[] | null) => {
         testState.nextImportPaths = paths
+      },
+      setNextExportDirectory: (directory: string | null) => {
+        testState.nextExportDirectory = directory
+      },
+      failNextExportFile: (index: number | null) => {
+        testState.failNextExportFile = index
       },
       setNextWorkPackageImportPath: (targetPath: string | null) => {
         testState.nextWorkPackageImportPath = targetPath

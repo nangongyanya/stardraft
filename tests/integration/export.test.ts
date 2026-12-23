@@ -9,7 +9,13 @@ import * as schema from '../../src/main/db/schema'
 import { createWork } from '../../src/main/services/works'
 import { createVolume, renameVolume } from '../../src/main/services/volumes'
 import { createChapter, saveDraft } from '../../src/main/services/chapters'
-import { prepareExport, writeTextFileAtomically } from '../../src/main/services/export'
+import {
+  buildOneChapterFile,
+  exportWorkInfo,
+  preflightPerChapterExport,
+  prepareExport,
+  writeTextFileAtomically,
+} from '../../src/main/services/export'
 import { AppError } from '../../src/main/errors'
 import { createTestDatabase, localTime, type TestDatabase } from './helpers'
 
@@ -221,5 +227,55 @@ describe('writeTextFileAtomically', () => {
       caught = error
     }
     expect(caught).toBeInstanceOf(AppError)
+  })
+})
+
+describe('per-chapter export', () => {
+  const base = (workId: string, chapterIds: string[]): ExportRequest => ({
+    workId,
+    format: 'txt',
+    selectedChapterIds: chapterIds,
+    includeVolumeTitles: false,
+    titleFormat: 'original',
+    includeWorkInfo: false,
+  })
+
+  it('preflights every selected chapter and builds one single-chapter file each', async () => {
+    const { workId, chapterIds } = seedExport()
+    const chapters = preflightPerChapterExport(testDb.db, base(workId, chapterIds))
+    expect(chapters.map((chapter) => chapter.title)).toEqual(['雪落', '归人', '夜路'])
+
+    const workInfo = exportWorkInfo(testDb.db, base(workId, chapterIds))
+    const first = await buildOneChapterFile(
+      chapters[0]!,
+      'txt',
+      { includeVolumeTitles: false, titleFormat: 'original', includeWorkInfo: false },
+      workInfo,
+      localTime(2026, 11, 18, 12),
+    )
+    expect(typeof first).toBe('string')
+    expect(first as string).toContain('雪落')
+    expect(first as string).toContain('第一段')
+    expect(first as string).not.toContain('夜路')
+  })
+
+  it('rejects selections that contain a chapter of another work', () => {
+    const { workId } = seedExport()
+    expect(() =>
+      preflightPerChapterExport(testDb.db, base(workId, ['missing-chapter'])),
+    ).toThrowError(/所选章节不属于当前作品/)
+  })
+
+  it('builds an EPUB per chapter', async () => {
+    const { workId, chapterIds } = seedExport()
+    const chapters = preflightPerChapterExport(testDb.db, base(workId, chapterIds))
+    const epub = await buildOneChapterFile(
+      chapters[2]!,
+      'epub',
+      { includeVolumeTitles: false, titleFormat: 'numbered', includeWorkInfo: false },
+      exportWorkInfo(testDb.db, base(workId, chapterIds)),
+      localTime(2026, 11, 18, 12),
+    )
+    expect(epub).toBeInstanceOf(Uint8Array)
   })
 })
