@@ -422,3 +422,13 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 | `creation_carry_packs` | `id` PK、`work_id` FK cascade、`source_chapter_id` FK cascade（唯一）、`run_id` SET NULL、`items_json`、`version`、`source_chapter_updated_at`、时间戳 | 定稿后下一章承接包；来源章节变化读时 stale |
 
 **生命周期与作品包：** 本地 DB/备份/恢复自动包含全部 `creation_*`；回收站软删保留，作品/章节永久删除按 FK 级联。作品包升级为 **v5**，仅导出规划数据（弧线规划、章节蓝图、场景；线程/实体引用重映射），不导出候选、AI 线索、规划/记忆提案、运行上下文与承接包。v1–v4 包继续可导入；导入 v5 在事务中校验引用并重建规划表。代码：`src/main/db/schema.ts`、`drizzle/0008_v12_chapter_creation.sql`、`src/core/creation-{context,text}.ts`、`src/main/services/creation*.ts`、`src/shared/creation*.ts`、`src/renderer/src/components/ChapterCreationView.tsx`。
+
+## 十二、v1.2.1 迁移 `0010_v121_chapter_drafter.sql`
+
+**变更：** `creation_candidates.kind` 增加 `chapter`（整章候选）；`origin_skill` 增加 `chapter-drafter`（整章直出）与 `manual`（作者粘贴外部正文）；`scene_id` 允许 `NULL`（这两类候选不归属单一场景）。`creation_runs.skill` 增加 `chapter-drafter`。**无新增表、无新增列。**
+
+**实现方式（必须遵守）：** SQLite 不能修改 CHECK，只能重建父表。因为 `creation_candidate_scenes`、`creation_review_findings`、`creation_memory_proposals`、`creation_plan_proposals`、`creation_carry_packs` 对父表是 `ON DELETE CASCADE`，所以迁移先用 `CREATE TABLE hold_* AS SELECT *` 把 5 张子表内容与两张父表内容备份并清空，再 `DROP` 父表、用**最终表名**重建（CHECK 使用**非限定列名**）、回填、重建索引、恢复子表、删除 `hold_*`。整个迁移依赖 drizzle 的单事务包裹，首行 `PRAGMA defer_foreign_keys = ON` 才生效。**不要**改成 `ALTER TABLE RENAME`（自限定 CHECK 会触发 `no such column` 错误），也**不要**直接 `DROP` 旧表不备份子表（会清空线索与提案）。
+
+**校验：** `node scripts/verify-migration-0010.mjs [library.db]`（默认 `.dev-data/library.db`，只读源库、在临时副本上迁移）应输出 `migration 0010 verification passed`。
+
+**已知缺口：** `drizzle/meta/` 未生成 `0010_snapshot.json`；下次 `pnpm db:generate` 前需补齐快照。

@@ -4,10 +4,11 @@ import * as schema from '../db/schema'
 import type { Db } from '../db/repositories'
 import { AppError, validation } from '../errors'
 import { streamAiChat, type AiFetch } from './ai/client'
-import { getActiveProviderId, resolveAiProvider, type ResolvedProvider } from './ai/providers'
+import { getActiveProviderId, getTaskProviderId, resolveAiProvider, resolveTaskProviderId, setTaskProviderId, type ResolvedProvider } from './ai/providers'
 import { normalizeStoryText, findStoryQuote, plainTextFromPm } from '@core/story-evidence'
 import { STORY_RULE_SET_VERSION } from '@core/story-rules'
 import type { StoryRunEvent, StoryRunPrepareView, StoryRunRequest, StoryRunView } from '@shared/story'
+import type { CreationProviderConfig } from '@shared/creation'
 import { storySummaryFingerprint } from './story'
 import { getStoryRevision } from './storyRevision'
 
@@ -26,6 +27,8 @@ export const STORY_AI_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 export const STORY_AI_MAX_INPUT_CHARS = 60_000
 export const STORY_AI_MAX_SUMMARY_INPUT_CHARS = 80_000
 export const STORY_PREPARE_TTL_MS = 5 * 60 * 1000
+/** A9: settings 表里故事圣经的功能级服务商绑定键。 */
+export const STORY_TASK_KEY = 'story'
 const MAX_PROPOSALS_PER_CHAPTER = 80
 const MAX_TIPS_PER_CHAPTER = 30
 
@@ -65,9 +68,33 @@ export class StoryBibleRuntime {
   }
 
   private provider(): ResolvedProvider {
-    const id = getActiveProviderId(this.db)
+    // A9: 故事圣经有自己的功能级服务商绑定；未绑定时继承全局默认，行为与旧版一致。
+    const id = resolveTaskProviderId(this.db, STORY_TASK_KEY)
     if (id === null) throw new AppError('AI_NOT_CONFIGURED', '尚未配置可用的模型服务。请先在「AI 助手 → 服务与模板」添加配置。')
     try { return resolveAiProvider(this.db, id) } catch (error) { throw new AppError('AI_NOT_CONFIGURED', error instanceof Error ? error.message : 'AI 服务不可用。') }
+  }
+
+  /** A9: 读取故事圣经当前可用服务商与绑定状态。 */
+  providerConfig(): CreationProviderConfig {
+    const rows = this.db.select({ id: schema.aiProviders.id, name: schema.aiProviders.name, model: schema.aiProviders.model }).from(schema.aiProviders).orderBy(asc(schema.aiProviders.name)).all()
+    const taskProviderId = getTaskProviderId(this.db, STORY_TASK_KEY)
+    const globalProviderId = getActiveProviderId(this.db)
+    return {
+      options: rows.map((row) => ({ id: row.id, name: row.name, model: row.model })),
+      globalProviderId,
+      taskProviderId,
+      effectiveProviderId: taskProviderId ?? globalProviderId,
+    }
+  }
+
+  /** A9: 随用随切；null 表示恢复"跟随全局默认"。 */
+  setTaskProvider(providerId: string | null): { taskProviderId: string | null } {
+    if (providerId !== null) {
+      const exists = this.db.select({ id: schema.aiProviders.id }).from(schema.aiProviders).where(eq(schema.aiProviders.id, providerId)).get()
+      if (exists === undefined) throw validation('所选模型服务已不存在，请重新选择。')
+    }
+    setTaskProviderId(this.db, STORY_TASK_KEY, providerId, Date.now())
+    return { taskProviderId: providerId }
   }
 
   private getRun(id: string): StoryRunView {

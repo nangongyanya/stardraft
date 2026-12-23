@@ -4462,6 +4462,11 @@ button:focus-visible,
 .cc-modal h2 { margin: 0 0 8px; }
 .cc-detail-list { margin: 10px 0; padding-left: 22px; line-height: 1.8; font-size: 14px; }
 .cc-dialog-actions { justify-content: flex-end; margin-top: 16px; }
+.cc-modal-wide { width: min(880px, 100%); }
+.cc-prompt-pre { max-height: 340px; font-size: 12px; line-height: 1.65; }
+.cc-provider-picker { display: inline-flex; align-items: center; gap: 8px; }
+.cc-provider-picker .select { width: auto; max-width: 360px; }
+.ai-provider-switch { max-width: 220px; }
 @media (max-width: 1000px) {
   .cc-grid, .cc-diff-grid { grid-template-columns: 1fr; }
   .cc-chapter-row .select { max-width: none; }

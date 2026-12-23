@@ -142,6 +142,8 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.storyCommitmentSave,
   IPC_CHANNELS.storyCommitmentEvidenceAdd,
   IPC_CHANNELS.storyCommitmentEvidenceRemove,
+  IPC_CHANNELS.storyProvidersGet,
+  IPC_CHANNELS.storyProvidersSetTask,
   IPC_CHANNELS.coCreationInvoke,
 ] as const
 

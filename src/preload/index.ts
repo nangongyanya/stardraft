@@ -240,6 +240,10 @@ const api: StardraftApi = {
         return () => { ipcRenderer.removeListener('story:runs:event', wrapped) }
       },
     },
+    providers: {
+      get: () => invoke('story:providers:get', {}),
+      setTask: (providerId) => invoke('story:providers:setTask', { providerId }),
+    },
   },
   coCreation: {
     plans: {
@@ -255,6 +259,11 @@ const api: StardraftApi = {
       resolve: (ids, decision) => invokeCreation({ op: 'planProposals.resolve', ids, decision }),
     },
     context: { preview: (request) => invokeCreation({ op: 'context.preview', request }) },
+    prompt: { preview: (request) => invokeCreation({ op: 'prompt.preview', request }) },
+    providers: {
+      get: () => invokeCreation({ op: 'providers.get' }),
+      setTask: (providerId) => invokeCreation({ op: 'providers.setTask', providerId }),
+    },
     runs: {
       prepare: (request) => invokeCreation({ op: 'runs.prepare', request }),
       start: (token) => invokeCreation({ op: 'runs.start', token }),
@@ -271,6 +280,7 @@ const api: StardraftApi = {
       list: (chapterId) => invokeCreation({ op: 'candidates.list', chapterId }),
       get: (id) => invokeCreation({ op: 'candidates.get', id }),
       edit: (candidateId, expectedUpdatedAt, text) => invokeCreation({ op: 'candidates.edit', candidateId, expectedUpdatedAt, text }),
+      createManual: (chapterId, title, text) => invokeCreation({ op: 'candidates.createManual', chapterId, title, text }),
       delete: (candidateId) => invokeCreation({ op: 'candidates.delete', candidateId }),
       assemble: (chapterId, picks) => invokeCreation({ op: 'candidates.assemble', chapterId, picks }),
     },
@@ -294,6 +304,7 @@ const api: StardraftApi = {
       preview: (candidateId) => invokeCreation({ op: 'finalize.preview', candidateId }),
       commit: (candidateId, expectedChapterHash, expectedChapterUpdatedAt, expectedCandidateHash) => invokeCreation({ op: 'finalize.commit', candidateId, expectedChapterHash, expectedChapterUpdatedAt, expectedCandidateHash }),
     },
+    stats: { tokens: (workId) => invokeCreation({ op: 'stats.tokens', workId }) },
   },
   app: {
     startupStatus: () => invoke('app:startupStatus'),

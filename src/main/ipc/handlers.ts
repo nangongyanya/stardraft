@@ -154,6 +154,7 @@ import {
   storyIdSchema, storyProposalResolveSchema, storyProposalsListSchema, storyRunIdSchema, storyRunRequestSchema,
   storySummarySaveSchema, storyVoiceSaveSchema, storyVoiceSampleAddSchema, storyVoiceSampleRemoveSchema, storyWorkIdSchema,
   storyEntryRevisionListSchema, storyCommitmentSaveSchema, storyCommitmentEvidenceAddSchema, storyCommitmentEvidenceRemoveSchema,
+  storyTaskProviderSchema,
   storyRunStartSchema,
 } from '@shared/storySchemas'
 import { creationInvokeRequestSchema } from '@shared/creationSchemas'
@@ -860,6 +861,15 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case 'story:runs:cancel': {
       const { runId } = parseRequest(storyRunIdSchema, payload)
       return deps.storyRuntime?.cancel(runId) ?? false
+    }
+    case 'story:providers:get': {
+      if (deps.storyRuntime === undefined) throw new AppError('AI_NOT_CONFIGURED', '故事圣经 AI 运行时暂不可用。')
+      return deps.storyRuntime.providerConfig()
+    }
+    case 'story:providers:setTask': {
+      if (deps.storyRuntime === undefined) throw new AppError('AI_NOT_CONFIGURED', '故事圣经 AI 运行时暂不可用。')
+      const { providerId } = parseRequest(storyTaskProviderSchema, payload)
+      return deps.storyRuntime.setTaskProvider(providerId)
     }
     case IPC_CHANNELS.coCreationInvoke: {
       const request = parseRequest(creationInvokeRequestSchema, payload)

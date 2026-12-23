@@ -151,6 +151,8 @@ export const IPC_CHANNELS = {
   storyCommitmentSave: 'story:commitments:save',
   storyCommitmentEvidenceAdd: 'story:commitments:addEvidence',
   storyCommitmentEvidenceRemove: 'story:commitments:removeEvidence',
+  storyProvidersGet: 'story:providers:get',
+  storyProvidersSetTask: 'story:providers:setTask',
   coCreationInvoke: 'creation:invoke',
   coCreationRunEvent: 'creation:runs:event',
 

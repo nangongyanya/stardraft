@@ -4,7 +4,7 @@ import type {
   CreationInvokeRequest, CreationResultMap, CreationRunPrepared, CreationRunView,
 } from '@shared/creation'
 import {
-  assembleCandidate, commitFinalize, deleteCandidate, editCandidate, getArcPlanView, getCandidateDetail, getCarry,
+  assembleCandidate, commitFinalize, createManualCandidate, deleteCandidate, editCandidate, getArcPlanView, getCandidateDetail, getCarry,
   getChapterPlanView, listCandidates, listFindings, listPlanProposals, previewFinalize, resolvePlanProposals,
   saveArcPlan, saveCarry, saveChapterPlan, setArcPlanLock, setChapterPlanLock, updateFindingStatus,
 } from './creation'
@@ -31,6 +31,9 @@ export function handleCreationRequest(db: Db, request: CreationInvokeRequest, no
     case 'planProposals.list': return listPlanProposals(db, request.workId, request.status)
     case 'planProposals.resolve': return resolvePlanProposals(db, request.ids, request.decision, now)
     case 'context.preview': return buildCreationContext(db, request.request)
+    case 'prompt.preview': return runtimeOrThrow(runtime).previewPrompt(request.request)
+    case 'providers.get': return runtimeOrThrow(runtime).providerConfig()
+    case 'providers.setTask': return runtimeOrThrow(runtime).setTaskProvider(request.providerId)
     case 'runs.prepare': return runtimeOrThrow(runtime).prepare(request.request)
     case 'runs.start': return runtimeOrThrow(runtime).start(request.token)
     case 'runs.cancel': return runtimeOrThrow(runtime).cancel(request.runId)
@@ -39,6 +42,8 @@ export function handleCreationRequest(db: Db, request: CreationInvokeRequest, no
     case 'candidates.list': return listCandidates(db, request.chapterId)
     case 'candidates.get': return getCandidateDetail(db, request.id)
     case 'candidates.edit': return editCandidate(db, request.candidateId, request.expectedUpdatedAt, request.text, now)
+    case 'candidates.createManual': return createManualCandidate(db, request.chapterId, request.title, request.text, now)
+    case 'stats.tokens': return runtimeOrThrow(runtime).tokenUsage(request.workId)
     case 'candidates.delete': return deleteCandidate(db, request.candidateId, now)
     case 'candidates.assemble': return assembleCandidate(db, request.chapterId, request.picks, now)
     case 'review.findings.list': return listFindings(db, request.candidateId, request.status)

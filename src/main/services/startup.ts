@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
@@ -25,6 +26,45 @@ export type DatabaseStartupResult =
 
 export function getBackupsDir(userDataDir: string): string {
   return join(userDataDir, 'backups')
+}
+
+/**
+ * Startup failures are reported to the renderer with stable user-facing copy, so the underlying
+ * SQLite/drizzle exception would otherwise be lost. Append it to `logs/startup-error.log` and never
+ * let diagnostics change the startup outcome.
+ */
+function logStartupError(userDataDir: string, stage: string, error: unknown): void {
+  try {
+    const dir = join(userDataDir, 'logs')
+    mkdirSync(dir, { recursive: true })
+    const lines: string[] = []
+    let current: unknown = error
+    for (let depth = 0; depth < 6 && current !== null && current !== undefined; depth += 1) {
+      const indent = '  '.repeat(depth)
+      if (current instanceof Error) {
+        lines.push(`${indent}${current.name}: ${current.message}`)
+        if (depth === 0) lines.push(`${indent}${current.stack ?? ''}`)
+        const code = (current as { code?: unknown }).code
+        if (typeof code === 'string' || typeof code === 'number') {
+          lines.push(`${indent}code: ${String(code)}`)
+        }
+        current = (current as { cause?: unknown }).cause
+      } else {
+        lines.push(`${indent}${String(current)}`)
+        current = undefined
+      }
+    }
+    const tempInfo = ['TEMP', 'TMP', 'TMPDIR']
+      .map((name) => `${name}=${process.env[name] ?? ''}`)
+      .join(' ')
+    lines.push(`env ${tempInfo} os.tmpdir=${tmpdir()}`)
+    appendFileSync(
+      join(dir, 'startup-error.log'),
+      `[${new Date().toISOString()}] ${stage}\n${lines.join('\n')}\n\n`,
+    )
+  } catch {
+    // Diagnostics must never change the startup outcome.
+  }
 }
 
 export function runStatePath(userDataDir: string): string {
@@ -180,7 +220,8 @@ export async function openStartupDatabase(options: {
           }
         }
       }
-    } catch {
+    } catch (error) {
+      logStartupError(userDataDir, 'preflight', error)
       return {
         ok: false,
         backupsDir,
@@ -202,7 +243,8 @@ export async function openStartupDatabase(options: {
   let handle: DatabaseHandle
   try {
     handle = openDatabase({ filePath: libraryDbPath, migrationsFolder })
-  } catch {
+  } catch (error) {
+    logStartupError(userDataDir, pending ? 'migrate' : 'openDatabase', error)
     return {
       ok: false,
       backupsDir,

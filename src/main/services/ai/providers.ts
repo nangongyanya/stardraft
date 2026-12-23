@@ -102,6 +102,46 @@ export function getActiveProviderId(db: Db): string | null {
   return exists?.id ?? null
 }
 
+/**
+ * A9: per-feature provider binding lives in the same settings table, one key per feature.
+ * `null`/missing means "inherit the global active provider", so the earlier behaviour is preserved.
+ */
+export function taskProviderKey(task: string): string {
+  return `aiTaskProviderId.${task}`
+}
+
+export function getTaskProviderId(db: Db, task: string): string | null {
+  const row = db
+    .select({ valueJson: schema.settings.valueJson })
+    .from(schema.settings)
+    .where(eq(schema.settings.key, taskProviderKey(task)))
+    .get()
+  if (row === undefined) return null
+  let parsed: unknown
+  try { parsed = JSON.parse(row.valueJson) } catch { return null }
+  if (typeof parsed !== 'string' || parsed === '') return null
+  const exists = db.select({ id: schema.aiProviders.id }).from(schema.aiProviders).where(eq(schema.aiProviders.id, parsed)).get()
+  return exists?.id ?? null
+}
+
+export function setTaskProviderId(db: Db, task: string, providerId: string | null, nowMs: number): void {
+  const key = taskProviderKey(task)
+  const valueJson = JSON.stringify(providerId)
+  db.insert(schema.settings)
+    .values({ key, valueJson, updatedAt: nowMs })
+    .onConflictDoUpdate({ target: schema.settings.key, set: { valueJson, updatedAt: nowMs } })
+    .run()
+}
+
+/** Effective provider for one feature: feature binding first, then the global active provider. */
+export function resolveTaskProviderId(db: Db, task: string, overrideProviderId?: string | null): string | null {
+  if (overrideProviderId !== undefined && overrideProviderId !== null && overrideProviderId !== '') {
+    const exists = db.select({ id: schema.aiProviders.id }).from(schema.aiProviders).where(eq(schema.aiProviders.id, overrideProviderId)).get()
+    if (exists !== undefined) return exists.id
+  }
+  return getTaskProviderId(db, task) ?? getActiveProviderId(db)
+}
+
 function canDecryptKey(row: schema.AiProviderRow, cipher: SecretCipher): boolean {
   if (row.apiKeyCiphertext === null) return true
   if (!cipher.isAvailable()) return false

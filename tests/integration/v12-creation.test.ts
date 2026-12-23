@@ -93,7 +93,8 @@ async function prepared(): Promise<Ctx> {
   const context = buildCreationContext(testDb.db, { workId, chapterId: chapter.id })
   expect(context.blockers).toEqual([])
   expect(context.overBudget).toEqual([])
-  expect(context.sources.some((source) => source.group === 'canon' && source.required)).toBe(true)
+  // A6: 有相关度打分的记忆条目是可选来源；规则/锁定/近 2 章状态仍然强制纳入。
+  expect(context.sources.some((source) => source.group === 'canon')).toBe(true)
   expect(context.sources.some((source) => source.group === 'worldThreads')).toBe(true)
   const events: CreationRunView[] = []
   const runtime = new CreationRuntime(testDb.db, { fetchImpl: (url, init) => fetch(url, init), send: (event) => { events.push(event) } })
@@ -223,7 +224,8 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(testDb.db.select().from(schema.creationCandidates).all()).toHaveLength(0)
     const currentChapter = testDb.db.select().from(schema.chapters).where(eq(schema.chapters.id, ctx.chapterId)).get()!
     const currentText = plainTextFromPm(JSON.parse(currentChapter.contentJson))
-    createStoryEntry(testDb.db, { workId: ctx.workId, kind: 'fact', subjectEntityId: null, predicateKey: 'custom:long', valueText: '', payload: {}, statement: '长'.repeat(1900), scopeFromChapterId: ctx.chapterId, scopeToChapterId: null, storyTimeText: '', notes: '', evidence: [{ chapterId: ctx.chapterId, quoteText: currentText.slice(0, 6) }] }, NOW + 10)
+    // A6 之后普通事实可以被预算裁掉，所以这里用“规则”条目（始终强制纳入）来验证预算溢出提示。
+    createStoryEntry(testDb.db, { workId: ctx.workId, kind: 'rule', subjectEntityId: null, predicateKey: 'custom:long', valueText: '', payload: {}, statement: '长'.repeat(1900), scopeFromChapterId: ctx.chapterId, scopeToChapterId: null, storyTimeText: '', notes: '', evidence: [{ chapterId: ctx.chapterId, quoteText: currentText.slice(0, 6) }] }, NOW + 10)
     const small = buildCreationContext(testDb.db, { workId: ctx.workId, chapterId: ctx.chapterId, budgetChars: 2000 })
     expect(small.overBudget.length).toBeGreaterThan(0)
   })

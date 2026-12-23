@@ -160,6 +160,8 @@ export interface CreationContextManifest {
   overBudget: CreationContextOverBudget[]
   blockers: CreationContextBlocker[]
   fingerprint: string
+  /** Human-readable notes about what was deliberately left out (A6 memory Top-N). */
+  notes?: string[]
 }
 
 export interface CreationContextPreviewRequest {
@@ -174,7 +176,7 @@ export interface CreationSourceSelection {
   selectedOptionalKeys?: string[]
 }
 
-export type CreationRunKind = 'arc-planner' | 'chapter-planner' | 'scene-drafter' | 'review' | 'targeted-reviser' | 'memory-steward'
+export type CreationRunKind = 'arc-planner' | 'chapter-planner' | 'chapter-drafter' | 'scene-drafter' | 'review' | 'targeted-reviser' | 'memory-steward'
 export type CreationRunStatus = 'running' | 'completed' | 'cancelled' | 'failed'
 
 export interface CreationSelection {
@@ -191,12 +193,15 @@ export interface CreationPrepareRequest extends CreationSourceSelection {
   candidateId?: string
   selection?: CreationSelection
   instruction?: string
+  /** A9: temporary provider chosen inline for this run; written back to the feature setting on success. */
+  providerId?: string
 }
 
 export interface CreationRunPrepared {
   token: string
   kind: CreationRunKind
   workId: string
+  providerId: string
   providerName: string
   model: string
   requestCount: number
@@ -206,6 +211,45 @@ export interface CreationRunPrepared {
   targetLabel: string
   expiresAt: number
   notes: string[]
+}
+
+export interface CreationPromptPreviewPart {
+  label: string
+  text: string
+}
+
+export interface CreationPromptPreview {
+  kind: CreationRunKind
+  providerId: string
+  providerName: string
+  model: string
+  requestCount: number
+  contextChars: number
+  budgetChars: number
+  contextFingerprint: string
+  parts: CreationPromptPreviewPart[]
+  notes: string[]
+}
+
+export interface CreationProviderOption {
+  id: string
+  name: string
+  model: string
+}
+
+export interface CreationProviderConfig {
+  options: CreationProviderOption[]
+  globalProviderId: string | null
+  taskProviderId: string | null
+  effectiveProviderId: string | null
+}
+
+export interface CreationTokenUsage {
+  runs: number
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  lastRunAt: number | null
 }
 
 export interface CreationRunView {
@@ -228,7 +272,7 @@ export interface CreationRunView {
 
 export type CreationCandidateKind = 'scene' | 'chapter'
 export type CreationCandidateStatus = 'active' | 'applied' | 'deleted'
-export type CreationCandidateOrigin = 'scene-drafter' | 'targeted-reviser' | 'manual' | 'assemble'
+export type CreationCandidateOrigin = 'scene-drafter' | 'chapter-drafter' | 'targeted-reviser' | 'manual' | 'assemble'
 
 export interface CreationCandidateView {
   id: string
@@ -398,6 +442,9 @@ export type CreationInvokeRequest =
   | { op: 'planProposals.list'; workId: string; status?: CreationPlanProposalStatus | 'all' }
   | { op: 'planProposals.resolve'; ids: string[]; decision: 'accept' | 'reject' }
   | { op: 'context.preview'; request: CreationContextPreviewRequest }
+  | { op: 'prompt.preview'; request: CreationPrepareRequest }
+  | { op: 'providers.get' }
+  | { op: 'providers.setTask'; providerId: string | null }
   | { op: 'runs.prepare'; request: CreationPrepareRequest }
   | { op: 'runs.start'; token: string }
   | { op: 'runs.cancel'; runId: string }
@@ -406,6 +453,8 @@ export type CreationInvokeRequest =
   | { op: 'candidates.list'; chapterId: string }
   | { op: 'candidates.get'; id: string }
   | { op: 'candidates.edit'; candidateId: string; expectedUpdatedAt: number; text: string }
+  | { op: 'candidates.createManual'; chapterId: string; title: string; text: string }
+  | { op: 'stats.tokens'; workId: string }
   | { op: 'candidates.delete'; candidateId: string }
   | { op: 'candidates.assemble'; chapterId: string; picks: CreationAssemblePick[] }
   | { op: 'review.findings.list'; candidateId: string; status?: CreationReviewStatus | 'all' }
@@ -452,6 +501,9 @@ export type CreationResultMap = {
   'planProposals.list': CreationPlanProposalView[]
   'planProposals.resolve': { accepted: number; rejected: number }
   'context.preview': CreationContextManifest
+  'prompt.preview': CreationPromptPreview
+  'providers.get': CreationProviderConfig
+  'providers.setTask': { taskProviderId: string | null }
   'runs.prepare': CreationRunPrepared
   'runs.start': CreationRunView
   'runs.cancel': boolean
@@ -460,6 +512,8 @@ export type CreationResultMap = {
   'candidates.list': CreationCandidateView[]
   'candidates.get': CreationCandidateDetailView
   'candidates.edit': CreationCandidateView
+  'candidates.createManual': CreationCandidateView
+  'stats.tokens': CreationTokenUsage
   'candidates.delete': null
   'candidates.assemble': CreationCandidateView
   'review.findings.list': CreationReviewFindingView[]
@@ -486,6 +540,11 @@ export interface CreationApi {
     resolve(ids: string[], decision: 'accept' | 'reject'): Promise<Result<{ accepted: number; rejected: number }>>
   }
   context: { preview(request: CreationContextPreviewRequest): Promise<Result<CreationContextManifest>> }
+  prompt: { preview(request: CreationPrepareRequest): Promise<Result<CreationPromptPreview>> }
+  providers: {
+    get(): Promise<Result<CreationProviderConfig>>
+    setTask(providerId: string | null): Promise<Result<{ taskProviderId: string | null }>>
+  }
   runs: {
     prepare(request: CreationPrepareRequest): Promise<Result<CreationRunPrepared>>
     start(token: string): Promise<Result<CreationRunView>>
@@ -498,6 +557,7 @@ export interface CreationApi {
     list(chapterId: string): Promise<Result<CreationCandidateView[]>>
     get(id: string): Promise<Result<CreationCandidateDetailView>>
     edit(candidateId: string, expectedUpdatedAt: number, text: string): Promise<Result<CreationCandidateView>>
+    createManual(chapterId: string, title: string, text: string): Promise<Result<CreationCandidateView>>
     delete(candidateId: string): Promise<Result<null>>
     assemble(chapterId: string, picks: CreationAssemblePick[]): Promise<Result<CreationCandidateView>>
   }
@@ -521,4 +581,5 @@ export interface CreationApi {
     preview(candidateId: string): Promise<Result<CreationFinalizePreview>>
     commit(candidateId: string, expectedChapterHash: string, expectedChapterUpdatedAt: number, expectedCandidateHash: string): Promise<Result<CreationFinalizeCommitResult>>
   }
+  stats: { tokens(workId: string): Promise<Result<CreationTokenUsage>> }
 }

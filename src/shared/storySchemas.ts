@@ -34,3 +34,4 @@ export const storyCommitmentEvidenceAddSchema = z.object({
   threadId: id, chapterId: id, quoteText: z.string().trim().min(1).max(2000), kind: z.enum(['progress','resolved']),
 }).strict()
 export const storyCommitmentEvidenceRemoveSchema = z.object({ id }).strict()
+export const storyTaskProviderSchema = z.object({ providerId: nullableId }).strict()

@@ -333,3 +333,52 @@ DTO 中所有 DTO 包含 `id/workId/chapterId/...`、时间、version、来源/�
 - 2026-12-21：项目所有者回复「v1.2 design 通过」后创建 Stage 3 tech 草稿，定义新表/迁移 0008、确定性上下文编译、`CreationRuntime`、逐 Skill 请求与严格输出校验、IPC/preload、定稿事务/记忆提案、作品包 v5、测试/性能/CC-EVAL 与待确认取舍。
 - 2026-12-21：项目所有者回复「v1.2 tech 通过」；Stage 3 确认关闭，进入 Stage 4 测试与实现。
 - 2026-12-22：按所有者指示完成 AI 助手定位收窄，不新增依赖、不新增迁移、不改 IPC/数据库。`src/core/ai-templates.ts` 新增 `AI_ASSISTANT_CAPABILITIES`（六类局部快捷能力）与 `isAiAssistantCapability`；`AiAssistantDialog` 的写作辅助与模板能力只展示六类，新增定位说明及「去章节共创写整章 →」入口（经 `AiAssistantContext.openChapterCreation` 复用 `WorkspacePage.attemptViewChange('coCreation')` 的保存/dirty 守卫）。旧 `chapter_body` 仍在 `AI_CAPABILITIES`、内置模板、历史 DTO 与回退逻辑中保留，仅不再作为新生成入口；关联测试已更新为「入口不提供 `chapter_body`、整章引导到章节共创」，历史/回退仍由原集成测试覆盖。
+
+---
+
+## 附：v1.2.1 实现补充（2026-12-23）
+
+> 相对 v1.2 tech 的增量实现说明；表结构变化仅 0010 一例，其余为服务/契约/UI 层。
+
+### 附-1 迁移 0010（`creation_candidates.kind`、`origin` 扩展）
+- `creation_candidates.kind` 增加 `chapter`；`origin_skill` 增加 `chapter-drafter`、`manual`；`scene_id` 允许为空（整章候选与外部粘贴候选不属于单一场景）。
+- 迁移实现要点（踩坑记录）：SQLite 不支持直接改 CHECK，必须先重建父表。直接 `CREATE __new → copy → DROP 旧表` 会因 `ON DELETE CASCADE` 清空 `creation_candidate_scenes`、`creation_review_findings`、`creation_memory_proposals` 等子表；`ALTER TABLE ... RENAME` 在 CHECK 使用自限定列名（`"creation_candidates"."kind"`）时会报表重命名解析错误。最终方案：`PRAGMA defer_foreign_keys=ON` → `CREATE TABLE hold_* AS SELECT *` 备份 5 张子表并 `DELETE` → 备份父表 → `DROP` 父表 → 以最终表名重建（CHECK 用非限定列名）→ 回填 → 重建索引 → 恢复子表 → `DROP hold_*`。
+- 校验脚本：`node scripts/verify-migration-0010.mjs [library.db]`（默认读 `.dev-data/library.db`，只读源库、在临时副本上迁移）。实测 14 候选 / 8 关联 / 66 线索 / 9 提案 / 11 规划建议 / 1 承接包 行数不变，`foreign_key_check` 无问题，新枚举可插入、非法枚举仍被拒。
+- **已知缺口：** `drizzle/meta` 未生成 0010 snapshot；后续若执行 `pnpm db:generate` 需先补齐快照，否则生成的迁移会以旧快照为基准。
+
+### 附-2 提示词单一来源 `src/main/services/creationPrompts.ts`
+所有模型请求（scene-drafter / chapter-drafter / planner / review / revision / memory）的提示词拼装集中到该模块，导出 `formatCreationContext`、`tailOf`、`buildSceneDrafterPrompt`、`buildChapterDrafterPrompt`、`buildPlannerPrompt`、`buildReviewPrompt`、`buildRevisionPrompt`、`buildMemorySummaryPrompt`、`buildMemoryProposalPrompt`、`buildJsonRepairPrompt`、`joinPromptParts` 及 `REVIEW_SKILLS`、`PREVIOUS_TAIL_CHARS=400`、`CONTINUITY_SUMMARY_MAX=12`。`run()` 与 `prompt.preview` 调用同一函数，因此预览与真实请求必然一致（A4 的前提）。
+
+### 附-3 `chapter-drafter` 运行路径（A3）
+- 新 run kind `chapter-drafter`：`sceneId=null`，`sceneTitleSnapshot = 整章 · <章节标题>`，一次请求、一次校验、一次落库，产出 `kind='chapter'`、`origin='chapter-drafter'` 的候选。
+- 逐场景路径保留：后一场景的请求包含前一场景**结尾原文**（`PREVIOUS_TAIL_CHARS=400`）与已完成场景落点清单，减少跨场景断裂与重复。
+- 两种路径的候选都不写正文，定稿仍走既有 `finalize.preview/commit`。
+
+### 附-4 契约与 IPC 增量
+`CreationRunKind`、`CreationCandidateOrigin` 扩枚举；`CreationPrepareRequest.providerId?`；`CreationRunPrepared.providerId`；新增 `CreationPromptPreview`/`CreationPromptPreviewPart`/`CreationProviderOption`/`CreationProviderConfig`/`CreationTokenUsage`；`CreationContextManifest.notes?`；creation op 增 `prompt.preview`、`providers.get`、`providers.setTask`、`candidates.createManual`、`stats.tokens`。故事圣经新增 `story:providers:get`、`story:providers:setTask` 两个通道（含 zod `storyTaskProviderSchema`）。
+
+### 附-5 功能级服务商绑定（A8）
+`src/main/services/ai/providers.ts` 新增 `taskProviderKey/getTaskProviderId/setTaskProviderId/resolveTaskProviderId`，键名 `aiTaskProviderId.<task>`（当前为 `creation`、`story`），值为 `providerId` 或 `null`（表示继承全局 `aiActiveProviderId`）。解析优先级：单次运行 `providerId` → 功能绑定 → 全局默认。章节共创在 run 成功完成后把本次实际使用的服务商写回功能配置（`request.providerId` 非空时），实现「随时临时选，成功后覆盖原配置」。
+
+### 附-6 上下文预算收紧（A6/A10）
+- `memoryScore` 确定性打分（场景实体命中、名称/别名命中、计划关键字命中、章节距离、锁定/规则加权），`CREATION_MEMORY_TOP_N=12`、`CREATION_MEMORY_ALWAYS_STATE_CHAPTERS=2`；强制项不参与截断，被裁条目写入 `manifest.notes`。
+- `planText` 改为紧凑场景清单（`N. 标题：目标 …；落点 …`），不再在上下文里重复六遍场景六要素；摘要窗口 3→2 章、文风样段 3→2 条。
+
+### 附-7 失败与重试边界（A9/A12）
+`askValidated` 只在 `VALIDATION_FAILED`（JSON 不可解析/形状不符）时用 `buildJsonRepairPrompt` 修复重试**一次**；网络、鉴权、超时、空内容等错误不重试，保持「失败即整批原子回滚」。审校引句无法定位时逐条丢弃并计数（A7），不整批失败。
+
+### 附-8 UI
+- `ChapterCreationView`：上下文页加「生成方式」选择（整章一次直出默认 / 逐场景打磨），`RunDialog` 加「查看/复制提示词」并内嵌 `PromptPreviewDialog`（分段 `<details>` + 复制全部/单段，`navigator.clipboard` 失败时回退 `execCommand`）；候选页加「粘贴外部正文」对话框；头部加服务商内联选择与本书 token 用量徽标；上下文页展示 `manifest.notes`。
+- `AiAssistantDialog`：当前服务区加内联服务商下拉（走既有 `ai.providers.setActive`）。
+- `StoryBibleView`：故事圣经专用服务商下拉从头部移到总览页「当前 AI 服务」面板，面板内只有这个下拉（`#sb-provider-select`，选项含「跟随全局默认（<全局服务商> · <模型>）」+ 各服务商），不再显示服务商名称/模型那一行，也没有可见标签（用 `aria-label="故事圣经用哪个模型"` 提供无障碍名）；无任何服务商时显示「尚未配置 AI 服务」提示；切换走 `storyBible.providers.setTask`。
+- `ChapterCreationView`：头部服务商下拉（`#cc-provider-select`）与故事圣经写法对齐——首项「跟随全局默认（<全局服务商> · <模型>）」，有选中服务商时显示 `<名称> · <模型>`；下拉宽度按内容自适应（`width: auto; max-width: 360px`，不再是 240px 固定裁剪）；头部操作行不再渲染内容为「章节共创」的占位徽标，只有 `usage.runs > 0` 时才显示「本书 AI 用量 … tokens / … 次」；切换走 `coCreation.providers.setTask`。
+
+### 附-9 测试
+新增 `tests/integration/v121-creation-improvements.test.ts`（5 例）：整章直出单请求并记账 token、预览与真实请求同源且不落库、外部粘贴候选版本号递增、功能级服务商切换与单次覆盖优先级、记忆 Top-N 截断与 notes。`tests/integration/v12-creation.test.ts` 两处断言按新行为调整（记忆可选、普通事实可被预算裁掉）。
+
+### 附-10 启动期临时目录依赖修复（0010 实机踩坑）
+- **现象：** 所有者本机 `pnpm dev` 打开 `.dev-data` 报「无法启动，已停止更新数据／数据库升级未完成」，`logs/main.log` 只有 `MIGRATION_FAILED`；把同一 `library.db` 复制后用 `node` 跑同一 `drizzle/` 迁移却成功。
+- **根因：** 0010 的表重建（`CREATE TABLE hold_* AS SELECT` + 多行 `DELETE` + `DROP`）需要 SQLite 把临时 b-tree 落到系统临时目录；该目录在 Electron 主进程上下文不可用时，SQLite 在迁移中途抛 `SQLITE_CANTOPEN`（`unable to open database file`），被启动层统一翻译成「数据库升级未完成」。同一 `%TEMP%` 用 `node` 写文件正常，因此不能靠「先试写一个临时文件」来判定。
+- **改动：** `src/main/db/client.ts` 的 `openDatabase` 固定 `PRAGMA temp_store = MEMORY`（迁移与运行期都不再依赖系统临时目录）；`src/main/services/startup.ts` 新增 `logStartupError`，把原始异常、`cause` 链、`TEMP/TMP`、`os.tmpdir()` 写入 `<数据目录>/logs/startup-error.log`，对外仍返回原有稳定文案。
+- **回归用例：** `tests/integration/backups-and-startup.test.ts` 的「migrates a fresh database with temp storage in memory even when the OS temp dir is missing」（`TEMP/TMP` 指向不存在目录仍能完成全量迁移，且连接 `temp_store` 为 `MEMORY`）。
+- **口径：** 不引入新依赖、不新增迁移；`temp_store` 只影响临时 b-tree，作品库规模下内存开销可忽略。

@@ -31,6 +31,12 @@ export function openDatabase(options: OpenDatabaseOptions): DatabaseHandle {
     sqlite.pragma('synchronous = FULL')
     sqlite.pragma('foreign_keys = ON')
     sqlite.pragma('busy_timeout = 5000')
+    // SQLite spills temporary btrees (table-rebuild migrations, CREATE TABLE ... AS SELECT,
+    // multi-row DELETE) into the OS temp directory. On some Windows machines that directory is
+    // unusable from the Electron main process even though ordinary file writes succeed, and SQLite
+    // then fails mid-migration with SQLITE_CANTOPEN. Keeping temp storage in memory removes that
+    // dependency; the library data is small enough for this to stay cheap.
+    sqlite.pragma('temp_store = MEMORY')
 
     const db = drizzle(sqlite, { schema })
     migrate(db, { migrationsFolder: options.migrationsFolder })

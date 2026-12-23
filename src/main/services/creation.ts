@@ -424,6 +424,34 @@ export function editCandidate(db: Db, candidateId: string, expectedUpdatedAt: nu
   }))
 }
 
+/**
+ * A5: paste-back path. The author can write a chapter in any web chat and paste it here, then
+ * finalize it and generate memory proposals — the same closed loop as an AI-drafted candidate.
+ */
+export function createManualCandidate(db: Db, chapterId: string, title: string, text: string, now: number): CreationCandidateView {
+  const normalized = normalizeCreationText(text)
+  if (normalized.length === 0) throw validation('粘贴的正文不能为空。')
+  if (countCreationChars(normalized) > 50000 || normalized.length > 200000) throw validation('粘贴的正文超过 50,000 字上限。')
+  const chapter = db.select({ chapter: schema.chapters, volume: schema.volumes }).from(schema.chapters).innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId)).innerJoin(schema.works, eq(schema.works.id, schema.volumes.workId)).where(and(eq(schema.chapters.id, chapterId), isNull(schema.chapters.deletedAt), isNull(schema.volumes.deletedAt), isNull(schema.works.deletedAt))).get()
+  if (chapter === undefined) throw notFound('章节不存在或已被删除。')
+  const workId = chapter.volume.workId
+  const plan = db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.chapterId, chapterId)).get()
+  const trimmedTitle = title.trim()
+  return asPersistence(() => db.transaction((tx) => {
+    const txDb = tx as unknown as Db
+    const id = randomUUID()
+    const version = nextCandidateVersion(txDb, chapterId, 'chapter', null)
+    txDb.insert(schema.creationCandidates).values({
+      id, workId, chapterId, kind: 'chapter', sceneId: null,
+      sceneTitleSnapshot: trimmedTitle === '' ? '外部粘贴 · 整章' : `外部粘贴 · ${trimmedTitle.slice(0, 100)}`,
+      version, contentText: normalized, originSkill: 'manual', status: 'active',
+      planVersion: plan === undefined ? null : plan.version, contextFingerprint: null, providerName: null, model: null,
+      createdAt: now, updatedAt: now,
+    }).run()
+    return candidateView(txDb.select().from(schema.creationCandidates).where(eq(schema.creationCandidates.id, id)).get()!)
+  }))
+}
+
 export function deleteCandidate(db: Db, candidateId: string, now: number): null {
   asPersistence(() => db.transaction((tx) => {
     const txDb = tx as unknown as Db

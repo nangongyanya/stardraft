@@ -4,7 +4,8 @@ import { X } from 'lucide-react'
 import type {
   CreationArcPlanGetView, CreationCandidateView, CreationCarryItem, CreationCarryView, CreationChapterPlanGetView,
   CreationContextManifest, CreationContextSourceView, CreationFinalizePreview, CreationMemoryProposalView, CreationPlanProposalView,
-  CreationPrepareRequest, CreationReviewFindingView, CreationRunPrepared, CreationRunView,
+  CreationPrepareRequest, CreationPromptPreview, CreationProviderConfig, CreationReviewFindingView, CreationRunPrepared, CreationRunView,
+  CreationTokenUsage,
 } from '@shared/creation'
 import { diffAiText } from '@core/ai-text'
 import { SETTING_TYPE_ORDER, settingTypeLabel } from '../lib/settingLabels'
@@ -22,9 +23,10 @@ const TABS: Array<{ id: Tab; label: string }> = [
 ]
 const DEFAULT_BUDGET = 20000
 const CANDIDATE_ORIGIN_LABEL: Record<CreationCandidateView['originSkill'], string> = {
-  'scene-drafter': 'AI 起草',
+  'scene-drafter': 'AI 起草（逐场景）',
+  'chapter-drafter': 'AI 起草（整章）',
   'targeted-reviser': '定向修订',
-  manual: '作者编辑',
+  manual: '作者编辑/粘贴',
   assemble: '组装',
 }
 const REVIEW_FINDING_STATUS_LABEL: Record<CreationReviewFindingView['status'], string> = {
@@ -353,7 +355,74 @@ function PlanProposalValue({ proposal, threads, entities }: { proposal: Creation
   return <p className="cc-proposal-value">{text.trim() === '' ? '未填写' : text}</p>
 }
 
-function RunDialog({ prepared, onCancel, onStart }: { prepared: CreationRunPrepared; onCancel: () => void; onStart: () => void }): React.JSX.Element {
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return
+  } catch { /* fall through to the legacy path */ }
+  const area = document.createElement('textarea')
+  area.value = text
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  const ok = document.execCommand('copy')
+  document.body.removeChild(area)
+  if (!ok) throw new Error('复制失败，请手动选中文本复制。')
+}
+
+function PromptPreviewDialog({ request, onClose }: { request: CreationPrepareRequest; onClose: () => void }): React.JSX.Element {
+  const [preview, setPreview] = useState<CreationPromptPreview | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    void window.stardraft.coCreation.prompt.preview(request).then((result) => {
+      if (!alive) return
+      if (result.ok) setPreview(result.data)
+      else setError(result.error.message)
+    }).catch((reason: unknown) => { if (alive) setError(errorMessage(reason)) })
+    return () => { alive = false }
+  }, [request])
+  const copy = (text: string, label: string): void => {
+    void copyText(text).then(() => { setStatus(`已复制${label}`); setTimeout(() => setStatus(null), 2000) }).catch((reason: unknown) => setStatus(errorMessage(reason)))
+  }
+  const allText = preview === null ? '' : preview.parts.map((part) => `【${part.label}】\n${part.text}`).join('\n\n')
+  return (
+    <div className="cc-modal-overlay" role="presentation">
+      <div className="cc-modal cc-modal-wide" role="dialog" aria-modal="true" aria-labelledby="cc-prompt-dialog-title">
+        <div className="sb-row"><h2 id="cc-prompt-dialog-title">本次将发送的提示词</h2><button type="button" className="btn btn-ghost btn-small" aria-label="关闭" onClick={onClose}><X size={16} /></button></div>
+        <p className="cc-muted">这里的内容与实际发送完全一致。可以整段复制到任意免费网页版模型里使用，再回到「候选稿 → 粘贴外部正文」形成闭环。</p>
+        {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
+        {preview === null ? (error === null ? <p className="cc-muted">正在生成预览…</p> : null) : (
+          <>
+            <ul className="cc-detail-list">
+              <li>服务商 / 模型：{preview.providerName} / {preview.model}</li>
+              <li>上下文：{preview.contextChars} 字（预算 {preview.budgetChars} 字）</li>
+              <li>请求数：{preview.requestCount} 个；指纹 {preview.contextFingerprint.slice(0, 10)}…</li>
+            </ul>
+            {preview.notes.map((note) => <p key={note} className="cc-muted">ⓘ {note}</p>)}
+            <div className="sb-row cc-dialog-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => copy(allText, '全部提示词')}>复制全部</button>
+              {status !== null ? <span className="cc-muted" role="status">{status}</span> : null}
+            </div>
+            {preview.parts.map((part, index) => (
+              <details key={`${part.label}-${index}`} className="cc-details" open={index === 0}>
+                <summary>{part.label} · {part.text.length} 字</summary>
+                <div className="sb-row cc-dialog-actions"><button type="button" className="btn btn-ghost btn-small" onClick={() => copy(part.text, `「${part.label}」`)}>复制这一段</button></div>
+                <pre className="cc-pre cc-prompt-pre">{part.text}</pre>
+              </details>
+            ))}
+          </>
+        )}
+        <div className="sb-row cc-dialog-actions"><button type="button" className="btn btn-primary" onClick={onClose}>关闭</button></div>
+      </div>
+    </div>
+  )
+}
+
+function RunDialog({ prepared, request, onCancel, onStart }: { prepared: CreationRunPrepared; request: CreationPrepareRequest; onCancel: () => void; onStart: () => void }): React.JSX.Element {
+  const [previewOpen, setPreviewOpen] = useState(false)
   return (
     <div className="cc-modal-overlay" role="presentation">
       <div className="cc-modal" role="dialog" aria-modal="true" aria-labelledby="cc-run-dialog-title">
@@ -368,10 +437,12 @@ function RunDialog({ prepared, onCancel, onStart }: { prepared: CreationRunPrepa
         </ul>
         {prepared.notes.map((note) => <p key={note} className="cc-muted">ⓘ {note}</p>)}
         <div className="sb-row cc-dialog-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => setPreviewOpen(true)}>查看/复制提示词</button>
           <button type="button" className="btn btn-secondary" onClick={onCancel}>取消</button>
           <button type="button" className="btn btn-primary" onClick={onStart}>确认开始</button>
         </div>
       </div>
+      {previewOpen ? <PromptPreviewDialog request={request} onClose={() => setPreviewOpen(false)} /> : null}
     </div>
   )
 }
@@ -385,7 +456,7 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
   const [tab, setTab] = useState<Tab>('plan')
   const [refreshKey, setRefreshKey] = useState(0)
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null)
-  const [prepared, setPrepared] = useState<CreationRunPrepared | null>(null)
+  const [prepared, setPrepared] = useState<{ run: CreationRunPrepared; request: CreationPrepareRequest } | null>(null)
   const [run, setRun] = useState<CreationRunView | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -479,13 +550,13 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
     setMessage(null)
     try {
       const next = await unwrap(window.stardraft.coCreation.runs.prepare(request))
-      setPrepared(next)
+      setPrepared({ run: next, request })
     } catch (reason) { setError(errorMessage(reason)) }
   }, [])
 
   const startRun = useCallback(async (): Promise<void> => {
     if (prepared === null) return
-    const token = prepared.token
+    const token = prepared.run.token
     setPrepared(null)
     setError(null)
     try {
@@ -500,6 +571,24 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
     try { await unwrap(window.stardraft.coCreation.runs.cancel(run.id)) } catch (reason) { setError(errorMessage(reason)) }
   }, [run])
 
+  const [providerConfig, setProviderConfig] = useState<CreationProviderConfig | null>(null)
+  const [usage, setUsage] = useState<CreationTokenUsage | null>(null)
+  const providerOptions = providerConfig?.options ?? []
+  const globalProviderOption = providerOptions.find((option) => option.id === providerConfig?.globalProviderId) ?? null
+  const loadProvider = useCallback(async (): Promise<void> => {
+    try { setProviderConfig(await unwrap(window.stardraft.coCreation.providers.get())) } catch { /* 服务商列表不可用时保持静默，运行时仍会给出明确错误 */ }
+    try { setUsage(await unwrap(window.stardraft.coCreation.stats.tokens(workId))) } catch { /* 用量统计失败不影响创作流程 */ }
+  }, [workId])
+  useEffect(() => { void loadProvider() }, [loadProvider, refreshKey])
+  const switchProvider = useCallback(async (value: string): Promise<void> => {
+    setError(null)
+    try {
+      const next = await unwrap(window.stardraft.coCreation.providers.setTask(value === '' ? null : value))
+      setMessage(next.taskProviderId === null ? '章节共创已改为跟随全局默认服务商。' : '已切换章节共创使用的服务商；之后每次运行都用它，成功完成后会写回这一配置。')
+      await loadProvider()
+    } catch (reason) { setError(errorMessage(reason)) }
+  }, [loadProvider])
+
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
@@ -513,9 +602,26 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
       <div className="sb-head">
         <div>
           <h1>章节共创</h1>
-          <p>先规划并锁定蓝图，再让 AI 按场景写候选。候选不会自动成为正文或正史。</p>
+          <p>先规划并锁定蓝图，再让 AI 一次写完本章或按场景打磨。候选不会自动成为正文或正史。</p>
         </div>
-        <div className="sb-head-actions"><span className="sb-badge">章节共创</span></div>
+        <div className="sb-head-actions">
+          {providerConfig !== null && providerConfig.options.length > 0 ? (
+            <span className="cc-provider-picker">
+              <select
+                id="cc-provider-select"
+                className="select"
+                value={providerConfig.taskProviderId ?? ''}
+                onChange={(event) => void switchProvider(event.target.value)}
+              >
+                <option value="">跟随全局默认{globalProviderOption !== null ? `（${globalProviderOption.name} · ${globalProviderOption.model}）` : ''}</option>
+                {providerConfig.options.map((option) => (
+                  <option key={option.id} value={option.id}>{option.name} · {option.model}</option>
+                ))}
+              </select>
+            </span>
+          ) : null}
+          {usage !== null && usage.runs > 0 ? <span className="sb-badge">本书 AI 用量 {usage.totalTokens.toLocaleString()} tokens / {usage.runs} 次</span> : null}
+        </div>
       </div>
       {chapters.length === 0 ? (
         <div className="sb-card"><h2>还没有章节</h2><p>先写一章或导入正文，再开始章节共创。</p></div>
@@ -552,7 +658,7 @@ export const ChapterCreationView = forwardRef<ChapterCreationViewHandle, Props>(
           </div>
         </>
       )}
-      {prepared !== null ? <RunDialog prepared={prepared} onCancel={() => setPrepared(null)} onStart={() => void startRun()} /> : null}
+      {prepared !== null ? <RunDialog prepared={prepared.run} request={prepared.request} onCancel={() => setPrepared(null)} onStart={() => void startRun()} /> : null}
       <ConfirmDialog
         open={pendingGuard !== null}
         title="放弃未保存的修改？"
@@ -752,6 +858,8 @@ function ContextTab({ workId, chapterId, refreshKey, onPrepare, onTab }: { workI
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [planScenes, setPlanScenes] = useState<string[]>([])
+  // A3: 整章一次直出是默认路径；逐场景打磨作为可选项保留。
+  const [mode, setMode] = useState<'chapter' | 'scene'>('chapter')
   const compile = useCallback(async (nextBudget = budget, keys = selected): Promise<void> => {
     setError(null)
     try {
@@ -775,13 +883,19 @@ function ContextTab({ workId, chapterId, refreshKey, onPrepare, onTab }: { workI
     void compile(budget, next)
   }
   const runGeneration = async (): Promise<void> => {
-    if (manifest === null || planScenes.length === 0) return
+    if (manifest === null) return
+    if (mode === 'scene' && planScenes.length === 0) return
     setBusy(true); setError(null)
     try {
-      await onPrepare({ kind: 'scene-drafter', workId, chapterId, sceneIds: planScenes, budgetChars: manifest.budgetChars, selectedOptionalKeys: manifest.selectedOptionalKeys })
+      if (mode === 'chapter') {
+        await onPrepare({ kind: 'chapter-drafter', workId, chapterId, budgetChars: manifest.budgetChars, selectedOptionalKeys: manifest.selectedOptionalKeys })
+      } else {
+        await onPrepare({ kind: 'scene-drafter', workId, chapterId, sceneIds: planScenes, budgetChars: manifest.budgetChars, selectedOptionalKeys: manifest.selectedOptionalKeys })
+      }
     } finally { setBusy(false) }
   }
   const ready = manifest !== null && manifest.blockers.length === 0 && manifest.overBudget.length === 0
+  const canGenerate = ready && (mode === 'chapter' || planScenes.length > 0)
   return (
     <section className="sb-card">
       <h2>上下文编译</h2>
@@ -791,9 +905,15 @@ function ContextTab({ workId, chapterId, refreshKey, onPrepare, onTab }: { workI
         <label className="field-label" htmlFor="cc-budget">上下文预算（字）</label>
         <input id="cc-budget" className="input" inputMode="numeric" value={budget} onChange={(event) => setBudget(event.target.value)} />
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setSelected(null); void compile(budget, null) }}>重新编译</button>
-        <button type="button" className="btn btn-primary" disabled={busy || !ready || planScenes.length === 0} onClick={() => void runGeneration()}>确认本次生成</button>
+        <label className="field-label" htmlFor="cc-mode">生成方式</label>
+        <select id="cc-mode" className="select" value={mode} onChange={(event) => setMode(event.target.value === 'scene' ? 'scene' : 'chapter')}>
+          <option value="chapter">整章一次直出（推荐，1 次请求）</option>
+          <option value="scene">逐场景打磨（每场景 1 次请求）</option>
+        </select>
+        <button type="button" className="btn btn-primary" disabled={busy || !canGenerate} onClick={() => void runGeneration()}>确认本次生成</button>
       </div>
-      {planScenes.length === 0 ? <p className="cc-muted">还没有场景计划，或蓝图尚未锁定。请先在「规划」页补全并锁定蓝图。</p> : null}
+      <p className="cc-muted">{mode === 'chapter' ? '整章直出：一次请求写完本章，场景之间由模型连续过渡，最容易避免“硬拼”和重复。' : '逐场景打磨：每个场景单独请求，后一场景会收到前一场景结尾原文与已完成场景落点。'}</p>
+      {mode === 'scene' && planScenes.length === 0 ? <p className="cc-muted">还没有场景计划，或蓝图尚未锁定。请先在「规划」页补全并锁定蓝图。</p> : null}
       {manifest === null ? <p className="cc-muted">正在编译上下文…</p> : (
         <>
           <div className="cc-context-summary">
@@ -802,6 +922,7 @@ function ContextTab({ workId, chapterId, refreshKey, onPrepare, onTab }: { workI
             <span className="cc-muted">必选 {manifest.sources.filter((source) => source.required).length} 项</span>
           </div>
           {manifest.blockers.map((blocker) => <p key={blocker.code} className="inline-error" role="alert">{blocker.message} <button type="button" className="btn btn-ghost btn-small" onClick={() => onTab('plan')}>去规划</button></p>)}
+          {(manifest.notes ?? []).map((note) => <p key={note} className="cc-muted">ⓘ {note}</p>)}
           {manifest.overBudget.length > 0 ? <div className="inline-error" role="alert">{manifest.overBudget[0]!.message}</div> : null}
           {manifest.groups.map((group) => (
             <details key={group.group} className="cc-details" open>
@@ -833,6 +954,9 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
   const [picks, setPicks] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<CreationCandidateView | null>(null)
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteTitle, setPasteTitle] = useState('')
+  const [pasteText, setPasteText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -870,6 +994,14 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
     setEditing(null); onDirtyChange?.(false); onSelectCandidate(created.id); setMessage(`已保存为新候选版本 V${created.version}，旧版本保留。`); await load()
   })
   const remove = (candidate: CreationCandidateView): void => { setPendingDelete(candidate) }
+  const savePasted = (): Promise<void> => run(async () => {
+    const text = pasteText.trim()
+    if (text.length === 0) throw new Error('请先粘贴正文内容。')
+    const created = await unwrap(window.stardraft.coCreation.candidates.createManual(chapterId, pasteTitle.trim(), text))
+    setPasteOpen(false); setPasteTitle(''); setPasteText(''); onSelectCandidate(created.id)
+    setMessage(`已作为章节候选 V${created.version} 收入；并发起「生成记忆提案」所需的前置步骤在你到「定稿」页完成。`)
+    await load()
+  })
   const doRemove = (): Promise<void> => run(async () => {
     if (pendingDelete === null) return
     await unwrap(window.stardraft.coCreation.candidates.delete(pendingDelete.id)); if (selectedCandidateId === pendingDelete.id) onSelectCandidate(null); setPendingDelete(null); await load()
@@ -879,8 +1011,8 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
       <CcError error={error} />
       {message !== null ? <p className="cc-notice" role="status">{message}</p> : null}
       <section className="sb-card">
-        <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
-        <p className="cc-muted">候选稿与正文/正史隔离，不计字数、不进入搜索或快照；只有作者定稿才写正文。</p>
+        <div className="sb-row"><h2>场景候选</h2><div className="sb-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setPasteOpen(true)}>粘贴外部正文…</button><button type="button" className="btn btn-secondary" disabled={busy || scenes.length === 0} onClick={() => void generateAll()}>生成全部场景候选</button><button type="button" className="btn btn-ghost" onClick={() => onTab('context')}>去上下文</button></div></div>
+        <p className="cc-muted">候选稿与正文/正史隔离，不计字数、不进入搜索或快照；只有作者定稿才写正文。用网页版模型写好的整章正文可以「粘贴外部正文」收进来，再照常审校、定稿并生成记忆提案。</p>
         {scenes.length === 0 ? <p className="cc-muted">还没有已锁定的场景计划，请先到「规划」页补全并锁定蓝图。</p> : null}
         {scenes.map((scene) => {
           const list = sceneCandidates.filter((candidate) => candidate.sceneId === scene.id)
@@ -944,6 +1076,23 @@ function CandidatesTab({ workId, chapterId, refreshKey, selectedCandidateId, onS
       >
         {pendingDelete !== null ? `删除候选稿 V${pendingDelete.version}？只删除这份候选，不改正文或正史。` : ''}
       </ConfirmDialog>
+      {pasteOpen ? (
+        <div className="cc-modal-overlay" role="presentation">
+          <div className="cc-modal" role="dialog" aria-modal="true" aria-labelledby="cc-paste-title">
+            <h2 id="cc-paste-title">粘贴外部正文</h2>
+            <p className="cc-muted">把在其它模型里写好的本章正文粘贴进来，存为一份章节候选。仍不计入字数、不写正文，需要你到「定稿」页确认。</p>
+            <label className="field-label" htmlFor="cc-paste-name">版本备注（可选）</label>
+            <input id="cc-paste-name" className="input" value={pasteTitle} maxLength={120} onChange={(event) => setPasteTitle(event.target.value)} placeholder="例如：网页版 GPT 直出第 1 稿" />
+            <label className="field-label" htmlFor="cc-paste-text">正文内容</label>
+            <textarea id="cc-paste-text" className="textarea" rows={10} value={pasteText} onChange={(event) => setPasteText(event.target.value)} placeholder="粘贴整章正文…" />
+            <p className="cc-muted">当前 {pasteText.length} 字（上限 200000）。</p>
+            <div className="sb-row cc-dialog-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => { setPasteOpen(false); setPasteTitle(''); setPasteText('') }}>取消</button>
+              <button type="button" className="btn btn-primary" disabled={busy || pasteText.trim().length === 0} onClick={() => void savePasted()}>存为章节候选</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   )
 }

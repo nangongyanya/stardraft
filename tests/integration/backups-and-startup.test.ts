@@ -239,8 +239,39 @@ describe('startup protection', () => {
     }
   })
 
-  it('blocks startup on a corrupt database without overwriting it or creating a backup', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'stardraft-corrupt-test-'))
+  /**
+   * Regression: a table-rebuild migration (0010) needs SQLite temp storage. On machines where the
+   * OS temp directory is unusable from the Electron main process, that surfaced as
+   * `SQLITE_CANTOPEN` mid-migration and the app refused to start. The connection now keeps temp
+   * storage in memory, so opening and migrating never depends on `%TEMP%`.
+   */
+  it('migrates a fresh database with temp storage in memory even when the OS temp dir is missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'stardraft-temp-store-test-'))
+    const previousTemp = process.env.TEMP
+    const previousTmp = process.env.TMP
+    process.env.TEMP = join(dir, 'missing-temp')
+    process.env.TMP = join(dir, 'missing-temp')
+    try {
+      const handle = openDatabase({
+        filePath: join(dir, 'library.db'),
+        migrationsFolder: resolve(process.cwd(), 'drizzle'),
+      })
+      try {
+        expect(handle.sqlite.pragma('temp_store', { simple: true })).toBe(2)
+        expect(schemaVersionOf(handle)).toBe(readMigrationFiles({ migrationsFolder: resolve(process.cwd(), 'drizzle') }).length)
+      } finally {
+        handle.close()
+      }
+    } finally {
+      if (previousTemp === undefined) delete process.env.TEMP
+      else process.env.TEMP = previousTemp
+      if (previousTmp === undefined) delete process.env.TMP
+      else process.env.TMP = previousTmp
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+    }
+  })
+
+  it('blocks startup on a corrupt database without overwriting it or creating a backup', async () => {    const dir = mkdtempSync(join(tmpdir(), 'stardraft-corrupt-test-'))
     try {
       const file = join(dir, 'library.db')
       writeFileSync(file, 'this is not a sqlite database')

@@ -71,6 +71,13 @@
       "when": 1797917113462,
       "tag": "0009_v12_ai_reasoning",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798013728576,
+      "tag": "0010_v121_chapter_drafter",
+      "breakpoints": true
     }
   ]
 }

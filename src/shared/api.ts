@@ -1,4 +1,4 @@
-import type { CreationApi } from './creation'
+import type { CreationApi, CreationProviderConfig } from './creation'
 import type {
   AiApplyCommitRequest,
   AiCommitRevertRequest,
@@ -287,6 +287,10 @@ export interface StardraftApi {
       start(request: { token: string }): Promise<Result<StoryRunView>>
       cancel(runId: string): Promise<Result<boolean>>
       onEvent(listener: (event: StoryRunEvent) => void): () => void
+    }
+    providers: {
+      get(): Promise<Result<CreationProviderConfig>>
+      setTask(providerId: string | null): Promise<Result<{ taskProviderId: string | null }>>
     }
   }
   coCreation: CreationApi

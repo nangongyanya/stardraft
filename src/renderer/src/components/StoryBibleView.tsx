@@ -5,6 +5,7 @@ import type {
   StoryCommitmentView, StoryEntryInput, StoryEntryRevisionView, StoryEntryView, StoryFindingView, StoryOverview,
   StoryProposalView, StoryReportView, StoryRunPrepareView, StoryRunView, StorySummaryView, StoryVoiceProfileView,
 } from '@shared/story'
+import type { CreationProviderConfig } from '@shared/creation'
 
 interface Props { workId: string; tree: WorkTree; activeChapterId: string | null }
 type Tab = 'overview' | 'pending' | 'entries' | 'timeline' | 'threads' | 'summaries' | 'voice' | 'reports'
@@ -488,6 +489,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
   const [sampleQuote, setSampleQuote] = useState('')
   const [activeRun, setActiveRun] = useState<StoryRunView | null>(null)
   const [pendingRun, setPendingRun] = useState<StoryRunPrepareView | null>(null)
+  const [providerConfig, setProviderConfig] = useState<CreationProviderConfig | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const refreshSeq = useRef(0)
   const lastEditedIdRef = useRef<string | null>(null)
@@ -531,6 +533,17 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     document.getElementById(`sb-entry-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [showForm, entries])
   useEffect(() => window.stardraft.storyBible.runs.onEvent((run) => { if (run.workId === workId) { setActiveRun(run); if (run.status !== 'running') void refresh() } }), [workId, refresh])
+  const loadProviderConfig = useCallback(async (): Promise<void> => {
+    const res = await window.stardraft.storyBible.providers.get()
+    if (res.ok) setProviderConfig(res.data)
+  }, [])
+  useEffect(() => { void loadProviderConfig() }, [loadProviderConfig])
+  const switchProvider = async (value: string): Promise<void> => {
+    const res = await window.stardraft.storyBible.providers.setTask(value === '' ? null : value)
+    if (!res.ok) { setError(errorText(res.error)); return }
+    setNotice(value === '' ? '故事圣经已改为跟随全局默认服务商。' : '已切换故事圣经使用的服务商；之后每次运行都用它。')
+    await loadProviderConfig()
+  }
 
   const act = async (task: () => Promise<ActionResult>, success: string): Promise<boolean> => {
     setBusy(true); setError(null); setNotice(null)
@@ -606,6 +619,9 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
   const statusLabel = (run: StoryRunView): string => run.status === 'completed' ? '已完成' : run.status === 'cancelled' ? '已取消' : run.status === 'failed' ? '失败' : '运行中'
   const editingListed = editing !== null && visibleEntries.some((entry) => entry.id === editing.id)
   const showTopForm = showForm && (editing === null || !editingListed)
+  const providerOptions = providerConfig?.options ?? []
+  const globalProviderOption = providerOptions.find((option) => option.id === providerConfig?.globalProviderId) ?? null
+  const providerLocked = busy || activeRun?.status === 'running'
 
   return <main className="story-bible-page" aria-label="故事圣经">
     <header className="sb-head"><div><h1>故事圣经</h1><p>可信的事实、随章节变化的状态与有证据的审查；AI 只提议，你确认才算数。</p></div>
@@ -636,9 +652,26 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
       <div className="sb-overview-panels">
         <div className="sb-overview-panel">
           <div className="sb-overview-panel-title">当前 AI 服务</div>
-          {overview === null || overview.provider === null
-            ? <p className="inline-notice">尚未配置 AI 服务。仍可手动维护并运行本地规则；AI 抽取与摘要需先配置模型服务。</p>
-            : <div className="sb-overview-service-value">{overview.provider.name}<span>{overview.provider.model}</span></div>}
+          {providerOptions.length > 0 ? (
+            <>
+              <select
+                id="sb-provider-select"
+                className="select"
+                aria-label="故事圣经用哪个模型"
+                value={providerConfig?.taskProviderId ?? ''}
+                disabled={providerLocked}
+                onChange={(event) => void switchProvider(event.target.value)}
+              >
+                <option value="">跟随全局默认{globalProviderOption !== null ? `（${globalProviderOption.name} · ${globalProviderOption.model}）` : ''}</option>
+                {providerOptions.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.model}</option>)}
+              </select>
+              <p className="field-help">
+                {providerConfig?.taskProviderId === null || providerConfig === null
+                  ? '跟随全局默认：就是「AI 助手 → 服务与模板」里标着「当前使用」的那个配置，改它会同时影响故事圣经。'
+                  : '已单独指定：只影响故事圣经的 AI 抽取、辅助审查与摘要；其它功能仍按各自配置或全局默认。'}
+              </p>
+            </>
+          ) : <p className="inline-notice">尚未配置 AI 服务。仍可手动维护并运行本地规则；AI 抽取与摘要需先配置模型服务。</p>}
         </div>
         <div className="sb-overview-panel">
           <div className="sb-overview-panel-title">快捷入口</div>

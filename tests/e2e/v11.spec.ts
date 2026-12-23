@@ -160,6 +160,13 @@ test('v1.1 故事圣经：受控 AI 抽取先到待确认，作者在界面接�
     await window.reload({ waitUntil: 'domcontentloaded' })
     await window.getByRole('button', { name: '打开作品：AI 候选验收稿' }).click()
     await window.getByRole('tab', { name: '故事圣经' }).click()
+    // 服务商切换只放在总览的「当前 AI 服务」面板里，顶部操作行不再有模型筛选。
+    const servicePanel = window.locator('.sb-overview-panel').filter({ hasText: '当前 AI 服务' })
+    await expect(servicePanel.getByLabel('故事圣经用哪个模型')).toBeVisible()
+    await expect(servicePanel.locator('#sb-provider-select')).toHaveValue('')
+    await expect(servicePanel.locator('.sb-overview-service-value')).toHaveCount(0)
+    await expect(servicePanel.locator('#sb-provider-select option')).toContainText(['跟随全局默认（受控验收模型 · story-test）', '受控验收模型 · story-test'])
+    await expect(window.locator('.sb-head-actions select')).toHaveCount(0)
     await window.getByRole('button', { name: '从正文抽取' }).click()
     await window.getByRole('button', { name: '确认开始' }).click()
     await expect(window.getByText(/故事圣经任务：已完成/)).toBeVisible({ timeout: 15000 })

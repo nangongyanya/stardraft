@@ -76,13 +76,16 @@ const sourceSelection = {
   selectedOptionalKeys: z.array(z.string().min(1).max(300)).max(200).optional(),
 }
 
+const providerSelection = { providerId: id.optional() }
+
 export const creationPrepareSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('arc-planner'), workId: id, volumeId: id }).strict(),
-  z.object({ kind: z.literal('chapter-planner'), workId: id, chapterId: id }).strict(),
-  z.object({ kind: z.literal('scene-drafter'), workId: id, chapterId: id, sceneIds: z.array(id).min(1).max(30), ...sourceSelection }).strict(),
-  z.object({ kind: z.literal('review'), workId: id, candidateId: id }).strict(),
-  z.object({ kind: z.literal('targeted-reviser'), workId: id, candidateId: id, selection: selectionSchema, instruction: z.string().max(1000).optional() }).strict(),
-  z.object({ kind: z.literal('memory-steward'), workId: id, chapterId: id, ...sourceSelection }).strict(),
+  z.object({ kind: z.literal('arc-planner'), workId: id, volumeId: id, ...providerSelection }).strict(),
+  z.object({ kind: z.literal('chapter-planner'), workId: id, chapterId: id, ...providerSelection }).strict(),
+  z.object({ kind: z.literal('chapter-drafter'), workId: id, chapterId: id, ...sourceSelection, ...providerSelection }).strict(),
+  z.object({ kind: z.literal('scene-drafter'), workId: id, chapterId: id, sceneIds: z.array(id).min(1).max(30), ...sourceSelection, ...providerSelection }).strict(),
+  z.object({ kind: z.literal('review'), workId: id, candidateId: id, ...providerSelection }).strict(),
+  z.object({ kind: z.literal('targeted-reviser'), workId: id, candidateId: id, selection: selectionSchema, instruction: z.string().max(1000).optional(), ...providerSelection }).strict(),
+  z.object({ kind: z.literal('memory-steward'), workId: id, chapterId: id, ...sourceSelection, ...providerSelection }).strict(),
 ])
 
 export const creationRunStartSchema = z.object({ token: z.string().min(1).max(300) }).strict()
@@ -137,6 +140,9 @@ export const creationInvokeRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('planProposals.list'), workId: id, status: z.enum(['pending', 'accepted', 'rejected', 'all']).optional() }).strict(),
   z.object({ op: z.literal('planProposals.resolve'), ids: z.array(id).min(1).max(200), decision: z.enum(['accept', 'reject']) }).strict(),
   z.object({ op: z.literal('context.preview'), request: creationContextPreviewSchema }).strict(),
+  z.object({ op: z.literal('prompt.preview'), request: creationPrepareSchema }).strict(),
+  z.object({ op: z.literal('providers.get') }).strict(),
+  z.object({ op: z.literal('providers.setTask'), providerId: id.nullable() }).strict(),
   z.object({ op: z.literal('runs.prepare'), request: creationPrepareSchema }).strict(),
   z.object({ op: z.literal('runs.start'), token: z.string().min(1).max(300) }).strict(),
   z.object({ op: z.literal('runs.cancel'), runId: id }).strict(),
@@ -145,6 +151,8 @@ export const creationInvokeRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('candidates.list'), chapterId: id }).strict(),
   z.object({ op: z.literal('candidates.get'), id }).strict(),
   z.object({ op: z.literal('candidates.edit'), candidateId: id, expectedUpdatedAt: z.number().int().nonnegative(), text: z.string().min(1).max(200000) }).strict(),
+  z.object({ op: z.literal('candidates.createManual'), chapterId: id, title: z.string().trim().max(120), text: z.string().min(1).max(200000) }).strict(),
+  z.object({ op: z.literal('stats.tokens'), workId: id }).strict(),
   z.object({ op: z.literal('candidates.delete'), candidateId: id }).strict(),
   z.object({ op: z.literal('candidates.assemble'), chapterId: id, picks: z.array(z.object({ sceneId: id, sceneCandidateId: id }).strict()).min(1).max(60) }).strict(),
   z.object({ op: z.literal('review.findings.list'), candidateId: id, status: z.enum(['open', 'handled', 'ignored', 'false_positive', 'all']).optional() }).strict(),

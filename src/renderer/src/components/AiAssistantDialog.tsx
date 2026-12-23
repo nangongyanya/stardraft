@@ -840,13 +840,24 @@ export function AiAssistantDialog({ open, context, onClose, onDirtyChange }: AiA
                 <div className="ai-generate-layout">
                   <div className="ai-control-panel">
                     <div className="ai-current-provider">
-                      {activeProvider !== null ? <><strong>当前服务：{activeProvider.name} · {activeProvider.model}</strong>{!activeProvider.keyAvailable ? <span className="field-error">密钥不可用，请重新输入。</span> : null}</> : <><strong>尚未配置可用的模型服务</strong><span className="field-help">只在你点击测试或开始生成时才联网。</span></>}
+                      {activeProvider !== null ? <>{!activeProvider.keyAvailable ? <span className="field-error">密钥不可用，请重新输入。</span> : null}</> : <><strong>尚未配置可用的模型服务</strong><span className="field-help">只在你点击测试或开始生成时才联网。</span></>}
+                      {providers.length > 1 ? (
+                        <select
+                          className="select ai-provider-switch"
+                          aria-label="临时切换本次使用的模型服务"
+                          value={activeProvider?.id ?? ''}
+                          disabled={starting}
+                          onChange={(event) => { void setActiveProvider(event.target.value) }}
+                        >
+                          {providers.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
+                        </select>
+                      ) : null}
                       <button type="button" className="btn btn-ghost btn-small" onClick={() => setTab('settings')}>管理</button>
                     </div>
                     {/* <p className="field-help">当前服务与「章节共创」共用；这里的调用记在「生成历史」，章节共创的候选与运行记录留在共创视图。</p> */}
                     <div className="ai-scope-note" role="note" aria-label="AI 助手功能定位">
                       <strong>局部即用，整章请走「章节共创」</strong>
-                      <p>AI 助手仅提供续写、扩写、缩写、润色、起名五种局部写作辅助，整章请到章节共创：规划并锁定蓝图、编译上下文、生成场景候选，再由你审校定稿。</p>
+                      <p>AI 助手仅提供续写、扩写、缩写、润色、起名五种局部写作辅助，整章请到章节共创。</p>
                       {context?.openChapterCreation !== undefined ? <button type="button" className="btn btn-secondary btn-small" onClick={goToChapterCreation}>去章节共创写整章 →</button> : <p className="ai-scope-hint">打开作品后，从顶部「章节共创」进入完整整章流程。</p>}
                     </div>
                     <div className="ai-capability-grid" role="tablist" aria-label="生成能力">

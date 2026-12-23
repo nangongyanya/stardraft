@@ -7,7 +7,6 @@ import type { PmDoc } from '../../src/shared/types'
 let server: Server
 let port = 0
 const TEXT_1 = '雨夜里，林晚推开了钟楼的门。\n\n她看见桌上留着一盏灯。'
-const TEXT_2 = '楼梯上传来脚步声。\n\n林晚握紧了手里的钥匙。'
 
 test.beforeAll(async () => {
   let index = 0
@@ -17,7 +16,6 @@ test.beforeAll(async () => {
       { field: 'scenes', value: [{ title: '开场场景', goal: '测试场景目标', obstacle: '测试阻力', turn: '测试转折', result: '测试结果', targetWords: 600, entityIds: ['林晚'], threads: ['钟楼之灯|推进'] }], rationale: '按名称给出场景建议' },
     ] }),
     JSON.stringify({ schemaVersion: 1, text: TEXT_1 }),
-    JSON.stringify({ schemaVersion: 1, text: TEXT_2 }),
     JSON.stringify({ schemaVersion: 1, findings: [{ category: 'voice', title: '口吻略生硬', explanation: '句子偏硬', suggestion: '稍微放柔', quote: '林晚推开了钟楼的门' }] }),
     JSON.stringify({ schemaVersion: 1, findings: [] }),
     JSON.stringify({ schemaVersion: 1, replacement: '林晚轻轻推开了钟楼的门' }),
@@ -39,7 +37,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { await new Promise<void>((resolve) => server.close(() => resolve())) })
 
-test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 → 审校/定向修订 → 定稿 → 记忆提案', async ({ window }) => {
+test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 整章直出候选 → 审校/定向修订 → 定稿 → 记忆提案', async ({ window }) => {
   const seeded = await window.evaluate(async (baseUrl) => {
     const api = (globalThis as unknown as { stardraft: StardraftApi }).stardraft
     const created = await api.works.create({ title: '章节共创验收稿', genre: '悬疑', synopsis: '', targetWords: null })
@@ -66,6 +64,11 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await window.getByRole('button', { name: '打开作品：章节共创验收稿' }).click()
   await window.getByRole('tab', { name: '章节共创' }).click()
   await expect(window.getByRole('heading', { name: '章节共创' })).toBeVisible()
+  // 头部模型下拉沿用故事圣经写法：跟随全局默认要带出全局服务商与模型；未产生用量时不显示多余徽标。
+  const ccProviderSelect = window.locator('#cc-provider-select')
+  await expect(ccProviderSelect).toHaveValue('')
+  await expect(ccProviderSelect.locator('option').first()).toHaveText('跟随全局默认（章节共创本地测试 · fake-creation）')
+  await expect(window.locator('.sb-head-actions .sb-badge')).toHaveCount(0)
 
   // 1) 手工规划、保存并锁定
   await window.getByLabel('弧线目标').fill('未保存的草稿')
@@ -131,15 +134,24 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await window.getByLabel('场景目标').nth(1).fill('查看灯')
   await window.getByRole('button', { name: '保存蓝图草稿' }).click()
   await expect(window.getByRole('button', { name: '锁定蓝图' })).toBeVisible()
-  const chapterActionRow = window.locator('.cc-chapter-action-row')
+  // 章节蓝图底部操作行是单行靠左成组：保存蓝图草稿 → 锁定蓝图 → 添加场景 → AI 建议蓝图 依次水平排列。
+  const chapterActionRow = window.locator('.cc-action-row').filter({ hasText: '保存蓝图草稿' })
   const chapterActionRowBox = await chapterActionRow.boundingBox()
+  const saveChapterBox = await window.getByRole('button', { name: '保存蓝图草稿' }).boundingBox()
   const lockBlueprintBox = await window.getByRole('button', { name: '锁定蓝图' }).boundingBox()
   const addSceneBox = await window.getByRole('button', { name: '添加场景' }).last().boundingBox()
   const aiBlueprintBox = await window.getByRole('button', { name: 'AI 建议蓝图', exact: true }).boundingBox()
-  if (chapterActionRowBox === null || lockBlueprintBox === null || addSceneBox === null || aiBlueprintBox === null) throw new Error('blueprint action geometry unavailable')
-  expect(Math.abs((lockBlueprintBox.x + lockBlueprintBox.width / 2) - (chapterActionRowBox.x + chapterActionRowBox.width / 2))).toBeLessThanOrEqual(2)
-  expect(addSceneBox.x).toBeGreaterThan(lockBlueprintBox.x)
-  expect(aiBlueprintBox.x).toBeGreaterThan(addSceneBox.x)
+  if (chapterActionRowBox === null || saveChapterBox === null || lockBlueprintBox === null || addSceneBox === null || aiBlueprintBox === null) throw new Error('blueprint action geometry unavailable')
+  const rowCenterY = chapterActionRowBox.y + chapterActionRowBox.height / 2
+  for (const actionBox of [saveChapterBox, lockBlueprintBox, addSceneBox, aiBlueprintBox]) {
+    expect(Math.abs(actionBox.y + actionBox.height / 2 - rowCenterY)).toBeLessThanOrEqual(2)
+  }
+  expect(saveChapterBox.x).toBeLessThan(lockBlueprintBox.x)
+  expect(lockBlueprintBox.x).toBeLessThan(addSceneBox.x)
+  expect(addSceneBox.x).toBeLessThan(aiBlueprintBox.x)
+  expect(Math.abs(saveChapterBox.x - chapterActionRowBox.x)).toBeLessThanOrEqual(2)
+  // 蓝图表单内的操作行靠左成组（不是两端拉开），相邻按钮间距保持在常规间隙内。
+  expect(addSceneBox.x - (lockBlueprintBox.x + lockBlueprintBox.width)).toBeLessThanOrEqual(20)
 
   // AI 建议蓝图从卡片底部发起后，应回到顶部展示运行状态；模型用名称/管道形式给出的 threads 也要归一化为真实 ID。
   await window.getByRole('button', { name: 'AI 建议蓝图', exact: true }).click()
@@ -160,20 +172,19 @@ test('v1.2 章节共创：蓝图锁定 → 上下文确认 → 分场景候选 �
   await window.getByRole('button', { name: '锁定蓝图' }).click()
   await expect(window.getByText('已锁定').first()).toBeVisible()
 
-  // 2) 上下文确认与分场景候选
+  // 2) 上下文确认：默认整章一次直出，直接产出章节候选 V1
   await window.getByRole('tab', { name: /上下文/ }).click()
   await expect(window.getByText(/已确认 \/ 锁定的故事记忆|已确认 \/ 锁定/).first()).toBeVisible()
+  await expect(window.getByLabel('生成方式')).toHaveValue('chapter')
   await window.getByRole('button', { name: '确认本次生成' }).click()
   const runDialog = window.getByRole('dialog', { name: '确认本次 AI 运行' })
   await expect(runDialog).toBeVisible()
-  await expect(runDialog).toContainText('预计请求数：2 个')
+  await expect(runDialog).toContainText('预计请求数：1 个')
   await runDialog.getByRole('button', { name: '确认开始' }).click()
   await expect(window.getByText('AI 任务完成，请查看本次生成的候选或提案。')).toBeVisible({ timeout: 15000 })
   await window.getByRole('tab', { name: /候选稿/ }).click()
-  await expect(window.getByRole('heading', { name: '场景候选' })).toBeVisible()
-  await expect(window.getByText('候选 V1').first()).toBeVisible()
-  await window.getByRole('button', { name: '组装所选场景' }).click()
-  await expect(window.getByText('已组装章节候选 V1；它仍是候选，不会自动写正文。')).toBeVisible()
+  await expect(window.getByRole('heading', { name: '章节候选', exact: true })).toBeVisible()
+  await expect(window.getByText('章节候选 V1').first()).toBeVisible()
   const chapterCard = window.locator('.cc-candidate').filter({ hasText: '章节候选 V1' })
   await chapterCard.getByRole('button', { name: '送去审校' }).click()
 
