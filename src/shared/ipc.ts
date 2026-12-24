@@ -93,6 +93,8 @@ export const IPC_CHANNELS = {
   settingLibraryDeleteTimelineEvent: 'settingLibrary:deleteTimelineEvent',
   settingLibraryReorderTimelineEvents: 'settingLibrary:reorderTimelineEvents',
   settingLibraryListForChapter: 'settingLibrary:listForChapter',
+  settingLibraryUploadAvatar: 'settingLibrary:uploadAvatar',
+  settingLibraryClearAvatar: 'settingLibrary:clearAvatar',
 
   materialsList: 'materials:list',
   materialsGet: 'materials:get',

@@ -1,0 +1,1 @@
+ALTER TABLE `setting_entities` ADD `avatar_file` text;

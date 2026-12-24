@@ -193,8 +193,8 @@ describe('work package import/export', () => {
     const exported = buildWorkPackageForExport(testDb.db, workId, 5000, '0.2.0')
     expect(exported.defaultFileName).toBe('长夜行.stardraft')
     const parsed = parseWorkPackage(exported.data)
-    expect(parsed.version).toBe(5)
-    if (parsed.version !== 5) throw new Error('expected v5 package')
+    expect(parsed.version).toBe(6)
+    if (parsed.version !== 6) throw new Error('expected v6 package')
     const payload = parsed.payload
     expect(payload.volumes[0]?.chapters.map((chapter) => chapter.title)).toEqual(['雪落'])
 
@@ -267,7 +267,7 @@ describe('work package import/export', () => {
     )
     const exported = buildWorkPackageForExport(testDb.db, workId, t + 4, '0.3.0')
     const parsed = parseWorkPackage(exported.data)
-    if (parsed.version !== 5) throw new Error('expected v5 package')
+    if (parsed.version !== 6) throw new Error('expected v6 package')
     expect(parsed.payload.workOutline).toBe('全书主线')
     expect(parsed.payload.plotThreads).toHaveLength(1)
     const path = join(filesDir, 'v2.stardraft')

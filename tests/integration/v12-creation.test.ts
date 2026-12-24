@@ -230,12 +230,12 @@ describe('v1.2 章节共创服务与运行', () => {
     expect(small.overBudget.length).toBeGreaterThan(0)
   })
 
-  it('exports v1.2 planning data as a v5 work package and imports it into a fresh library with remapped references', async () => {
+  it('exports v1.2 planning data as a v6 work package and imports it into a fresh library with remapped references', async () => {
     const ctx = await prepared()
     const exported = buildWorkPackageForExport(testDb.db, ctx.workId, NOW + 20, '1.2.0')
     const parsed = parseWorkPackage(exported.data)
-    expect(parsed.version).toBe(5)
-    if (parsed.version !== 5) throw new Error('expected v5 package')
+    expect(parsed.version).toBe(6)
+    if (parsed.version !== 6) throw new Error('expected v6 package')
     expect(parsed.payload.creationPlans.arcPlans).toHaveLength(1)
     expect(parsed.payload.creationPlans.chapterPlans).toHaveLength(1)
     expect(parsed.payload.creationPlans.chapterPlans[0]?.scenes).toHaveLength(2)

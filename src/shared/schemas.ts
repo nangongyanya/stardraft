@@ -680,7 +680,14 @@ export const createWorkFromTemplateRequestSchema = z
 export const workPackageManifestSchema = z
   .object({
     format: z.literal('stardraft-work-package'),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+    version: z.union([
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+      z.literal(4),
+      z.literal(5),
+      z.literal(6),
+    ]),
     exportedAt: z.number(),
     appVersion: z.string(),
   })
@@ -1016,6 +1023,20 @@ export const workPackageV5PayloadSchema = workPackageV4PayloadSchema
         chapterPlans: z.array(workPackageCreationChapterPlanSchema).max(5000),
       })
       .strict(),
+  })
+  .strict()
+
+/** v6 头像：实体 key + 256×256 JPEG 的 base64（上限与 core/avatar 的 512 KB 对齐）。 */
+export const workPackageAvatarSchema = z
+  .object({
+    entityKey: workPackageKeySchema,
+    data: z.string().min(1).max(700_000),
+  })
+  .strict()
+
+export const workPackageV6PayloadSchema = workPackageV5PayloadSchema
+  .extend({
+    avatars: z.array(workPackageAvatarSchema).max(5000),
   })
   .strict()
 

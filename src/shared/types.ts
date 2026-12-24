@@ -440,6 +440,8 @@ export interface SettingEntitySummary {
   aliases: string[]
   tags: string[]
   summary: string
+  /** 头像文件名（userData/avatars 下），null 表示未设置；渲染层用 avatarUrl() 拼地址。 */
+  avatarFile: string | null
   updatedAt: number
 }
 

@@ -29,6 +29,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { SETTING_TYPE_META, SETTING_TYPE_ORDER } from '../lib/settingLabels'
 import { MarkdownPreviewButton } from './MarkdownFieldPreview'
 import { SettingGraphView } from './SettingGraphView'
+import { avatarUrl } from '@core/avatar'
 
 export interface SettingLibraryViewHandle {
   hasDirty: () => boolean
@@ -354,6 +355,8 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
     const [entityCreating, setEntityCreating] = useState(false)
     const [entityForm, setEntityForm] = useState<EntityFormState | null>(null)
     const [entityBaseline, setEntityBaseline] = useState<EntityFormState | null>(null)
+    /** 头像走独立通道，不参与表单脏检查。 */
+    const [entityAvatarFile, setEntityAvatarFile] = useState<string | null>(null)
 
     const [selectedRelationshipId, setSelectedRelationshipId] = useState<string | null>(null)
     const [relationshipCreating, setRelationshipCreating] = useState(false)
@@ -513,6 +516,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
       setSelectedEntityId(id)
       const next = entityFormFromDetail(result.data)
       setEntityForm(next)
+      setEntityAvatarFile(result.data.avatarFile)
       setEntityBaseline({ ...next, aliases: [...next.aliases], tags: [...next.tags], chapterIds: [...next.chapterIds] })
     }
 
@@ -524,6 +528,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
       setEntityCreating(true)
       const next = emptyEntityForm(type)
       setEntityForm(next)
+      setEntityAvatarFile(null)
       setEntityBaseline(emptyEntityForm(type))
     }
 
@@ -659,10 +664,50 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
         setEntityCreating(false)
         const next = entityFormFromDetail(result.data)
         setEntityForm(next)
+        setEntityAvatarFile(result.data.avatarFile)
         setEntityBaseline({ ...next, aliases: [...next.aliases], tags: [...next.tags], chapterIds: [...next.chapterIds] })
         setNotice('已保存')
         await loadAll()
         return true
+      } finally {
+        setSaving(false)
+      }
+    }
+
+    async function uploadEntityAvatar(): Promise<void> {
+      if (selectedEntityId === null) return
+      setSaving(true)
+      setFormError(null)
+      setNotice(null)
+      try {
+        const result = await window.stardraft.settingLibrary.uploadAvatar(selectedEntityId)
+        if (!result.ok) {
+          setFormError(`头像上传失败：${errorMessage(result.error)}`)
+          return
+        }
+        if (result.data === null) return
+        setEntityAvatarFile(result.data.avatarFile)
+        setNotice('头像已更新')
+        await loadAll()
+      } finally {
+        setSaving(false)
+      }
+    }
+
+    async function removeEntityAvatar(): Promise<void> {
+      if (selectedEntityId === null) return
+      setSaving(true)
+      setFormError(null)
+      setNotice(null)
+      try {
+        const result = await window.stardraft.settingLibrary.clearAvatar(selectedEntityId)
+        if (!result.ok) {
+          setFormError(`移除头像失败：${errorMessage(result.error)}`)
+          return
+        }
+        setEntityAvatarFile(result.data.avatarFile)
+        setNotice('头像已移除')
+        await loadAll()
       } finally {
         setSaving(false)
       }
@@ -915,6 +960,45 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
             </div>
             {!entityCreating ? <p className="threads-type-fixed">类型创建后不可修改</p> : null}
           </fieldset>
+          <div className="threads-form-field">
+            <span>头像</span>
+            <div className="settings-avatar-row">
+              <div className="settings-avatar-preview" aria-hidden={entityAvatarFile === null}>
+                {entityAvatarFile === null ? (
+                  <span>无</span>
+                ) : (
+                  <img src={avatarUrl(entityAvatarFile)} alt="" />
+                )}
+              </div>
+              <div className="settings-avatar-actions">
+                <div className="settings-avatar-buttons">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small"
+                    disabled={saving || entityCreating || selectedEntityId === null}
+                    onClick={() => void uploadEntityAvatar()}
+                  >
+                    {entityAvatarFile === null ? '上传头像' : '更换头像'}
+                  </button>
+                  {entityAvatarFile !== null ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-small btn-text-danger"
+                      disabled={saving}
+                      onClick={() => void removeEntityAvatar()}
+                    >
+                      移除
+                    </button>
+                  ) : null}
+                </div>
+                <p className="settings-avatar-hint">
+                  {entityCreating
+                    ? '先保存实体，再给它上传头像'
+                    : '支持 PNG / JPG / WEBP / BMP，原图不超过 5 MB，会自动裁成 256×256 方图'}
+                </p>
+              </div>
+            </div>
+          </div>
           <label className="threads-form-field">
             <span>名称</span>
             <input
@@ -1297,7 +1381,13 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
                         const { label, Icon } = SETTING_TYPE_META[entity.type]
                         return (
                           <button key={entity.id} type="button" role="listitem" className={`threads-list-item settings-entity-item${selectedEntityId === entity.id ? ' threads-list-item-active' : ''}`} onClick={() => runOrGuard({ kind: 'selectEntity', id: entity.id })}>
-                            <span className="settings-entity-top"><span className="settings-type-badge"><Icon size={14} strokeWidth={1.5} /> {label}</span><span className="threads-list-name">{entity.name}</span></span>
+                            <span className="settings-entity-top">
+                              {entity.avatarFile === null ? null : (
+                                <img className="settings-entity-avatar" src={avatarUrl(entity.avatarFile)} alt="" />
+                              )}
+                              <span className="settings-type-badge"><Icon size={14} strokeWidth={1.5} /> {label}</span>
+                              <span className="threads-list-name">{entity.name}</span>
+                            </span>
                             {entity.summary.length > 0 ? <span className="threads-list-meta">{entity.summary}</span> : null}
                           </button>
                         )

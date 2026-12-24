@@ -89,6 +89,7 @@ export async function callTestHook(
     | 'setNextImportPaths'
     | 'setNextWorkPackageImportPath'
     | 'setNextLexiconImportPath'
+    | 'setNextAvatarImagePath'
     | 'failNextBackup'
     | 'updateSetNextCheck'
     | 'updateEmitProgress'

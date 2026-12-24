@@ -31,7 +31,7 @@ const PRODUCTION_CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  "img-src 'self' data: stardraft-avatar:",
   "font-src 'self'",
   "connect-src 'none'",
   "object-src 'none'",

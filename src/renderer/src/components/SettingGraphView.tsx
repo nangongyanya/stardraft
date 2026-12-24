@@ -2,6 +2,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Maximize, RotateCcw, RefreshCw, Search, Users, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { layoutGraph } from '@core/graph-layout'
+import { avatarUrl } from '@core/avatar'
 import {
   buildSettingGraph,
   listRelationNames,
@@ -95,6 +96,7 @@ export function SettingGraphView({
           aliases: entity.aliases,
           summary: entity.summary,
           tags: entity.tags,
+          avatarFile: entity.avatarFile,
         })),
         relationships.map((relation) => ({
           id: relation.id,
@@ -601,6 +603,25 @@ export function SettingGraphView({
                   >
                     <circle className="setting-graph-node-halo" r={NODE_RADIUS + 4} />
                     <circle className="setting-graph-node-circle" r={NODE_RADIUS} />
+                    {node.avatarFile === null ? null : (
+                      <>
+                        <defs>
+                          <clipPath id={`setting-graph-avatar-${node.id}`}>
+                            <circle r={NODE_RADIUS - 2} />
+                          </clipPath>
+                        </defs>
+                        <image
+                          className="setting-graph-node-avatar"
+                          href={avatarUrl(node.avatarFile)}
+                          x={-(NODE_RADIUS - 2)}
+                          y={-(NODE_RADIUS - 2)}
+                          width={(NODE_RADIUS - 2) * 2}
+                          height={(NODE_RADIUS - 2) * 2}
+                          clipPath={`url(#setting-graph-avatar-${node.id})`}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      </>
+                    )}
                     <text className="setting-graph-node-name" y={NODE_RADIUS + 18} textAnchor="middle">
                       {truncateName(node.name)}
                       {node.isolated ? ' · 无关系' : ''}

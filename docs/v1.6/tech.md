@@ -17,7 +17,7 @@
 | 计时真相 | **主进程** `src/main/services/rhythm.ts` 持有会话与番茄钟状态，1s 心跳推送快照 | 渲染层只显示、只上报「有输入」，避免切视图/最小化丢事件 |
 | 写作时长落库 | 新表 `writing_sessions`（迁移 **0011**），**不建日聚合表**，查询时 `GROUP BY day` | 行数级别是「每年数千行」，实时聚合成本远低于维护两份可能对不上的数据 |
 | 净增字数 | 复用 `chapters.saveDraft` 事务里已算好的 `delta`，在**同一事务**内累加到当前段 | 不新起一条「统计心跳」写路径，不按章末总字数相减（切章会假增） |
-| 悬浮条 | 渲染层 `WritingHud`，数据来自 `rhythm:tick` 事件快照 | 不做系统级浮窗、不做拖拽；1s 一帧、`tabular-nums` |
+| 悬浮条 | 渲染层 `WritingHud`，数据来自 `rhythm:tick` 事件快照 | 不做系统级浮窗；**做应用内可拖动浮层**（`position: fixed` + localStorage 位置，不入库）；1s 一帧、`tabular-nums` |
 | 统计页 | 改造既有 `WritingStatsPanel`，新增 `stats:getWritingTime` 等三个通道 | 既有 `stats:getWritingStats` 与 `daily_stats` 口径**一个字节都不改** |
 | 新手引导 | 渲染层 `TourOverlay` 状态机 + `settings` 进度键；示例作品**复用既有 IPC** | 不新建「引导专用」服务；不代填 Key、不发 AI 请求 |
 | 迁移 | 仅 0011（`writing_sessions`） | 主题/字体/节律/引导进度全部落在既有 KV 表 |
@@ -346,10 +346,11 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 
 ### 8.2 悬浮条 `WritingHud.tsx`
 
-- 挂在 `WorkspacePage` 顶部工具条容器内（`margin-left: auto`），订阅 `rhythm:tick`（preload 暴露 `onRhythmTick(cb)`，返回取消函数）。
+- 挂在 `WorkspacePage` 正文区（章节存在且非专注模式时渲染），订阅 `rhythm:tick`（preload 暴露 `onRhythmTick(cb)`，返回取消函数）。
+- 渲染为 `position: fixed` 浮层：`useLayoutEffect` 里优先读 localStorage（`stardraft-writing-hud-position`），否则以 `.editor-toolbar` 的 `getBoundingClientRect().bottom + 8` 作默认落点；位置始终经 `clampPosition` 夹在视口内（边距 8px），`resize` 时重新夹取。拖动由 `.writing-hud-grip` 的 pointerdown/move/up/cancel + `setPointerCapture` 实现，松手写回 localStorage（`positionRef` 保证 pointerup 读到最新值）。**位置不入库、不加迁移**：它没有作品语义。
 - 提交输入：编辑器 doc 变化 → `useRhythmHeartbeat`（节流 1s）→ `writing:heartbeat`；忽略返回值（数据以 tick 为准），避免每秒渲染两次。
 - 生命周期：`WorkspacePage` 进入/切换作品时 `beginSession`，返回书架/卸载时 `endSession`；视图切换（设定/故事圣经/章节共创）**不调用** end（切视图保留会话）。
-- 折叠状态走 `writingRhythm.hud.collapsed`；开关关闭时 `return null`（但仍保留心跳，统计继续按 §4.4 写）。
+- 收起状态走 `writingRhythm.hud.collapsed`；开关关闭时 `return null`（但仍保留心跳，统计继续按 §4.4 写）。专注模式下整条不渲染（专注模式自带 `.focus-capsule`）。
 
 ### 8.3 创作中心统计
 
@@ -423,7 +424,7 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 3. 字体选择器搜索命中并选中；手输不存在的字体回退提示。
 4. 导入测试字体文件（`tests/fixtures/fonts/*.ttf`）→ 选中 → 生效（断言 `document.fonts.check`）。
 5. 番茄钟开始 → 暂停 → 停止；到点不抢焦点（断言无 modal、输入框焦点仍在）。
-6. 悬浮条：写 3 秒出现数值、切到同作品第二章数值不归零、换作品归零、关开关条体消失。
+6. 悬浮条：写 3 秒出现数值、切到同作品第二章数值不归零、换作品归零、关开关条体消失；拖动位置持久化暂无自动化覆盖（无组件测试层），归人工验收。
 7. 统计页：分段切换到「写作时长」、有数据、导出 CSV 生成文件、清空后 `daily_stats` 仍在。
 8. 引导：首次启动自动进入 → 走到第 3 步关闭 → 重启提示继续 → 跳过不再弹 → 设置重放 → 收尾删示例后作品列表无残留。
 9. 高级指南：三步走完，**断言零 AI 请求**（沿用既有 E2E 的网络阻止钩子）且未写库。
@@ -468,7 +469,7 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 2. **主进程节律运行时**：`services/rhythm.ts`、`saveDraft` 同事务记净增、IPC 15 通道 + `rhythm:tick`、`bootstrap` 扩展、通知（含 `powerMonitor` 暂停）。
 3. **设置页外观**：`AppearanceSettings`（模式 + 主题列表 + 编辑器 + 校验）、主题导入导出、`applyThemeVars`。
 4. **字体**：权限处理器收窄、`FontPicker`、`ImportedFontList`、协议 handler、CSP、导入/删除流程。
-5. **写作节律 + 悬浮条**：`RhythmSettings`、`WritingHud`、心跳接线、专注模式折叠。
+5. **写作节律 + 悬浮条**：`RhythmSettings`、`WritingHud`（浮层 + 拖动）、心跳接线、专注模式不渲染。
 6. **统计升级**：`WritingTimePanel` 与分段控件、导出 CSV、清空。
 7. **引导**：`TourOverlay` + 六步 + 高级三步 + 示例数据 + 入口替换；E2E 补齐、门禁全跑、写 `test-report.md`。
 

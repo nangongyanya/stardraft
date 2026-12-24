@@ -193,6 +193,8 @@ const api: StardraftApi = {
     reorderTimelineEvents: (workId, orderedEventIds) =>
       invoke('settingLibrary:reorderTimelineEvents', { workId, orderedEventIds }),
     listForChapter: (chapterId) => invoke('settingLibrary:listForChapter', { chapterId }),
+    uploadAvatar: (entityId) => invoke('settingLibrary:uploadAvatar', { entityId }),
+    clearAvatar: (entityId) => invoke('settingLibrary:clearAvatar', { entityId }),
   },
   materials: {
     list: (request = {}) => invoke('materials:list', request),

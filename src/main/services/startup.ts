@@ -206,6 +206,7 @@ export async function openStartupDatabase(options: {
               nowMs,
               appVersion,
               info.appliedCount,
+              join(userDataDir, 'avatars'),
             )
           } catch {
             return {

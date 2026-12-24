@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
+import { isAvatarFileName } from '@core/avatar'
 import type { BackupKind, BackupSummary } from '@shared/types'
 import type { DatabaseHandle } from '../db/client'
 import { AppError } from '../errors'
@@ -22,6 +23,8 @@ export interface BackupManifest {
   sha256: string
   schemaVersion: number
   appVersion: string
+  /** 随备份一起保存的设定头像数量与字节数（旧备份没有这一项）。 */
+  avatars?: { count: number; bytes: number }
 }
 
 export interface StoredBackup extends BackupSummary {
@@ -67,7 +70,16 @@ function parseManifest(value: unknown): BackupManifest | null {
   ) {
     return null
   }
-  return candidate as unknown as BackupManifest
+  const avatars = candidate.avatars as { count?: unknown; bytes?: unknown } | undefined
+  const normalized: BackupManifest = candidate as unknown as BackupManifest
+  if (avatars !== undefined && avatars !== null) {
+    if (typeof avatars.count !== 'number' || typeof avatars.bytes !== 'number') {
+      delete normalized.avatars
+    }
+  } else {
+    delete normalized.avatars
+  }
+  return normalized
 }
 
 async function readManifest(path: string): Promise<BackupManifest | null> {
@@ -158,15 +170,19 @@ export async function createBackup(
   nowMs: number,
   appVersion: string,
   schemaVersion: number,
+  avatarsDir?: string,
 ): Promise<BackupSummary> {
   await mkdir(backupsDir, { recursive: true })
   const id = backupIdFor(kind, nowMs)
   const { filePath, manifestPath } = backupPaths(backupsDir, id)
+  const avatarsBackupDir = join(backupsDir, `${id}.avatars`)
   const tempPath = join(backupsDir, `.${id}.sqlite.tmp`)
   try {
     await handle.sqlite.backup(tempPath)
     const fileStat = await stat(tempPath)
     const bytes = await readFile(tempPath)
+    const avatars =
+      avatarsDir === undefined ? null : await copyAvatarsInto(avatarsBackupDir, avatarsDir)
     const manifest: BackupManifest = {
       version: 1,
       kind,
@@ -175,6 +191,7 @@ export async function createBackup(
       sha256: sha256Of(bytes),
       schemaVersion,
       appVersion,
+      ...(avatars === null ? {} : { avatars }),
     }
     await rename(tempPath, filePath)
     await writeJsonAtomic(manifestPath, manifest)
@@ -183,8 +200,70 @@ export async function createBackup(
     await rm(tempPath, { force: true }).catch(() => undefined)
     await rm(filePath, { force: true }).catch(() => undefined)
     await rm(manifestPath, { force: true }).catch(() => undefined)
+    await rm(avatarsBackupDir, { recursive: true, force: true }).catch(() => undefined)
     throw backupFailed('备份失败：无法写入备份文件，请检查磁盘空间或数据目录权限后重试。', error)
   }
+}
+
+/** 把 avatars 目录里的头像复制进备份目录；没有头像时返回 null。 */
+async function copyAvatarsInto(
+  backupDir: string,
+  sourceDir: string,
+): Promise<{ count: number; bytes: number } | null> {
+  let names: string[]
+  try {
+    names = await readdir(sourceDir)
+  } catch {
+    return null
+  }
+  const files = names.filter((name) => isAvatarFileName(name))
+  if (files.length === 0) return null
+  await mkdir(backupDir, { recursive: true })
+  let bytes = 0
+  let count = 0
+  for (const name of files) {
+    try {
+      const source = join(sourceDir, name)
+      const size = (await stat(source)).size
+      await copyFile(source, join(backupDir, name))
+      bytes += size
+      count += 1
+    } catch {
+      // 单张头像复制失败不影响备份其余内容
+    }
+  }
+  return count === 0 ? null : { count, bytes }
+}
+
+/**
+ * 恢复备份里带的头像目录。备份没有头像目录时保持当前头像不动，
+ * 由启动时的孤儿清理收拾不一致的残留。
+ */
+export async function restoreAvatarsFromBackup(
+  backupsDir: string,
+  backupId: string,
+  avatarsDir: string,
+): Promise<number> {
+  if (!isBackupId(backupId)) return 0
+  const source = join(backupsDir, `${backupId}.avatars`)
+  let names: string[]
+  try {
+    names = (await readdir(source)).filter((name) => isAvatarFileName(name))
+  } catch {
+    return 0
+  }
+  await rm(avatarsDir, { recursive: true, force: true }).catch(() => undefined)
+  await mkdir(avatarsDir, { recursive: true })
+  let restored = 0
+  for (const name of names) {
+    try {
+      await copyFile(join(source, name), join(avatarsDir, name))
+      restored += 1
+    } catch {
+      // 单张头像复制失败不阻断恢复
+    }
+  }
+  return restored
 }
 
 export async function pruneAutoBackups(backupsDir: string, keep = AUTO_BACKUP_KEEP): Promise<void> {
@@ -193,6 +272,9 @@ export async function pruneAutoBackups(backupsDir: string, keep = AUTO_BACKUP_KE
   for (const backup of autos.slice(keep)) {
     await rm(backup.filePath, { force: true }).catch(() => undefined)
     await rm(backup.manifestPath, { force: true }).catch(() => undefined)
+    await rm(join(backupsDir, `${backup.id}.avatars`), { recursive: true, force: true }).catch(
+      () => undefined,
+    )
   }
 }
 

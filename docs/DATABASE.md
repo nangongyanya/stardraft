@@ -440,3 +440,11 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 
 **约束与索引：** 4 条 CHECK（`day` 格式、`effective_seconds >= 0`、`started_at > 0`、`ended_at` 不早于 `started_at`）；索引 `idx_writing_sessions_day`、`idx_writing_sessions_work_day`、`idx_writing_sessions_hud`。
 **生命周期：** 会话随作品软删保留、随永久删除级联；清空统计只删本表行，不动 `works` / `chapters` 的字数。口径（会话跨章累计、60 秒空闲截止、速率 = 会话净增 ÷ 会话有效分钟）见 [v1.6 PRD](./v1.6/prd.md) §2.4 与 [tech](./v1.6/tech.md) §六。代码：`src/main/services/rhythm.ts`、`writingTimeStats.ts`、`src/core/rhythm-session.ts`。
+
+## 十四、v1.6 设定头像（`0012_messy_hedge_knight.sql`）
+
+**变更：** `setting_entities` 增加 `avatar_file`（`text`，可空）。迁移只有一句 `ALTER TABLE setting_entities ADD avatar_file text;`，不改既有表结构与旧数据；旧行 `NULL` 表示沿用默认类型图标。
+
+**口径：** 文件名是该头像内容的 sha256 前 32 位 + `.jpg`，落在 `userData/avatars/`；原图只接受 `png/jpg/jpeg/webp/bmp` 且不超过 5 MB，落盘统一为 256×256 JPEG（quality 82，上限 512 KB），由主进程 `nativeImage` 居中裁切。渲染层通过自定义协议 `stardraft-avatar://local/<fileName>` 读取，协议只服务库内实体引用过的文件名（防路径穿越与任意文件读取）；启动时清理无人引用的孤儿文件。
+
+**生命周期：** 头像不进入 `SaveEntity` 请求，走独立通道（`settingLibrary:uploadAvatar` / `clearAvatar`）只更新 `avatar_file` 与 `updated_at`。随 `setting_entities` 级联删除，删除实体时同步删文件；作品本地备份额外带 `<id>.avatars/` 目录（manifest 记 `avatars: {count, bytes}`），恢复时整目录替换；作品包升级为 **v6**（v5 + `avatars: [{entityKey, data(base64)}]`），导入在事务提交后写文件，单张失败只丢该头像。代码：`src/core/avatar.ts`、`src/main/services/{avatars,workPackages,backups}.ts`、`src/renderer/src/components/{SettingLibraryView,SettingGraphView}.tsx`。

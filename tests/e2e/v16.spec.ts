@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
+import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
-import { test, testFresh } from './fixtures'
+import { callTestHook, test, testFresh } from './fixtures'
 
 const SAMPLE_TITLE = '引导示例 · 可随时删除'
 
@@ -345,4 +346,42 @@ test('v1.6 引导续走：没走完时首屏给确认条，继续 / 不再提示
   await window.reload()
   await expect(window.locator('.tour-resume')).toHaveCount(0)
   await expect(window.locator('.tour-bubble')).toHaveCount(0)
+})
+
+test('v1.6 设定头像：上传后表单与列表真的显示出图，重载后仍在', async ({ app, window }) => {
+  await createWork(window, '头像之书')
+  await window.getByRole('tab', { name: '设定', exact: true }).click()
+  await window.locator('.settings-toolbar').getByRole('button', { name: '新建实体' }).click()
+  await window.getByRole('radio', { name: '人物' }).click()
+  await window.getByRole('textbox', { name: '名称', exact: true }).fill('林昭')
+  await window.getByRole('button', { name: '保存实体', exact: true }).click()
+
+  await callTestHook(app, 'setNextAvatarImagePath', join(process.cwd(), 'tests/e2e/assets/avatar-sample.png'))
+  await window.getByRole('button', { name: '上传头像' }).click()
+
+  // naturalWidth > 0 才是真的解码出图了：只断言 <img> 存在会漏掉协议 404 的白图。
+  const preview = window.locator('.settings-avatar-preview img')
+  await expect(preview).toHaveCount(1, { timeout: 15_000 })
+  await expect
+    .poll(async () => preview.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
+  await expect(window.getByRole('button', { name: '更换头像' })).toBeVisible()
+  await expect(window.locator('.settings-avatar-preview')).toHaveAttribute('aria-hidden', 'false')
+
+  const listAvatar = window.locator('.settings-entity-avatar')
+  await expect(listAvatar).toHaveCount(1)
+  await expect
+    .poll(async () => listAvatar.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
+
+  // 重载后头像从库里回填，仍然要能显示（这条覆盖「协议 + 落盘文件」整条读链）。
+  await window.reload()
+  await window.locator('.work-card-title').filter({ hasText: '头像之书' }).click()
+  await window.getByRole('tab', { name: '设定', exact: true }).click()
+  await window.locator('.threads-list-name').filter({ hasText: '林昭' }).click()
+  const reloaded = window.locator('.settings-avatar-preview img')
+  await expect(reloaded).toHaveCount(1, { timeout: 15_000 })
+  await expect
+    .poll(async () => reloaded.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
 })

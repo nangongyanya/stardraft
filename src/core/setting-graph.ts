@@ -9,6 +9,8 @@ export interface GraphEntityInput {
   aliases: string[]
   summary: string
   tags: string[]
+  /** 头像文件名；null 或未传表示没有自定义头像。 */
+  avatarFile?: string | null
 }
 
 export interface GraphRelationInput {
@@ -42,6 +44,8 @@ export interface GraphNode {
   aliases: string[]
   degree: number
   isolated: boolean
+  /** 头像文件名；null 表示使用默认圆形节点。 */
+  avatarFile: string | null
 }
 
 export interface GraphEdge {
@@ -151,6 +155,7 @@ export function buildSettingGraph(
       aliases: entity.aliases,
       degree: count,
       isolated: count === 0,
+      avatarFile: entity.avatarFile ?? null,
     }
   })
 

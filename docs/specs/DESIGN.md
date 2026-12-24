@@ -263,7 +263,7 @@
 
 | 类名 | 用途 | 约束 |
 |---|---|---|
-| `.writing-hud` / `.writing-hud-value` / `.writing-hud-pomodoro` | 正文上方写作悬浮条：本次时长 / 会话平均速率 / 番茄钟 | 吸顶不遮正文；关掉悬浮条仍计时；速率 < 60s 显示「—」 |
+| `.writing-hud` / `.writing-hud-grip` / `.writing-hud-value` / `.writing-hud-pomodoro` | 写作悬浮条（浮层）：本次时长 / 会话平均速率 / 番茄钟 | **`position: fixed` 浮层、默认贴章节工具栏下方、可拖动可收起**（不占正文排版、不改页宽）；拖动位置只记本机 localStorage、不入库；专注模式不渲染；关掉悬浮条仍计时；速率 < 60s 显示「—」 |
 | `.tour-layer` / `.tour-bubble` / `.tour-spotlight` / `.tour-progress` | 互动引导浮层（基础六步） | 锚点不可见时**不铺遮罩**只留居中气泡；末步只有「完成」（示例默认保留，不再有保留 / 删除 / 高级指南三个收尾按钮）；`aria-modal="true"`，Esc = 跳过；层 `z-index: 100`（高于对话框） |
 | `.tour-dock` / `.tour-bubble-docked` | 引导第 2 步自己打开新建作品时，气泡作为卡片嵌在对话框标题栏下方 | 必须挂在 `.dialog-content` 内（Radix 会把对话框外的节点 `aria-hidden`，挂 body / 遮罩上读屏读不到）；不覆盖表单字段 |
 | `.tour-resume` / `.tour-resume-text` / `.tour-resume-actions` | 上次引导没走完时的首屏确认条（继续 / 从头开始 / 不再提示） | **非模态**，贴顶居中，不拦下方点击；层级低于对话框 |

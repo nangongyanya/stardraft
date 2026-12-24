@@ -263,6 +263,11 @@ import {
   updateTimelineEvent,
 } from '../services/settingLibrary'
 import {
+  clearAvatar,
+  importAvatarFromFile,
+  removeAvatarForDeletedEntity,
+} from '../services/avatars'
+import {
   createPlotThread,
   deletePlotThread,
   getPlotThread,
@@ -327,6 +332,11 @@ export interface InvokeDependencies {
   appearance?: {
     fontsDir: () => string
     pickFile: (kind: 'font' | 'theme-import' | 'theme-export' | 'stats-csv') => Promise<string | null>
+  }
+  /** v1.6 续：设定头像目录与图片选择对话框。 */
+  avatars?: {
+    dir: () => string
+    pickImage: () => Promise<string | null>
   }
 }
 
@@ -743,7 +753,12 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       return deps.pickWorkPackageFile()
     case IPC_CHANNELS.workPackagesCommit: {
       const { batchId } = parseRequest(batchRequestSchema, payload)
-      return commitWorkPackageImport(deps.db, batchId, deps.now())
+      return commitWorkPackageImport(
+        deps.db,
+        batchId,
+        deps.now(),
+        deps.avatars === undefined ? null : deps.avatars.dir(),
+      )
     }
     case IPC_CHANNELS.workPackagesCancel: {
       const { batchId } = parseRequest(batchRequestSchema, payload)
@@ -801,7 +816,12 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     }
     case IPC_CHANNELS.settingLibraryDeleteEntity: {
       const { entityId } = parseRequest(settingEntityIdRequestSchema, payload)
+      const avatars = deps.avatars
+      const avatarFile = avatars === undefined ? null : getSettingEntity(deps.db, entityId).avatarFile
       deleteSettingEntity(deps.db, entityId)
+      if (avatars !== undefined && avatarFile !== null) {
+        await removeAvatarForDeletedEntity(deps.db, avatars.dir(), avatarFile)
+      }
       return null
     }
     case IPC_CHANNELS.settingLibraryListRelationships: {
@@ -845,6 +865,29 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.settingLibraryListForChapter: {
       const { chapterId } = parseRequest(settingLibraryChapterRequestSchema, payload)
       return listSettingLibraryForChapter(deps.db, chapterId)
+    }
+    case IPC_CHANNELS.settingLibraryUploadAvatar: {
+      const { entityId } = parseRequest(settingEntityIdRequestSchema, payload)
+      if (deps.avatars === undefined) {
+        throw new AppError('IO_FAILED', '当前环境不支持选择图片。')
+      }
+      const picked = await deps.avatars.pickImage()
+      if (picked === null) return null
+      const { entity } = await importAvatarFromFile(
+        deps.db,
+        deps.avatars.dir(),
+        entityId,
+        picked,
+        deps.now(),
+      )
+      return entity
+    }
+    case IPC_CHANNELS.settingLibraryClearAvatar: {
+      const { entityId } = parseRequest(settingEntityIdRequestSchema, payload)
+      if (deps.avatars === undefined) {
+        throw new AppError('IO_FAILED', '当前环境不支持头像操作。')
+      }
+      return clearAvatar(deps.db, deps.avatars.dir(), entityId, deps.now())
     }
     case IPC_CHANNELS.materialsList: {
       const request = parseRequest(materialsListRequestSchema, payload)

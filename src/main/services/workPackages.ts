@@ -19,6 +19,7 @@ import {
   type WorkPackageV3Payload,
   type WorkPackageV4Payload,
   type WorkPackageV5Payload,
+  type WorkPackageV6Payload,
 } from '@core/work-package'
 import * as schema from '../db/schema'
 import { getChapterRow, getWorkSummary, getWorkTree, type Db } from '../db/repositories'
@@ -34,6 +35,7 @@ import {
   listSettingEntities,
   listTimelineEvents,
 } from './settingLibrary'
+import { readWorkAvatarEntries, writeAvatarEntries } from './avatars'
 
 const workPackageBatches = new Map<string, { parsed: ParsedWorkPackage; createdAt: number }>()
 const sha256Hex = (value: string): string => createHash('sha256').update(value, 'utf8').digest('hex')
@@ -55,6 +57,7 @@ export function buildWorkPackageForExport(
   workId: string,
   nowMs: number,
   appVersion: string,
+  avatarsDir: string | null = null,
 ): { data: Uint8Array; defaultFileName: string } {
   const tree = getWorkTree(db, workId)
   if (tree === null) throw notFound('作品不存在或已被删除。')
@@ -76,7 +79,7 @@ export function buildWorkPackageForExport(
   const chapterPlanRows = db.select().from(schema.creationChapterPlans).where(eq(schema.creationChapterPlans.workId, workId)).all()
   const sceneRows = db.select().from(schema.creationScenes).where(eq(schema.creationScenes.workId, workId)).all()
   const packageThreads = (value: string) => (JSON.parse(value) as Array<{ threadId: string; intent: 'advance' | 'resolve'; note?: string }>).filter((item) => threadIds.has(item.threadId)).map((item) => ({ threadKey: item.threadId, intent: item.intent, ...(item.note ? { note: item.note } : {}) }))
-  const payload: WorkPackageV5Payload = {
+  const payload: WorkPackageV6Payload = {
     title: tree.work.title,
     genre: tree.work.genre,
     synopsis: tree.work.synopsis,
@@ -233,6 +236,7 @@ export function buildWorkPackageForExport(
         })),
       })),
     },
+    avatars: avatarsDir === null ? [] : readWorkAvatarEntries(db, avatarsDir, workId),
   }
   return {
     data: buildWorkPackage(payload, nowMs, appVersion),
@@ -241,7 +245,13 @@ export function buildWorkPackageForExport(
 }
 
 function previewOf(
-  payload: WorkPackageV1Payload | WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload | WorkPackageV5Payload,
+  payload:
+    | WorkPackageV1Payload
+    | WorkPackageV2Payload
+    | WorkPackageV3Payload
+    | WorkPackageV4Payload
+    | WorkPackageV5Payload
+    | WorkPackageV6Payload,
 ): WorkPackagePreview {
   let chapterCount = 0
   let wordCount = 0
@@ -304,6 +314,7 @@ export function commitWorkPackageImport(
   db: Db,
   batchId: string,
   nowMs: number,
+  avatarsDir: string | null = null,
 ): WorkSummary {
   const batch = workPackageBatches.get(batchId)
   if (batch === undefined) throw notFound('导入预览已失效，请重新选择作品包。')
@@ -312,7 +323,8 @@ export function commitWorkPackageImport(
   const isV2Plus = parsed.version >= 2
   const v2Payload = isV2Plus ? (payload as WorkPackageV2Payload | WorkPackageV3Payload | WorkPackageV4Payload) : null
   const v4Payload: WorkPackageV4Payload | null = parsed.version >= 4 ? (payload as WorkPackageV4Payload) : null
-  const v5Payload: WorkPackageV5Payload | null = parsed.version === 5 ? (payload as WorkPackageV5Payload) : null
+  const v5Payload: WorkPackageV5Payload | null = parsed.version >= 5 ? (payload as WorkPackageV5Payload) : null
+  const v6Payload: WorkPackageV6Payload | null = parsed.version === 6 ? (payload as WorkPackageV6Payload) : null
   const workId = randomUUID()
   const chapterIdByKey = new Map<string, string>()
   const volumeIdByKey = new Map<string, string>()
@@ -622,6 +634,9 @@ export function commitWorkPackageImport(
   )
 
   workPackageBatches.delete(batchId)
+  if (v6Payload !== null && avatarsDir !== null) {
+    writeAvatarEntries(db, avatarsDir, entityIdByKey, v6Payload.avatars, nowMs)
+  }
   const summary = getWorkSummary(db, workId)
   if (summary === null) throw new AppError('PERSISTENCE_FAILED', '导入后无法读取作品。')
   return summary

@@ -264,6 +264,8 @@ export interface StardraftApi {
     deleteTimelineEvent(eventId: string): Promise<Result<null>>
     reorderTimelineEvents(workId: string, orderedEventIds: string[]): Promise<Result<TimelineEvent[]>>
     listForChapter(chapterId: string): Promise<Result<SettingLibraryChapterLookup>>
+    uploadAvatar(entityId: string): Promise<Result<SettingEntityDetail | null>>
+    clearAvatar(entityId: string): Promise<Result<SettingEntityDetail>>
   }
   materials: {
     list(request?: MaterialListRequest): Promise<Result<MaterialListResult>>

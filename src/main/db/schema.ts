@@ -161,6 +161,7 @@ export const settingEntities = sqliteTable(
     name: text('name').notNull(),
     summary: text('summary').notNull().default(''),
     details: text('details').notNull().default(''),
+    avatarFile: text('avatar_file'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

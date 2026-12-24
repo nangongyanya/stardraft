@@ -104,6 +104,7 @@ function toEntitySummary(
     aliases,
     tags,
     summary: row.summary,
+    avatarFile: row.avatarFile ?? null,
     updatedAt: row.updatedAt,
   }
 }

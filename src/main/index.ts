@@ -19,6 +19,7 @@ import {
 } from 'electron'
 import { APP_ID, APP_NAME } from '@shared/defaults'
 import { OPEN_SOURCE_REPOSITORIES } from '@core/home-content'
+import { fileNameFromProtocolUrl } from '@core/avatar'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type {
   AppInfo,
@@ -59,6 +60,7 @@ import {
   listBackups,
   pruneAutoBackups,
   removeWalAndShm,
+  restoreAvatarsFromBackup,
   swapDatabaseFile,
   verifyBackupFile,
 } from './services/backups'
@@ -103,6 +105,12 @@ import { StoryBibleRuntime } from './services/storyRuntime'
 import { CreationRuntime } from './services/creationRuntime'
 import { RhythmRuntime } from './services/rhythm'
 import { fontsDirFor, getAppearance, resolveFontFile } from './services/appearance'
+import {
+  avatarsDirFor,
+  gcOrphanAvatarFiles,
+  registeredAvatarNames,
+  resolveAvatarFile,
+} from './services/avatars'
 import { getWritingRhythm } from './services/settings'
 import { recoverInterruptedAiGenerations } from './services/ai/history'
 import {
@@ -147,6 +155,7 @@ const testState = {
   nextImportPaths: null as string[] | null,
   nextWorkPackageImportPath: null as string | null,
   nextLexiconImportPath: null as string | null,
+  nextAvatarImagePath: null as string | null,
   failNextBackup: false,
 }
 
@@ -191,6 +200,7 @@ async function createManualBackupNow(): Promise<BackupSummary> {
       Date.now(),
       app.getVersion(),
       schemaVersionOf(handle),
+      avatarsDirFor(userDataDir),
     ),
   )
 }
@@ -216,6 +226,7 @@ async function checkAutoBackupDue(): Promise<void> {
         Date.now(),
         app.getVersion(),
         schemaVersionOf(dbHandle),
+        avatarsDirFor(userDataDir),
       )
     })
     await pruneAutoBackups(backupsDir)
@@ -436,7 +447,13 @@ async function workPackageExportWithDialog(db: Db, workId: string): Promise<Expo
     testState.failNextExport = false
     throw new AppError('EXPORT_FAILED', '模拟导出失败：无法写入测试文件。')
   }
-  const prepared = buildWorkPackageForExport(db, workId, Date.now(), app.getVersion())
+  const prepared = buildWorkPackageForExport(
+    db,
+    workId,
+    Date.now(),
+    app.getVersion(),
+    avatarsDirFor(userDataDir),
+  )
   let filePath: string
   if (isE2E && testState.nextExportPath !== null) {
     filePath = testState.nextExportPath
@@ -747,6 +764,7 @@ async function restoreBackupNow(backupId: string): Promise<void> {
         Date.now(),
         app.getVersion(),
         schemaVersionOf(handle),
+        avatarsDirFor(userDataDir),
       ),
     )
     stagingPath = await copyBackupToStaging(verified, libraryDbPath)
@@ -766,6 +784,13 @@ async function restoreBackupNow(backupId: string): Promise<void> {
     await removeWalAndShm(libraryDbPath)
     await swapDatabaseFile(libraryDbPath, stagingPath)
     stagingPath = null
+    await restoreAvatarsFromBackup(
+      getBackupsDir(userDataDir),
+      backupId,
+      avatarsDirFor(userDataDir),
+    ).catch((error: unknown) => {
+      logger.warn('Restore avatars failed', { error })
+    })
     markCleanExitSync(userDataDir)
     if (isE2E) {
       // Playwright cannot reattach to a process spawned by app.relaunch().
@@ -868,11 +893,22 @@ function ensureCreationRuntime(db: Db): CreationRuntime {
 /** v1.6：唯一放行的权限，只有本机字体枚举（tech §5.1）。其余一律拒绝。 */
 const ALLOWED_PERMISSION = 'local-fonts'
 const FONT_PROTOCOL = 'stardraft-font'
+const AVATAR_PROTOCOL = 'stardraft-avatar'
 
 // 必须在 app ready 之前登记特权，否则渲染层拿不到字体文件（tech §5.2）
 protocol.registerSchemesAsPrivileged([
   { scheme: FONT_PROTOCOL, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: AVATAR_PROTOCOL, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ])
+
+/**
+ * 从自定义协议地址里取文件名。
+ *
+ * 规则与测试在 `@core/avatar` 的 `fileNameFromProtocolUrl`：standard scheme 下
+ * `scheme://local/x` 的 host 是 `local`、pathname 是 `/x`，不能只截 `/local/` 前缀。
+ */
+const localFileNameFromUrl = fileNameFromProtocolUrl
+
 
 function isTrustedSender(webContents: Electron.WebContents | null): boolean {
   return (
@@ -883,8 +919,7 @@ function isTrustedSender(webContents: Electron.WebContents | null): boolean {
   )
 }
 
-function sendRhythmNotification(message: string): void {
-  try {
+function sendRhythmNotification(message: string): void {  try {
     if (!Notification.isSupported()) {
       return
     }
@@ -967,6 +1002,23 @@ async function pickAppearanceFile(
   return result.canceled || result.filePath === undefined ? null : result.filePath
 }
 
+async function pickAvatarImageFile(): Promise<string | null> {
+  // 测试里不能弹真实文件对话框，由 E2E 预先塞路径（仅 STARDRAFT_E2E=1 生效）。
+  if (isE2E && testState.nextAvatarImagePath !== null) {
+    const path = testState.nextAvatarImagePath
+    testState.nextAvatarImagePath = null
+    return path
+  }
+  const result = await dialog.showOpenDialog({
+    title: '选择头像图片',
+    properties: ['openFile'],
+    filters: [
+      { name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] },
+    ],
+  })
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+}
+
 function makeDependencies(db: Db): InvokeDependencies {  const runtime = mainWindow !== null ? ensureAiRuntime(db) : null
   const stories = mainWindow !== null ? ensureStoryRuntime(db) : null
   const creations = mainWindow !== null ? ensureCreationRuntime(db) : null
@@ -1015,6 +1067,10 @@ function makeDependencies(db: Db): InvokeDependencies {  const runtime = mainWin
     appearance: {
       fontsDir: () => fontsDirFor(userDataDir),
       pickFile: (kind) => pickAppearanceFile(kind),
+    },
+    avatars: {
+      dir: () => avatarsDirFor(userDataDir),
+      pickImage: () => pickAvatarImageFile(),
     },
   }
 }
@@ -1083,8 +1139,7 @@ async function startup(): Promise<void> {
 
   // v1.6 已导入字体：自定义协议只服务 userData/fonts 下、清单内登记过的文件（tech §5.2）
   protocol.handle(FONT_PROTOCOL, (request) => {
-    const url = new URL(request.url)
-    const fileName = decodeURIComponent(url.pathname.replace(/^\/local\//u, ''))
+    const fileName = localFileNameFromUrl(new URL(request.url))
     if (dbHandle === null) {
       return new Response('not found', { status: 404 })
     }
@@ -1096,6 +1151,29 @@ async function startup(): Promise<void> {
     }
     return net.fetch(`file://${target.replaceAll('\\', '/')}`)
   })
+
+  // 设定头像：同样只服务 userData/avatars 下、库内有实体引用的文件
+  protocol.handle(AVATAR_PROTOCOL, (request) => {
+    const fileName = localFileNameFromUrl(new URL(request.url))
+    if (dbHandle === null) {
+      return new Response('not found', { status: 404 })
+    }
+    const target = resolveAvatarFile(avatarsDirFor(userDataDir), fileName, registeredAvatarNames(dbHandle.db))
+    if (target === null) {
+      logger.warn('Avatar protocol rejected', { fileName })
+      return new Response('not found', { status: 404 })
+    }
+    return net.fetch(`file://${target.replaceAll('\\', '/')}`)
+  })
+
+  // 启动时清掉没有任何实体引用的头像文件
+  if (dbHandle !== null) {
+    try {
+      gcOrphanAvatarFiles(dbHandle.db, avatarsDirFor(userDataDir))
+    } catch (error) {
+      logger.warn('Avatar orphan cleanup failed', { error })
+    }
+  }
 
   const rendererUrl =
     !app.isPackaged && process.env.ELECTRON_RENDERER_URL
@@ -1200,6 +1278,9 @@ if (!gotTheLock) {
       },
       setNextLexiconImportPath: (targetPath: string | null) => {
         testState.nextLexiconImportPath = targetPath
+      },
+      setNextAvatarImagePath: (targetPath: string | null) => {
+        testState.nextAvatarImagePath = targetPath
       },
       failNextBackup: () => {
         testState.failNextBackup = true
