@@ -117,8 +117,8 @@ export interface StardraftApi {
     setStatus(chapterId: string, status: ChapterStatus): Promise<Result<WorkTree>>
   }
   outlines: {
-    saveWork(workId: string, text: string): Promise<Result<WorkTree>>
-    saveChapter(chapterId: string, text: string): Promise<Result<WorkTree>>
+    saveWork(workId: string, text: string, expectedText?: string): Promise<Result<WorkTree>>
+    saveChapter(chapterId: string, text: string, expectedText?: string): Promise<Result<WorkTree>>
   }
   batchReplace: {
     preview(request: BatchReplacePreviewRequest): Promise<Result<BatchReplacePreviewResult>>

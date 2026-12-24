@@ -24,7 +24,7 @@ test('creates settings, relationships and timeline, reorders, and checks writing
     .locator('.setting-library-tabs')
     .getByRole('tab')
     .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().top))
-  expect(settingTabBoxes).toHaveLength(3)
+  expect(settingTabBoxes).toHaveLength(4)
   expect(Math.max(...settingTabBoxes) - Math.min(...settingTabBoxes)).toBeLessThan(2)
 
   await toolbar.getByRole('button', { name: '新建实体' }).click()

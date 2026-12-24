@@ -393,12 +393,12 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       return setChapterStatus(deps.db, chapterId, status, deps.now())
     }
     case IPC_CHANNELS.outlinesSaveWork: {
-      const { workId, text } = parseRequest(workOutlineSaveRequestSchema, payload)
-      return saveWorkOutline(deps.db, workId, text, deps.now())
+      const { workId, text, expectedText } = parseRequest(workOutlineSaveRequestSchema, payload)
+      return saveWorkOutline(deps.db, workId, text, deps.now(), expectedText)
     }
     case IPC_CHANNELS.outlinesSaveChapter: {
-      const { chapterId, text } = parseRequest(chapterOutlineSaveRequestSchema, payload)
-      return saveChapterOutline(deps.db, chapterId, text, deps.now())
+      const { chapterId, text, expectedText } = parseRequest(chapterOutlineSaveRequestSchema, payload)
+      return saveChapterOutline(deps.db, chapterId, text, deps.now(), expectedText)
     }
     case IPC_CHANNELS.batchReplacePreview: {
       const request = parseRequest(batchReplacePreviewRequestSchema, payload)

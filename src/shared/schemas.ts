@@ -184,12 +184,14 @@ export const chapterStatusUpdateRequestSchema = z
   .object({ chapterId: idSchema, status: chapterStatusSchema })
   .strict()
 
+const expectedTextSchema = z.string()
+
 export const workOutlineSaveRequestSchema = z
-  .object({ workId: idSchema, text: z.string() })
+  .object({ workId: idSchema, text: z.string(), expectedText: expectedTextSchema.optional() })
   .strict()
 
 export const chapterOutlineSaveRequestSchema = z
-  .object({ chapterId: idSchema, text: z.string() })
+  .object({ chapterId: idSchema, text: z.string(), expectedText: expectedTextSchema.optional() })
   .strict()
 
 export const volumeCreateRequestSchema = z.object({ workId: idSchema }).strict()

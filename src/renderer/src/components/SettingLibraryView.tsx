@@ -28,6 +28,7 @@ import type {
 import { ConfirmDialog } from './ConfirmDialog'
 import { SETTING_TYPE_META, SETTING_TYPE_ORDER } from '../lib/settingLabels'
 import { MarkdownPreviewButton } from './MarkdownFieldPreview'
+import { SettingGraphView } from './SettingGraphView'
 
 export interface SettingLibraryViewHandle {
   hasDirty: () => boolean
@@ -64,10 +65,11 @@ interface TimelineFormState {
   chapterIds: string[]
 }
 
-type Section = 'entities' | 'relationships' | 'timeline'
+type Section = 'entities' | 'relationships' | 'timeline' | 'graph'
 type PendingAction =
   | { kind: 'section'; section: Section }
   | { kind: 'selectEntity'; id: string }
+  | { kind: 'openEntity'; id: string }
   | { kind: 'newEntity'; type?: SettingEntityType }
   | { kind: 'selectRelationship'; id: string }
   | { kind: 'newRelationship' }
@@ -576,6 +578,10 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
         return
       }
       if (action.kind === 'section') setSection(action.section)
+      else if (action.kind === 'openEntity') {
+        setSection('entities')
+        void applySelectEntity(action.id)
+      }
       else if (action.kind === 'selectEntity') void applySelectEntity(action.id)
       else if (action.kind === 'newEntity') applyNewEntity(action.type ?? null)
       else if (action.kind === 'selectRelationship') void applySelectRelationship(action.id)
@@ -590,6 +596,10 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
       if (action === null) return
       discardCurrent()
       if (action.kind === 'section') setSection(action.section)
+      else if (action.kind === 'openEntity') {
+        setSection('entities')
+        void applySelectEntity(action.id)
+      }
       else if (action.kind === 'selectEntity') void applySelectEntity(action.id)
       else if (action.kind === 'newEntity') applyNewEntity(action.type ?? null)
       else if (action.kind === 'selectRelationship') void applySelectRelationship(action.id)
@@ -1230,6 +1240,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               ['entities', '设定实体'],
               ['relationships', '人物关系'],
               ['timeline', '时间线'],
+              ['graph', '人物图谱'],
             ] as const).map(([value, label]) => (
               <button key={value} type="button" role="tab" aria-selected={section === value} className={`setting-library-tab${section === value ? ' setting-library-tab-active' : ''}`} disabled={saving} onClick={() => runOrGuard({ kind: 'section', section: value })}>
                 {label}
@@ -1240,14 +1251,14 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
             <button type="button" className="btn btn-primary" disabled={saving} onClick={() => runOrGuard({ kind: 'newEntity' })}><Plus size={14} /> 新建实体</button>
           ) : section === 'relationships' ? (
             <button type="button" className="btn btn-primary" disabled={saving || characters.length < 2} onClick={() => runOrGuard({ kind: 'newRelationship' })}><Plus size={14} /> 新建关系</button>
-          ) : (
+          ) : section === 'timeline' ? (
             <button type="button" className="btn btn-primary" disabled={saving} onClick={() => runOrGuard({ kind: 'newTimeline' })}><Plus size={14} /> 新建事件</button>
-          )}
+          ) : null}
         </div>
         {listError !== null ? <div className="inline-error" role="alert"><span>{listError}</span><button type="button" className="btn btn-ghost btn-small" onClick={() => void loadAll()}>重试</button></div> : null}
         {timelineError !== null ? <div className="inline-error" role="alert"><span>{timelineError}</span><button type="button" className="inline-dismiss" aria-label="关闭时间线错误提示" onClick={() => setTimelineError(null)}><X size={15} /></button></div> : null}
         {loading ? <p className="threads-list-empty">正在加载设定…</p> : (
-          <div className="threads-panes">
+          <div className={`threads-panes${section === 'graph' ? ' threads-panes-graph' : ''}`}>
             {section === 'entities' ? (
               <>
                 <aside className="threads-list-pane" aria-label="设定实体列表">
@@ -1324,6 +1335,15 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
                 </aside>
                 <section className="threads-form-pane" aria-label="时间线事件详情">{renderTimelineForm()}</section>
               </>
+            ) : null}
+            {section === 'graph' ? (
+              <SettingGraphView
+                characters={characters}
+                relationships={relationships}
+                onOpenEntity={(entityId) => runOrGuard({ kind: 'openEntity', id: entityId })}
+                onCreateEntity={() => runOrGuard({ kind: 'newEntity', type: 'character' })}
+                onGoRelationships={() => runOrGuard({ kind: 'section', section: 'relationships' })}
+              />
             ) : null}
           </div>
         )}

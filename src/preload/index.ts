@@ -41,8 +41,18 @@ const api: StardraftApi = {
     setStatus: (chapterId, status) => invoke('chapters:setStatus', { chapterId, status }),
   },
   outlines: {
-    saveWork: (workId, text) => invoke('outlines:saveWork', { workId, text }),
-    saveChapter: (chapterId, text) => invoke('outlines:saveChapter', { chapterId, text }),
+    saveWork: (workId, text, expectedText) =>
+      invoke(
+        'outlines:saveWork',
+        expectedText === undefined ? { workId, text } : { workId, text, expectedText },
+      ),
+    saveChapter: (chapterId, text, expectedText) =>
+      invoke(
+        'outlines:saveChapter',
+        expectedText === undefined
+          ? { chapterId, text }
+          : { chapterId, text, expectedText },
+      ),
   },
   volumes: {
     create: (workId) => invoke('volumes:create', { workId }),

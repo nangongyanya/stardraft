@@ -94,8 +94,9 @@ export async function callTestHook(
     | 'updateEmitProgress'
     | 'updateCompleteDownload'
     | 'updateEmitError'
-    | 'getUpdateTestCounts',
-  argument?: string | string[] | number | null,
+    | 'getUpdateTestCounts'
+    | 'setOutlineText',
+  argument?: string | string[] | number | null | { kind: 'work' | 'chapter'; id: string; text: string },
 ): Promise<void> {
   await app.evaluate(
     (_electron, payload) => {

@@ -93,6 +93,7 @@ import { cancelAllPreflightChecks } from './services/preflight'
 import { UpdateService } from './services/updates'
 import { createElectronUpdaterAdapter } from './services/electronUpdaterAdapter'
 import { readUpdateBuildConfig } from './services/updateConfig'
+import { saveChapterOutline, saveWorkOutline } from './services/outlines'
 import { FakeUpdaterAdapter } from './services/testUpdaterAdapter'
 import { AiRuntime } from './services/ai/generation'
 import { StoryBibleRuntime } from './services/storyRuntime'
@@ -1061,6 +1062,13 @@ if (!gotTheLock) {
       },
       failNextBackup: () => {
         testState.failNextBackup = true
+      },
+      setOutlineText: (payload: { kind: 'work' | 'chapter'; id: string; text: string }) => {
+        const handle = dbHandle
+        if (handle === null) throw new Error('数据库尚未准备好')
+        const nowMs = Date.now()
+        if (payload.kind === 'work') saveWorkOutline(handle.db, payload.id, payload.text, nowMs)
+        else saveChapterOutline(handle.db, payload.id, payload.text, nowMs)
       },
       updateSetNextCheck: (result: 'available' | 'latest' | 'error') => { testUpdater?.setNextCheck(result) },
       updateEmitProgress: (percent: number) => { testUpdater?.emitProgress(percent) },

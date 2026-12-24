@@ -88,6 +88,7 @@ Test-Path node_modules\better-sqlite3\prebuilds\win32-x64.node
 - 测试分层、BDD/TDD 要求、覆盖率口径与隔离方式以 [TEST_STANDARDS.md](specs/TEST_STANDARDS.md) 为准。
 - 覆盖率只统计 `docs/archive/v0.1/tech.md` §9.3 指定的核心/持久化/IPC 范围，门槛为行覆盖率 ≥ 80%；`pnpm test` 通过不等于覆盖率达标。
 - E2E 必须先 `pnpm build` 从 `out/` 启动构建产物，不能对着开发服务器跑。
+- **改过主进程 / preload / shared 代码后必须重新 `pnpm build` 再跑 E2E**：Playwright 启动的是 `out/main/index.js`，忘记 build 会跑到旧逻辑并得出错误结论。
 - 结果与证据记录在 `docs/archive/v0.1/test-report.md`；未执行的命令必须注明“未执行”，不能写成通过。
 - 故障注入测试只在 `STARDRAFT_E2E=1` 时启用的主进程测试钩子中执行；不得在正常用户路径暴露。
 
