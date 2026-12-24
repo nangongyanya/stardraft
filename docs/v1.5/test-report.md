@@ -1,6 +1,6 @@
 # v1.5 测试报告 — 设定图谱（人物关系图谱 + 大纲思维导图）
 
-**版本：** v1.5 / 1.5.0（Stage 4 实现完成，全部自动门禁通过；**待所有者人工验收；未打包、未发布**）
+**版本：** v1.5 / 1.5.0（Stage 4 实现完成，全部自动门禁通过；**2026-12-24 所有者人工验收通过；未打包、未发布**）
 **日期：** 2026-12-24
 **环境：** Windows 11 x64；Node.js **v24.22.3**；pnpm **11.28.5**；Electron 45.8.2；Vitest 5.1.2；Playwright 1.66
 **输入：** [v1.5 PRD](./prd.md) · [v1.5 design](./design.md) · [v1.5 tech](./tech.md)
@@ -9,7 +9,7 @@
 
 ## 一、阶段结论
 
-**Stage 4 实施完成；`pnpm typecheck` / `pnpm lint` / `pnpm build` / 全量 Vitest / 全量 E2E 均通过，零迁移、零新增 IPC。**
+**Stage 4 实施完成；`pnpm typecheck` / `pnpm lint` / `pnpm build` / 全量 Vitest / 全量 E2E 均通过，零迁移、零新增 IPC。2026-12-24 所有者实机人工验收通过，v1.5 关闭（未打包）。**
 
 自动门禁实测：Vitest **392 passed / 11 skipped**（403 例 / 55 文件）、行覆盖 **86.64%**（≥80% 门）、E2E **60 / 60**（2.4m）。
 
@@ -73,4 +73,4 @@
 
 - [v1.5/tech.md](./tech.md)：§5.1 备注归属改为「挂到其后最近的结构行（实现口径，2026-12-24 按保序修正）」并补标题层级归一；§六 / §十一 的 `expectedUpdatedAt` 全部改为 `expectedText` 并说明理由；变更记录补两条（tech 通过、实现期修正 K-6 落地口径）。
 - [TECH_STACK](../specs/TECH_STACK.md) §4：新增 2026-12-24「v1.5 人物关系图渲染与布局」决策行——不引入任何图可视化 / 力导向依赖，SVG 直出 + 手写 300 轮确定性布局，理由含「节点文字必须可被查找与读屏识别（排除 Canvas）」。
-- [progress](../misc/progress.md)、[INDEX](../INDEX.md)、[task-plan](../misc/task-plan.md) §九、[AGENTS](../../AGENTS.md) §1/§3：同步为「v1.5 实现完成、自动门禁通过、待人工验收」。
+- [progress](../misc/progress.md)、[INDEX](../INDEX.md)、[task-plan](../misc/task-plan.md) §九、[AGENTS](../../AGENTS.md) §1/§3：同步为「v1.5 实现完成、自动门禁通过」；2026-12-24 人工验收通过后，上述文档再统一改为「已人工验收、未打包」。
