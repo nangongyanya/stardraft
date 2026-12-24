@@ -314,6 +314,37 @@ export const dailyStats = sqliteTable('daily_stats', {
   updatedAt: integer('updated_at').notNull(),
 })
 
+/**
+ * v1.6 写作时长明细。**只有明细，没有日聚合表**（tech §2.1 / T-4）：
+ * 时长统计一律在查询时 GROUP BY，避免同一数字出现两条计算路径。
+ */
+export const writingSessions = sqliteTable(
+  'writing_sessions',
+  {
+    id: text('id').primaryKey().notNull(),
+    hudSessionId: text('hud_session_id').notNull(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    chapterId: text('chapter_id').references(() => chapters.id, { onDelete: 'set null' }),
+    day: text('day').notNull(),
+    startedAt: integer('started_at').notNull(),
+    endedAt: integer('ended_at'),
+    effectiveSeconds: integer('effective_seconds').notNull().default(0),
+    netChars: integer('net_chars').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_writing_sessions_day').on(table.day),
+    index('idx_writing_sessions_work_day').on(table.workId, table.day),
+    index('idx_writing_sessions_hud').on(table.hudSessionId),
+    check('writing_sessions_day_format', sql`${table.day} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`),
+    check('writing_sessions_effective_non_negative', sql`${table.effectiveSeconds} >= 0`),
+    check('writing_sessions_started_positive', sql`${table.startedAt} > 0`),
+    check('writing_sessions_ended_after_start', sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`),
+  ],
+)
+
 export const chapterSnapshots = sqliteTable(
   'chapter_snapshots',
   {
@@ -1146,6 +1177,7 @@ export type VolumeRow = typeof volumes.$inferSelect
 export type ChapterRow = typeof chapters.$inferSelect
 export type WorkStateRow = typeof workState.$inferSelect
 export type DailyStatsRow = typeof dailyStats.$inferSelect
+export type WritingSessionRow = typeof writingSessions.$inferSelect
 export type SettingsRow = typeof settings.$inferSelect
 export type ChapterSnapshotRow = typeof chapterSnapshots.$inferSelect
 export type PlotThreadRow = typeof plotThreads.$inferSelect

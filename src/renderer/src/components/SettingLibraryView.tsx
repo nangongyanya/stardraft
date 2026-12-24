@@ -34,6 +34,8 @@ export interface SettingLibraryViewHandle {
   hasDirty: () => boolean
   saveCurrent: () => Promise<boolean>
   discardCurrent: () => void
+  /** 外部（如新手引导示例数据）写库后重新拉取列表。 */
+  reload: () => void
 }
 
 interface SettingLibraryViewProps {
@@ -341,6 +343,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
     const [relationships, setRelationships] = useState<CharacterRelationship[]>([])
     const [timeline, setTimeline] = useState<TimelineEvent[]>([])
     const [loading, setLoading] = useState(true)
+    const [reloadKey, setReloadKey] = useState(0)
     const [listError, setListError] = useState<string | null>(null)
 
     const [search, setSearch] = useState('')
@@ -465,6 +468,12 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
       setTimelineCreating(false)
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [workId])
+
+    useEffect(() => {
+      if (reloadKey === 0) return
+      void loadAll()
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [reloadKey])
 
     const currentEntityRelationships = useMemo(() => {
       if (selectedEntityId === null) return 0
@@ -767,6 +776,9 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
         hasDirty: () => dirtyRef.current,
         saveCurrent: () => saveRef.current(),
         discardCurrent: () => discardRef.current(),
+        reload: () => {
+          setReloadKey((value) => value + 1)
+        },
       }),
       [],
     )
@@ -1235,7 +1247,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
           </div>
         </div>
         <div className="settings-toolbar">
-          <div className="setting-library-tabs" role="tablist" aria-label="设定分区">
+          <div className="setting-library-tabs" role="tablist" aria-label="设定分区" data-tour="setting-people">
             {([
               ['entities', '设定实体'],
               ['relationships', '人物关系'],

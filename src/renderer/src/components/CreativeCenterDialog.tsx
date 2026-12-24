@@ -25,6 +25,7 @@ import { formatNumber, formatSignedNumber } from '../lib/format'
 import { generateNames, type GeneratedName } from '@core/name-generator'
 import { ConfirmDialog } from './ConfirmDialog'
 import { MarkdownSplitPane, MarkdownSplitToggle } from './MarkdownFieldPreview'
+import { WritingTimePanel } from './WritingTimePanel'
 
 export type CreativeCenterTab = 'materials' | 'names' | 'stats'
 
@@ -165,7 +166,7 @@ export function CreativeCenterDialog({
                 />
               ) : null}
               {tab === 'names' ? <NameGeneratorPanel /> : null}
-              {tab === 'stats' ? <WritingStatsPanel /> : null}
+              {tab === 'stats' ? <StatsTabPanels /> : null}
             </div>
           </Dialog.Content>
         </Dialog.Portal>
@@ -738,6 +739,38 @@ function goalText(day: WritingStatsDay): string {
   if (day.goalStatus === 'unrecorded') return '未记录目标（v0.5 升级前）'
   if (day.goalStatus === 'unset' || day.goal === null) return '未设置目标'
   return `${formatNumber(day.goal)} 字 · ${day.achieved ? '已达标 ✓' : day.isFuture ? '尚未到当天' : '未达标'}`
+}
+
+type StatsMetric = 'words' | 'time'
+
+/** 写作统计页签内两套口径：字数（v1.1 起）与写作时长（v1.6），不混算。 */
+function StatsTabPanels() {
+  const [metric, setMetric] = useState<StatsMetric>('words')
+  return (
+    <div className="stats-tab">
+      <div className="segmented-control" role="tablist" aria-label="统计口径">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={metric === 'words'}
+          className={`segmented-button${metric === 'words' ? ' segmented-button-active' : ''}`}
+          onClick={() => setMetric('words')}
+        >
+          字数
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={metric === 'time'}
+          className={`segmented-button${metric === 'time' ? ' segmented-button-active' : ''}`}
+          onClick={() => setMetric('time')}
+        >
+          写作时长
+        </button>
+      </div>
+      {metric === 'words' ? <WritingStatsPanel /> : <WritingTimePanel />}
+    </div>
+  )
 }
 
 function WritingStatsPanel() {

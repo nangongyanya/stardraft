@@ -430,4 +430,13 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 
 **校验：** 0010 的迁移前校验脚本已按所有者要求删除（2026-12-23）。当时的实测结论——14 候选 / 8 关联 / 66 线索 / 9 提案 / 11 规划建议 / 1 承接包行数不变、`foreign_key_check` 无问题、新枚举可插入而非法枚举被拒——记录在 [v1.2 test-report](./v1.2/test-report.md)。需要复跑时从 git 历史 `02b9e27` 取回该脚本。
 
-**已知缺口：** `drizzle/meta/` 未生成 `0010_snapshot.json`；下次 `pnpm db:generate` 前需补齐快照。
+**已知缺口：** 无（`0010_snapshot.json` 已于 2026-12-23 补齐）。
+
+## 十三、v1.6 写作会话表（`0011_luxuriant_mercury.sql`）
+
+| 表 | 关键列 | 用途 |
+|---|---|---|
+| `writing_sessions` | `id` PK、`hud_session_id`（同一次写作会话的段内标识）、`work_id` FK cascade、`chapter_id` FK set null、`day`（`YYYY-MM-DD`，跨日切段）、`started_at` / `ended_at`、`effective_seconds`（有效秒，只累计两次输入之间的间隔）、`net_chars`（净增字数，可负）、`updated_at` | 前台写作时长与码字速率的唯一来源；**不建日/作品聚合表**，统计页按 `day` / `work_id` 现算 |
+
+**约束与索引：** 4 条 CHECK（`day` 格式、`effective_seconds >= 0`、`started_at > 0`、`ended_at` 不早于 `started_at`）；索引 `idx_writing_sessions_day`、`idx_writing_sessions_work_day`、`idx_writing_sessions_hud`。
+**生命周期：** 会话随作品软删保留、随永久删除级联；清空统计只删本表行，不动 `works` / `chapters` 的字数。口径（会话跨章累计、60 秒空闲截止、速率 = 会话净增 ÷ 会话有效分钟）见 [v1.6 PRD](./v1.6/prd.md) §2.4 与 [tech](./v1.6/tech.md) §六。代码：`src/main/services/rhythm.ts`、`writingTimeStats.ts`、`src/core/rhythm-session.ts`。

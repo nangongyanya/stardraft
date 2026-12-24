@@ -92,6 +92,16 @@ Test-Path node_modules\better-sqlite3\prebuilds\win32-x64.node
 - 结果与证据记录在 `docs/archive/v0.1/test-report.md`；未执行的命令必须注明“未执行”，不能写成通过。
 - 故障注入测试只在 `STARDRAFT_E2E=1` 时启用的主进程测试钩子中执行；不得在正常用户路径暴露。
 
+**迁移 0011（`writing_sessions`）校验**：启动一次 `pnpm dev` 后在 `.dev-data/library.db` 上执行
+
+```text
+sqlite3 .dev-data/library.db "select count(*) from writing_sessions;"
+sqlite3 .dev-data/library.db "select day, effective_seconds, net_chars from writing_sessions order by started_at desc limit 5;"
+sqlite3 .dev-data/library.db "pragma foreign_key_check;"
+```
+
+写入正文 ≥ 1 分钟后应出现行，`foreign_key_check` 无输出。集成测试 `tests/integration/v16-rhythm-runtime.test.ts` 覆盖同一路径。
+
 ---
 
 ## 五、构建发布与回滚
@@ -132,6 +142,7 @@ Write-Output $backup
 | 测试/E2E 与正在运行的应用争用数据或单实例 | 共用 userData，或上次测试残留实例 | 测试用独立 `STARDRAFT_USER_DATA_DIR`；E2E 单 worker 顺序运行；先关掉手动启动的应用 |
 | 启动即报「无法启动，已停止更新数据 / 数据库升级未完成」 | 迁移失败，真实原因被启动层统一翻译 | 读 `<数据目录>/logs/startup-error.log`；迁移前备份在 `<数据目录>/backups/`，不要手工删库。见 §8.2 |
 | 在受限/沙箱 shell 里 `pnpm dev` 或 `pnpm test:e2e` 必然失败（`EPERM`、mojo `拒绝访问`、退出码 `0x80000003`/`0xFFFF7003`、E2E 全部 30s 超时） | 沙箱令牌下 Electron 的 Mojo IPC、AppData 写入与 SQLite 日志提交都不可用，不是代码缺陷 | 换到正常终端，或由 WMI 拉起 `cmd` 执行；见 §8.1 |
+| Electron 进程内建库「静默失效」：`library.db` 恒为 0 字节、`sqlite_master` 查不到表、`exec('create table …')` 不抛错也不生效 | 本机 E 盘 + Electron 运行时组合下的写盘异常（同一代码用系统 `node` 走 E 盘正常，用仓库自带 `electron.exe` 亦复现），与应用代码无关 | 把数据目录放到 C 盘（`STARDRAFT_USER_DATA_DIR` 指到 `%LOCALAPPDATA%` 下）复验；打包产物的冒烟同理，别在 E 盘验。见 [v1.5 release-plan](../v1.5/release-plan.md) §二 |
 
 ---
 

@@ -91,6 +91,18 @@ import {
   preflightStartCheckRequestSchema,
   preflightJobIdRequestSchema,
   writingStatsRequestSchema,
+  writingTimeRequestSchema,
+  appearanceThemeIdSchema,
+  appearanceSetActiveThemeSchema,
+  appearanceThemeFileRequestSchema,
+  appearanceUpsertThemeRequestSchema,
+  appearanceRenameFontSchema,
+  appearanceFontSchema,
+  setWritingRhythmRequestSchema,
+  setTourProgressRequestSchema,
+  writingBeginSessionSchema,
+  writingHeartbeatSchema,
+  pomodoroActionSchema,
   createWorkFromTemplateRequestSchema,
   aiProviderSaveRequestSchema,
   aiProviderTestRequestSchema,
@@ -119,11 +131,32 @@ import {
 } from '../services/chapters'
 import {
   getSettings,
+  getTourSettings,
+  getWritingRhythm,
   setDailyGoal,
   markOnboardingSeen,
   setTheme,
+  setTourProgress,
   setTypography,
+  setWritingRhythm,
 } from '../services/settings'
+import {
+  deleteFont,
+  deleteTheme,
+  exportThemeToFile,
+  getAppearance,
+  importFontFile,
+  importThemeFromFile,
+  renameFont,
+  setActiveTheme,
+  upsertTheme,
+} from '../services/appearance'
+import type { RhythmRuntime } from '../services/rhythm'
+import {
+  clearWritingTime,
+  exportWritingTime,
+  getWritingTime,
+} from '../services/writingTimeStats'
 import { applyBatchReplaceChunk, prepareBatchReplace, previewBatchReplace, undoBatchReplace } from '../services/batchReplace'
 import { getTodayStats } from '../services/stats'
 import type { AiRuntime } from '../services/ai/generation'
@@ -288,6 +321,20 @@ export interface InvokeDependencies {
   updateService?: UpdateService
   storyRuntime?: StoryBibleRuntime
   creationRuntime?: CreationRuntime
+  /** v1.6 写作节律运行时（计时唯一真相）。 */
+  rhythm?: RhythmRuntime
+  /** v1.6 外观：字体目录与文件选择对话框。 */
+  appearance?: {
+    fontsDir: () => string
+    pickFile: (kind: 'font' | 'theme-import' | 'theme-export' | 'stats-csv') => Promise<string | null>
+  }
+}
+
+function requireRhythm(deps: InvokeDependencies): RhythmRuntime {
+  if (deps.rhythm === undefined) {
+    throw new AppError('INTERNAL_ERROR', '写作节律运行时未启动')
+  }
+  return deps.rhythm
 }
 
 function currentUpdateStatus(deps: InvokeDependencies): UpdateStatus {
@@ -308,6 +355,9 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
         works: listWorks(deps.db),
         today: getTodayStats(deps.db, deps.now()),
         recoveryNotice: deps.getRecoveryNotice(),
+        appearance: getAppearance(deps.db),
+        writingRhythm: getWritingRhythm(deps.db),
+        tour: getTourSettings(deps.db),
       }
       return data
     }
@@ -374,7 +424,11 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     }
     case IPC_CHANNELS.chaptersSaveDraft: {
       const request = parseRequest(saveDraftRequestSchema, payload)
-      return saveDraft(deps.db, request, deps.now())
+      return saveDraft(deps.db, request, deps.now(), {
+        recordSessionChars: (tx, workId, delta) => {
+          deps.rhythm?.recordChars(tx, workId, delta)
+        },
+      })
     }
     case IPC_CHANNELS.chaptersRename: {
       const { chapterId, title } = parseRequest(chapterRenameRequestSchema, payload)
@@ -459,6 +513,107 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.sampleCreate:
       parseRequest(emptyRequestSchema, payload)
       return createWorkFromSample(deps.db, deps.now())
+
+    // --- v1.6 个性书房与写作节律 -------------------------------------------
+    case IPC_CHANNELS.settingsSetWritingRhythm: {
+      const { settings } = parseRequest(setWritingRhythmRequestSchema, payload)
+      return setWritingRhythm(deps.db, settings, deps.now())
+    }
+    case IPC_CHANNELS.settingsSetTourProgress: {
+      const { tour, completed, stepIndex } = parseRequest(setTourProgressRequestSchema, payload)
+      return setTourProgress(deps.db, tour, { completed, stepIndex }, deps.now())
+    }
+    case IPC_CHANNELS.appearanceUpsertTheme: {
+      const { theme } = parseRequest(appearanceUpsertThemeRequestSchema, payload)
+      return upsertTheme(deps.db, theme, deps.now())
+    }
+    case IPC_CHANNELS.appearanceDeleteTheme: {
+      const { id } = parseRequest(appearanceThemeIdSchema, payload)
+      return deleteTheme(deps.db, id, deps.now()).appearance
+    }
+    case IPC_CHANNELS.appearanceSetActiveTheme: {
+      const { id } = parseRequest(appearanceSetActiveThemeSchema, payload)
+      return setActiveTheme(deps.db, id, deps.now())
+    }
+    case IPC_CHANNELS.appearanceThemeFile: {
+      const request = parseRequest(appearanceThemeFileRequestSchema, payload)
+      if (deps.appearance === undefined) {
+        throw new AppError('IO_FAILED', '当前环境不支持文件选择')
+      }
+      if (request.action === 'export') {
+        if (request.id === null || request.id === undefined) {
+          throw new AppError('VALIDATION_FAILED', '请选择要导出的主题')
+        }
+        const target = await deps.appearance.pickFile('theme-export')
+        if (target === null) {
+          return { ok: false, theme: null, path: null, conflict: false, message: '已取消' }
+        }
+        return exportThemeToFile(deps.db, request.id, target)
+      }
+      const source = await deps.appearance.pickFile('theme-import')
+      if (source === null) {
+        return { ok: false, theme: null, path: null, conflict: false, message: '已取消' }
+      }
+      return importThemeFromFile(deps.db, source, request.mode, deps.now())
+    }
+    case IPC_CHANNELS.appearanceImportFont: {
+      parseRequest(emptyRequestSchema, payload)
+      if (deps.appearance === undefined) {
+        throw new AppError('IO_FAILED', '当前环境不支持文件选择')
+      }
+      const source = await deps.appearance.pickFile('font')
+      if (source === null) {
+        throw new AppError('CANCELLED', '已取消导入')
+      }
+      return importFontFile(deps.db, deps.appearance.fontsDir(), source, deps.now())
+    }
+    case IPC_CHANNELS.appearanceRenameFont: {
+      const { id, name } = parseRequest(appearanceRenameFontSchema, payload)
+      return renameFont(deps.db, id, name, deps.now())
+    }
+    case IPC_CHANNELS.appearanceDeleteFont: {
+      const { id } = parseRequest(appearanceFontSchema, payload)
+      if (deps.appearance === undefined) {
+        throw new AppError('IO_FAILED', '当前环境不支持字体目录')
+      }
+      return deleteFont(deps.db, deps.appearance.fontsDir(), id, deps.now())
+    }
+    case IPC_CHANNELS.writingBeginSession: {
+      const { workId } = parseRequest(writingBeginSessionSchema, payload)
+      return requireRhythm(deps).beginSession(workId)
+    }
+    case IPC_CHANNELS.writingHeartbeat: {
+      const { workId, chapterId } = parseRequest(writingHeartbeatSchema, payload)
+      return requireRhythm(deps).heartbeat(workId, chapterId)
+    }
+    case IPC_CHANNELS.writingEndSession: {
+      parseRequest(emptyRequestSchema, payload)
+      requireRhythm(deps).endSession()
+      return null
+    }
+    case IPC_CHANNELS.rhythmPomodoro: {
+      const { action } = parseRequest(pomodoroActionSchema, payload)
+      return requireRhythm(deps).pomodoroAction(action)
+    }
+    case IPC_CHANNELS.statsGetWritingTime: {
+      const { anchorDay } = parseRequest(writingTimeRequestSchema, payload)
+      return getWritingTime(deps.db, anchorDay ?? null, deps.now())
+    }
+    case IPC_CHANNELS.statsExportWritingTime: {
+      parseRequest(emptyRequestSchema, payload)
+      if (deps.appearance === undefined) {
+        throw new AppError('IO_FAILED', '当前环境不支持文件保存')
+      }
+      const target = await deps.appearance.pickFile('theme-export')
+      if (target === null) {
+        return { path: null, rows: 0 }
+      }
+      return exportWritingTime(deps.db, target)
+    }
+    case IPC_CHANNELS.statsClearWritingTime: {
+      parseRequest(emptyRequestSchema, payload)
+      return { deleted: clearWritingTime(deps.db) }
+    }
     case IPC_CHANNELS.updatesStatus:
       parseRequest(emptyRequestSchema, payload)
       return currentUpdateStatus(deps)

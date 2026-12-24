@@ -1,27 +1,49 @@
 import type { CSSProperties } from 'react'
-import type { FontFamily, TypographySettings } from '@shared/types'
+import type { FontFamily, ImportedFont, TypographySettings } from '@shared/types'
+import { FONT_SYSTEM_VALUE, resolveFontFamily } from '@core/font-list'
 
-const FONT_STACKS: Record<FontFamily, string> = {
-  system: "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei', sans-serif",
-  simsun: "'SimSun', '宋体', serif",
-  'microsoft-yahei': "'Microsoft YaHei', '微软雅黑', sans-serif",
-  kaiti: "'KaiTi', '楷体', serif",
+/** 系统默认字体栈：所有其它字体名都接在它前面做兜底。 */
+const SYSTEM_STACK =
+  "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei', sans-serif"
+
+/**
+ * `typography.fontFamily` 的三种形态（v1.6 P-2）：
+ * `system` = 跟着系统默认；`SD-<id>` = 已导入字体；其它 = 手输的字体名。
+ */
+export function fontStack(family: FontFamily, importedFonts: readonly ImportedFont[] = []): string {
+  const resolved = resolveFontFamily(family, importedFonts)
+  if (resolved.source === 'system') {
+    return SYSTEM_STACK
+  }
+  return `'${resolved.fontFamily}', ${SYSTEM_STACK}`
 }
 
-export const FONT_OPTIONS: { value: FontFamily; label: string }[] = [
-  { value: 'system', label: '跟随系统默认' },
-  { value: 'simsun', label: '宋体' },
-  { value: 'microsoft-yahei', label: '微软雅黑' },
-  { value: 'kaiti', label: '楷体' },
-]
-
-export function fontStack(family: FontFamily): string {
-  return FONT_STACKS[family]
+/** 已导入字体注入 `@font-face`；文件被删或加载失败时自动回落到系统栈。 */
+export function applyImportedFontFaces(fonts: readonly ImportedFont[]): void {
+  const id = 'stardraft-imported-fonts'
+  let style = document.getElementById(id)
+  if (style === null) {
+    style = document.createElement('style')
+    style.id = id
+    document.head.append(style)
+  }
+  style.textContent = fonts
+    .map(
+      (font) =>
+        `@font-face{font-family:'SD-${font.id}';src:url('stardraft-font://local/${encodeURIComponent(font.fileName)}');font-display:swap;}`,
+    )
+    .join('\n')
 }
 
-export function applyTypographyToDocument(typography: TypographySettings): void {
+export function applyTypographyToDocument(
+  typography: TypographySettings,
+  importedFonts: readonly ImportedFont[] = [],
+): void {
   const style = document.documentElement.style
-  style.setProperty('--editor-font-family', fontStack(typography.fontFamily))
+  const body = fontStack(typography.fontFamily, importedFonts)
+  const ui = fontStack(typography.uiFontFamily, importedFonts)
+  style.setProperty('--editor-font-family', body)
+  style.setProperty('--font-ui', ui)
   style.setProperty('--editor-font-size', `${typography.fontSizePx}px`)
   style.setProperty('--editor-line-height', String(typography.lineHeight))
   style.setProperty('--editor-paragraph-gap', `${typography.paragraphSpacingPx}px`)
@@ -29,10 +51,15 @@ export function applyTypographyToDocument(typography: TypographySettings): void 
   style.setProperty('--editor-page-width', `${typography.pageWidthPx}px`)
 }
 
-export function previewTextStyle(typography: TypographySettings): CSSProperties {
+export function previewTextStyle(
+  typography: TypographySettings,
+  importedFonts: readonly ImportedFont[] = [],
+): CSSProperties {
   return {
-    fontFamily: fontStack(typography.fontFamily),
+    fontFamily: fontStack(typography.fontFamily, importedFonts),
     fontSize: `${typography.fontSizePx}px`,
     lineHeight: typography.lineHeight,
   }
 }
+
+export { FONT_SYSTEM_VALUE }

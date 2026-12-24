@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { StardraftApi } from '@shared/api'
 import { IPC_CHANNELS } from '@shared/ipc'
-import type { AiStreamEvent, ExportProgress, Result, UpdateStatus } from '@shared/types'
+import type { AiStreamEvent, ExportProgress, Result, RhythmSnapshot, UpdateStatus } from '@shared/types'
 import type { StoryRunEvent } from '@shared/story'
 import type { CreationInvokeRequest, CreationResultMap, CreationRunView } from '@shared/creation'
 
@@ -66,6 +66,30 @@ const api: StardraftApi = {
     setTypography: (typography) => invoke('settings:setTypography', { typography }),
     setDailyGoal: (dailyGoal) => invoke('settings:setDailyGoal', { dailyGoal }),
     markOnboardingSeen: () => invoke('settings:markOnboardingSeen'),
+    setWritingRhythm: (settings) => invoke('settings:setWritingRhythm', { settings }),
+    setTourProgress: (tour, progress) =>
+      invoke('settings:setTourProgress', { tour, completed: progress.completed, stepIndex: progress.stepIndex }),
+  },
+  appearance: {
+    upsertTheme: (input) => invoke('appearance:upsertTheme', { theme: input }),
+    deleteTheme: (id) => invoke('appearance:deleteTheme', { id }),
+    setActiveTheme: (id) => invoke('appearance:setActiveTheme', { id }),
+    themeFile: (request) => invoke('appearance:themeFile', request),
+    importFont: () => invoke('appearance:importFont'),
+    renameFont: (id, name) => invoke('appearance:renameFont', { id, name }),
+    deleteFont: (id) => invoke('appearance:deleteFont', { id }),
+  },
+  writing: {
+    beginSession: (workId) => invoke('writing:beginSession', { workId }),
+    heartbeat: (workId, chapterId) => invoke('writing:heartbeat', { workId, chapterId }),
+    endSession: () => invoke('writing:endSession'),
+    pomodoro: (action) => invoke('rhythm:pomodoro', { action }),
+    onTick: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, payload: RhythmSnapshot): void =>
+        listener(payload)
+      ipcRenderer.on(IPC_CHANNELS.rhythmTick, wrapped)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.rhythmTick, wrapped)
+    },
   },
   batchReplace: {
     preview: (request) => invoke('batchReplace:preview', request),
@@ -92,6 +116,9 @@ const api: StardraftApi = {
   stats: {
     getToday: () => invoke('stats:getToday'),
     getWritingStats: (anchorDay) => invoke('stats:getWritingStats', { anchorDay }),
+    getWritingTime: (anchorDay) => invoke('stats:getWritingTime', { anchorDay }),
+    exportWritingTime: () => invoke('stats:exportWritingTime'),
+    clearWritingTime: () => invoke('stats:clearWritingTime'),
   },
   snapshots: {
     list: (chapterId) => invoke('snapshots:list', { chapterId }),
@@ -341,6 +368,13 @@ const api: StardraftApi = {
     allowClose: () => ipcRenderer.send(IPC_CHANNELS.appAllowClose),
     cancelClose: () => ipcRenderer.send(IPC_CHANNELS.appCancelClose),
     quit: () => ipcRenderer.send(IPC_CHANNELS.appQuit),
+    onOpenLastChapter: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, payload: { workId: string }): void => listener(payload)
+      ipcRenderer.on(IPC_CHANNELS.appOpenLastChapter, wrapped)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.appOpenLastChapter, wrapped)
+      }
+    },
     onCloseRequested: (listener) => {
       const wrapped = (): void => listener()
       ipcRenderer.on(IPC_CHANNELS.appCloseRequested, wrapped)

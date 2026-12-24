@@ -293,6 +293,17 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeChapterId])
 
+  // 外部写入作品大纲时（新手引导「帮我填好」写库后回推 tree）同步到文本域：
+  // 本地没有未保存改动才覆盖，避免把用户正在敲的字冲掉。
+  useEffect(() => {
+    if (tree.workOutline === workSavedRef.current) return
+    if (workDraftRef.current !== workSavedRef.current) return
+    workDraftRef.current = tree.workOutline
+    workSavedRef.current = tree.workOutline
+    setWorkDraftState(tree.workOutline)
+    setWorkSavedState(tree.workOutline)
+  }, [tree.workOutline])
+
   useEffect(
     () => () => {
       clearWorkTimers()
@@ -409,7 +420,7 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
   function modeSwitch(panel: 'work' | 'chapter'): ReactNode {
     const mode = panel === 'work' ? workMode : chapterMode
     return (
-      <div className="outline-mode-switch" role="group" aria-label="切换大纲视图">
+      <div className="outline-mode-switch" role="group" aria-label="切换大纲视图" data-tour="outline-view-toggle">
         <button
           type="button"
           className={`outline-mode-button${mode === 'text' ? ' is-active' : ''}`}
@@ -440,26 +451,34 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
       <div className="outline-view-header">
         <div>
           <h1>{pane === 'work' ? '作品大纲' : '章节大纲'}</h1>
-          <p>{pane === 'work' ? '整部作品的主线与走向，保存后用于写作与章节共创。' : '当前章节的细纲，保存后用于写作与章节共创。'}</p>
+          <p>
+            {pane === 'work'
+              ? '整部作品的主线与走向，保存后用于写作与章节共创；不计入正文字数。'
+              : '当前章节的细纲，保存后用于写作与章节共创；不计入正文字数。'}
+          </p>
         </div>
       </div>
-      <div className="outline-switcher" role="group" aria-label="切换大纲">
-        <button type="button" className={`outline-switch-button${pane === 'chapter' ? ' is-active' : ''}`} aria-pressed={pane === 'chapter'} onClick={() => onPaneChange('chapter')}>
-          <span>章节大纲</span>
-          <small>{currentChapter === null ? '当前作品暂无章节' : `${currentChapter.title} · ${formatNumber(Array.from(chapterDraft).length)} 字${chapterDirty ? ' · 未保存' : ''}`}</small>
+      <div className="setting-library-tabs" role="group" aria-label="切换大纲">
+        <button
+          type="button"
+          aria-pressed={pane === 'work'}
+          className={`setting-library-tab${pane === 'work' ? ' setting-library-tab-active' : ''}`}
+          onClick={() => onPaneChange('work')}
+        >
+          作品大纲
         </button>
-        <button type="button" className={`outline-switch-button${pane === 'work' ? ' is-active' : ''}`} aria-pressed={pane === 'work'} onClick={() => onPaneChange('work')}>
-          <span>作品大纲</span>
-          <small>{formatNumber(Array.from(workDraft).length)} 字{workDirty ? ' · 未保存' : ''}</small>
+        <button
+          type="button"
+          aria-pressed={pane === 'chapter'}
+          className={`setting-library-tab${pane === 'chapter' ? ' setting-library-tab-active' : ''}`}
+          onClick={() => onPaneChange('chapter')}
+        >
+          章节大纲
         </button>
       </div>
       <div className="outline-panels">
       <section className="outline-panel" aria-label="作品大纲" hidden={pane !== 'work'}>
         <div className="outline-panel-header">
-          <div>
-            <h2>作品大纲</h2>
-            <p className="outline-panel-hint">整部作品的故事主线与设定；不会计入正文字数。</p>
-          </div>
           <div className="outline-panel-actions">
             {modeSwitch('work')}
             {workMode === 'text' ? (
@@ -511,10 +530,6 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
 
       <section className="outline-panel" aria-label="章节大纲" hidden={pane !== 'chapter'}>
         <div className="outline-panel-header">
-          <div>
-            <h2>章节大纲</h2>
-            <p className="outline-panel-hint">只记录本章的安排，不会改变正文字数或快照。</p>
-          </div>
           <div className="outline-panel-actions">
             {modeSwitch('chapter')}
             {chapterMode === 'text' ? (

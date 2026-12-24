@@ -173,7 +173,7 @@ test('settings apply theme, typography and daily goal immediately', async ({
 
   await dialog.getByRole('tab', { name: '数据与关于' }).click()
   await expect(dialog.locator('.data-dir-path')).toHaveText(dataDir)
-  await expect(dialog.getByText('作品与设置只保存在这台电脑上，不会上传。')).toBeVisible()
+  await expect(dialog.getByText('作品与设置只保存在这台电脑上，不会上传', { exact: false })).toBeVisible()
 
   await dialog.getByRole('button', { name: '完成' }).click()
   await expect(dialog).toBeHidden()
@@ -812,10 +812,13 @@ test('shows the recovery banner after an unclean exit and opens data safety', as
   try {
     const window = await app.firstWindow({ timeout: 30_000 })
     await window.waitForLoadState('domcontentloaded')
-    const onboarding = window.getByRole('dialog', { name: '欢迎来到星尘手稿' })
-    await onboarding.getByRole('button', { name: '先随便逛逛' }).click()
-    await expect(onboarding).toBeHidden()
     await expect(window.getByText(/检测到上次未正常退出/)).toBeVisible()
+    // v1.6 起首启是浮层引导（.tour-bubble），不再是「欢迎来到星尘手稿」对话框。
+    const tour = window.locator('.tour-bubble')
+    if ((await tour.count()) > 0) {
+      await tour.getByRole('button', { name: '跳过引导' }).click()
+      await expect(tour).toBeHidden()
+    }
     await window.getByRole('button', { name: '查看备份' }).click()
     const settings = window.getByRole('dialog', { name: '设置' })
     await expect(settings.getByRole('tab', { name: '数据安全' })).toHaveAttribute('data-state', 'active')

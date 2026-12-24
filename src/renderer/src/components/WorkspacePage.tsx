@@ -77,6 +77,9 @@ import {
 } from './CreativeCenterDialog'
 import { PreflightDialog } from './PreflightDialog'
 import { AiAssistantDialog, type AiAssistantContext } from './AiAssistantDialog'
+import { WritingHud } from './WritingHud'
+import { fillDemoPeople, fillWorkOutline } from '../lib/tour-fill'
+import { useRhythmHeartbeat } from '../lib/use-rhythm-heartbeat'
 
 interface WorkspacePageProps {
   workId: string
@@ -89,6 +92,10 @@ interface WorkspacePageProps {
   onSearchHitHandled?: () => void
   /** Incremented by the shell after an outside write (e.g. batch replace) that should reload the open chapter. */
   externalChangeSignal?: number
+  /** 新手引导「帮我填好」：由上层递增 token 触发。 */
+  tourFill?: { step: string; token: number } | null
+  /** 新手引导进入第 3/4/5 步时由上层下发：把工作区切到指定面板。 */
+  tourNav?: { view: 'write' | 'outline' | 'settings'; token: number } | null
 }
 
 type Editing =
@@ -178,6 +185,8 @@ export function WorkspacePage({
   pendingSearchHit = null,
   externalChangeSignal,
   onSearchHitHandled,
+  tourFill = null,
+  tourNav = null,
 }: WorkspacePageProps) {
   const settings = useAppStore((state) => state.settings)
   const today = useAppStore((state) => state.today)
@@ -185,6 +194,7 @@ export function WorkspacePage({
 
   const [tree, setTree] = useState<WorkTree | null>(null)
   const treeRef = useRef<WorkTree | null>(null)
+  const [writingFocused, setWritingFocused] = useState(() => !document.hidden)
   const [chapter, setChapter] = useState<ChapterContent | null>(null)
   const [editorRevision, setEditorRevision] = useState(0)
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null)
@@ -223,6 +233,7 @@ export function WorkspacePage({
   const [closeBusy, setCloseBusy] = useState(false)
   const pendingTitleFocus = useRef(autoFocusTitle)
   const editorHandleRef = useRef<ChapterEditorHandle | null>(null)
+  const reportWritingInput = useRhythmHeartbeat(workId, activeChapterId)
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [dropKey, setDropKey] = useState<string | null>(null)
   const [view, setView] = useState<WorkspaceView>('write')
@@ -499,6 +510,53 @@ export function WorkspacePage({
     treeRef.current = next
     setTree(next)
   }
+
+  useEffect(() => {
+    const onVisibility = (): void => setWritingFocused(!document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  // 新手引导「帮我填好」第 4 / 5 步：只在内容为空时写入示例，已有内容一律不动。
+  useEffect(() => {
+    if (tourFill === null) return
+    if (tourFill.step === 'base-4') {
+      const current = treeRef.current
+      if (current === null) return
+      void fillWorkOutline(workId, current)
+        .then((next) => {
+          if (next !== null) applyTree(next)
+        })
+        .then(() => attemptViewChange('outline'))
+        .then((switched) => {
+          if (switched) setOutlinePane('work')
+        })
+        .catch(() => setActionError('示例大纲没有写进去，可以点「重试」。'))
+      return
+    }
+    if (tourFill.step === 'base-5') {
+      void fillDemoPeople(workId)
+        .then((message) => {
+          if (message !== null) setActionError(message)
+          // 设定库已经挂着的时候，外部写库不会自己刷新，这里补一次。
+          settingsRef.current?.reload()
+        })
+        .then(() => attemptViewChange('settings'))
+        .catch(() => setActionError('示例人物没有写进去，可以点「重试」。'))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只响应 token 变化
+  }, [tourFill, workId])
+
+  // 新手引导进入第 3 / 4 / 5 步：自动切回正文 / 大纲 / 设定面板（design §8.3）。
+  useEffect(() => {
+    if (tourNav === null) return
+    void attemptViewChange(tourNav.view).then((switched) => {
+      if (!switched) return
+      if (tourNav.view === 'outline') setOutlinePane('work')
+      if (tourNav.view === 'settings') settingsRef.current?.reload()
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只响应 token 变化
+  }, [tourNav, workId])
 
   async function refreshThreadDetails(): Promise<void> {
     try {
@@ -1646,6 +1704,7 @@ export function WorkspacePage({
             type="button"
             className="btn btn-ghost topbar-action"
             aria-label="AI 助手"
+            data-tour="ai-assistant-entry"
             onClick={() => setAiOpen(true)}
           >
             <Sparkles size={16} strokeWidth={1.5} />
@@ -1654,7 +1713,7 @@ export function WorkspacePage({
           <button
             type="button"
             className="btn btn-ghost typography-button"
-            onClick={() => onOpenSettings('typography')}
+            onClick={() => onOpenSettings('appearance')}
           >
             <span className="typography-mark" aria-hidden="true">
               Aa
@@ -1678,7 +1737,8 @@ export function WorkspacePage({
             type="button"
             className="icon-button"
             aria-label="打开设置"
-            onClick={() => onOpenSettings('typography')}
+            data-tour="settings-entry"
+            onClick={() => onOpenSettings('appearance')}
           >
             <Settings size={18} strokeWidth={1.5} />
           </button>
@@ -2095,6 +2155,14 @@ export function WorkspacePage({
               </div>
 
               {chapter !== null ? (
+                <>
+                {!focusMode ? (
+                  <WritingHud
+                    workId={workId}
+                    chapterId={chapter.id}
+                    focused={writingFocused}
+                  />
+                ) : null}
                 <ChapterEditor
                   key={`${chapter.id}-${editorRevision}`}
                   chapterId={chapter.id}
@@ -2110,6 +2178,7 @@ export function WorkspacePage({
                   onTitleEnter={handleTitleEnter}
                   onTitleEscape={handleTitleEscape}
                   onContentChange={handleContentChange}
+                  onBodyInput={reportWritingInput}
                   onCompositionChange={(composing) => controller.setComposing(composing)}
                   onOpenHistory={() => void openHistoryForChapter(chapter.id)}
                   onStatusChange={(next) => void changeActiveChapterStatus(next)}
@@ -2123,6 +2192,7 @@ export function WorkspacePage({
                   settingLookupActive={quickLookupOpen}
                   onToggleFocusMode={() => { setQuickLookupOpen(false); setFocusMode(true) }}
                 />
+                </>
               ) : (
                 <div className="workspace-empty">
                   <div className="workspace-empty-icon">

@@ -1,12 +1,22 @@
 import { eq, inArray } from 'drizzle-orm'
-import type { SettingsDto, Theme, TypographySettings, WindowState } from '@shared/types'
+import type {
+  SettingsDto,
+  Theme,
+  TourProgressDto,
+  TourSettings,
+  TypographySettings,
+  WindowState,
+  WritingRhythmSettings,
+} from '@shared/types'
 import {
   dailyGoalSchema,
   themeSchema,
+  tourProgressSchema,
   typographySettingsSchema,
   windowStateSchema,
+  writingRhythmSettingsSchema,
 } from '@shared/schemas'
-import { DEFAULT_SETTINGS, DEFAULT_TYPOGRAPHY } from '@shared/defaults'
+import { DEFAULT_SETTINGS, DEFAULT_TYPOGRAPHY, DEFAULT_WRITING_RHYTHM } from '@shared/defaults'
 import { localDayKey } from '@core/local-day'
 import * as schema from '../db/schema'
 import type { Db } from '../db/repositories'
@@ -19,6 +29,9 @@ export const SETTING_KEYS = {
   dailyGoalHistoryStartDay: 'dailyGoalHistoryStartDay',
   windowState: 'windowState',
   onboardingSeen: 'onboardingSeenV1',
+  writingRhythm: 'writingRhythm',
+  tourBase: 'tour.base',
+  tourAdvanced: 'tour.advanced',
 } as const
 
 function parseJson(value: string): unknown {
@@ -194,4 +207,63 @@ export function getWindowState(db: Db): WindowState | null {
 export function setWindowState(db: Db, windowState: WindowState, nowMs: number): void {
   const parsed = windowStateSchema.parse(windowState)
   upsert(db, SETTING_KEYS.windowState, parsed, nowMs)
+}
+
+/** v1.6 写作节律设置（提醒 + 番茄钟 + 悬浮条开关），整块存一个 KV。 */
+export function getWritingRhythm(db: Db): WritingRhythmSettings {
+  const row = db
+    .select({ valueJson: schema.settings.valueJson })
+    .from(schema.settings)
+    .where(eq(schema.settings.key, SETTING_KEYS.writingRhythm))
+    .get()
+  const parsed = writingRhythmSettingsSchema.safeParse(parseJson(row?.valueJson ?? 'null'))
+  return parsed.success ? parsed.data : structuredClone(DEFAULT_WRITING_RHYTHM)
+}
+
+export function setWritingRhythm(
+  db: Db,
+  settings: WritingRhythmSettings,
+  nowMs: number,
+): WritingRhythmSettings {
+  const parsed = writingRhythmSettingsSchema.parse(settings)
+  asPersistence(() => upsert(db, SETTING_KEYS.writingRhythm, parsed, nowMs))
+  return parsed
+}
+
+/** v1.6 引导进度：基础与高级各一条。 */
+export function getTourSettings(db: Db): TourSettings {
+  const rows = db
+    .select({ key: schema.settings.key, valueJson: schema.settings.valueJson })
+    .from(schema.settings)
+    .where(inArray(schema.settings.key, [SETTING_KEYS.tourBase, SETTING_KEYS.tourAdvanced]))
+    .all()
+  const map = new Map(rows.map((row) => [row.key, row.valueJson]))
+  const read = (key: string): TourProgressDto => {
+    const parsed = tourProgressSchema.safeParse(parseJson(map.get(key) ?? 'null'))
+    return parsed.success ? parsed.data : { completed: false, stepIndex: 0 }
+  }
+  const base = read(SETTING_KEYS.tourBase)
+  // 老用户兼容：旧 `onboardingSeenV1` 为 true 时视作基础引导已完成，避免突然被弹
+  if (!base.completed) {
+    const legacy = db
+      .select({ valueJson: schema.settings.valueJson })
+      .from(schema.settings)
+      .where(eq(schema.settings.key, SETTING_KEYS.onboardingSeen))
+      .get()
+    if (legacy !== undefined && parseJson(legacy.valueJson) === true) {
+      return { base: { completed: true, stepIndex: 0 }, advanced: read(SETTING_KEYS.tourAdvanced) }
+    }
+  }
+  return { base, advanced: read(SETTING_KEYS.tourAdvanced) }
+}
+
+export function setTourProgress(
+  db: Db,
+  tour: 'base' | 'advanced',
+  progress: TourProgressDto,
+  nowMs: number,
+): TourSettings {
+  const key = tour === 'base' ? SETTING_KEYS.tourBase : SETTING_KEYS.tourAdvanced
+  asPersistence(() => upsert(db, key, tourProgressSchema.parse(progress), nowMs))
+  return getTourSettings(db)
 }

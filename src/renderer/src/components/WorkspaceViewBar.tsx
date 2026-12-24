@@ -40,6 +40,13 @@ export function WorkspaceViewBar({ view, disabled, onSelect, onOpenSearch, onOpe
             role="tab"
             aria-selected={view === value}
             className={`workspace-view-tab${view === value ? ' workspace-view-tab-active' : ''}`}
+            data-tour={
+              value === 'storyBible'
+                ? 'story-bible-entry'
+                : value === 'coCreation'
+                  ? 'chapter-creation-entry'
+                  : undefined
+            }
             disabled={disabled}
             onClick={() => onSelect(value)}
           >

@@ -152,6 +152,7 @@
 |---|---|
 | 按钮层级 | 六个变体，见下方「按钮变体与使用规则」。每个页面/对话框最多一个视觉主按钮 |
 | 输入框 | `bg-raised` + `border-subtle`；悬停 `border-strong`；聚焦 `border-accent` + 2px focus ring；错误 `border-danger` + 字段下方 13px 危险色文字。标签在上方，13px/600 |
+| 表单节奏 | 字段容器 `.form-field` 自身不带外边距，间距由父容器给：`.form-stack` 用 `gap: 16px`；设置面板 `.settings-section` 用 `flex` + `gap: 12px`，节与节之间 `margin-bottom: 32px`。面板内 `.settings-section-title` / `.settings-lead` / `.settings-note` / `.field-error` 的旧外边距一律归零，交给 gap；只允许 `.range-grid`、`.typography-preview`、`.daily-status-card`、相邻 `.form-field` 额外加 4–8px 区分成组 |
 | 对话框 | Radix Dialog，`bg-raised`、16px 圆角、遮罩；标题左上，关闭按钮右上；次按钮左、主按钮右。焦点陷阱；打开时按场景设初始焦点；Esc 取消；**点击遮罩不关闭**；关闭后焦点回到触发项 |
 | 确认对话框 | 420px；初始焦点「取消」；危险按钮在右；正文写出连带范围与不可恢复提示（v0.1 无回收站） |
 | 行内菜单 | Radix DropdownMenu；`⋯` 操作，32px 行高；危险项放分隔线后并用危险色文字；Esc 关闭并把焦点还给触发按钮 |
@@ -255,3 +256,22 @@
 | 真实产品窗口的视觉验收 | v0.1 人工验收已由项目所有者确认通过（2026-12-19）；范围见 `v0.1/test-report.md` §四 | 自动化仍不覆盖真实窗口的视觉检查；后续修改界面时继续按清单人工复核 |
 | 部分界面控件未逐项走 E2E | 如工具栏加粗/斜体、字体/行高/缩进/页宽控件交互、导出树全选/清空等；详见 `v0.1/test-cases.md` §四 | 后续补自动化或在发布前人工验收，不得视为已覆盖 |
 | v0.1 无拖拽侧栏/分栏手柄模式 | 当前侧栏固定 300px，不做可拖拽分栏 | 后续若引入可拖拽分栏，再按“命中区加宽 + 中心常亮细线”模式补充 |
+
+---
+
+## 九、v1.6 新增组件类登记（2026-12-24）
+
+| 类名 | 用途 | 约束 |
+|---|---|---|
+| `.writing-hud` / `.writing-hud-value` / `.writing-hud-pomodoro` | 正文上方写作悬浮条：本次时长 / 会话平均速率 / 番茄钟 | 吸顶不遮正文；关掉悬浮条仍计时；速率 < 60s 显示「—」 |
+| `.tour-layer` / `.tour-bubble` / `.tour-spotlight` / `.tour-progress` | 互动引导浮层（基础六步） | 锚点不可见时**不铺遮罩**只留居中气泡；末步只有「完成」（示例默认保留，不再有保留 / 删除 / 高级指南三个收尾按钮）；`aria-modal="true"`，Esc = 跳过；层 `z-index: 100`（高于对话框） |
+| `.tour-dock` / `.tour-bubble-docked` | 引导第 2 步自己打开新建作品时，气泡作为卡片嵌在对话框标题栏下方 | 必须挂在 `.dialog-content` 内（Radix 会把对话框外的节点 `aria-hidden`，挂 body / 遮罩上读屏读不到）；不覆盖表单字段 |
+| `.tour-resume` / `.tour-resume-text` / `.tour-resume-actions` | 上次引导没走完时的首屏确认条（继续 / 从头开始 / 不再提示） | **非模态**，贴顶居中，不拦下方点击；层级低于对话框 |
+| `.theme-card` / `.theme-card-main` / `.theme-swatches` | 外观页主题卡片与六令牌色块 | 内置纸感只读；自定义主题只在浅色基底生效 |
+| `.font-picker` / `.font-option` / `.imported-font-row` | 正文字体组合框与已导入字体列表 | 浮层宽度 320–480px，必须放得下全名；选中项显示 `使用「xxx」` |
+| `.chip` / `.chip-accent` | 星期与筛选小胶囊（`aria-pressed` 表达选中） | 单字标签（一…日），选中用强调色描边，不靠纯色填满 |
+| `.about-card` / `.about-head` / `.about-badge` / `.about-tagline` / `.about-facts` | 「数据与关于」页的应用信息卡 | 名字 + `vX.Y.Z` 徽标同行，下接一句定位与三条事实（`dt` 40px 固定列）；卡片用 `bg-paper` + `border-subtle`，不放大插画 |
+
+**页内页签统一（2026-12-24 起）**：同一内容区里「切分区」一律用 `.setting-library-tabs` + `.setting-library-tab`（纯文字、下边线 2px、选中 `accent`），不再另造卡片式切换器；设定页与作品大纲页共用这一套。页签不放副标题（章节名、字数、未保存属于页脚状态行或章节选择器）。
+
+**设置页数据目录行**：路径框通栏一行（等宽字体、可选中），操作按钮在下方左对齐，不与路径框并排（并排会把按钮挤到框外右侧）。

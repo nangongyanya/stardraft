@@ -10,6 +10,9 @@ import {
   Menu,
   nativeTheme,
   net,
+  Notification,
+  powerMonitor,
+  protocol,
   session,
   shell,
   type OpenDialogOptions,
@@ -98,6 +101,9 @@ import { FakeUpdaterAdapter } from './services/testUpdaterAdapter'
 import { AiRuntime } from './services/ai/generation'
 import { StoryBibleRuntime } from './services/storyRuntime'
 import { CreationRuntime } from './services/creationRuntime'
+import { RhythmRuntime } from './services/rhythm'
+import { fontsDirFor, getAppearance, resolveFontFile } from './services/appearance'
+import { getWritingRhythm } from './services/settings'
 import { recoverInterruptedAiGenerations } from './services/ai/history'
 import {
   applyTheme,
@@ -115,6 +121,9 @@ let creationRuntime: CreationRuntime | null = null
 let creationRuntimeDb: Db | null = null
 let updateService: UpdateService | null = null
 let pendingUpdateInstall = false
+/** v1.6 写作节律运行时（计时唯一真相，tech §4）。 */
+let rhythmRuntime: RhythmRuntime | null = null
+let rhythmTimer: NodeJS.Timeout | null = null
 let testUpdater: FakeUpdaterAdapter | null = null
 let dbHandle: DatabaseHandle | null = null
 let userDataDir = ''
@@ -856,8 +865,109 @@ function ensureCreationRuntime(db: Db): CreationRuntime {
   return creationRuntime
 }
 
-function makeDependencies(db: Db): InvokeDependencies {
-  const runtime = mainWindow !== null ? ensureAiRuntime(db) : null
+/** v1.6：唯一放行的权限，只有本机字体枚举（tech §5.1）。其余一律拒绝。 */
+const ALLOWED_PERMISSION = 'local-fonts'
+const FONT_PROTOCOL = 'stardraft-font'
+
+// 必须在 app ready 之前登记特权，否则渲染层拿不到字体文件（tech §5.2）
+protocol.registerSchemesAsPrivileged([
+  { scheme: FONT_PROTOCOL, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+])
+
+function isTrustedSender(webContents: Electron.WebContents | null): boolean {
+  return (
+    mainWindow !== null &&
+    !mainWindow.isDestroyed() &&
+    webContents !== null &&
+    webContents.id === mainWindow.webContents.id
+  )
+}
+
+function sendRhythmNotification(message: string): void {
+  try {
+    if (!Notification.isSupported()) {
+      return
+    }
+    const notification = new Notification({ title: APP_NAME, body: message, silent: true })
+    notification.on('click', () => {
+      if (mainWindow === null || mainWindow.isDestroyed()) {
+        return
+      }
+      mainWindow.show()
+      mainWindow.focus()
+      const workId = rhythmRuntime?.lastActiveWorkId
+      if (workId !== null && workId !== undefined) {
+        mainWindow.webContents.send(IPC_CHANNELS.appOpenLastChapter, { workId })
+      }
+    })
+    notification.show()
+  } catch (error) {
+    logger.warn('Rhythm notification failed', error)
+  }
+}
+
+function ensureRhythmRuntime(db: Db): RhythmRuntime {
+  if (rhythmRuntime !== null) {
+    return rhythmRuntime
+  }
+  rhythmRuntime = new RhythmRuntime({
+    getDb: () => db,
+    now: () => Date.now(),
+    notify: sendRhythmNotification,
+    getSettings: () => getWritingRhythm(db),
+    onTick: (snapshot) => {
+      if (mainWindow !== null && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC_CHANNELS.rhythmTick, snapshot)
+      }
+    },
+  })
+  if (rhythmTimer === null) {
+    rhythmTimer = setInterval(() => {
+      try {
+        rhythmRuntime?.tick()
+      } catch (error) {
+        logger.warn('Rhythm tick failed', error)
+      }
+    }, 1_000)
+    rhythmTimer.unref()
+  }
+  return rhythmRuntime
+}
+
+/** 字体与主题文件选择对话框（渲染层不碰文件系统）。 */
+async function pickAppearanceFile(
+  kind: 'font' | 'theme-import' | 'theme-export' | 'stats-csv',
+): Promise<string | null> {
+  if (kind === 'font') {
+    const result = await dialog.showOpenDialog({
+      title: '导入字体文件',
+      properties: ['openFile'],
+      filters: [{ name: '字体文件', extensions: ['ttf', 'otf', 'ttc'] }],
+    })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  }
+  if (kind === 'theme-import') {
+    const result = await dialog.showOpenDialog({
+      title: '导入主题',
+      properties: ['openFile'],
+      filters: [{ name: '星尘手稿主题', extensions: ['json'] }],
+    })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  }
+  const defaultPath =
+    kind === 'stats-csv'
+      ? join(app.getPath('documents'), `写作时长-${new Date().toISOString().slice(0, 10)}.csv`)
+      : join(app.getPath('documents'), 'stardraft-theme.json')
+  const result = await dialog.showSaveDialog({
+    title: kind === 'stats-csv' ? '导出写作时长' : '导出主题',
+    defaultPath,
+    filters:
+      kind === 'stats-csv' ? [{ name: 'CSV', extensions: ['csv'] }] : [{ name: '星尘手稿主题', extensions: ['json'] }],
+  })
+  return result.canceled || result.filePath === undefined ? null : result.filePath
+}
+
+function makeDependencies(db: Db): InvokeDependencies {  const runtime = mainWindow !== null ? ensureAiRuntime(db) : null
   const stories = mainWindow !== null ? ensureStoryRuntime(db) : null
   const creations = mainWindow !== null ? ensureCreationRuntime(db) : null
   return {
@@ -901,6 +1011,11 @@ function makeDependencies(db: Db): InvokeDependencies {
     ...(stories === null ? {} : { storyRuntime: stories }),
     ...(creations === null ? {} : { creationRuntime: creations }),
     ...(updateService === null ? {} : { updateService }),
+    rhythm: ensureRhythmRuntime(db),
+    appearance: {
+      fontsDir: () => fontsDirFor(userDataDir),
+      pickFile: (kind) => pickAppearanceFile(kind),
+    },
   }
 }
 
@@ -946,15 +1061,41 @@ async function startup(): Promise<void> {
   app.setAppUserModelId(APP_ID)
   Menu.setApplicationMenu(null)
 
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false)
+  // v1.6：**唯一**放行的权限是本机字体枚举（tech §5.1 / T-6）。
+  // 其余权限（摄像头、麦克风、通知、剪贴板读等）继续一律拒绝；改动这里需要新的决策记录。
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(permission === ALLOWED_PERMISSION && isTrustedSender(webContents))
   })
-  session.defaultSession.setPermissionCheckHandler(() => false)
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
+    return permission === ALLOWED_PERMISSION && isTrustedSender(webContents)
+  })
+
+  // 锁屏 / 休眠不计写作时间（tech §4.2）
+  powerMonitor.on('lock-screen', () => rhythmRuntime?.setPaused(true))
+  powerMonitor.on('suspend', () => rhythmRuntime?.setPaused(true))
+  powerMonitor.on('unlock-screen', () => rhythmRuntime?.setPaused(false))
+  powerMonitor.on('resume', () => rhythmRuntime?.setPaused(false))
   nativeTheme.on('updated', refreshWindowBackground)
 
   if ((await ensureDatabaseReady()) && dbHandle !== null) {
     applyTheme(getSettings(dbHandle.db).theme)
   }
+
+  // v1.6 已导入字体：自定义协议只服务 userData/fonts 下、清单内登记过的文件（tech §5.2）
+  protocol.handle(FONT_PROTOCOL, (request) => {
+    const url = new URL(request.url)
+    const fileName = decodeURIComponent(url.pathname.replace(/^\/local\//u, ''))
+    if (dbHandle === null) {
+      return new Response('not found', { status: 404 })
+    }
+    const fonts = getAppearance(dbHandle.db).fonts
+    const target = resolveFontFile(fontsDirFor(userDataDir), fileName, fonts)
+    if (target === null) {
+      logger.warn('Font protocol rejected', { fileName })
+      return new Response('not found', { status: 404 })
+    }
+    return net.fetch(`file://${target.replaceAll('\\', '/')}`)
+  })
 
   const rendererUrl =
     !app.isPackaged && process.env.ELECTRON_RENDERER_URL
@@ -1094,6 +1235,16 @@ if (!gotTheLock) {
   app.on('will-quit', () => {
     stopBackupScheduler()
     disposeSearchIndex()
+    if (rhythmTimer !== null) {
+      clearInterval(rhythmTimer)
+      rhythmTimer = null
+    }
+    try {
+      rhythmRuntime?.endSession()
+    } catch (error) {
+      logger.warn('Rhythm end-session on quit failed', error)
+    }
+    rhythmRuntime = null
     const handle = dbHandle
     dbHandle = null
     try {

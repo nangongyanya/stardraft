@@ -10,10 +10,10 @@ async function updateCounts(app: ElectronApplication): Promise<{ check: number; 
 }
 
 async function dismissOnboarding(window: Page): Promise<void> {
-  const dialog = window.getByRole('dialog', { name: '欢迎来到星尘手稿' })
-  await expect(dialog).toBeVisible({ timeout: 15000 })
-  await dialog.getByRole('button', { name: '先随便逛逛' }).click()
-  await expect(dialog).toBeHidden()
+  const tour = window.locator('.tour-bubble')
+  await expect(tour).toBeVisible({ timeout: 15000 })
+  await tour.getByRole('button', { name: '跳过引导' }).click()
+  await expect(tour).toBeHidden()
 }
 
 test('v1.0 homepage shows Gitee, copy/open actions, and playful voluntary sponsor with both local QR images', async ({ window, app }) => {
@@ -69,22 +69,21 @@ test('v1.0 homepage shows Gitee, copy/open actions, and playful voluntary sponso
   await expect(footer.getByText('投喂作者｜写小说不一定发财，但咖啡可以先喝', { exact: true })).toBeVisible()
 })
 
-testFresh('v1.0 fresh profile: welcome dismisses, help/onboarding reopen, F1 shortcuts and read-only sample only enter library after explicit copy', async ({ window, app, dataDir }) => {
-  const welcome = window.getByRole('dialog', { name: '欢迎来到星尘手稿' })
-  await expect(welcome).toBeVisible({ timeout: 15000 })
-  await expect(welcome.getByRole('button', { name: '新建作品' })).toBeVisible()
-  await expect(welcome.getByRole('button', { name: '查看只读示例' })).toBeVisible()
+testFresh('v1.0 fresh profile: tour dismisses and reopens from settings, F1 shortcuts and read-only sample only enter library after explicit copy', async ({ window, app, dataDir }) => {
+  const tour = window.locator('.tour-bubble')
+  await expect(tour).toBeVisible({ timeout: 15000 })
+  await expect(tour).toContainText('从一本书开始')
   await dismissOnboarding(window)
-  await expect(welcome).toBeHidden()
+  await expect(tour).toBeHidden()
   await expect(window.getByRole('heading', { name: '我的作品' })).toBeVisible()
-  // Closing the first instance and reopening the same profile must not show welcome again.
+  // Closing the first instance and reopening the same profile must not show the tour again.
   await app.close()
   const second = await launchStardraft(dataDir)
   try {
     const page = await second.firstWindow({ timeout: 30000 })
     await page.waitForLoadState('domcontentloaded')
     await expect(page.getByRole('heading', { name: '我的作品' })).toBeVisible({ timeout: 15000 })
-    await expect(page.getByRole('dialog', { name: '欢迎来到星尘手稿' })).toHaveCount(0)
+    await expect(page.locator('.tour-bubble')).toHaveCount(0)
     await expect(page.locator('footer.home-footer')).toBeVisible()
     // F1 opens shortcut help, Escape closes it and focus returns to the page control/locator.
     await page.keyboard.press('F1')
@@ -94,7 +93,7 @@ testFresh('v1.0 fresh profile: welcome dismisses, help/onboarding reopen, F1 sho
     await expect(shortcuts).toContainText('打开全文搜索')
     await page.keyboard.press('Escape')
     await expect(shortcuts).toBeHidden()
-    // Help & Updates tab reopens onboarding and sample without changing user data.
+    // Help & Updates tab reopens the tour and sample without changing user data.
     await page.getByRole('button', { name: '设置' }).click()
     let settings = page.getByRole('dialog', { name: '设置' })
     await settings.getByRole('tab', { name: '帮助与更新' }).click()
@@ -102,14 +101,11 @@ testFresh('v1.0 fresh profile: welcome dismisses, help/onboarding reopen, F1 sho
     await expect(settings.getByText('当前版本')).toBeVisible()
     await settings.getByRole('button', { name: /欢迎引导/ }).click()
     await expect(settings).toBeHidden()
-    const welcomeReopened = page.getByRole('dialog', { name: '欢迎来到星尘手稿' })
-    await expect(welcomeReopened).toBeVisible()
-    await welcomeReopened.getByRole('button', { name: '新建作品' }).click()
-    await expect(welcomeReopened).toBeHidden()
-    const form = page.getByRole('dialog', { name: '新建作品' })
-    await expect(form).toBeVisible()
-    await form.getByRole('button', { name: '取消' }).click()
-    await expect(form).toBeHidden()
+    const tourReopened = page.locator('.tour-bubble')
+    await expect(tourReopened).toBeVisible()
+    await expect(tourReopened).toContainText('从一本书开始')
+    await tourReopened.getByRole('button', { name: '跳过引导' }).click()
+    await expect(tourReopened).toBeHidden()
     // Open sample through settings. It is read-only until explicit copy.
     await page.getByRole('button', { name: '设置' }).click()
     settings = page.getByRole('dialog', { name: '设置' })

@@ -1,9 +1,12 @@
 export type Theme = 'system' | 'light' | 'dark'
 
-export type FontFamily = 'system' | 'simsun' | 'microsoft-yahei' | 'kaiti'
+/** system = 跟随系统默认；SD-<字体id> = 已导入字体；其它 = 手输的字体名（v1.6 字体三条路）。 */
+export type FontFamily = string
 
 export interface TypographySettings {
   fontFamily: FontFamily
+  /** 界面字体（与正文字体分开设置，P-2）。 */
+  uiFontFamily: FontFamily
   fontSizePx: number
   lineHeight: number
   paragraphSpacingPx: number
@@ -92,6 +95,10 @@ export interface BootstrapData {
   works: WorkSummary[]
   today: TodayStats
   recoveryNotice: 'unclean-exit' | null
+  /** v1.6：主题与已导入字体。 */
+  appearance: AppearanceSettings
+  writingRhythm: WritingRhythmSettings
+  tour: TourSettings
 }
 
 export interface SaveDraftRequest {
@@ -1002,6 +1009,8 @@ export type ErrorCode =
   | 'STALE_SOURCE'
   | 'BUSY'
   | 'CANCELLED'
+  /** v1.6：导入字体等超出上限。 */
+  | 'LIMIT_EXCEEDED'
 
 export interface AppErrorPayload {
   code: ErrorCode
@@ -1109,4 +1118,145 @@ export interface BatchReplaceUndoRequest {
 export interface BatchReplaceUndoResult {
   chaptersRestored: number
   textFieldsRestored: number
+}
+
+// ---------------------------------------------------------------------------
+// v1.6「个性书房与写作节律」共享契约
+// ---------------------------------------------------------------------------
+
+/** 主题六令牌（P-1 / tech §3.3）。 */
+export interface AppearanceThemeTokens {
+  canvas: string
+  text: string
+  accent: string
+  uiText: string
+  border: string
+}
+
+export interface AppearanceThemeTypography {
+  fontSizePx: number
+  lineHeight: number
+}
+
+export interface AppearanceTheme {
+  id: string
+  name: string
+  tokens: AppearanceThemeTokens
+  typography: AppearanceThemeTypography
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AppearanceThemeInput {
+  id?: string | null
+  name: string
+  tokens: AppearanceThemeTokens
+  typography: AppearanceThemeTypography
+}
+
+export interface ImportedFont {
+  id: string
+  name: string
+  fileName: string
+  bytes: number
+  importedAt: number
+}
+
+export interface AppearanceSettings {
+  themes: AppearanceTheme[]
+  activeThemeId: string | null
+  fonts: ImportedFont[]
+}
+
+export interface ReminderSettings {
+  enabled: boolean
+  /** 1 = 周一 … 7 = 周日。 */
+  weekdays: number[]
+  /** 本地时间 HH:mm。 */
+  time: string
+  sound: boolean
+}
+
+export interface PomodoroSettings {
+  focusMinutes: number
+  shortBreakMinutes: number
+  longBreakMinutes: number
+  longBreakEvery: number
+}
+
+export interface WritingRhythmSettings {
+  reminder: ReminderSettings
+  pomodoro: PomodoroSettings
+  hud: {
+    enabled: boolean
+    collapsed: boolean
+  }
+}
+
+export interface TourProgressDto {
+  completed: boolean
+  stepIndex: number
+}
+
+export interface TourSettings {
+  base: TourProgressDto
+  advanced: TourProgressDto
+}
+
+export type PomodoroPhaseDto = 'idle' | 'focusing' | 'shortBreak' | 'longBreak'
+
+export interface RhythmSnapshot {
+  hud: {
+    workId: string
+    effectiveSeconds: number
+    netChars: number
+    rate: number | null
+    ready: boolean
+  } | null
+  pomodoro: {
+    phase: PomodoroPhaseDto
+    remainingSeconds: number
+    running: boolean
+    round: number
+  }
+  at: number
+}
+
+export interface WritingTimeDayView {
+  day: string
+  seconds: number
+  netChars: number
+  segments: number
+  longestSeconds: number
+}
+
+export interface WritingTimeWorkView {
+  workId: string
+  title: string
+  seconds: number
+  segments: number
+}
+
+export interface WritingTimeStatsView {
+  anchorDay: string
+  todaySeconds: number
+  todayNetChars: number
+  todaySegments: number
+  weekSeconds: number
+  monthSeconds: number
+  averageSeconds: number
+  longestSeconds: number
+  activeDays: number
+  totalSegments: number
+  firstDay: string | null
+  byDay: WritingTimeDayView[]
+  byWork: WritingTimeWorkView[]
+}
+
+export interface ThemeFileOutcome {
+  ok: boolean
+  theme: AppearanceTheme | null
+  path: string | null
+  conflict: boolean
+  message: string | null
 }

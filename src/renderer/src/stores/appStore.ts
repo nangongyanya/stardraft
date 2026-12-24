@@ -1,6 +1,15 @@
 import { create } from 'zustand'
-import type { AppInfo, SettingsDto, StartupFailure, TodayStats, WorkSummary } from '@shared/types'
-import { DEFAULT_SETTINGS } from '@shared/defaults'
+import type {
+  AppInfo,
+  AppearanceSettings,
+  SettingsDto,
+  StartupFailure,
+  TodayStats,
+  TourSettings,
+  WorkSummary,
+  WritingRhythmSettings,
+} from '@shared/types'
+import { DEFAULT_APPEARANCE, DEFAULT_SETTINGS, DEFAULT_TOUR, DEFAULT_WRITING_RHYTHM } from '@shared/defaults'
 
 type AppStatus = 'loading' | 'ready' | 'error'
 
@@ -16,11 +25,18 @@ export interface AppStore {
   startupFailure: StartupFailure | null
   startupDataDir: string | null
   startupBackupsDir: string | null
+  /** v1.6：主题与已导入字体。 */
+  appearance: AppearanceSettings
+  writingRhythm: WritingRhythmSettings
+  tour: TourSettings
   bootstrap: () => Promise<void>
   refreshWorks: () => Promise<boolean>
   refreshToday: () => Promise<void>
   setSettings: (settings: SettingsDto) => void
   setToday: (today: TodayStats) => void
+  setAppearance: (appearance: AppearanceSettings) => void
+  setWritingRhythm: (settings: WritingRhythmSettings) => void
+  setTour: (tour: TourSettings) => void
   dismissRecoveryNotice: () => void
 }
 
@@ -41,6 +57,9 @@ export const useAppStore = create<AppStore>((set) => ({
   startupFailure: null,
   startupDataDir: null,
   startupBackupsDir: null,
+  appearance: { ...DEFAULT_APPEARANCE },
+  writingRhythm: DEFAULT_WRITING_RHYTHM,
+  tour: DEFAULT_TOUR,
 
   async bootstrap() {
     set({ status: 'loading', errorMessage: null, startupFailure: null })
@@ -59,6 +78,9 @@ export const useAppStore = create<AppStore>((set) => ({
           startupFailure: null,
           startupDataDir: result.data.info.dataDir,
           startupBackupsDir: result.data.info.backupsDir,
+          appearance: result.data.appearance,
+          writingRhythm: result.data.writingRhythm,
+          tour: result.data.tour,
         })
         return
       }
@@ -109,6 +131,18 @@ export const useAppStore = create<AppStore>((set) => ({
 
   setToday(today) {
     set({ today })
+  },
+
+  setAppearance(appearance) {
+    set({ appearance })
+  },
+
+  setWritingRhythm(writingRhythm) {
+    set({ writingRhythm })
+  },
+
+  setTour(tour) {
+    set({ tour })
   },
 
   dismissRecoveryNotice() {

@@ -5,10 +5,19 @@ import type { WorkSummary, WorkTree } from '@shared/types'
 import { codePointLength, workInputSchema, zodFieldErrors } from '@shared/schemas'
 import { WORK_TEMPLATES, getWorkTemplate, type WorkTemplateId } from '@core/work-templates'
 
+/** 新手引导的示例预填；只在 `create` 且用户点过「帮我填好」时出现。 */
+export interface WorkFormPrefill {
+  title: string
+  genre: string
+  synopsis: string
+  targetWords: string
+}
+
 interface WorkFormDialogProps {
   open: boolean
   mode: 'create' | 'edit'
   work?: WorkSummary | null
+  prefill?: WorkFormPrefill | null
   onClose: () => void
   onCreated: (tree: WorkTree) => void
   onUpdated: (summary: WorkSummary) => void
@@ -20,6 +29,7 @@ export function WorkFormDialog({
   open,
   mode,
   work = null,
+  prefill = null,
   onClose,
   onCreated,
   onUpdated,
@@ -36,6 +46,17 @@ export function WorkFormDialog({
 
   useEffect(() => {
     if (!open) return
+    if (mode === 'create' && prefill !== null) {
+      setTitle(prefill.title)
+      setGenre(prefill.genre)
+      setSynopsis(prefill.synopsis)
+      setTargetWords(prefill.targetWords)
+      setErrors({})
+      setFormError(null)
+      setSubmitting(false)
+      setTemplateId(null)
+      return
+    }
     setTitle(work?.title ?? '')
     setGenre(work?.genre ?? '')
     setSynopsis(work?.synopsis ?? '')
@@ -44,7 +65,7 @@ export function WorkFormDialog({
     setFormError(null)
     setSubmitting(false)
     setTemplateId(null)
-  }, [open, mode, work])
+  }, [open, mode, work, prefill])
 
   function focusFirstError(fieldErrors: Record<string, string>): void {
     const first = Object.keys(fieldErrors)[0]
@@ -165,7 +186,7 @@ export function WorkFormDialog({
             {mode === 'create' ? '填写新作品的信息。' : '修改当前作品的信息。'}
           </Dialog.Description>
 
-          <form className="form-stack" onSubmit={(event) => void handleSubmit(event)} noValidate>
+          <form className="form-stack" data-tour="work-form-fields" onSubmit={(event) => void handleSubmit(event)} noValidate>
             <div className="form-field">
               <label className="field-label" htmlFor="work-title">
                 书名

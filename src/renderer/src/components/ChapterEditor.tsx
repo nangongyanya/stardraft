@@ -46,6 +46,8 @@ interface ChapterEditorProps {
   onTitleEnter: () => void
   onTitleEscape: () => void
   onContentChange: (content: PmDoc) => void
+  /** 正文由用户改写时上报（写作时长心跳，v1.6 tech §8.2）。 */
+  onBodyInput?: () => void
   onCompositionChange: (composing: boolean) => void
   onOpenHistory: () => void
   onStatusChange: (status: ChapterStatus) => void
@@ -71,6 +73,7 @@ export function ChapterEditor({
   onTitleEnter,
   onTitleEscape,
   onContentChange,
+  onBodyInput,
   onCompositionChange,
   onOpenHistory,
   onStatusChange,
@@ -87,6 +90,8 @@ export function ChapterEditor({
   changeHandler.current = onContentChange
   const compositionHandler = useRef(onCompositionChange)
   compositionHandler.current = onCompositionChange
+  const bodyInputHandler = useRef(onBodyInput)
+  bodyInputHandler.current = onBodyInput
 
   const editor = useEditor({
     extensions: [
@@ -120,6 +125,7 @@ export function ChapterEditor({
       },
     },
     onUpdate: ({ editor: currentEditor }) => {
+      bodyInputHandler.current?.()
       changeHandler.current(currentEditor.getJSON() as PmDoc)
     },
   })

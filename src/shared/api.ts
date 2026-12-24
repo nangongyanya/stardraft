@@ -91,6 +91,18 @@ import type {
   StoryCommitmentView, StoryEntryInput, StoryEntryRevisionView, StoryEntryView, StoryFindingView, StoryOverview, StoryProposalView, StoryReportView,
   StoryRunEvent, StoryRunPrepareView, StoryRunRequest, StoryRunView, StorySummaryView, StoryVoiceProfileView,
 } from './story'
+import type {
+  AppearanceSettings,
+  AppearanceTheme,
+  AppearanceThemeInput,
+  ImportedFont,
+  RhythmSnapshot,
+  ThemeFileOutcome,
+  TourProgressDto,
+  TourSettings,
+  WritingRhythmSettings,
+  WritingTimeStatsView,
+} from './types'
 import type { SampleWork } from '@core/sample-work'
 
 export interface StardraftApi {
@@ -137,6 +149,36 @@ export interface StardraftApi {
     setTypography(typography: TypographySettings): Promise<Result<TypographySettings>>
     setDailyGoal(dailyGoal: number | null): Promise<Result<{ dailyGoal: number | null }>>
     markOnboardingSeen(): Promise<Result<boolean>>
+    /** v1.6 写作节律（提醒 / 番茄钟 / 悬浮条开关）。 */
+    setWritingRhythm(settings: WritingRhythmSettings): Promise<Result<WritingRhythmSettings>>
+    /** v1.6 引导进度（base / advanced）。 */
+    setTourProgress(tour: 'base' | 'advanced', progress: TourProgressDto): Promise<Result<TourSettings>>
+  }
+  /** v1.6 主题与字体。 */
+  appearance: {
+    upsertTheme(input: AppearanceThemeInput): Promise<Result<AppearanceTheme>>
+    deleteTheme(id: string): Promise<Result<AppearanceSettings>>
+    setActiveTheme(
+      id: string | null,
+    ): Promise<Result<{ appearance: AppearanceSettings; typography: TypographySettings }>>
+    themeFile(request: {
+      action: 'import' | 'export'
+      id?: string | null
+      mode?: 'overwrite' | 'duplicate'
+    }): Promise<Result<ThemeFileOutcome>>
+    importFont(): Promise<Result<{ font: ImportedFont; appearance: AppearanceSettings }>>
+    renameFont(id: string, name: string): Promise<Result<AppearanceSettings>>
+    deleteFont(
+      id: string,
+    ): Promise<Result<{ appearance: AppearanceSettings; typography: TypographySettings }>>
+  }
+  /** v1.6 写作节律运行时（计时真相在主进程）。 */
+  writing: {
+    beginSession(workId: string): Promise<Result<RhythmSnapshot>>
+    heartbeat(workId: string, chapterId: string | null): Promise<Result<RhythmSnapshot>>
+    endSession(): Promise<Result<null>>
+    pomodoro(action: 'start' | 'pause' | 'resume' | 'skip' | 'stop'): Promise<Result<RhythmSnapshot>>
+    onTick(listener: (snapshot: RhythmSnapshot) => void): () => void
   }
   sample: {
     get(): Promise<Result<SampleWork>>
@@ -153,6 +195,10 @@ export interface StardraftApi {
   stats: {
     getToday(): Promise<Result<TodayStats>>
     getWritingStats(anchorDay: string | null): Promise<Result<WritingStatsView>>
+    /** v1.6 写作时长口径（与字数口径并列，不混算）。 */
+    getWritingTime(anchorDay: string | null): Promise<Result<WritingTimeStatsView>>
+    exportWritingTime(): Promise<Result<{ path: string | null; rows: number }>>
+    clearWritingTime(): Promise<Result<{ deleted: number }>>
   }
   snapshots: {
     list(chapterId: string): Promise<Result<SnapshotMeta[]>>
@@ -329,5 +375,7 @@ export interface StardraftApi {
     cancelClose(): void
     quit(): void
     onCloseRequested(listener: () => void): () => void
+    /** v1.6 通知点击后回到上次作品。 */
+    onOpenLastChapter(listener: (payload: { workId: string }) => void): () => void
   }
 }

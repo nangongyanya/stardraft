@@ -117,7 +117,9 @@ describe('typography validation', () => {
     expect(typographySettingsSchema.safeParse({ ...valid, fontSizePx: 29 }).success).toBe(false)
     expect(typographySettingsSchema.safeParse({ ...valid, lineHeight: 1.3 }).success).toBe(false)
     expect(typographySettingsSchema.safeParse({ ...valid, pageWidthPx: 961 }).success).toBe(false)
-    expect(typographySettingsSchema.safeParse({ ...valid, fontFamily: 'arial' }).success).toBe(false)
+    // v1.6 起字体名是自由字符串（本机枚举 / 导入 / 手输三形态），空串仍然不合法。
+    expect(typographySettingsSchema.safeParse({ ...valid, fontFamily: 'arial' }).success).toBe(true)
+    expect(typographySettingsSchema.safeParse({ ...valid, fontFamily: '   ' }).success).toBe(false)
     expect(typographySettingsSchema.safeParse({ ...valid, extra: true }).success).toBe(false)
   })
 })

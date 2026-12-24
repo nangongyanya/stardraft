@@ -406,10 +406,15 @@ export function markChapterOpened(db: Db, workId: string, chapterId: string): vo
   })
 }
 
+/**
+ * 保存正文。hooks.recordSessionChars 在**同一事务**内累加当前写作段的净增字数
+ * （v1.6 tech §4.4 / T-5）：不新起写路径，也不靠「章末总字数相减」，切章不会假增。
+ */
 export function saveDraft(
   db: Db,
   request: SaveDraftRequest,
   nowMs: number,
+  hooks?: { recordSessionChars: (tx: Db, workId: string, delta: number) => void },
 ): SaveDraftResult {
   const title = request.title.trim()
   const serialized = JSON.stringify(request.content)
@@ -475,6 +480,7 @@ export function saveDraft(
               },
             })
             .run()
+          hooks?.recordSessionChars(tx, existing.workId, delta)
         }
         markChapterSearchDirty(tx, [request.chapterId])
       }

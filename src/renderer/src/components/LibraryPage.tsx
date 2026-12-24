@@ -19,7 +19,8 @@ import { useAppStore } from '../stores/appStore'
 import type { SettingsTab } from './SettingsDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ExportDialog } from './ExportDialog'
-import { WorkFormDialog } from './WorkFormDialog'
+import { WorkFormDialog, type WorkFormPrefill } from './WorkFormDialog'
+import { TOUR_WORK_PREFILL } from '../lib/tour-fill'
 import { CreativeCenterDialog } from './CreativeCenterDialog'
 import { AiAssistantDialog } from './AiAssistantDialog'
 import { HomeFooter } from './HomeFooter'
@@ -33,6 +34,10 @@ interface LibraryPageProps {
   onOpenSettings: (tab?: SettingsTab) => void
   onOpenSearch: () => void
   createSignal?: number
+  /** 新手引导推进到下一步时由上层递增，用来关掉仍开着的新建表单。 */
+  closeFormSignal?: number
+  /** 新手引导「帮我填好」：由上层递增 token 触发。 */
+  tourFill?: { step: string; token: number } | null
 }
 
 type FormState = { mode: 'create' } | { mode: 'edit'; work: WorkSummary } | null
@@ -44,7 +49,14 @@ interface DeleteTarget {
   wordCount: number
 }
 
-export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSignal = 0 }: LibraryPageProps) {
+export function LibraryPage({
+  onOpenWork,
+  onOpenSettings,
+  onOpenSearch,
+  createSignal = 0,
+  closeFormSignal = 0,
+  tourFill = null,
+}: LibraryPageProps) {
   const works = useAppStore((state) => state.works)
   const worksError = useAppStore((state) => state.worksError)
   const refreshWorks = useAppStore((state) => state.refreshWorks)
@@ -52,6 +64,7 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSi
   const dismissRecoveryNotice = useAppStore((state) => state.dismissRecoveryNotice)
 
   const [formState, setFormState] = useState<FormState>(null)
+  const [tourPrefill, setTourPrefill] = useState<WorkFormPrefill | null>(null)
   const [exportWorkId, setExportWorkId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -62,6 +75,21 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSi
     setActionError(null)
     setFormState({ mode: 'create' })
   }, [createSignal])
+
+  // 引导走到下一步时收起还开着的新建表单，避免挡住工作区。
+  useEffect(() => {
+    if (closeFormSignal <= 0) return
+    setFormState(null)
+    setTourPrefill(null)
+  }, [closeFormSignal])
+
+  // 引导第 2 步「帮我填好」：打开新建表单并把示例内容填进去（不落库，用户可改）。
+  useEffect(() => {
+    if (tourFill === null || tourFill.step !== 'base-2') return
+    setActionError(null)
+    setTourPrefill({ ...TOUR_WORK_PREFILL })
+    setFormState({ mode: 'create' })
+  }, [tourFill])
   const [recycleOpen, setRecycleOpen] = useState(false)
   const [packagePending, setPackagePending] = useState<{
     batchId: string
@@ -252,7 +280,7 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSi
           <button
             type="button"
             className="btn btn-ghost topbar-action"
-            onClick={() => onOpenSettings('typography')}
+            onClick={() => onOpenSettings('appearance')}
           >
             <Settings size={16} strokeWidth={1.5} />
             设置
@@ -295,7 +323,7 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSi
                   <Upload size={16} strokeWidth={1.5} />
                   导入作品包
                 </button>
-                <button type="button" className="btn btn-primary" onClick={openCreate}>
+                <button type="button" className="btn btn-primary" data-tour="home-new-work" onClick={openCreate}>
                   <Plus size={16} strokeWidth={1.75} />
                   新建作品
                 </button>
@@ -351,7 +379,7 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSi
                   <Upload size={16} strokeWidth={1.5} />
                   导入作品包
                 </button>
-                <button type="button" className="btn btn-primary" onClick={openCreate}>
+                <button type="button" className="btn btn-primary" data-tour="home-new-work" onClick={openCreate}>
                   <Plus size={16} strokeWidth={1.75} />
                   新建作品
                 </button>
@@ -449,13 +477,19 @@ export function LibraryPage({ onOpenWork, onOpenSettings, onOpenSearch, createSi
         open={formState !== null}
         mode={formState?.mode ?? 'create'}
         work={formState?.mode === 'edit' ? formState.work : null}
-        onClose={() => setFormState(null)}
+        prefill={formState?.mode === 'create' ? tourPrefill : null}
+        onClose={() => {
+          setFormState(null)
+          setTourPrefill(null)
+        }}
         onCreated={(tree) => {
           setFormState(null)
+          setTourPrefill(null)
           onOpenWork(tree.work.id, { focusTitle: true })
         }}
         onUpdated={() => {
           setFormState(null)
+          setTourPrefill(null)
           void refreshWorks()
         }}
       />

@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Tabs from '@radix-ui/react-tabs'
-import { Monitor, Moon, Sun, X } from 'lucide-react'
-import type { FontFamily, Theme, TypographySettings } from '@shared/types'
-import { DEFAULT_TYPOGRAPHY } from '@shared/defaults'
+import { X } from 'lucide-react'
 import { dailyGoalSchema } from '@shared/schemas'
 import { useAppStore } from '../stores/appStore'
 import { dailyProgressPercent } from '@core/progress'
-import { FONT_OPTIONS, previewTextStyle } from '../lib/typography'
 import { dailyProgressLabel, formatNumber, formatSignedNumber } from '../lib/format'
+import { AppearanceSettings } from './settings/AppearanceSettings'
+import { RhythmSettings } from './settings/RhythmSettings'
 import { DataSafetyPanel } from './DataSafetyPanel'
 import { HelpUpdateSettings } from './HelpUpdateSettings'
 
-export type SettingsTab = 'typography' | 'daily' | 'safety' | 'about' | 'help'
+export type SettingsTab = 'appearance' | 'rhythm' | 'daily' | 'safety' | 'about' | 'help'
 
 interface SettingsDialogProps {
   open: boolean
@@ -23,50 +22,6 @@ interface SettingsDialogProps {
   onOpenShortcuts: () => void
 }
 
-const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
-  { value: 'light', label: '浅色', Icon: Sun },
-  { value: 'dark', label: '深色', Icon: Moon },
-  { value: 'system', label: '跟随系统', Icon: Monitor },
-]
-
-interface SliderRowProps {
-  id: string
-  label: string
-  min: number
-  max: number
-  step: number
-  value: number
-  display: string
-  disabled?: boolean
-  onChange: (value: number) => void
-}
-
-function SliderRow({ id, label, min, max, step, value, display, disabled, onChange }: SliderRowProps) {
-  return (
-    <div className="slider-row">
-      <div className="slider-label-row">
-        <label htmlFor={id} className="field-label">
-          {label}
-        </label>
-        <output htmlFor={id} className="slider-value">
-          {display}
-        </output>
-      </div>
-      <input
-        id={id}
-        type="range"
-        className="range-input"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-    </div>
-  )
-}
-
 export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, onOpenSample, onOpenShortcuts }: SettingsDialogProps) {
   const settings = useAppStore((state) => state.settings)
   const today = useAppStore((state) => state.today)
@@ -74,22 +29,17 @@ export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, on
   const setSettings = useAppStore((state) => state.setSettings)
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
-  const [typographyError, setTypographyError] = useState<string | null>(null)
-  const [themeBusy, setThemeBusy] = useState(false)
   const [goalInput, setGoalInput] = useState('')
   const [goalError, setGoalError] = useState<string | null>(null)
   const [goalBusy, setGoalBusy] = useState(false)
   const [dataError, setDataError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [safetyBusy, setSafetyBusy] = useState(false)
-  const typographySeq = useRef(0)
   const copyTimer = useRef<number | null>(null)
 
   useEffect(() => {
     if (!open) return
     setActiveTab(initialTab)
-    setTypographyError(null)
-    setThemeBusy(false)
     setGoalError(null)
     setGoalBusy(false)
     setDataError(null)
@@ -104,61 +54,6 @@ export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, on
       if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
     }
   }, [])
-
-  const typography = settings.typography
-
-  async function chooseTheme(theme: Theme): Promise<void> {
-    if (themeBusy || theme === useAppStore.getState().settings.theme) return
-    setThemeBusy(true)
-    setTypographyError(null)
-    const previous = useAppStore.getState().settings.theme
-    setSettings({ ...useAppStore.getState().settings, theme })
-    try {
-      const result = await window.stardraft.settings.setTheme(theme)
-      if (!result.ok) {
-        setSettings({ ...useAppStore.getState().settings, theme: previous })
-        setTypographyError(result.error.message)
-      }
-    } catch {
-      setSettings({ ...useAppStore.getState().settings, theme: previous })
-      setTypographyError('无法切换主题，请重试。')
-    } finally {
-      setThemeBusy(false)
-    }
-  }
-
-  function updateTypography(next: TypographySettings): void {
-    const previous = useAppStore.getState().settings.typography
-    setSettings({ ...useAppStore.getState().settings, typography: next })
-    setTypographyError(null)
-    const seq = ++typographySeq.current
-
-    void window.stardraft.settings
-      .setTypography(next)
-      .then((result) => {
-        if (seq !== typographySeq.current) return
-        if (!result.ok) {
-          setSettings({ ...useAppStore.getState().settings, typography: previous })
-          setTypographyError(result.error.message)
-        }
-      })
-      .catch(() => {
-        if (seq !== typographySeq.current) return
-        setSettings({ ...useAppStore.getState().settings, typography: previous })
-        setTypographyError('排版设置保存失败，请重试。')
-      })
-  }
-
-  function updateTypographyField<K extends keyof TypographySettings>(
-    key: K,
-    value: TypographySettings[K],
-  ): void {
-    updateTypography({ ...useAppStore.getState().settings.typography, [key]: value })
-  }
-
-  function resetTypography(): void {
-    updateTypography({ ...DEFAULT_TYPOGRAPHY })
-  }
 
   async function commitGoal(): Promise<void> {
     if (goalBusy) return
@@ -245,7 +140,7 @@ export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, on
             </button>
           </div>
           <Dialog.Description className="sr-only">
-            修改主题、正文排版、每日目标，查看备份并管理数据目录。
+            修改外观与字体、写作节律、每日目标，查看备份并管理数据目录。
           </Dialog.Description>
 
           <Tabs.Root
@@ -254,8 +149,11 @@ export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, on
             className="settings-tabs"
           >
             <Tabs.List className="tabs-list" aria-label="设置分类">
-              <Tabs.Trigger className="tab-trigger" value="typography">
-                排版与主题
+              <Tabs.Trigger className="tab-trigger" value="appearance">
+                外观
+              </Tabs.Trigger>
+              <Tabs.Trigger className="tab-trigger" value="rhythm">
+                写作节律
               </Tabs.Trigger>
               <Tabs.Trigger className="tab-trigger" value="daily">
                 每日目标
@@ -272,133 +170,12 @@ export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, on
             </Tabs.List>
 
             <div className="settings-scroll">
-              <Tabs.Content value="typography" className="tab-panel">
-                <section className="settings-section">
-                  <h3 className="settings-section-title">主题</h3>
-                  <div className="theme-options" role="group" aria-label="主题">
-                    {THEME_OPTIONS.map(({ value, label, Icon }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={`theme-option${settings.theme === value ? ' theme-option-selected' : ''}`}
-                        aria-pressed={settings.theme === value}
-                        disabled={themeBusy}
-                        onClick={() => void chooseTheme(value)}
-                      >
-                        <Icon size={18} strokeWidth={1.5} />
-                        <span>{label}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {typographyError !== null ? (
-                    <div className="inline-error" role="alert">
-                      {typographyError}
-                    </div>
-                  ) : null}
-                </section>
+              <Tabs.Content value="appearance" className="tab-panel">
+                <AppearanceSettings />
+              </Tabs.Content>
 
-                <section className="settings-section">
-                  <h3 className="settings-section-title">正文排版</h3>
-                  <div className="form-field">
-                    <label htmlFor="setting-font-family" className="field-label">
-                      正文字体
-                    </label>
-                    <select
-                      id="setting-font-family"
-                      className="text-input select-input"
-                      value={typography.fontFamily}
-                      onChange={(event) =>
-                        updateTypographyField('fontFamily', event.target.value as FontFamily)
-                      }
-                    >
-                      {FONT_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="range-grid">
-                    <SliderRow
-                      id="setting-font-size"
-                      label="字号"
-                      min={14}
-                      max={28}
-                      step={1}
-                      value={typography.fontSizePx}
-                      display={`${typography.fontSizePx} px`}
-                      onChange={(value) => updateTypographyField('fontSizePx', value)}
-                    />
-                    <SliderRow
-                      id="setting-line-height"
-                      label="行高"
-                      min={1.4}
-                      max={2.4}
-                      step={0.1}
-                      value={typography.lineHeight}
-                      display={typography.lineHeight.toFixed(1)}
-                      onChange={(value) => updateTypographyField('lineHeight', Number(value.toFixed(1)))}
-                    />
-                    <SliderRow
-                      id="setting-paragraph-spacing"
-                      label="段间距"
-                      min={0}
-                      max={32}
-                      step={2}
-                      value={typography.paragraphSpacingPx}
-                      display={`${typography.paragraphSpacingPx} px`}
-                      onChange={(value) => updateTypographyField('paragraphSpacingPx', value)}
-                    />
-                    <SliderRow
-                      id="setting-indent"
-                      label="首行缩进"
-                      min={0}
-                      max={4}
-                      step={0.5}
-                      value={typography.firstLineIndentChars}
-                      display={`${typography.firstLineIndentChars} 字符`}
-                      onChange={(value) => updateTypographyField('firstLineIndentChars', value)}
-                    />
-                    <SliderRow
-                      id="setting-page-width"
-                      label="页宽"
-                      min={560}
-                      max={960}
-                      step={20}
-                      value={typography.pageWidthPx}
-                      display={`${typography.pageWidthPx} px`}
-                      onChange={(value) => updateTypographyField('pageWidthPx', value)}
-                    />
-                  </div>
-
-                  <div
-                    className="typography-preview"
-                    style={previewTextStyle(typography)}
-                    aria-label="排版实时预览"
-                  >
-                    <p
-                      style={{
-                        marginBottom: `${typography.paragraphSpacingPx}px`,
-                        textIndent: `${typography.firstLineIndentChars}em`,
-                      }}
-                    >
-                      夜色落下来，远山像一页尚未写满的纸。
-                    </p>
-                    <p
-                      style={{
-                        marginBottom: `${typography.paragraphSpacingPx}px`,
-                        textIndent: `${typography.firstLineIndentChars}em`,
-                      }}
-                    >
-                      她合上笔记，听见风从窗缝里经过。
-                    </p>
-                  </div>
-
-                  <button type="button" className="btn btn-link" onClick={resetTypography}>
-                    恢复默认排版
-                  </button>
-                </section>
+              <Tabs.Content value="rhythm" className="tab-panel">
+                <RhythmSettings />
               </Tabs.Content>
 
               <Tabs.Content value="daily" className="tab-panel">
@@ -494,20 +271,38 @@ export function SettingsDialog({ open, initialTab, onClose, onOpenOnboarding, on
                       {dataError}
                     </p>
                   ) : null}
-                  <p className="settings-note">作品与设置只保存在这台电脑上，不会上传。</p>
                   <p className="settings-note">
-                    可在「数据安全」中备份，并用左侧「回收站」找回误删的内容。
+                    作品与设置只保存在这台电脑上，不会上传；备份在「数据安全」，误删的内容可在左侧「回收站」找回。
                   </p>
                 </section>
 
                 <section className="settings-section about-section">
                   <h3 className="settings-section-title">关于</h3>
-                  <p className="about-name">{info?.name ?? '星尘手稿'}</p>
-                  <p className="about-version">{info?.version ?? '0.2.0'}</p>
+                  <div className="about-card">
+                    <div className="about-head">
+                      <p className="about-name">{info?.name ?? '星尘手稿'}</p>
+                      <span className="about-badge">v{info?.version ?? '1.6.0'}</span>
+                    </div>
+                    <p className="about-tagline">本地优先的桌面网文写作工具，一个人也能把一部长篇写下去。</p>
+                    <dl className="about-facts">
+                      <div className="about-fact">
+                        <dt>联网</dt>
+                        <dd>不联网，不上传任何内容</dd>
+                      </div>
+                      {/* <div className="about-fact">
+                        <dt>版本</dt>
+                        <dd>内部试用版；更新在「帮助与更新」里手动检查</dd>
+                      </div> */}
+                      <div className="about-fact">
+                        <dt>数据</dt>
+                        <dd>作品、设置与备份都只在这台电脑上</dd>
+                      </div>
+                    </dl>
+                  </div>
                 </section>
               </Tabs.Content>
               <Tabs.Content value="help" className="tab-panel">
-                <HelpUpdateSettings version={info?.version ?? '0.6.0'} onOpenOnboarding={onOpenOnboarding} onOpenSample={onOpenSample} onOpenShortcuts={onOpenShortcuts} />
+                <HelpUpdateSettings version={info?.version ?? '1.6.0'} onOpenOnboarding={onOpenOnboarding} onOpenSample={onOpenSample} onOpenShortcuts={onOpenShortcuts} />
               </Tabs.Content>
             </div>
           </Tabs.Root>

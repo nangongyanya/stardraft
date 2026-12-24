@@ -1,4 +1,12 @@
-import type { SettingsDto, TypographySettings } from './types'
+import type {
+  AppearanceSettings,
+  SettingsDto,
+  TourSettings,
+  TypographySettings,
+  WritingRhythmSettings,
+} from './types'
+import { DEFAULT_POMODORO_CONFIG } from '@core/pomodoro'
+import { DEFAULT_REMINDER_CONFIG } from '@core/reminder'
 
 export const APP_NAME = '星尘手稿'
 export const APP_ID = 'com.stardraft.app'
@@ -18,6 +26,7 @@ export const SYNOPSIS_MAX = 2_000
 
 export const DEFAULT_TYPOGRAPHY: TypographySettings = {
   fontFamily: 'system',
+  uiFontFamily: 'system',
   fontSizePx: 18,
   lineHeight: 1.8,
   paragraphSpacingPx: 12,
@@ -30,6 +39,24 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   typography: DEFAULT_TYPOGRAPHY,
   dailyGoal: null,
   onboardingSeen: false,
+}
+
+/** 内置「纸感」不在这个数组里：它是只读常量（D-2）。 */
+export const DEFAULT_APPEARANCE: AppearanceSettings = {
+  themes: [],
+  activeThemeId: null,
+  fonts: [],
+}
+
+export const DEFAULT_WRITING_RHYTHM: WritingRhythmSettings = {
+  reminder: DEFAULT_REMINDER_CONFIG,
+  pomodoro: DEFAULT_POMODORO_CONFIG,
+  hud: { enabled: true, collapsed: false },
+}
+
+export const DEFAULT_TOUR: TourSettings = {
+  base: { completed: false, stepIndex: 0 },
+  advanced: { completed: false, stepIndex: 0 },
 }
 
 export const DEFAULT_WORK_VOLUME_TITLE = '第一卷'

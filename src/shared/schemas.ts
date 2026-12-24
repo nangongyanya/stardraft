@@ -83,11 +83,14 @@ export const workInputSchema = z
   .strict()
 
 export const themeSchema = z.enum(['system', 'light', 'dark'])
-export const fontFamilySchema = z.enum(['system', 'simsun', 'microsoft-yahei', 'kaiti'])
+/** system / SD-<id> / 手输字体名；只限长度，不锁死清单（P-2 字体三条路）。 */
+export const fontFamilySchema = z.string().trim().min(1).max(120)
 
 export const typographySettingsSchema = z
   .object({
     fontFamily: fontFamilySchema,
+    // 旧数据没有这个字段：给默认值，避免整块排版设置被判定非法而回退
+    uiFontFamily: fontFamilySchema.default('system'),
     fontSizePx: z.number().min(14, '字号范围为 14–28px').max(28, '字号范围为 14–28px'),
     lineHeight: z.number().min(1.4, '行高范围为 1.4–2.4').max(2.4, '行高范围为 1.4–2.4'),
     paragraphSpacingPx: z
@@ -1214,3 +1217,110 @@ export const batchReplaceApplyRequestSchema = z
   .strict()
 
 export const batchReplaceUndoRequestSchema = z.object({ batchId: z.string().min(8).max(80) }).strict()
+
+// ---------------------------------------------------------------------------
+// v1.6「个性书房与写作节律」请求校验
+// ---------------------------------------------------------------------------
+
+const hexColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/u, '颜色必须是 #RRGGBB')
+
+export const appearanceThemeTokensSchema = z
+  .object({
+    canvas: hexColorSchema,
+    text: hexColorSchema,
+    accent: hexColorSchema,
+    uiText: hexColorSchema,
+    border: hexColorSchema,
+  })
+  .strict()
+
+export const appearanceThemeTypographySchema = z
+  .object({
+    fontSizePx: z.number().min(14).max(28),
+    lineHeight: z.number().min(1.4).max(2.4),
+  })
+  .strict()
+
+export const appearanceThemeInputSchema = z
+  .object({
+    id: z.string().min(1).max(64).nullish(),
+    name: z.string().trim().min(1, '主题需要名称').max(20, '名称不超过 20 个字'),
+    tokens: appearanceThemeTokensSchema,
+    typography: appearanceThemeTypographySchema,
+  })
+  .strict()
+
+export const appearanceUpsertThemeRequestSchema = z
+  .object({ theme: appearanceThemeInputSchema })
+  .strict()
+
+export const appearanceThemeIdSchema = z.object({ id: z.string().min(1).max(64) }).strict()
+export const appearanceSetActiveThemeSchema = z
+  .object({ id: z.string().min(1).max(64).nullable() })
+  .strict()
+
+export const appearanceThemeFileRequestSchema = z
+  .object({
+    action: z.enum(['import', 'export']),
+    id: z.string().min(1).max(64).nullish(),
+    mode: z.enum(['overwrite', 'duplicate']).optional(),
+  })
+  .strict()
+
+export const appearanceFontSchema = z.object({ id: z.string().min(1).max(64) }).strict()
+export const appearanceRenameFontSchema = z
+  .object({ id: z.string().min(1).max(64), name: z.string().trim().min(1).max(60) })
+  .strict()
+
+export const reminderSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    weekdays: z.array(z.number().int().min(1).max(7)).max(7),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u, '时间格式为 HH:mm'),
+    sound: z.boolean(),
+  })
+  .strict()
+
+export const pomodoroSettingsSchema = z
+  .object({
+    focusMinutes: z.number().int().min(1).max(120),
+    shortBreakMinutes: z.number().int().min(1).max(60),
+    longBreakMinutes: z.number().int().min(1).max(120),
+    longBreakEvery: z.number().int().min(1).max(12),
+  })
+  .strict()
+
+export const writingRhythmSettingsSchema = z
+  .object({
+    reminder: reminderSettingsSchema,
+    pomodoro: pomodoroSettingsSchema,
+    hud: z
+      .object({ enabled: z.boolean(), collapsed: z.boolean() })
+      .strict(),
+  })
+  .strict()
+
+export const setWritingRhythmRequestSchema = z
+  .object({ settings: writingRhythmSettingsSchema })
+  .strict()
+
+export const tourProgressSchema = z
+  .object({ completed: z.boolean(), stepIndex: z.number().int().min(0).max(20) })
+  .strict()
+
+export const setTourProgressRequestSchema = z
+  .object({ tour: z.enum(['base', 'advanced']), completed: z.boolean(), stepIndex: z.number().int().min(0).max(20) })
+  .strict()
+
+export const writingBeginSessionSchema = z.object({ workId: z.string().min(1) }).strict()
+export const writingHeartbeatSchema = z
+  .object({ workId: z.string().min(1), chapterId: z.string().min(1).nullable() })
+  .strict()
+export const pomodoroActionSchema = z
+  .object({ action: z.enum(['start', 'pause', 'resume', 'skip', 'stop']) })
+  .strict()
+
+export const writingTimeRequestSchema = z.object({ anchorDay: z.string().nullish() }).strict()
