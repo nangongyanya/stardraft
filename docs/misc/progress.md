@@ -21,6 +21,7 @@
 
 | 日期 | 事项 | 结论 |
 |---|---|---|
+| 2026-12-24 | v1.5 实现提交 + 版本号升 1.5.0 | 所有者指示 `package.json` 升至 **1.5.0** 并提交推送；提交 `efc94ab`（32 个文件：3 个 core 纯函数、2 个新组件、大纲保存 `expectedText` 全链路、单测/集成/E2E、`docs/v1.5/` 四份文档）已双推 Gitee / GitHub |
 | 2026-12-24 | v1.5 Stage 4 实现 | 按 tech §十四 六步完成：`core/outline-map.ts`（解析/格式化 + 层级路径辅助）、`core/setting-graph.ts`、`core/graph-layout.ts`（300 轮确定性布局）、`OutlineMindMap`、`SettingGraphView`，设定页新增「人物图谱」第 4 分区、大纲面板新增「文本 / 导图」切换；Vitest 392/11、行覆盖 86.64%、E2E 60/60、零迁移。实现期修正两处：冲突校验改为 `expectedText` 比对已存大纲文本（时间戳会被正文保存推进而误判，曾打挂既有 `v03` 用例）、tech §5.1 备注归属按保序口径回改。详见 [v1.5 test-report](../v1.5/test-report.md) |
 | 2026-12-24 | v1.5 tech 确认 | 所有者回「tech 通过」（§一 取舍含 K-2 零新增 IPC、§五 解析规则、§六 IPC 变更、§十一 测试计划）；tech 表头与确认表改为已通过，进入 Stage 4 实现 |
 | 2026-12-24 | v1.5 design 确认 + tech 起草 | 所有者回「design 通过」（§三 图谱页、§四 导图、§七 文案表）；同日起草 `docs/v1.5/tech.md`：零迁移、零新 IPC（图谱复用设定页已加载数据）、三支纯函数、大纲保存加可选 `expectedUpdatedAt` 由服务层抛 `CONFLICT`、导图「编辑即生成新文本」复用既有自动保存、T-1..T-8 全部裁定、含性能预算与六步实施顺序。未动代码 |
