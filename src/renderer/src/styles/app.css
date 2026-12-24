@@ -5172,6 +5172,15 @@ button:focus-visible,
   overflow: hidden;
 }
 
+.md-preview-dialog .dialog-header {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.md-preview-dialog .dialog-description {
+  margin-bottom: 0;
+}
+
 .md-preview-dialog-body {
   flex: 1 1 auto;
   min-height: 0;
