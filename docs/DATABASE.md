@@ -351,6 +351,8 @@ v0.3 起，恢复快照仍只改标题/正文/字数/时间，**不改变章节�
 
 **写入/删除语义：** 实体、关系、时间线事件直接删除（不进回收站），事务内校验/写入，多表替换原子回滚；删除实体级联别名/标签/关系/章节关联，永久删除作品级联全部。`listSettingLibraryForChapter` 返回有效实体摘要（类型固定序→名称→id）与按 `sort_order` 的有效事件。作品包 v3 携带以上实体（含别名/标签/章节 key）、关系（两实体 key）与时间线事件（数组顺序即 sort_order）；v1/v2 旧包保持可导入。代码：`src/main/services/settingLibrary.ts`、`src/main/db/schema.ts`、`drizzle/0004_v04_settings.sql`。
 
+**两张关联表的两个写入口（2026-12-25 起）：** ①设定页整表单保存（`updateEntity` / `updateTimelineEvent`）按提交的 `chapterIds` 整体替换该行所有章节关联；②正文页「设定速查」的勾选（`setEntityChapterLink` / `setTimelineChapterLink`）只增删「这一条 × 这一章」**一行**，不读也不写实体/事件的其它字段，因此两处互不覆盖。速查写入是幂等写法（先删该 `(id, chapter_id)` 行，`linked` 为真再插），实体侧不推 `updated_at`，事件侧推 `updated_at` 并在同一事务 bump `story_work_revisions`；`narrative_role` 取该章原值、缺省 `present`。
+
 ## 八、v0.5 素材与检查表（`0005_v05_tools.sql`）
 
 迁移只建表、索引与 CHECK，不修改 v0.1–v0.4 的既有表或数据。四张表均随 SQLite 备份/恢复自动包含；素材和自定义词不进入回收站，也不写作品包。

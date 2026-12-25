@@ -271,7 +271,9 @@
 | `.font-picker` / `.font-option` / `.imported-font-row` | 正文字体组合框与已导入字体列表 | 浮层宽度 320–480px，必须放得下全名；选中项显示 `使用「xxx」` |
 | `.chip` / `.chip-accent` | 星期与筛选小胶囊（`aria-pressed` 表达选中） | 单字标签（一…日），选中用强调色描边，不靠纯色填满 |
 | `.about-card` / `.about-head` / `.about-badge` / `.about-tagline` / `.about-facts` | 「数据与关于」页的应用信息卡 | 名字 + `vX.Y.Z` 徽标同行，下接一句定位与三条事实（`dt` 40px 固定列）；卡片用 `bg-paper` + `border-subtle`，不放大插画 |
+| `.settings-lookup-row` / `.settings-lookup-name` / `.settings-lookup-unlink` / `.settings-lookup-open` | 设定速查「本章」行：详情按钮 + 行内 `×` 摘除；关联页开详情 | 行 `gap: 2px`，名称省略号；`×` 与开详情均为 22×22 纯图标按钮、默认 `text-muted`，`×` hover 转 `danger`，**不弹确认**（2026-12-25） |
+| `.settings-link-hint` / `.settings-link-row` / `.settings-link-check` | 设定速查「关联」页：提示行与「复选框 + 类型 + 名称」整行可点 | 复选框 `flex: 0 0 auto; margin: 0`，行 hover `bg-hover`；勾选即保存，写库期间复选框禁用（2026-12-25） |
 
-**页内页签统一（2026-12-24 起）**：同一内容区里「切分区」一律用 `.setting-library-tabs` + `.setting-library-tab`（纯文字、下边线 2px、选中 `accent`），不再另造卡片式切换器；设定页与作品大纲页共用这一套。页签不放副标题（章节名、字数、未保存属于页脚状态行或章节选择器）。
+**页内页签统一（2026-12-24 起）**：同一内容区里「切分区」一律用 `.setting-library-tabs` + `.setting-library-tab`（纯文字、下边线 2px、选中 `accent`），不再另造卡片式切换器；设定页与作品大纲页共用这一套。页签不放副标题（章节名、字数、未保存属于页脚状态行或章节选择器）。**例外**：左侧栏 300px 内的「设定速查」三档（本章 / 关联 / 全部）沿用既有 `.segmented-button`，窄栏放不下下边线页签；这是沿用旧组件，不算新造切换器。
 
 **设置页数据目录行**：路径框通栏一行（等宽字体、可选中），操作按钮在下方左对齐，不与路径框并排（并排会把按钮挤到框外右侧）。

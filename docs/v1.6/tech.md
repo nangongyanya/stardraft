@@ -36,6 +36,8 @@
 
 ### 2.1 迁移 0011（唯一结构变更）
 
+> 2026-12-25 增量（设定速查反向关联）**不新增表、不新增列、不新增迁移**：只复用既有的 `setting_entity_chapters(entity_id, chapter_id)` 与 `timeline_event_chapters(event_id, chapter_id, narrative_role)`，写入走「先删该 (id, chapter) 行、`linked` 为真再插」的幂等写法（tech §8.5）。
+
 ```sql
 CREATE TABLE writing_sessions (
   id                TEXT PRIMARY KEY NOT NULL,
@@ -287,7 +289,7 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 
 命名沿用 `domain:action`，全部走 `ipcMain.handle` + `Result<T>` 信封 + Zod 校验 + `trusted()` 来源校验（`register.ts` 的 `INVOKE_CHANNELS` 数组追加）。
 
-### 7.1 新增 invoke 通道（15 个）
+### 7.1 新增 invoke 通道（15 个 + 2026-12-25 增量 2 个）
 
 | 通道 | 请求 | 响应 |
 |---|---|---|
@@ -307,6 +309,8 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 | `stats:getWritingTime` | `{anchorDay: string\|null}` | `WritingTimeStatsView` |
 | `stats:exportWritingTime` | `{}` | `{path: string\|null, rows: number}` |
 | `stats:clearWritingTime` | `{}` | `{deleted: number}` |
+| `settingLibrary:setEntityChapterLink`（增量） | `{entityId, chapterId, linked: boolean}` | `SettingEntityDetail`（回带最新 `chapterIds`） |
+| `settingLibrary:setTimelineChapterLink`（增量） | `{eventId, chapterId, linked: boolean}` | `TimelineEvent`（回带 `chapterIds` / `chapterRoles` / `timeKind`） |
 
 ### 7.2 新增推送事件（1 个）
 
@@ -328,7 +332,7 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 
 | code | 场景 |
 |---|---|
-| `VALIDATION_FAILED` | 主题颜色非法 / 对比度不足 / 主题包版本未知 / 常量超范围 / 星期全空 |
+| `VALIDATION_FAILED` | 主题颜色非法 / 对比度不足 / 主题包版本未知 / 常量超范围 / 星期全空；速查关联传了**别的作品的章节或已进回收站的章节** |
 | `PERSISTENCE_FAILED` | 写 settings、写 writing_sessions、复制字体文件失败 |
 | `NOT_FOUND` | 主题 id、字体 id、会话不存在 |
 | `LIMIT_EXCEEDED` | 字体超 30 MB 或总量超 200 MB（新增码，保护性） |
@@ -364,6 +368,14 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 - 「帮我填好」逐步骤调用既有 IPC（`worksCreate` + `chaptersSaveDraft` + `outlinesSaveWork` + `settingLibraryCreateEntity/CreateRelationship`），**不新增引导专用写通路**；示例作品名常量 `引导示例 · 可随时删除`，检测到同名且来源标记匹配则复用。
 - `onboardingSeenV1` 兼容：读 `tour.base` 缺省时用 `onboardingSeen` 初始化 `completed`，避免老用户突然被弹引导。
 - 遮罩期间 `pointer-events: none` 于主界面、气泡内焦点陷阱；`Esc` = 跳过。
+
+### 8.5 设定速查反向关联 `SettingQuickLookup.tsx`（2026-12-25 验收后增量）
+
+- 面板仍在左侧栏内渲染（`WorkspacePage` 用 `quickLookupOpen` 控制），**不改宽度、不改入口按钮**。`LookupTab = 'chapter' | 'link' | 'all'`，页签用既有 `.segmented-button`。
+- 初始加载一次 `Promise.all`：`listEntities(workId)` + `listTimeline(workId)` + `listForChapter(chapterId)`；**勾选不重拉接口**，用返回值本地更新 `lookup`。
+- 勾选/取消调 `settingLibrary.setEntityChapterLink` / `setTimelineChapterLink`（§7.1），请求体是单条 `{id, chapterId, linked}`；`linkingKey` 非空时全表复选框禁用，失败在面板内出 `.inline-error`，不回写本地状态。
+- 本章行右侧 `×` 是独立按钮，`onClick` 直接调同一个接口的 `linked: false`，**不弹确认、不等二次点击**。
+- 实体 summary 的展示顺序与主进程 `listSettingLibraryForChapter` 对齐：`SETTING_TYPE_ORDER` 索引 + `name.localeCompare(…, 'zh-CN')`，避免乐观更新后列表跳位。
 
 ---
 
@@ -416,8 +428,9 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 - `writing-time-stats.spec.ts`：造 5000 段后查询耗时、按作品排行、清空只动 `writing_sessions`（`daily_stats` 不变）。
 - `appearance-settings.spec.ts`：主题/字体清单读写、`setActiveTheme` 连带写 `theme=light` 与 `typography`、删除在用主题先回退。
 - `fonts-fs.spec.ts`：导入（临时目录）、30 MB/200 MB 拒绝、同名处理、协议 handler 的路径穿越拒绝。
+- `v16-chapter-links.spec.ts`（2026-12-25 增量，3 例）：实体挂上/摘掉/重复挂不产生重复行且不动 `updatedAt` 与其它字段；跨作品章节与回收站章节被拒；事件挂上默认 `present`、摘掉即从本章消失、重挂回默认角色且不影响另一章原有 `mentioned`、`timeKind` 不变。
 
-### 11.3 E2E（`tests/e2e/v16.spec.ts`，新增约 9 例）
+### 11.3 E2E（`tests/e2e/v16.spec.ts`，新增九例 + 2026-12-25 增量一例）
 
 1. 换主题 → 重启保持 → 一键回纸感。
 2. 非法颜色/低对比度被拒（保存按钮禁用 + 行内错误）。
@@ -428,6 +441,7 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 7. 统计页：分段切换到「写作时长」、有数据、导出 CSV 生成文件、清空后 `daily_stats` 仍在。
 8. 引导：首次启动自动进入 → 走到第 3 步关闭 → 重启提示继续 → 跳过不再弹 → 设置重放 → 收尾删示例后作品列表无残留。
 9. 高级指南：三步走完，**断言零 AI 请求**（沿用既有 E2E 的网络阻止钩子）且未写库。
+10. 设定速查反向关联（`tests/e2e/v16-lookup-links.spec.ts`，2026-12-25 增量）：速查「关联」页勾一个实体 + 一条事件 → 切「本章」立即可见 → 设定页该实体「出场章节」同步出现 → 行内 `×` 摘除后本章消失、无 alertdialog、设定页回到「尚未关联章节」。
 
 ### 11.4 门禁
 
@@ -506,8 +520,11 @@ protocol.handle('stardraft-font', (request) => { /* 只接受清单内的 fileNa
 | §五 字体枚举与导入（含权限收窄、CSP） | ✅ 已通过（2026-12-24） | 2026-12-24
 | §七 IPC 契约 | ✅ 已通过（2026-12-24） | 2026-12-24
 | T-1…T-10 | ✅ 已通过（2026-12-24） | 2026-12-24
+| §8.5 + 两个关联通道（2026-12-25 增量） | ✅ 已实现并过门禁（所有者「写进规格」） | 2026-12-25
 
 ## 变更记录
+
+- 2026-12-25（速查反向关联，验收后增量）：补 §8.5 渲染层实现要点、§7.1 两个新通道（`settingLibrary:setEntityChapterLink` / `setTimelineChapterLink`，单条 `{id, chapterId, linked}`、幂等、只重写该章关联行）、§2.1 注「零迁移」、§7.4 错误码补速查场景、§11.2 与 §11.3 补测试条目。口径：实体关联**不推** `updatedAt`（设定列表不跳位）；事件关联推 `updatedAt` + `bumpStoryRevision`，`timeKind` 不动，叙述角色取该章原有值、缺省 `present`。
 
 - 2026-12-24：**所有者确认通过**（「行，同意」）→ 进 Stage 4 实现。`package.json` 在实现完成后升 1.6.0。
 - 2026-12-24：Stage 3 起草（依据已通过的 PRD / design；确定迁移 0011、HUD 会话与写作段两个分母、主进程计时真相、字体权限收窄与自定义协议、15 个新 invoke 通道 + 1 个推送事件、零新依赖、七步实施顺序）。
