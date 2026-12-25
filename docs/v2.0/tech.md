@@ -122,7 +122,7 @@ renderer                          main
 
 ### 3.5 既有表的两处增量
 
-1. `writing_sessions.ai_chars integer not null default 0` + CHECK `ai_chars >= 0` + CHECK `ai_chars <= max(net_chars, 0)`（AI 字数只能占净增的一部分；净增可以是负的——一天里删的比写的多——此时上限按 0 算，超限视为记账 bug）。**实施期修正**：第一版 0014 写成 `ai_chars <= net_chars`，会让 `net_chars < 0` 的合法会话写不进去（v1.6 统计测试当场失败），已由 `0015_spooky_sauron.sql` 重建表改为 `max(net_chars, 0)`。
+1. `writing_sessions.ai_chars integer not null default 0` + CHECK `ai_chars >= 0` + CHECK `ai_chars <= max(net_chars, 0)`（AI 字数只能占净增的一部分；净增可以是负的——一天里删的比写的多——此时上限按 0 算，超限视为记账 bug）。**实施期修正（两次）**：第一版 0014 写成 `ai_chars <= net_chars`，会让 `net_chars < 0` 的合法会话写不进去（v1.6 统计测试当场失败），当时只在新增的 0015 里改约束；2.0.0 装机因此在真实库上迁移失败（旧数据里有 7 行负净增），**0014 与 0015 现已都改为 `max(net_chars, 0)`**，并用真实库副本验证通过（见 `docs/v2.0/test-report.md` §八）。
 2. `creation_candidates.agent_run_id text null`（无外键，避免删任务时动稿）。**不重建 `creation_candidates`**：其 `originSkill` CHECK 仍用 `chapter-drafter`，来源差异由 `agent_run_id` 表达（T-1 定案）。
 
 ### 3.6 迁移与安全

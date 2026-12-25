@@ -111,7 +111,7 @@ CREATE TABLE `__new_writing_sessions` (
 	CONSTRAINT "writing_sessions_started_positive" CHECK("__new_writing_sessions"."started_at" > 0),
 	CONSTRAINT "writing_sessions_ended_after_start" CHECK("__new_writing_sessions"."ended_at" IS NULL OR "__new_writing_sessions"."ended_at" >= "__new_writing_sessions"."started_at"),
 	CONSTRAINT "writing_sessions_ai_chars_non_negative" CHECK("__new_writing_sessions"."ai_chars" >= 0),
-	CONSTRAINT "writing_sessions_ai_chars_within_net" CHECK("__new_writing_sessions"."ai_chars" <= "__new_writing_sessions"."net_chars")
+	CONSTRAINT "writing_sessions_ai_chars_within_net" CHECK("__new_writing_sessions"."ai_chars" <= max("__new_writing_sessions"."net_chars", 0))
 );
 --> statement-breakpoint
 INSERT INTO `__new_writing_sessions`("id", "hud_session_id", "work_id", "chapter_id", "day", "started_at", "ended_at", "effective_seconds", "net_chars", "ai_chars", "updated_at") SELECT "id", "hud_session_id", "work_id", "chapter_id", "day", "started_at", "ended_at", "effective_seconds", "net_chars", 0, "updated_at" FROM `writing_sessions`;--> statement-breakpoint

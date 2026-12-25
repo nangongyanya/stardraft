@@ -465,6 +465,6 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 
 **索引：** `idx_agent_sessions_work (work_id, updated_at)`、`idx_agent_sessions_updated (updated_at)`、`idx_agent_messages_session (session_id, seq)` 唯一、`idx_agent_runs_session (session_id, created_at)`、`idx_agent_runs_work_status (work_id, status)`、`idx_agent_steps_run (run_id, seq)` 唯一。
 
-**0015 的作用：** 0014 把 `writing_sessions.ai_chars` 的 CHECK 写成了 `ai_chars <= net_chars`，净增为负（删字多于写字）时合法会话会写不进去；0015 重建该表把上限改为 `max(net_chars, 0)`，其余列、索引与旧数据不变（`INSERT … SELECT` 原样搬运，`ai_chars` 取旧值）。
+**0015 的作用：** `0014` 一开始把 `writing_sessions.ai_chars` 的 CHECK 写成了 `ai_chars <= net_chars`，净增为负（删字多于写字）时旧数据搬运会违反约束、整批迁移回滚（2.0.0 装机即起不来的原因）。现 `0014` 已同步改为 `max(net_chars, 0)`，`0015` 保留用于修正已经应用过旧 `0014` 的库；两条迁移都只重建该表，其余列、索引与旧数据不变（`INSERT … SELECT` 原样搬运）。
 
 **生命周期：** 会话/任务/步骤随 `works` 级联删除；`writing_sessions.ai_chars` 只统计 AI 代写产生的正字数，不计入速率（速率 = `(net − ai) / 有效时长`）。对话与计划只落库、不联网留存。口径见 [v2.0 PRD](./v2.0/prd.md) §2 与 [tech](./v2.0/tech.md) §三。代码：`src/main/services/agent/{session,planner,executor,runtime,compensate,generate,cleanup,ipc}.ts`、`src/core/agent-{protocol,tools,compensate}.ts`。

@@ -1,8 +1,8 @@
 # v2.0 测试报告 — AI 对话式操作（星尘助手）
 
-- 版本：`2.0.0`（`package.json` 已 bump）
+- 版本：**`2.0.1`**（`2.0.0` 因迁移 CHECK 事故作废，见 §八）
 - 日期：2026-12-26
-- 结论：**自动化门禁全绿，可内部试用**；E2E 未执行（见 §四），候选稿卡 / 诊断卡 / AI 字数标注未实现（见 §五）。人工验收未做。
+- 结论：**自动化门禁全绿**；真实库副本迁移已验证通过；E2E 未执行、安装冒烟与人工验收未做（见 §四、§六），候选稿卡 / 诊断卡 / AI 字数标注未实现（见 §六）。
 
 ## 一、执行环境
 
@@ -46,7 +46,7 @@
 
 | 问题 | 现象 | 处理 |
 |---|---|---|
-| 迁移 0014 的 `writing_sessions_ai_chars_within_net` 写死 `ai_chars <= net_chars` | 净增为负（一天里删字多于写字）的合法会话写不进去，`v16-appearance-stats` 两例稳定失败 | 新增 `0015_spooky_sauron.sql` 重建该表，改为 `ai_chars <= max(net_chars, 0)`；schema 与 `docs/DATABASE.md` §十五、`docs/v2.0/tech.md` §3.5 同步 |
+| 迁移 0014 的 `writing_sessions_ai_chars_within_net` 写死 `ai_chars <= net_chars` | 净增为负（一天里删字多于写字）的合法会话写不进去，`v16-appearance-stats` 两例稳定失败；**2.0.0 装机后因此起不来**（见 §八） | `0014` 与新增的 `0015_spooky_sauron.sql` 都改成 `ai_chars <= max(net_chars, 0)`；schema 与 `docs/DATABASE.md` §十五、`docs/v2.0/tech.md` §3.5 同步 |
 | `v161-creature-type` 断言 `characterBName === '浅洞'` | 关系两端按 id 字典序存 A/B，不保证等于传入顺序，约 50% 概率失败（既有 flaky，与本版改动无关） | 断言改为比较两端名字集合 `['燃','浅洞']`，不依赖 id 顺序；未改产品行为 |
 
 ## 六、未实现 / 已知缺口
@@ -67,5 +67,33 @@ pnpm test           → Test Files 70 passed | 7 skipped (77)
                       Tests 563 passed | 11 skipped (574)
 pnpm test:coverage  → All files 79.97 stmts / 65.83 branch / 85.8 funcs / 85.35 lines
 pnpm build          → 通过
-pnpm dist:win       → release\Stardraft-2.0.0-setup.exe（140,595,010 字节）
+pnpm dist:win       → release\Stardraft-2.0.1-setup.exe（140,594,856 字节）
 ```
+
+## 八、2.0.0 迁移事故与 2.0.1 修复
+
+**现象**：装 2.0.0 后启动即「无法启动，已停止更新数据 / 数据库升级未完成」；`%APPDATA%\Stardraft\logs\startup-error.log`：
+
+```text
+DrizzleError: Failed to run the query 'INSERT INTO `__new_writing_sessions`(...) SELECT ..., 0, ... FROM `writing_sessions`;'
+SqliteError: CHECK constraint failed: writing_sessions_ai_chars_within_net  (SQLITE_CONSTRAINT_CHECK)
+```
+
+**根因**：`0014` 重建表时的 CHECK 是 `ai_chars <= net_chars`，旧库里 `net_chars < 0` 的合法行（一天里删字多于写字）搬运时 `ai_chars` 填 0 直接违反约束，整批迁移回滚。上一轮只在新增的 `0015` 里改约束，**没改真正先执行的 `0014`**，所以凡是库里有负净增行的机器必然升级失败（开发机测试库恰好没有这种行，未暴露）。
+
+**修复**：`0014` 的 CHECK 改为 `ai_chars <= max(net_chars, 0)`，`0015` 保留；drizzle SQLite migrator 只按 `created_at` 判断是否已应用、不比对文件 hash，因此改 `0014` 不会导致已迁移库重跑或报 hash 不一致。
+
+**验证（真实库副本）**：复制本机 `%APPDATA%\Stardraft\library.db`（已应用 14 条迁移，`writing_sessions` 有 7 行负净增、共 170 行）到临时目录，用与主进程相同的 better-sqlite3 + drizzle migrator 跑 `drizzle/` 迁移：
+
+```text
+applied before: 14 条（max created_at 1798216669492）
+negative rows before: 7
+applied after: 16 条（max created_at 1798231185074）
+writing_sessions cols: id,hud_session_id,work_id,chapter_id,day,started_at,ended_at,effective_seconds,net_chars,ai_chars,updated_at
+has max(net_chars, 0): true
+negative rows after: 7    rows total: 170
+agent tables: agent_messages, agent_runs, agent_sessions, agent_steps
+sqlite integrity: ok（quick_check）
+```
+
+原库全程未被修改；装包内 `app.asar` 的 `0014` 已确认为修正版、`0015` 在包内。

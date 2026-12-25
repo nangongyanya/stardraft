@@ -1,7 +1,7 @@
 {
   "name": "stardraft",
   "productName": "星尘手稿",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "星尘手稿 —— 本地优先的桌面网文写作工具",
   "main": "out/main/index.js",
