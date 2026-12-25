@@ -523,6 +523,14 @@ export function WorkspacePage({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
+  // 写作会话只在「离开这部作品」时结束（回书架 / 换作品 / 关窗口）：
+  // 切章节、切视图、进专注模式、切到别的应用查资料都不该把本次时长与速率清零。
+  useEffect(() => {
+    return () => {
+      void window.stardraft.writing.endSession().catch(() => undefined)
+    }
+  }, [workId])
+
   // 新手引导「帮我填好」第 4 / 5 步：只在内容为空时写入示例，已有内容一律不动。
   useEffect(() => {
     if (tourFill === null) return

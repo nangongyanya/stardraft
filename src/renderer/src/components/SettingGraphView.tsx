@@ -10,6 +10,7 @@ import {
   type GraphFocusHops,
 } from '@core/setting-graph'
 import type { CharacterRelationship, SettingEntitySummary } from '../../../shared/types'
+import { SETTING_TYPE_META } from '../lib/settingLabels'
 
 interface SettingGraphViewProps {
   characters: SettingEntitySummary[]
@@ -361,13 +362,13 @@ export function SettingGraphView({
 
   return (
     <div className="setting-graph-layout">
-      <section className="setting-graph-canvas" aria-label="人物图谱">
+      <section className="setting-graph-canvas" aria-label="关系图谱">
         <div className="setting-graph-toolbar">
           <div className="setting-graph-search">
             <Search size={15} aria-hidden="true" />
             <input
-              aria-label="搜索人物或别名"
-              placeholder="搜索人物或别名"
+              aria-label="搜索人物、生物或别名"
+              placeholder="搜索人物、生物或别名"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -398,7 +399,7 @@ export function SettingGraphView({
                 type="button"
                 className="btn btn-ghost btn-small"
                 disabled={relationNames.length === 0}
-                title={relationNames.length === 0 ? '还没有录入人物关系' : undefined}
+                title={relationNames.length === 0 ? '还没有录入角色关系' : undefined}
               >
                 {filterLabel}
               </button>
@@ -408,7 +409,7 @@ export function SettingGraphView({
                 <DropdownMenu.Label className="menu-label">按关系名筛选</DropdownMenu.Label>
                 {relationNames.length === 0 ? (
                   <DropdownMenu.Item className="menu-item" disabled>
-                    还没有录入人物关系
+                    还没有录入角色关系
                   </DropdownMenu.Item>
                 ) : (
                   relationNames.map((name) => (
@@ -506,15 +507,15 @@ export function SettingGraphView({
         </div>
         {noRelationship ? (
           <div className="setting-graph-banner" role="status">
-            <span>还没有录入人物关系，图上暂时没有连线。</span>
+            <span>还没有录入角色关系，图上暂时没有连线。</span>
             <button type="button" className="btn btn-link btn-small" onClick={onGoRelationships}>
-              去人物关系
+              去角色关系
             </button>
           </div>
         ) : null}
         {graph.stats.capped ? (
           <div className="setting-graph-banner" role="status">
-            <span>人物/关系较多，已按关系数显示前 100 人。</span>
+            <span>人物/生物/关系较多，已按关系数显示前 100 个节点。</span>
           </div>
         ) : null}
         {loadError !== null ? (
@@ -536,15 +537,15 @@ export function SettingGraphView({
         {isEmptyGraph ? (
           <div className="setting-graph-empty">
             <Users size={32} strokeWidth={1.5} aria-hidden="true" />
-            <h3>还没有人物</h3>
-            <p>先在设定里建立第一个人物，关系图才有节点。</p>
+            <h3>还没有人物或生物</h3>
+            <p>先在设定里建立第一个人物或生物，关系图才有节点。</p>
             <button type="button" className="btn btn-primary" onClick={onCreateEntity}>
               去建立人物
             </button>
           </div>
         ) : canvasEmpty ? (
           <div className="setting-graph-empty">
-            <h3>没有符合筛选的人物或关系</h3>
+            <h3>没有符合筛选的人物、生物或关系</h3>
             <button type="button" className="btn btn-secondary" onClick={resetAll}>
               重置筛选
             </button>
@@ -553,7 +554,7 @@ export function SettingGraphView({
           <svg
             className="setting-graph-svg"
             role="img"
-            aria-label="人物关系图"
+            aria-label="关系图谱"
             onPointerDown={onCanvasPointerDown}
             onWheel={onWheel}
             onKeyDown={(event) => {
@@ -660,11 +661,11 @@ export function SettingGraphView({
         </div>
         <div className="setting-graph-stats">
           <span>
-            共 {graph.stats.totalNodes} 个人物 · {graph.stats.totalEdges} 条关系
+            共 {graph.stats.totalNodes} 个人物与生物 · {graph.stats.totalEdges} 条关系
           </span>
           <span>
-            当前显示 {graph.stats.visibleNodes} 人
-            {graph.stats.hiddenNodes > 0 ? `（已隐藏 ${graph.stats.hiddenNodes} 人）` : ''}
+            当前显示 {graph.stats.visibleNodes} 个
+            {graph.stats.hiddenNodes > 0 ? `（已隐藏 ${graph.stats.hiddenNodes} 个）` : ''}
           </span>
           <span>缩放 {Math.round(transform.scale * 100)}%</span>
         </div>
@@ -685,7 +686,7 @@ export function SettingGraphView({
                 <X size={15} strokeWidth={1.5} />
               </button>
             </div>
-            <span className="setting-graph-detail-type">人物</span>
+            <span className="setting-graph-detail-type">{SETTING_TYPE_META[selectedEntity.type].label}</span>
             <p className={`setting-graph-detail-summary${!summaryOpen ? ' is-clamped' : ''}`}>
               {selectedNode.summary.length === 0 ? '还没有摘要' : selectedNode.summary}
             </p>

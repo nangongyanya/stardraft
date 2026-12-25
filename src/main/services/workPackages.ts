@@ -442,7 +442,7 @@ export function commitWorkPackageImport(
           const left = entityIdByKey.get(relationship.characterAKey)
           const right = entityIdByKey.get(relationship.characterBKey)
           if (left === undefined || right === undefined || left === right) {
-            throw new AppError('VALIDATION_FAILED', '作品包中的人物关系无效。')
+            throw new AppError('VALIDATION_FAILED', '作品包中的角色关系无效。')
           }
           const [characterLowId, characterHighId] = left < right ? [left, right] : [right, left]
           tx.insert(schema.characterRelationships)

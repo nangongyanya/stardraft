@@ -3816,12 +3816,6 @@ button:focus-visible,
   font-size: 18px;
 }
 
-.threads-type-fixed {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
-
 .threads-form-error {
   margin: 0;
 }
@@ -5320,6 +5314,48 @@ button:focus-visible,
   overflow: hidden;
 }
 
+/* 预览框可以拖右下角改大小、也可以一键全屏：尺寸变化只影响本次打开。 */
+.md-preview-dialog.is-expanded {
+  padding: 20px 24px;
+}
+
+.md-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.md-preview-resize {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.md-preview-resize::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  border-bottom-right-radius: 2px;
+}
+
+.md-preview-resize:hover {
+  color: var(--color-text-primary);
+}
+
 .md-preview-dialog .dialog-header {
   align-items: flex-start;
   margin-bottom: 12px;
@@ -5737,7 +5773,7 @@ button:focus-visible,
   margin: 2px 0;
 }
 
-/* v1.5 人物图谱 */
+/* v1.5 关系图谱 */
 .threads-panes-graph {
   display: block;
   flex: 1;

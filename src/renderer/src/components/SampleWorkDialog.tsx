@@ -11,7 +11,7 @@ interface SampleWorkDialogProps {
   onCreated: (workId: string) => void
 }
 
-const SETTING_LABELS: Record<SettingEntityType, string> = { character: '人物', location: '地点', faction: '势力', item: '物品', world_rule: '规则' }
+const SETTING_LABELS: Record<SettingEntityType, string> = { character: '人物', creature: '生物', location: '地点', faction: '势力', item: '物品', world_rule: '规则' }
 
 function SampleDoc({ content }: { content: SampleWork['chapters'][number]['content'] }) {
   return <div className="sample-prose">{(content.content ?? []).map((paragraph, index) => <p key={index}>{(paragraph.content ?? []).map((node) => node.text).join('')}</p>)}</div>

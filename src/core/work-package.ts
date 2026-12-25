@@ -9,6 +9,7 @@ import {
   workPackageV5PayloadSchema,
   workPackageV6PayloadSchema,
 } from '@shared/schemas'
+import { canJoinRelationship } from './setting-types'
 
 export type WorkPackageV1Payload = z.infer<typeof workPackagePayloadSchema>
 export type WorkPackageV2Payload = z.infer<typeof workPackageV2PayloadSchema>
@@ -109,18 +110,18 @@ function validateEntities(payload: { settingEntities: WorkPackageV3Payload['sett
     const left = entityByKey.get(relationship.characterAKey)
     const right = entityByKey.get(relationship.characterBKey)
     if (left === undefined || right === undefined) {
-      throw new WorkPackageError('无法读取作品包：人物关系引用了不存在的设定实体。')
+      throw new WorkPackageError('无法读取作品包：角色关系引用了不存在的设定实体。')
     }
-    if (left.type !== 'character' || right.type !== 'character') {
-      throw new WorkPackageError('无法读取作品包：人物关系的两端必须都是人物。')
+    if (!canJoinRelationship(left.type) || !canJoinRelationship(right.type)) {
+      throw new WorkPackageError('无法读取作品包：角色关系的两端必须都是人物或生物。')
     }
     if (left.key === right.key) {
-      throw new WorkPackageError('无法读取作品包：人物关系不能连接同一个人物。')
+      throw new WorkPackageError('无法读取作品包：角色关系不能连接同一个实体。')
     }
     const [low, high] = left.key < right.key ? [left.key, right.key] : [right.key, left.key]
     const identity = `${low}\u0000${high}\u0000${relationship.name}`
     if (seenRelationships.has(identity)) {
-      throw new WorkPackageError('无法读取作品包：人物关系重复。')
+      throw new WorkPackageError('无法读取作品包：角色关系重复。')
     }
     seenRelationships.add(identity)
   }

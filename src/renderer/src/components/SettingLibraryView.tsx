@@ -30,6 +30,7 @@ import { SETTING_TYPE_META, SETTING_TYPE_ORDER } from '../lib/settingLabels'
 import { MarkdownPreviewButton } from './MarkdownFieldPreview'
 import { SettingGraphView } from './SettingGraphView'
 import { avatarUrl } from '@core/avatar'
+import { canJoinRelationship } from '@core/setting-types'
 
 export interface SettingLibraryViewHandle {
   hasDirty: () => boolean
@@ -305,7 +306,7 @@ function CharacterPicker({ characters, onPick }: CharacterPickerProps) {
       <div className="chapter-link-search">
         <Search size={15} strokeWidth={1.5} aria-hidden="true" />
         <input
-          aria-label="搜索人物"
+          aria-label="搜索人物或生物"
           autoFocus
           value={search}
           placeholder="按名称或别名筛选"
@@ -313,7 +314,7 @@ function CharacterPicker({ characters, onPick }: CharacterPickerProps) {
         />
       </div>
       <div className="chapter-link-options">
-        {filtered.length === 0 ? <p className="threads-list-empty">没有符合的人物</p> : null}
+        {filtered.length === 0 ? <p className="threads-list-empty">没有符合的人物或生物</p> : null}
         {filtered.map((character) => (
           <button
             key={character.id}
@@ -322,6 +323,7 @@ function CharacterPicker({ characters, onPick }: CharacterPickerProps) {
             onClick={() => onPick(character.id)}
           >
             {character.name}
+            <small>{SETTING_TYPE_META[character.type].label}</small>
           </button>
         ))}
       </div>
@@ -394,7 +396,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
     )
     const chapterById = useMemo(() => new Map(chapters.map((chapter) => [chapter.id, chapter])), [chapters])
     const characters = useMemo(
-      () => entities.filter((entity) => entity.type === 'character'),
+      () => entities.filter((entity) => canJoinRelationship(entity.type)),
       [entities],
     )
     const tags = useMemo(
@@ -648,6 +650,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
             ? null
             : await window.stardraft.settingLibrary.updateEntity({
                 entityId: selectedEntityId,
+                type: entityForm.type,
                 name: entityForm.name,
                 aliases: entityForm.aliases,
                 tags: entityForm.tags,
@@ -949,7 +952,6 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    disabled={!entityCreating}
                     className={`settings-type-option${active ? ' settings-type-option-active' : ''}`}
                     onClick={() => setEntityForm({ ...entityForm, type })}
                   >
@@ -958,7 +960,14 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
                 )
               })}
             </div>
-            {!entityCreating ? <p className="threads-type-fixed">类型创建后不可修改</p> : null}
+            {!entityCreating &&
+            entityForm.type !== null &&
+            !canJoinRelationship(entityForm.type) &&
+            currentEntityRelationships > 0 ? (
+              <p className="inline-error" role="alert">
+                这个实体已参与 {currentEntityRelationships} 条角色关系，改成非人物 / 生物分类前需要先在角色关系里删除这些关系。
+              </p>
+            ) : null}
           </fieldset>
           <div className="threads-form-field">
             <span>头像</span>
@@ -1130,13 +1139,13 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
       if (relationshipForm === null) {
         return (
           <div className="threads-empty">
-            <PaneEmpty>{relationships.length === 0 ? '还没有人物关系' : '从左侧选择关系，或新建一条'}</PaneEmpty>
+            <PaneEmpty>{relationships.length === 0 ? '还没有角色关系' : '从左侧选择关系，或新建一条'}</PaneEmpty>
             <button type="button" className="btn btn-primary" disabled={characters.length < 2} onClick={() => applyNewRelationship()}>
               <Plus size={14} /> 新建关系
             </button>
             {characters.length < 2 ? (
               <div className="settings-help">
-                <p>需要至少两个人物实体才能建立关系</p>
+                <p>需要至少两个人物或生物实体才能建立关系</p>
                 <button type="button" className="btn btn-secondary" onClick={() => runOrGuard({ kind: 'newEntity', type: 'character' })}>
                   新建人物实体
                 </button>
@@ -1157,7 +1166,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
         <div className="threads-form">
           <div className="threads-form-heading">
             <div>
-              <h2>{relationshipCreating ? '新建人物关系' : '人物关系'}</h2>
+              <h2>{relationshipCreating ? '新建角色关系' : '角色关系'}</h2>
               {notice !== null ? <p className="threads-saved-notice" role="status">{notice}</p> : null}
             </div>
             {!relationshipCreating ? (
@@ -1211,7 +1220,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
               onChange={(event) => setRelationshipForm({ ...relationshipForm, description: event.target.value })}
             />
           </div>
-          <p className="settings-help">关系是无向记录；同一对人物可以保存多条不同名称的关系。</p>
+          <p className="settings-help">关系是无向记录；同一对人物或生物可以保存多条不同名称的关系。</p>
           <div className="settings-form-actions">
             <span>{dirty ? '有未保存修改' : '已保存'}</span>
             <div>
@@ -1334,9 +1343,9 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
           <div className="setting-library-tabs" role="tablist" aria-label="设定分区" data-tour="setting-people">
             {([
               ['entities', '设定实体'],
-              ['relationships', '人物关系'],
+              ['relationships', '角色关系'],
               ['timeline', '时间线'],
-              ['graph', '人物图谱'],
+              ['graph', '关系图谱'],
             ] as const).map(([value, label]) => (
               <button key={value} type="button" role="tab" aria-selected={section === value} className={`setting-library-tab${section === value ? ' setting-library-tab-active' : ''}`} disabled={saving} onClick={() => runOrGuard({ kind: 'section', section: value })}>
                 {label}
@@ -1402,9 +1411,9 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
             ) : null}
             {section === 'relationships' ? (
               <>
-                <aside className="threads-list-pane" aria-label="人物关系列表">
+                <aside className="threads-list-pane" aria-label="角色关系列表">
                   <div className="settings-filters"><span className="threads-count">共 {relationships.length} 条关系</span></div>
-                  {relationships.length === 0 ? <PaneEmpty>还没有人物关系</PaneEmpty> : (
+                  {relationships.length === 0 ? <PaneEmpty>还没有角色关系</PaneEmpty> : (
                     <div className="threads-list" role="list">
                       {relationships.map((relationship) => (
                         <button key={relationship.id} type="button" role="listitem" className={`threads-list-item settings-relationship-item${selectedRelationshipId === relationship.id ? ' threads-list-item-active' : ''}`} onClick={() => runOrGuard({ kind: 'selectRelationship', id: relationship.id })}>
@@ -1415,7 +1424,7 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
                     </div>
                   )}
                 </aside>
-                <section className="threads-form-pane" aria-label="人物关系详情">{renderRelationshipForm()}</section>
+                <section className="threads-form-pane" aria-label="角色关系详情">{renderRelationshipForm()}</section>
               </>
             ) : null}
             {section === 'timeline' ? (
@@ -1463,16 +1472,16 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
 
         <ConfirmDialog
           open={deleteOpen}
-          title={section === 'entities' ? '删除这个设定实体？' : section === 'relationships' ? '删除这条人物关系？' : '删除这个时间线事件？'}
+          title={section === 'entities' ? '删除这个设定实体？' : section === 'relationships' ? '删除这条角色关系？' : '删除这个时间线事件？'}
           confirmLabel={section === 'entities' ? '删除实体' : section === 'relationships' ? '删除关系' : '删除事件'}
           busy={deleting}
           onConfirm={() => void deleteCurrent()}
           onCancel={() => setDeleteOpen(false)}
         >
           {section === 'entities' && entityForm !== null ? (
-            <p>将删除「{entityForm.name}」及其 {currentEntityRelationships} 条人物关系、{entityForm.chapterIds.length} 个章节关联。章节与其他实体不受影响。此操作无法撤销，不进入回收站。</p>
+            <p>将删除「{entityForm.name}」及其 {currentEntityRelationships} 条角色关系、{entityForm.chapterIds.length} 个章节关联。章节与其他实体不受影响。此操作无法撤销，不进入回收站。</p>
           ) : section === 'relationships' && relationshipForm !== null ? (
-            <p>将删除这条人物关系「{relationshipForm.name}」。两个人物、章节与其他关系不受影响。此操作无法撤销。</p>
+            <p>将删除这条角色关系「{relationshipForm.name}」。两端的人物或生物、章节与其他关系不受影响。此操作无法撤销。</p>
           ) : (
             <p>将删除「{timelineForm?.title ?? ''}」及其 {timelineForm?.chapterIds.length ?? 0} 个章节关联。章节与设定实体不受影响。此操作无法撤销，不进入回收站。</p>
           )}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { codePointLength } from '@shared/schemas'
 import type {
   CharacterRelationship,
@@ -19,10 +19,11 @@ import * as schema from '../db/schema'
 import type { CharacterRelationshipRow, SettingEntityRow, TimelineEventRow } from '../db/schema'
 import type { TimelineChapterRole, TimelineNarrativeRole, TimelineTimeKind } from '@shared/types'
 import { getChapterWorkId, type Db } from '../db/repositories'
+import { canJoinRelationship } from '@core/setting-types'
 import { asPersistence, conflict, notFound, validation } from '../errors'
 import { bumpStoryRevision } from './storyRevision'
 
-const ENTITY_TYPES: SettingEntityType[] = ['character', 'location', 'faction', 'item', 'world_rule']
+const ENTITY_TYPES: SettingEntityType[] = ['character', 'creature', 'location', 'faction', 'item', 'world_rule']
 const ENTITY_TYPE_ORDER = new Map(ENTITY_TYPES.map((type, index) => [type, index]))
 
 function ensureActiveWork(db: Db, workId: string): void {
@@ -89,6 +90,31 @@ function validateEntityType(type: string): asserts type is SettingEntityType {
   if (!ENTITY_TYPES.includes(type as SettingEntityType)) {
     throw validation('实体类型无效。', { type: '实体类型无效。' })
   }
+}
+
+/**
+ * 分类在编辑表单里可以改，但角色关系只允许挂在「人物 / 生物」上：把一个已参与关系的
+ * 实体改成地点、势力等分类会留下非法关系，所以要求先删掉这些关系再改。
+ */
+function assertTypeChangeAllowed(
+  db: Db,
+  existing: SettingEntityRow,
+  nextType: SettingEntityType,
+): void {
+  if (existing.type === nextType || canJoinRelationship(nextType)) return
+  const linked = db
+    .select({ id: schema.characterRelationships.id })
+    .from(schema.characterRelationships)
+    .where(
+      or(
+        eq(schema.characterRelationships.characterLowId, existing.id),
+        eq(schema.characterRelationships.characterHighId, existing.id),
+      ),
+    )
+    .all()
+  if (linked.length === 0) return
+  const message = `这个实体已参与 ${linked.length} 条角色关系，请先在角色关系里删除这些关系再改分类。`
+  throw validation(message, { type: message })
 }
 
 function toEntitySummary(
@@ -307,6 +333,8 @@ export function updateSettingEntity(
 ): SettingEntityDetail {
   const existing = findEntityRow(db, request.entityId)
   ensureActiveWork(db, existing.workId)
+  validateEntityType(request.type)
+  assertTypeChangeAllowed(db, existing, request.type)
   const name = requiredTrimmed(request.name, 100, '名称', 'name')
   validateSummary(request.summary)
   const aliases = normalizeAliases(request.aliases)
@@ -315,7 +343,7 @@ export function updateSettingEntity(
   asPersistence(() => {
     db.transaction((tx) => {
       tx.update(schema.settingEntities)
-        .set({ name, summary: request.summary, details: request.details, updatedAt: nowMs })
+        .set({ type: request.type, name, summary: request.summary, details: request.details, updatedAt: nowMs })
         .where(eq(schema.settingEntities.id, request.entityId))
         .run()
       tx.delete(schema.settingEntityAliases)
@@ -384,7 +412,7 @@ function findRelationshipRow(db: Db, relationshipId: string): CharacterRelations
     .from(schema.characterRelationships)
     .where(eq(schema.characterRelationships.id, relationshipId))
     .get()
-  if (row === undefined) throw notFound('人物关系不存在或已被删除。')
+  if (row === undefined) throw notFound('角色关系不存在或已被删除。')
   return row
 }
 
@@ -393,7 +421,7 @@ function getRelationshipById(db: Db, relationshipId: string): CharacterRelations
   ensureActiveWork(db, row.workId)
   const hydrated = hydrateRelationships(db, [row])
   const result = hydrated[0]
-  if (result === undefined) throw notFound('人物关系不存在或已被删除。')
+  if (result === undefined) throw notFound('角色关系不存在或已被删除。')
   return result
 }
 
@@ -404,7 +432,7 @@ function validateCharacterPair(
   characterBId: string,
 ): [string, string] {
   if (characterAId === characterBId) {
-    throw validation('请选择两个不同的人物实体。', { characterBId: '请选择两个不同的人物实体。' })
+    throw validation('请选择两个不同的角色实体。', { characterBId: '请选择两个不同的角色实体。' })
   }
   const rows = db
     .select({ id: schema.settingEntities.id, workId: schema.settingEntities.workId, type: schema.settingEntities.type })
@@ -413,10 +441,10 @@ function validateCharacterPair(
     .all()
   if (
     rows.length !== 2 ||
-    rows.some((row) => row.workId !== workId || row.type !== 'character')
+    rows.some((row) => row.workId !== workId || !canJoinRelationship(row.type as SettingEntityType))
   ) {
-    throw validation('人物关系的两端都必须是当前作品中的有效人物实体。', {
-      characterBId: '人物关系的两端都必须是当前作品中的有效人物实体。',
+    throw validation('角色关系的两端都必须是当前作品中的人物或生物实体。', {
+      characterBId: '角色关系的两端都必须是当前作品中的人物或生物实体。',
     })
   }
   return characterAId < characterBId ? [characterAId, characterBId] : [characterBId, characterAId]

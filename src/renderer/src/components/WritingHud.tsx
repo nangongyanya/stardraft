@@ -90,24 +90,23 @@ export function WritingHud({ workId, chapterId, focused }: WritingHudProps) {
 
   useEffect(() => {
     // 悬浮条只是显示层：关掉它也要照常计时（tech §8.2），所以这里不看 hud.enabled。
-    if (lastWorkRef.current === workId) {
-      void window.stardraft.writing.heartbeat(workId, chapterId)
-      return
-    }
+    // 会话只跟「作品」绑定：切章、切视图、切专注模式都不结束会话（PRD §2.4）。
+    if (lastWorkRef.current === workId) return
     lastWorkRef.current = workId
     void window.stardraft.writing
       .beginSession(workId)
       .then((result) => {
-        if (!result.ok) return
-        setSnapshot(result.data)
-        // 进正文就落一个活动段，避免「第一次保存的净增」落不到任何段上。
-        return window.stardraft.writing.heartbeat(workId, chapterId)
+        if (result.ok) setSnapshot(result.data)
       })
       .catch(() => undefined)
-    return () => {
-      lastWorkRef.current = null
-      void window.stardraft.writing.endSession().catch(() => undefined)
-    }
+    // 这里刻意不 endSession：结束会话只由「离开作品」触发（WorkspacePage），
+    // 否则切到设定页查资料、进专注模式再回来都会从零计时。
+  }, [workId])
+
+  useEffect(() => {
+    // 换章要给主进程一次心跳，后续净增才落在新段上；会话与已有数字都不重置。
+    if (lastWorkRef.current !== workId) return
+    void window.stardraft.writing.heartbeat(workId, chapterId).catch(() => undefined)
   }, [workId, chapterId])
 
   const applyPosition = useCallback((next: HudPosition) => {

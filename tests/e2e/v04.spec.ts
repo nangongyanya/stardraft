@@ -59,7 +59,7 @@ test('creates settings, relationships and timeline, reorders, and checks writing
   await window.getByRole('button', { name: '保存实体', exact: true }).click()
   await expect(window.locator('.threads-list-name').filter({ hasText: '沈砚' })).toBeVisible()
 
-  await window.getByRole('tab', { name: '人物关系', exact: true }).click()
+  await window.getByRole('tab', { name: '角色关系', exact: true }).click()
   await toolbar.getByRole('button', { name: '新建关系' }).click()
   await window.getByRole('button', { name: '人物 A', exact: true }).click()
   await window.getByRole('dialog', { name: '选择人物' }).getByRole('button', { name: '林昭' }).click()

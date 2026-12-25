@@ -1,8 +1,9 @@
-import { Gem, Globe, Landmark, MapPin, UserRound, type LucideIcon } from 'lucide-react'
+import { Gem, Globe, Landmark, MapPin, PawPrint, UserRound, type LucideIcon } from 'lucide-react'
 import type { SettingEntityType } from '@shared/types'
 
 export const SETTING_TYPE_ORDER: SettingEntityType[] = [
   'character',
+  'creature',
   'location',
   'faction',
   'item',
@@ -11,6 +12,7 @@ export const SETTING_TYPE_ORDER: SettingEntityType[] = [
 
 export const SETTING_TYPE_META: Record<SettingEntityType, { label: string; Icon: LucideIcon }> = {
   character: { label: '人物', Icon: UserRound },
+  creature: { label: '生物', Icon: PawPrint },
   location: { label: '地点', Icon: MapPin },
   faction: { label: '势力', Icon: Landmark },
   item: { label: '物品', Icon: Gem },

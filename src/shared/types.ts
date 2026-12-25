@@ -431,7 +431,7 @@ export interface SearchRebuildResult {
   started: boolean
 }
 
-export type SettingEntityType = 'character' | 'location' | 'faction' | 'item' | 'world_rule'
+export type SettingEntityType = 'character' | 'creature' | 'location' | 'faction' | 'item' | 'world_rule'
 
 export interface SettingEntitySummary {
   id: string
@@ -505,6 +505,7 @@ export interface CreateSettingEntityRequest {
 
 export interface UpdateSettingEntityRequest {
   entityId: string
+  type: SettingEntityType
   name: string
   aliases: string[]
   tags: string[]

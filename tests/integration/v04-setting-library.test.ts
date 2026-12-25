@@ -129,6 +129,7 @@ describe('v0.4 setting library', () => {
       testDb.db,
       {
         entityId: created.id,
+        type: 'character',
         name: '林昭',
         aliases: ['长夜行者'],
         tags: ['主角'],
@@ -212,7 +213,7 @@ describe('v0.4 setting library', () => {
         { workId, characterAId: a.id, characterBId: place.id, name: '错误', description: '' },
         t0 + 11,
       ),
-    ).toThrow(/人物实体/)
+    ).toThrow(/人物或生物/)
     const second = createCharacterRelationship(
       testDb.db,
       { workId, characterAId: b.id, characterBId: a.id, name: '同窗', description: '' },

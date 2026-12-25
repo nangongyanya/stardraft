@@ -169,7 +169,7 @@ export const settingEntities = sqliteTable(
     index('idx_setting_entities_work_updated').on(table.workId, table.updatedAt),
     check(
       'setting_entities_type_valid',
-      sql`${table.type} IN ('character', 'location', 'faction', 'item', 'world_rule')`,
+      sql`${table.type} IN ('character', 'creature', 'location', 'faction', 'item', 'world_rule')`,
     ),
     check('setting_entities_name_length', sql`length(trim(${table.name})) BETWEEN 1 AND 100`),
     check('setting_entities_summary_length', sql`length(${table.summary}) <= 500`),

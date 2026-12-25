@@ -44,8 +44,8 @@ async function createRelationship(
 
 async function openGraph(window: Page): Promise<void> {
   await window.getByRole('tab', { name: '设定', exact: true }).click()
-  await window.getByRole('tab', { name: '人物图谱', exact: true }).click()
-  await expect(window.getByRole('region', { name: '人物图谱' })).toBeVisible()
+  await window.getByRole('tab', { name: '关系图谱', exact: true }).click()
+  await expect(window.getByRole('region', { name: '关系图谱' })).toBeVisible()
 }
 
 async function seedGraph(window: Page): Promise<void> {
@@ -54,17 +54,17 @@ async function seedGraph(window: Page): Promise<void> {
   await createCharacter(window, '林昭')
   await createCharacter(window, '沈砚')
   await createCharacter(window, '顾青')
-  await window.getByRole('tab', { name: '人物关系', exact: true }).click()
+  await window.getByRole('tab', { name: '角色关系', exact: true }).click()
   await createRelationship(window, '林昭', '沈砚', '师徒')
   await createRelationship(window, '林昭', '顾青', '宿敌')
 }
 
-test('v1.5 人物图谱：节点、孤立态、统计与详情跳转', async ({ window }) => {
+test('v1.5 关系图谱：节点、孤立态、统计与详情跳转', async ({ window }) => {
   await seedGraph(window)
   await openGraph(window)
 
-  await expect(window.locator('.setting-graph-stats')).toContainText('共 3 个人物 · 2 条关系')
-  await expect(window.locator('.setting-graph-stats')).toContainText('当前显示 3 人')
+  await expect(window.locator('.setting-graph-stats')).toContainText('共 3 个人物与生物 · 2 条关系')
+  await expect(window.locator('.setting-graph-stats')).toContainText('当前显示 3 个')
   await expect(window.locator('.setting-graph-node')).toHaveCount(3)
   await expect(window.locator('.setting-graph-edge')).toHaveCount(2)
   await expect(
@@ -86,7 +86,7 @@ test('v1.5 人物图谱：节点、孤立态、统计与详情跳转', async ({ 
   await expect(window.getByRole('textbox', { name: '名称', exact: true })).toHaveValue('林昭')
 })
 
-test('v1.5 人物图谱：关系筛选让边消失、人物转孤立态，可清空恢复', async ({ window }) => {
+test('v1.5 关系图谱：关系筛选让边消失、人物转孤立态，可清空恢复', async ({ window }) => {
   await seedGraph(window)
   await openGraph(window)
 
@@ -109,7 +109,7 @@ test('v1.5 人物图谱：关系筛选让边消失、人物转孤立态，可清
   await expect(window.getByRole('button', { name: '关系：全部' })).toBeVisible()
 })
 
-test('v1.5 人物图谱：聚焦 1 跳只留邻居并统计隐藏人数', async ({ window }) => {
+test('v1.5 关系图谱：聚焦 1 跳只留邻居并统计隐藏人数', async ({ window }) => {
   await seedGraph(window)
   await openGraph(window)
 
@@ -118,7 +118,7 @@ test('v1.5 人物图谱：聚焦 1 跳只留邻居并统计隐藏人数', async 
 
   await expect(window.locator('.setting-graph-node')).toHaveCount(2)
   await expect(window.getByRole('button', { name: '人物：顾青，关系 1 条' })).toHaveCount(0)
-  await expect(window.locator('.setting-graph-stats')).toContainText('（已隐藏 1 人）')
+  await expect(window.locator('.setting-graph-stats')).toContainText('（已隐藏 1 个）')
 
   await window.getByRole('button', { name: '全部', exact: true }).click()
   await expect(window.locator('.setting-graph-node')).toHaveCount(3)

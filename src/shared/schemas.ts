@@ -415,6 +415,7 @@ export const searchRebuildRequestSchema = z.undefined()
 
 export const settingEntityTypeSchema = z.enum([
   'character',
+  'creature',
   'location',
   'faction',
   'item',
@@ -510,6 +511,7 @@ export const createSettingEntityRequestSchema = z
 export const updateSettingEntityRequestSchema = z
   .object({
     entityId: idSchema,
+    type: settingEntityTypeSchema,
     name: settingEntityNameSchema,
     aliases: settingAliasesSchema,
     tags: settingTagsSchema,
