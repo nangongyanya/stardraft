@@ -11,15 +11,23 @@
 
 | 项 | 状态 |
 |---|---|
-| 当前阶段 | **v1.6「个性书房与写作节律」已人工验收通过并打包（2026-12-24，所有者实机）**：PRD（P-1…P-10）、design（D-1…D-4）、tech 全部通过；代码与自动化门禁全绿——Vitest 456/11、行覆盖 86.38%、typecheck / lint / build 绿、E2E **69/69**；验收反馈三轮修正（引导逐步到位、六条收尾意见、大纲页签与「数据与关于」页）已落地；已提交 `8e49a5f` 双推，安装包 `release/Stardraft-1.6.0-setup.exe`（SHA-256 见 [v1.6 release-plan](../v1.6/release-plan.md)）。**无在建版本**；打包后另有未打包增量：头像上传、头像/字体协议 404 修复 + 悬浮条改浮层、设定速查反向关联（见下表 2026-12-25 条） |
+| 当前阶段 | **v2.0「AI 对话式操作（星尘助手）」Stage 1 已完成**：[v2.0/prd.md](../v2.0/prd.md) 于 2026-12-26 由所有者回「PRD 通过」（P-1…P-8 按「推荐执行」定案：右侧常驻侧栏 / 默认候选稿 / 整份计划一次确认 / 严格 JSON 计划 / 首批四类任务 / 会话入库 / 单作品作用域 / AI 字数计入但不计入速率）；下一步起草 Stage 2 design。v1.6 仍是最新已打包版本（`release/Stardraft-1.6.0-setup.exe`，SHA-256 见 [v1.6 release-plan](../v1.6/release-plan.md)）；打包后另有未打包增量：头像上传、悬浮条改浮层、设定速查反向关联、生物分类与分类可编辑、会话切视图不清零与 Markdown 预览可调大小、术语统一（见下表 2026-12-25/26 各条） |
 | 整体进度 | v0.1–v0.6、v1.0–**v1.6** 均已关闭并打包（内部试用口径；未对外发布） |
-| 下一个里程碑 | **待所有者指示立项 v1.7**（候选能力见 [task-plan](./task-plan.md) 的「v1.x 后续版本规划」） |
+| 下一个里程碑 | **v2.0「AI 对话式操作」PRD 草案待所有者确认**（2026-12-26 起草，见 [v2.0/prd.md](../v2.0/prd.md)）；确认后进 design |
 | 当前版本 | **`package.json` 为 1.6.0**；可用安装包 `release/Stardraft-1.6.0-setup.exe`（未签名、应用内更新默认禁用） |
 | 下一次投入 | ①实机装 1.6.0 复核（本机运行时冒烟未取得证据，见 [v1.6 release-plan](../v1.6/release-plan.md) §二）②v0.7 同步仍在候选池 |
 
 **变更摘要（倒序；每次改动的详细证据在对应版本的 `test-report.md`，此表只留一行结论）**
 
 | 日期 | 事项 | 结论 |
+|---|---|---|
+| 2026-12-26 | **v2.0 PRD 通过** | 所有者回「PRD 通过」，[v2.0/prd.md](../v2.0/prd.md) 状态置为已通过，进入 Stage 2 design；当前阶段与「三、进行中」已同步 |
+| 2026-12-26 | **术语统一：「人物关系 / 人物图谱」→「角色关系 / 关系图谱」（v1.5 之后增量，未打包）** | 所有者拍板：这套历史命名在 UI 与现行文档中统一为「角色关系 / 关系图谱」。落地：设定页四个分区标签、关系列表与详情面板标题/`aria-label`、新建按钮、删除确认、空态、`SettingGraphView` 统计条与空态、作品包校验错误文案、引导文案（`tour-steps.ts`）全部换词；连带把删除确认里的「两个人物」改为「两端的人物或生物」（关系两端自 v1.5 起已放宽，原措辞与语义冲突）。内部标识（`relationships` / `graph` / `character*` / 类名 `.setting-graph-*`）不动，零迁移、零 IPC 变更。现行规格同步：`docs/ARCHITECTURE.md` §Glossary、`docs/specs/TECH_STACK.md` §4 决策行、`docs/misc/task-plan.md`、`docs/INDEX.md`、`README.md`；`docs/v1.5/design.md` 追加「验收后增量：术语统一」注记。**历史版本文档（`docs/v1.1`–`docs/v1.6` 正文、`docs/archive/**`）按验收快照保留原措辞，不作为现行命名依据**。测试断言同步：`v04.spec.ts`、`v15.spec.ts`、`v161-creature-type`（E2E + 集成）。同时确认 v2.0 首批任务就定四类（建作品 / 批量写章 / 单章重写 / 诊断补齐），已写入 [v2.0/prd.md](../v2.0/prd.md) §2.5 |
+
+|---|---|---|
+| 2026-12-26 | **v2.0「AI 对话式操作（星尘助手）」立项前准备** | 所有者就 8 个决策点回「按推荐执行」，据此起草 [v2.0/prd.md](../v2.0/prd.md)（**草案，待确认**）：P-1 右侧常驻侧栏、P-2 默认候选稿、P-3 整份计划一次确认（L2 单独二次确认）、P-4 严格 JSON 计划（不用原生 tool_calls，risk 由本地注册表决定）、P-5 首批四类任务、P-6 会话入库、P-7 单作品作用域、P-8 AI 字数计入今日但不计入速率（`writing_sessions.ai_chars`）；含 US-01…US-10、FR-01…FR-12、迁移 0014 规划与「不包含」边界；未动代码、未 bump 版本号 |
+| 2026-12-26 | **写作会话切视图清零修复 + Markdown 预览框可调大小/全屏（v1.6 之后增量，未打包）** | ① `WritingHud` 的会话 effect 原来依赖 `[workId, chapterId]` 并在 cleanup 里 `endSession`，导致切章、切视图（设定/大纲查资料）、进专注模式都会把本次时长与速率清零。改为「会话只绑 workId」：换章仅补一次心跳，`endSession` 统一收到 `WorkspacePage` 的「离开作品」卸载里。② `MarkdownPreviewButton` 弹窗加右下角拖拽改大小 + 头部全屏/退出全屏，尺寸只在本次打开有效、不落库。门禁：typecheck / lint / build 绿，E2E 15/15（新增 `v161-hud-session-continuity` 1 例，回归 v13 / v16 / v16-thread-notes-markdown） |
+
 |---|---|---|
 | 2026-12-25 | **设定速查·反向关联（在 v1.6 之后增量，未打包）** | 所有者三点拍板：勾选即保存、时间线事件顺手做、本章行右侧 × 点击立即生效不弹确认。落地：新增窄通道 `settingLibrary:setEntityChapterLink` / `setTimelineChapterLink`（`{id, chapterId, linked}` 单条布尔、幂等、只重写该章关联行，不走 `updateEntity` 以免与设定页整表单互相覆盖；章节校验复用 `validateChapterIds`，跨作品 / 回收站章节拒绝）；速查面板分「本章 / 关联 / 全部」三档，关联页勾选即写库（成功后本地乐观更新，不重拉接口），本章页每行右侧 `×` 一键摘除。口径：实体关联不动 `updatedAt`（列表不跳位）；事件关联推 `updatedAt` 并 `bumpStoryRevision`，`timeKind` 不动；摘掉再挂回是重新建立关联，叙述角色回默认「现在」，自定义角色（回忆 / 提及）仍在设定页改。门禁：typecheck / lint 绿、Vitest **471/11**（新增 `v16-chapter-links` 3 例）、build 绿、E2E `v16-lookup-links` **1/1**（勾选即存 → 本章立现 → 设定页出场章节同步 → × 摘除且设定页清空）。同日按所有者「写进规格」回写：`docs/v1.6/prd.md`（新增 US-14 / FR-11、§1.5 范围、§十 边界、确认表、变更记录第九轮）、`docs/v1.6/design.md`（§2.1 整节 + §二/§10.1/§10.3/§11/§十二）、`docs/v1.6/tech.md`（§8.5 + 两个通道 + 零迁移注 + 错误码 + 测试条目）、`docs/DATABASE.md`（两张关联表的两个写入口）、`docs/specs/DESIGN.md` §九（速查类登记 + 侧栏三档沿用 `.segmented-button` 的例外说明）、`docs/INDEX.md` |
 | 2026-12-24 | **头像显示失败修复 + 写作悬浮条改浮层（在 v1.6 之后增量，未打包）** | ①头像破图根因：自定义协议在 `standard` 下是 `scheme://local/x → host=local、pathname=/x`，原代码按 `pathname.replace(/^\/local\//)` 取文件名拿到 `/x`，`basename` 校验失败 → 一律 404。修法：解析抽成 `core/avatar.ts` 的 `fileNameFromProtocolUrl`（兼容 `/<file>` 与 `/local/<file>`，多级/空/非法转义返回空串），主进程字体与头像两个 handler 共用；**同一 bug 也存在于 `stardraft-font://`**，即已验收版本的导入字体此前一直静默回退默认字体。②`WritingHud` 从「正文上方整行吸顶条」改为 `position: fixed` 浮层：默认贴 `.editor-toolbar` 下方、可拖动（grip 手柄 + pointer capture，位置只存 localStorage）、可收起展开（仍落 `settings.writingRhythm.hud.collapsed`），窗口 resize 重新夹进视口。门禁：typecheck / lint 绿、Vitest **468/11**（头像单测补协议 URL 解析 1 例）、build 绿、E2E **v16 10/10**（新增「上传后表单与列表 `naturalWidth > 0` 且重载后仍显示」一例，用 `STARDRAFT_E2E` 钩子 `setNextAvatarImagePath` 绕过真实文件对话框）；**未打包**；口径已于同日同步到 `docs/v1.6/{prd,design,tech}.md`、`docs/INDEX.md`、`docs/specs/DESIGN.md`（悬浮条＝浮层可拖动不入库、专注模式不渲染），拖动位置持久化无自动化覆盖、归人工验收 |
@@ -82,6 +90,8 @@
 
 | 任务 | 负责人 | 预计完成 | 当前状态 |
 |---|---|---|---|
+| v2.0「AI 对话式操作」Stage 1 PRD | 执行者起草 / 所有者评审 | ✅ 2026-12-26 起草并**通过** | [v2.0/prd.md](../v2.0/prd.md)：P-1…P-8 定案 + US-01…US-10 + FR-01…FR-12；右侧常驻侧栏、严格 JSON 计划 + 工具白名单 L0/L1/L2、候选稿落稿、快照回滚、问询卡、AI 字数口径、迁移 0014；未动代码 |
+| v2.0「AI 对话式操作」Stage 2 design | 执行者起草 / 所有者评审 | — | 待起草（侧栏布局、计划卡与问询卡、状态矩阵、逐字文案） |
 | v1.4「结构整理」Stage 1 PRD | 执行者起草 | ✅ 2026-12-23 起草 / 2026-12-24 确认 | [v1.4/prd.md](../v1.4/prd.md)：导入拆章（仅标题/分隔符两类）与预览校正、章节跨卷移动、批量选择与批量移动、按章分文件导出（含 EPUB）；未动代码 |
 | v1.4「结构整理」Stage 2 design | 执行者起草 / 所有者评审 | ✅ 2026-12-24 起草并确认 | [v1.4/design.md](../v1.4/design.md)：三段导入向导、预览表与校正微交互、目录选择态与批量移动、共用 `ChapterMoveDialog`、导出「每章一个文件」；含按钮落位、逐字文案、状态矩阵；D-1 已定：导出结果态「完成」改 secondary |
 | v1.4「结构整理」Stage 3 tech | 执行者起草 / 所有者裁定 | ✅ 2026-12-24 通过（T-1/T-2/T-3 已裁定） | [v1.4/tech.md](../v1.4/tech.md)：零迁移；`core/import-split.ts` 拆章纯函数 + 主进程内存批次；`moveChapters` 单事务改两卷 `sortOrder`；分文件导出预检 + 逐章落盘 + `export:progress`；`core/export-file-names.ts` 命名规则 |

@@ -437,6 +437,7 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-26 | **验收后增量：术语统一（所有者指令）**。本文及 `prd.md` / `tech.md` 正文中的历史命名「人物关系 / 人物图谱」自本日起在产品与现行规格中统一为「**角色关系 / 关系图谱**」（分区标签、面板标题、按钮、空态、错误文案、`aria-label`、E2E 与集成断言全部同步；内部标识 `relationships` / `graph` / `character*` 不变）。原因：v1.5 已把两端放宽到「人物或生物」，「人物」二字与实际语义冲突。**本文件历史正文按验收快照保留原措辞，不作为现行命名依据**，现行命名以界面、`docs/specs/DESIGN.md`、`docs/ARCHITECTURE.md` §Glossary 为准 |
 | 2026-12-24 | 实现期修正（所有者反馈「切换按钮太丑、导图不在输入框内、无法下拉」）：§4.1 改为独立分段控件 `.outline-mode-switch` + `.outline-mode-button`（不再复用页签式的 `.outline-switch-button`）；§4.2 明确 `.outline-map` 与文本域同位置同框（`bg-paper` + `border-strong` + `radius-md`），滚动下沉到 `.outline-map-body`（`.outline-map` 自身 `overflow: hidden`，去掉 `min-height: 240px`），并补「选中/编辑行自动滚入可视区」 |
 | 2026-12-24 | 所有者裁定 D-1 选 A（导图沿用文本的自动保存）；§1.1、§4.2、§十二 与本表同步 |
 | 2026-12-24 | 所有者回「design 通过」：§三 图谱页、§四 导图、§七 文案表整体通过，进入 Stage 3 tech |
