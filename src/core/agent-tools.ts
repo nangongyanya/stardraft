@@ -1,0 +1,357 @@
+import { z } from 'zod'
+import { agentIdOrRefSchema, type AgentPlan, type AgentToolLevel } from './agent-protocol'
+
+/**
+ * v2.0 星尘助手的工具白名单（tech §五）。
+ *
+ * 三条硬规则：
+ * 1. 注册表是唯一真相：未登记的 tool 名一律拒绝，模型声明的 risk 无效。
+ * 2. 参数在这里就定死（uuid 或 `$step:N` 引用），执行器执行前还要再校验一次。
+ * 3. `describe` / `impact` 只做「人话」展示，不做业务判断；业务校验在 service 里。
+ */
+
+export interface AgentImpactItem {
+  kind: 'work' | 'volume' | 'chapter' | 'setting' | 'text'
+  label: string
+}
+
+export interface AgentToolCallContext {
+  /** 已有对象的可读名字（由 planner/executor 查库后注入；缺省时显示短 id）。 */
+  labels: {
+    work?: string
+    volume?: string
+    chapter?: string
+    setting?: string
+  }
+}
+
+export interface AgentToolSpec {
+  name: string
+  level: AgentToolLevel
+  argsSchema: z.ZodType<Record<string, unknown>>
+  describe: (args: Record<string, unknown>, ctx: AgentToolCallContext) => string
+  impact: (args: Record<string, unknown>, ctx: AgentToolCallContext) => AgentImpactItem[]
+}
+
+const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max)
+
+const settingTypeSchema = z.enum(['character', 'creature', 'location', 'faction', 'item', 'rule'])
+
+const settingTypeLabels: Record<string, string> = {
+  character: '人物',
+  creature: '生物',
+  location: '地点',
+  faction: '势力',
+  item: '物品',
+  rule: '规则',
+}
+
+const shortLabel = (value: unknown, fallback: string): string => {
+  if (typeof value === 'string' && value.trim().length > 0) return value.trim()
+  return fallback
+}
+
+const workTreeArgs = z.object({}).strict()
+
+const outlineGetArgs = z
+  .object({
+    target: z.enum(['work', 'chapter']),
+    chapterId: agentIdOrRefSchema.optional(),
+  })
+  .strict()
+  .refine((value) => value.target === 'work' || value.chapterId !== undefined, {
+    message: '读取章节大纲必须给 chapterId',
+    path: ['chapterId'],
+  })
+
+const chapterGetArgs = z.object({ chapterId: agentIdOrRefSchema }).strict()
+
+const settingListArgs = z.object({ type: settingTypeSchema.optional() }).strict()
+
+const storyListArgs = z
+  .object({
+    kind: z.enum(['fact', 'state', 'rule', 'knowledge', 'observation']).optional(),
+    status: z.enum(['confirmed', 'locked', 'void']).optional(),
+  })
+  .strict()
+
+const storyAuditArgs = z.object({}).strict()
+
+const workCreateArgs = z
+  .object({
+    title: trimmed(1, 60),
+    genre: trimmed(1, 20).optional(),
+    synopsis: z.string().max(500).optional(),
+    targetWords: z.number().int().min(1).max(10_000_000).optional(),
+    outline: z.string().max(20_000).optional(),
+  })
+  .strict()
+
+const volumeCreateArgs = z.object({ title: trimmed(1, 40) }).strict()
+
+const chapterCreateArgs = z
+  .object({
+    volumeId: agentIdOrRefSchema,
+    title: trimmed(1, 60),
+    outline: z.string().max(20_000).optional(),
+  })
+  .strict()
+
+const outlineSaveArgs = z
+  .object({
+    target: z.enum(['work', 'chapter']),
+    chapterId: agentIdOrRefSchema.optional(),
+    text: z.string().max(20_000),
+  })
+  .strict()
+  .refine((value) => value.target === 'work' || value.chapterId !== undefined, {
+    message: '写章节大纲必须给 chapterId',
+    path: ['chapterId'],
+  })
+
+const settingCreateArgs = z
+  .object({
+    type: settingTypeSchema,
+    name: trimmed(1, 40),
+    summary: z.string().max(200).optional(),
+    details: z.string().max(4000).optional(),
+  })
+  .strict()
+
+const candidateCreateArgs = z
+  .object({
+    chapterId: agentIdOrRefSchema,
+    instruction: z.string().max(2000).optional(),
+  })
+  .strict()
+
+const chapterOverwriteArgs = z
+  .object({
+    chapterId: agentIdOrRefSchema,
+    text: z.string().min(1).max(200_000),
+    expectedHash: z.string().max(64).optional(),
+  })
+  .strict()
+
+const chapterDeleteArgs = z.object({ chapterId: agentIdOrRefSchema }).strict()
+
+const batchReplaceArgs = z
+  .object({
+    find: trimmed(1, 200),
+    replace: z.string().max(200),
+    scope: z.enum(['work', 'volume', 'chapter']),
+    volumeId: agentIdOrRefSchema.optional(),
+    chapterId: agentIdOrRefSchema.optional(),
+  })
+  .strict()
+  .refine((value) => value.scope !== 'volume' || value.volumeId !== undefined, {
+    message: '按卷替换必须给 volumeId',
+    path: ['volumeId'],
+  })
+  .refine((value) => value.scope !== 'chapter' || value.chapterId !== undefined, {
+    message: '按章替换必须给 chapterId',
+    path: ['chapterId'],
+  })
+
+const readOnly = (text: string): AgentToolSpec['impact'] => () => [{ kind: 'text', label: text }]
+
+export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
+  'work.tree.get': {
+    name: 'work.tree.get',
+    level: 'read',
+    argsSchema: workTreeArgs,
+    describe: () => '读取作品树（卷与章）',
+    impact: readOnly('只读'),
+  },
+  'outline.get': {
+    name: 'outline.get',
+    level: 'read',
+    argsSchema: outlineGetArgs,
+    describe: (args) => (args['target'] === 'work' ? '读取作品大纲' : '读取章节大纲'),
+    impact: readOnly('只读'),
+  },
+  'chapter.get': {
+    name: 'chapter.get',
+    level: 'read',
+    argsSchema: chapterGetArgs,
+    describe: () => '读取章节正文',
+    impact: readOnly('只读'),
+  },
+  'setting.list': {
+    name: 'setting.list',
+    level: 'read',
+    argsSchema: settingListArgs,
+    describe: (args) => {
+      const type = args['type']
+      return typeof type === 'string' && type in settingTypeLabels
+        ? `读取${settingTypeLabels[type]}类设定`
+        : '读取设定库'
+    },
+    impact: readOnly('只读'),
+  },
+  'story.list': {
+    name: 'story.list',
+    level: 'read',
+    argsSchema: storyListArgs,
+    describe: () => '读取故事圣经条目',
+    impact: readOnly('只读'),
+  },
+  'story.audit': {
+    name: 'story.audit',
+    level: 'read',
+    argsSchema: storyAuditArgs,
+    describe: () => '运行本地连续性与伏笔审计',
+    impact: readOnly('只读'),
+  },
+  'work.create': {
+    name: 'work.create',
+    level: 'write',
+    argsSchema: workCreateArgs,
+    describe: (args) => `建作品「${shortLabel(args['title'], '未命名作品')}」`,
+    impact: (args) => [
+      { kind: 'work', label: `新作品「${shortLabel(args['title'], '未命名作品')}」` },
+    ],
+  },
+  'volume.create': {
+    name: 'volume.create',
+    level: 'write',
+    argsSchema: volumeCreateArgs,
+    describe: (args) => `建 1 卷「${shortLabel(args['title'], '未命名卷')}」`,
+    impact: (args) => [{ kind: 'volume', label: `新卷「${shortLabel(args['title'], '未命名卷')}」` }],
+  },
+  'chapter.create': {
+    name: 'chapter.create',
+    level: 'write',
+    argsSchema: chapterCreateArgs,
+    describe: (args) => `建章「${shortLabel(args['title'], '未命名章')}」`,
+    impact: (args) => [
+      { kind: 'chapter', label: `新章「${shortLabel(args['title'], '未命名章')}」` },
+    ],
+  },
+  'outline.save': {
+    name: 'outline.save',
+    level: 'write',
+    argsSchema: outlineSaveArgs,
+    describe: (args) => (args['target'] === 'work' ? '写作品大纲' : '写章节大纲'),
+    impact: (args, ctx) => [
+      {
+        kind: 'text',
+        label:
+          args['target'] === 'work'
+            ? `作品大纲${ctx.labels.work ? `（${ctx.labels.work}）` : ''}`
+            : `章节大纲${ctx.labels.chapter ? `（${ctx.labels.chapter}）` : ''}`,
+      },
+    ],
+  },
+  'setting.create': {
+    name: 'setting.create',
+    level: 'write',
+    argsSchema: settingCreateArgs,
+    describe: (args) => {
+      const type = args['type']
+      const label = typeof type === 'string' && type in settingTypeLabels ? settingTypeLabels[type] : '设定'
+      return `新建${label}「${shortLabel(args['name'], '未命名')}」`
+    },
+    impact: (args) => [
+      {
+        kind: 'setting',
+        label: `新设定「${shortLabel(args['name'], '未命名')}」`,
+      },
+    ],
+  },
+  'candidate.create': {
+    name: 'candidate.create',
+    level: 'write',
+    argsSchema: candidateCreateArgs,
+    describe: (_args, ctx) => `为「${ctx.labels.chapter ?? '指定章节'}」生成候选稿`,
+    impact: (_args, ctx) => [
+      { kind: 'chapter', label: `候选稿：${ctx.labels.chapter ?? '指定章节'}（不写入正文）` },
+    ],
+  },
+  'chapter.overwrite': {
+    name: 'chapter.overwrite',
+    level: 'destructive',
+    argsSchema: chapterOverwriteArgs,
+    describe: (_args, ctx) => `覆盖「${ctx.labels.chapter ?? '指定章节'}」正文`,
+    impact: (_args, ctx) => [
+      { kind: 'chapter', label: `覆盖正文：${ctx.labels.chapter ?? '指定章节'}` },
+    ],
+  },
+  'chapter.delete': {
+    name: 'chapter.delete',
+    level: 'destructive',
+    argsSchema: chapterDeleteArgs,
+    describe: (_args, ctx) => `删除章节「${ctx.labels.chapter ?? '指定章节'}」`,
+    impact: (_args, ctx) => [
+      { kind: 'chapter', label: `删除章节：${ctx.labels.chapter ?? '指定章节'}` },
+    ],
+  },
+  'batchReplace.run': {
+    name: 'batchReplace.run',
+    level: 'destructive',
+    argsSchema: batchReplaceArgs,
+    describe: (args) => `批量替换「${shortLabel(args['find'], '')}」→「${shortLabel(args['replace'], '')}」`,
+    impact: (args) => [
+      {
+        kind: 'text',
+        label:
+          args['scope'] === 'work'
+            ? '范围：整部作品'
+            : args['scope'] === 'volume'
+              ? '范围：一个卷'
+              : '范围：一章',
+      },
+    ],
+  },
+}
+
+export const AGENT_TOOL_NAMES = Object.keys(AGENT_TOOLS)
+
+export function getAgentTool(name: string): AgentToolSpec | null {
+  return Object.prototype.hasOwnProperty.call(AGENT_TOOLS, name) ? AGENT_TOOLS[name]! : null
+}
+
+export type AgentPlanValidation =
+  | {
+      ok: true
+      steps: Array<{ seq: number; tool: string; level: AgentToolLevel; args: Record<string, unknown>; why: string }>
+    }
+  | { ok: false; reason: 'unknown_tool' | 'invalid_args'; seq: number; message: string }
+
+/**
+ * 计划层校验：工具必须已登记，参数必须过该工具的 schema。
+ * 任一步不合格 → 整份计划拒绝（不执行任何一步）。
+ */
+export function validateAgentPlanSteps(plan: AgentPlan): AgentPlanValidation {
+  const steps: Array<{
+    seq: number
+    tool: string
+    level: AgentToolLevel
+    args: Record<string, unknown>
+    why: string
+  }> = []
+  for (let index = 0; index < plan.steps.length; index += 1) {
+    const step = plan.steps[index]!
+    const spec = getAgentTool(step.tool)
+    if (spec === null) {
+      return {
+        ok: false,
+        reason: 'unknown_tool',
+        seq: index + 1,
+        message: `工具「${step.tool}」不在白名单里`,
+      }
+    }
+    const parsed = spec.argsSchema.safeParse(step.args)
+    if (!parsed.success) {
+      const first = parsed.error.issues[0]
+      return {
+        ok: false,
+        reason: 'invalid_args',
+        seq: index + 1,
+        message: `${spec.name} 的参数不合法${first ? `：${first.path.join('.') || first.message}` : ''}`,
+      }
+    }
+    steps.push({ seq: index + 1, tool: spec.name, level: spec.level, args: parsed.data, why: step.why })
+  }
+  return { ok: true, steps }
+}

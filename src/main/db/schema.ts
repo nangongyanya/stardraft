@@ -333,6 +333,7 @@ export const writingSessions = sqliteTable(
     endedAt: integer('ended_at'),
     effectiveSeconds: integer('effective_seconds').notNull().default(0),
     netChars: integer('net_chars').notNull().default(0),
+    aiChars: integer('ai_chars').notNull().default(0),
     updatedAt: integer('updated_at').notNull(),
   },
   (table) => [
@@ -343,6 +344,8 @@ export const writingSessions = sqliteTable(
     check('writing_sessions_effective_non_negative', sql`${table.effectiveSeconds} >= 0`),
     check('writing_sessions_started_positive', sql`${table.startedAt} > 0`),
     check('writing_sessions_ended_after_start', sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`),
+    check('writing_sessions_ai_chars_non_negative', sql`${table.aiChars} >= 0`),
+    check('writing_sessions_ai_chars_within_net', sql`${table.aiChars} <= ${table.netChars}`),
   ],
 )
 
@@ -1034,6 +1037,7 @@ export const creationCandidates = sqliteTable(
     originSkill: text('origin_skill').notNull(),
     status: text('status').notNull().default('active'),
     runId: text('run_id').references(() => creationRuns.id, { onDelete: 'set null' }),
+    agentRunId: text('agent_run_id'),
     parentCandidateId: text('parent_candidate_id'),
     planVersion: integer('plan_version'),
     contextFingerprint: text('context_fingerprint'),
@@ -1170,6 +1174,131 @@ export const creationCarryPacks = sqliteTable(
     uniqueIndex('idx_creation_carry_packs_source').on(table.sourceChapterId),
     check('creation_carry_packs_version', sql`${table.version} >= 1`),
     check('creation_carry_packs_json', sql`json_valid(${table.itemsJson})`),
+  ],
+)
+
+export const agentSessions = sqliteTable(
+  'agent_sessions',
+  {
+    id: text('id').primaryKey().notNull(),
+    workId: text('work_id').references(() => works.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default(''),
+    status: text('status').notNull().default('active'),
+    messageCount: integer('message_count').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    lastMessageAt: integer('last_message_at').notNull(),
+  },
+  (table) => [
+    index('idx_agent_sessions_work').on(table.workId, table.updatedAt),
+    index('idx_agent_sessions_updated').on(table.updatedAt),
+    check('agent_sessions_status', sql`${table.status} IN ('active','archived')`),
+    check('agent_sessions_message_count', sql`${table.messageCount} >= 0`),
+    check('agent_sessions_title_length', sql`length(${table.title}) <= 60`),
+  ],
+)
+
+export const agentMessages = sqliteTable(
+  'agent_messages',
+  {
+    id: text('id').primaryKey().notNull(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => agentSessions.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    role: text('role').notNull(),
+    content: text('content').notNull(),
+    runId: text('run_id'),
+    degraded: integer('degraded').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_agent_messages_session_seq').on(table.sessionId, table.seq),
+    check('agent_messages_role', sql`${table.role} IN ('user','assistant')`),
+    check('agent_messages_content_length', sql`length(${table.content}) BETWEEN 1 AND 20000`),
+    check('agent_messages_degraded', sql`${table.degraded} IN (0,1)`),
+    check('agent_messages_seq', sql`${table.seq} >= 0`),
+  ],
+)
+
+export const agentRuns = sqliteTable(
+  'agent_runs',
+  {
+    id: text('id').primaryKey().notNull(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => agentSessions.id, { onDelete: 'cascade' }),
+    workId: text('work_id').references(() => works.id, { onDelete: 'cascade' }),
+    intent: text('intent').notNull(),
+    planJson: text('plan_json').notNull(),
+    status: text('status').notNull(),
+    risk: text('risk').notNull(),
+    totalSteps: integer('total_steps').notNull().default(0),
+    doneSteps: integer('done_steps').notNull().default(0),
+    tokensIn: integer('tokens_in').notNull().default(0),
+    tokensOut: integer('tokens_out').notNull().default(0),
+    tokensEstimated: integer('tokens_estimated').notNull().default(0),
+    errorCode: text('error_code'),
+    createdAt: integer('created_at').notNull(),
+    startedAt: integer('started_at'),
+    endedAt: integer('ended_at'),
+  },
+  (table) => [
+    index('idx_agent_runs_session').on(table.sessionId, table.createdAt),
+    index('idx_agent_runs_work_status').on(table.workId, table.status),
+    check(
+      'agent_runs_status',
+      sql`${table.status} IN ('pending','running','paused','completed','failed','cancelled','interrupted','rolled_back')`,
+    ),
+    check('agent_runs_risk', sql`${table.risk} IN ('low','mid','high')`),
+    check(
+      'agent_runs_intent',
+      sql`${table.intent} IN ('build_work','write_chapters','rewrite_chapter','diagnose','chat')`,
+    ),
+    check('agent_runs_steps', sql`${table.totalSteps} >= 0 AND ${table.doneSteps} >= 0 AND ${table.doneSteps} <= ${table.totalSteps}`),
+    check('agent_runs_tokens', sql`${table.tokensIn} >= 0 AND ${table.tokensOut} >= 0`),
+    check('agent_runs_tokens_estimated', sql`${table.tokensEstimated} IN (0,1)`),
+    check('agent_runs_plan_json', sql`json_valid(${table.planJson})`),
+  ],
+)
+
+export const agentSteps = sqliteTable(
+  'agent_steps',
+  {
+    id: text('id').primaryKey().notNull(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    tool: text('tool').notNull(),
+    argsJson: text('args_json').notNull(),
+    level: text('level').notNull(),
+    status: text('status').notNull().default('pending'),
+    impactJson: text('impact_json'),
+    beforeJson: text('before_json'),
+    resultJson: text('result_json'),
+    errorCode: text('error_code'),
+    errorMessage: text('error_message'),
+    tokens: integer('tokens').notNull().default(0),
+    attempt: integer('attempt').notNull().default(1),
+    startedAt: integer('started_at'),
+    endedAt: integer('ended_at'),
+  },
+  (table) => [
+    uniqueIndex('idx_agent_steps_run_seq').on(table.runId, table.seq),
+    check('agent_steps_level', sql`${table.level} IN ('read','write','destructive')`),
+    check(
+      'agent_steps_status',
+      sql`${table.status} IN ('pending','running','succeeded','failed','skipped','cancelled')`,
+    ),
+    check('agent_steps_seq', sql`${table.seq} >= 0`),
+    check('agent_steps_attempt', sql`${table.attempt} >= 1`),
+    check('agent_steps_tokens', sql`${table.tokens} >= 0`),
+    check('agent_steps_args_json', sql`json_valid(${table.argsJson})`),
+    check(
+      'agent_steps_optional_json',
+      sql`(${table.impactJson} IS NULL OR json_valid(${table.impactJson})) AND (${table.beforeJson} IS NULL OR json_valid(${table.beforeJson})) AND (${table.resultJson} IS NULL OR json_valid(${table.resultJson}))`,
+    ),
   ],
 )
 

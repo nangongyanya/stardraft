@@ -99,6 +99,13 @@
       "when": 1798216669492,
       "tag": "0013_naive_baron_zemo",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798225647428,
+      "tag": "0014_thick_shiver_man",
+      "breakpoints": true
     }
   ]
 }
