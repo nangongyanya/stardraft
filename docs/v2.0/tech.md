@@ -211,12 +211,16 @@ export interface AgentToolSpec {
 | `chapter.create` | write | `volumeId`、`title`、`outline?` | `createChapter` + `saveChapterOutline` |
 | `outline.save` | write | `target`、`chapterId?`、`text` | `saveWorkOutline` / `saveChapterOutline` |
 | `setting.create` | write | `type`、`name`、`summary?`、`details?` | `createSettingEntity` |
+| `setting.update` | write | `entityId`、`type?`、`name?`、`summary?`、`details?`（至少一项） | `getSettingEntity` + `updateSettingEntity`（整条覆盖，未点名项沿用旧值） |
 | `candidate.create` | write | `chapterId`、`instruction?` | §5.1 生成通道 |
+| `candidate.finalize` | destructive | `candidateId` | §5.4 定稿通道（`previewFinalize` + `commitFinalize`） |
 | `chapter.overwrite` | destructive | `chapterId`、`text`、`expectedHash` | `saveDraft`（先 `createManualSnapshot`） |
 | `chapter.delete` | destructive | `chapterId` | `deleteChapter` |
 | `batchReplace.run` | destructive | `find`、`replace`、`scope` | `batchReplace` service |
 
-> 共 15 条（PRD 表里 `story.list` 与 `story.audit` 合并计数为 14，实现按 15 个独立工具登记，不改变 PRD 语义）。
+> 共 17 条（PRD 表里 `story.list` 与 `story.audit` 合并计数为 14，实现按独立工具登记；`setting.update` 与 `candidate.finalize` 是实施期按所有者指示补的两条能力，不改变 PRD 语义）。
+>
+> `work.create` 是唯一允许在「已有作品作用域」里执行并**改变作用域**的工具：成功后有 `nextWorkId`，运行时把 `scope.workId` 与 `agent_runs.work_id` 一起切到新作品，同一个事务后把 `agent_sessions.work_id` 也绑到新作品（这段对话属于这本新书，进作品后能接着聊），后续 `volume.create` / `chapter.create` / `outline.save` 落在新作品上（PRD P-7）。
 
 ### 5.1 生成通道 `candidate.create` 的实现
 
@@ -235,8 +239,9 @@ export interface AgentToolSpec {
 
 模型看不到内部 id，也不该被要求背 uuid。约定：
 
-- 参数里的对象 id 只接受两种形态：**uuid**（模型先调 L0 工具查出真实 id）或 **`$step:N` / `$step:N.field`**（引用计划里第 N 步，1-based，默认取该步产出的 `id`）。
-- 解析在 `core/agent-protocol.ts` 的 `resolveAgentStepRefs(seq, args, bySeq)`：递归遍历参数，**只允许引用更早且已成功的步骤**；前向引用、目标不存在、缺字段一律抛错并让该步失败（不改库）。
+- 参数里的对象 id 只接受两种形态：**uuid**（模型先调 L0 工具查出真实 id）或 **`$step:N` / `$step:N.field` / `$step:N.a.0.b`**（引用计划里第 N 步，1-based，默认取该步产出的 `id`）。
+- 路径段支持「字段名」与「数组下标」混写（`$step:1.volumes.0.id`）：模型先用 `work.tree.get` 拿树，再引用新建卷的 id 才能建章，只允许一级字段会把这整份合法计划判死（实现期踩到并修正）。
+- 解析在 `core/agent-protocol.ts` 的 `resolveAgentStepRefs(seq, args, bySeq)`：递归遍历参数，**只允许引用更早且已成功的步骤**；前向引用、目标不存在、缺字段、路径走空一律抛 `AgentRefError` 并让该步失败（不改库）。
 - 因此 prompt 里明确要求：**写之前先用 `work.tree.get` / `outline.get` 等 L0 工具查出 id，或引用前面步骤的产出**；模型不得编造 uuid。
 - `batchReplace.run`、`outline.save` 等带 `scope`/`target` 的工具同理：先把范围定清再执行，不在执行器里猜"当前章"。
 
@@ -289,7 +294,9 @@ completed/failed/cancelled ──rollback──▶ rolled_back
 | `chapter.create` | `deleteChapter(newId)` |
 | `outline.save` | 用 `before_json.text` 回写，校验 `before_json.updatedAt === 当前 updatedAt`，不等则跳过并记「已被改动」 |
 | `setting.create` | `deleteSettingEntity(newId)` |
+| `setting.update` | `restore_setting`：用 `before_json` 全字段快照写回（`updateSettingEntity` 整条覆盖） |
 | `candidate.create` | `deleteCandidate(newId)` |
+| `candidate.finalize` | `undo_candidate_finalize`：先用 `before_json.text` 校验正文 hash（`result_json.appliedHash`），相等才写回，并把候选 `status` 改回 `active`、`appliedAt` 置 null，让它还能被再采用 |
 | `chapter.overwrite` | 先校验当前 `chapterHash === result_json.appliedHash`；相等则用 `before_json.text` 写回；不等则跳过 |
 | `chapter.delete` | 用 `before_json`（整行）重建章节并回填 sortOrder |
 | `batchReplace.run` | 用 `before_json.reversePairs` 反向替换（同章同事务） |
@@ -356,10 +363,10 @@ agentEvent: 'agent:event',        // main → renderer
 |---|---|---|
 | `sessions.create` | `{ workId: string \| null }` | `AgentSessionView` |
 | `sessions.list` | `{ workId?: string }` | `AgentSessionSummary[]` |
-| `sessions.get` | `{ sessionId }` | `{ session, messages, runs }` |
+| `sessions.get` | `{ sessionId }` | `AgentSessionDetail`：`{ session, messages, runs }` |
 | `sessions.rename` | `{ sessionId, title }` | `AgentSessionView` |
 | `sessions.delete` / `sessions.clearAll` | `{ sessionId }` / `{}` | `null` |
-| `messages.send` | `{ sessionId, text, workId }` | `{ messageId, planned: boolean }` |
+| `messages.send` | `{ sessionId, text, viewLabel? }` | `AgentSendResult`：`{ run, session, questions, reply }`（`questions` 非空即「在等作者回答」） |
 | `runs.answer` | `{ runId, field, value }` | `{ planned: boolean }` |
 | `runs.revalidate` | `{ runId, edits }` | `AgentRunView` |
 | `runs.confirm` | `{ runId }` | `AgentRunView` |
@@ -369,20 +376,29 @@ agentEvent: 'agent:event',        // main → renderer
 | `runs.resume` / `runs.stop` | `{ runId }` | `null` |
 | `runs.rollback` | `{ runId }` | `AgentRollbackResult` |
 | `runs.get` / `runs.list` | `{ runId }` / `{ workId }` | `AgentRunView` / `AgentRunView[]` |
-| `settings.get` / `settings.set` | `{}` / `AgentSettings` | `AgentSettings` |
+| `settings.get` / `settings.set` | — | 本版**不做**：助手设置入口沿用 v0.6 `AiAssistantDialog`（design D-9），不再单开一份设置协议 |
 | `providers.status` | `{}` | `{ configured: boolean, providerName: string \| null }` |
 
-### 10.2 事件
+**实现期定案的 op 语义**（与表格配套，避免渲染层猜）：
 
+- `runs.answer`：paused 的 run 记为 `cancelled`（`error_code='answered'`）并释放并发锁，答案以 `补充：<field> = <value>` 作为一条 user 消息并入对话，然后重新规划；`planned=true` 表示这一次产出了可执行计划。
+- `runs.retryStep`：把该步重置为待执行（清掉 error/before/result），**从这一步起**续跑；已成功的步骤保留结果，继续供 `$step:N` 引用。
+- `runs.skipStep`：该步标 `skipped`；run 没结束时从下一步续跑，没开始的 run 只标记、等确认。
+- `runs.resume`：从第一个非 `succeeded` 的步骤续跑（超预算暂停、失败后重来、崩溃中断都走这条）。
+- `runs.stop`：等价 `runs.cancel`（已完成的保留，仍可全部回滚）。
+
+### 10.2 事件
 ```ts
 type AgentEvent =
-  | { kind: 'run';       run: AgentRunView }
-  | { kind: 'step';      runId: string; step: AgentStepView }
-  | { kind: 'delta';     runId: string; stepId: string; text: string }
-  | { kind: 'usage';     runId: string; tokensIn: number; tokensOut: number }
-  | { kind: 'ask';       runId: string; blocker: AgentBlocker }
-  | { kind: 'rollback';  runId: string; skipped: string[] }
+  | { type: 'run';      run: AgentRunView }
+  | { type: 'step';     runId: string; step: AgentStepView }
+  | { type: 'delta';    runId: string; text: string }
+  | { type: 'usage';    runId: string; tokensIn: number; tokensOut: number; estimated: boolean }
+  | { type: 'ask';      runId: string; sessionId: string; questions: AgentAskView[] }
+  | { type: 'rollback'; runId: string; applied: number; skipped: { seq: number; label: string; reason: string }[] }
 ```
+
+- 判别字段是 `type`（与 `AiStreamEvent` / `StoryRunEvent` 一致），不是 `kind`；`ask` 一次带全部问询（最多 3 条）而不是单条 blocker。
 
 - `delta` 在 main 侧 **200 ms 合并一次**发送（T-3），避免每 token 一次 IPC。
 - preload 新增 `agent.onEvent(listener)`，注册进 `register.ts` 的 `INVOKE_CHANNELS` 白名单与 `UNAUTHORIZED` 校验路径（与 `aiEvent` 同款）。
@@ -409,10 +425,24 @@ type AgentEvent =
 | `WorkspacePage.tsx` | 加第三列、`assistantOpen` 状态（`localStorage`）、专注模式收起、≤1100px 抽屉 |
 | `WorkspaceViewBar.tsx` / 顶栏 | 加「助手」开关按钮 |
 | `WritingHud.tsx` / 创作中心统计 | 加「含 AI 辅助 N 字」 |
-| `src/renderer/src/lib/agentStore.ts` | 新增：`useReducer` 管「会话 / 消息 / 当前 run」，事件归并；**不引入状态库** |
+| `src/renderer/src/lib/agentStore.ts` | 新增：**用 zustand**（与既有 `appStore` 一致）管「会话 / 消息 / 当前 run / 待回答问询」，事件归并；不新增状态库依赖 |
 
 - 计划卡与步骤状态由事件驱动更新（`step` 事件覆盖对应行），不轮询、不整表重拉。
 - 所有写操作只发 `agent:invoke`，不在渲染层拼 SQL 或文件路径。
+
+### 11.1 实现进度与偏差（实施期记录）
+
+- **状态管理偏差**：`agentStore` 实现为 `zustand` 的 `useAgentStore`，不是本表最初写的 `useReducer`——理由是与 `appStore` 同一套写法，且 `AssistantThread` / `AssistantPane` 需要多处订阅同一份事件流；不新增依赖。
+- **会话切换不在抽屉里**：`SessionDrawer.tsx` 本期未单建文件，历史会话做成侧栏头 `⟲` 下拉浮层（`.agent-history`），支持列出与切换；重命名/删除的 `sessions.rename|delete` 通道已实现，界面入口留到后续批次。
+- **L2 二次确认的触发口径**：`AskCard` 只承担「缺参问询」（`agent:event` 的 `ask`）；L2 不走问询卡，渲染层凭「run 为 `running` 且存在 `level='destructive' && status='pending'` 的步骤」判定该步在等确认，弹 `ConfirmDialog`，同一 `runId:stepId` 只问一次（`askedConfirms` state），确认/取消都经 `runs.confirmStep`。
+- **作用域可在建书时切换（实施期补正）**：`work.create` 成功后返回 `nextWorkId`，运行时把 `scope.workId` 与 `agent_runs.work_id` 一起切过去，同一任务的后续步骤（卷、章、大纲、设定）落在新作品上；这是 PRD P-7「新建作品属于创建动作，创建后自动把作用域切到新作品」的落地，不是作用域锁的例外——其余工具仍一律锁死当前作品。
+- **实施期按所有者指示补的两条能力**：`setting.update`（设定替换，level `write`，整条覆盖但未点名项沿用旧值，补偿为 `restore_setting`）与 `candidate.finalize`（在确认卡里直接采用候选稿，level `destructive`，复用 §5.4 的 `previewFinalize` + `commitFinalize`，补偿为 `undo_candidate_finalize`）。共创页仍保留「生成 → 候选 → 点采用」的人工通道；助手只在作者确认后走 finalize。
+- **任务结案后的视图刷新**：助手侧栏在大纲 / 设定 / 共创这些全宽视图也显示（写作页外不再限定 `view === 'write'`）。任务结案时 `AssistantPane` 回调 `onSettled(run)`，`WorkspacePage` 按当前视图分流：建了新作 → `refreshWorks()` 后切到新作品（P-7）；大纲 → 先 `flush()` 本地草稿，成功才 `externalRevision + 1` 并重读树；故事圣经 → `refreshToken + 1`；设定 → `reload()` + 重读树；共创 → 有未保存改动只提示，否则以 `key` 重挂载；写作页 → 本章 `dirty|saving` 时只提示，绝不覆盖用户正在写的段落。
+- **书库首页也有入口（补正）**：`LibraryPage` 右侧常驻同一条助手列（`work_id = NULL` 的会话），收起态与作品页一样是右下角悬浮球，展开态与作品页共用同一个 `AssistantPane`；书库模式下作用域条写「书库模式 · 可以让我新建一部书；进作品后我才能改稿」，因为不绑作品时其余工具都拿不到 `workId`。在书库建完书：`onSettled` → `refreshWorks()` → 直接进新作品，会话同时被绑到新作品（回书库不再列它，进书能接着聊）。
+- **收起态改为悬浮球（所有者定案）**：收起时不再占右侧一列，改成右下角 `AssistantBall`（48px 圆球 + `Sparkles` 图标，`--z-popover` 层级，低于窄窗抽屉遮罩 `--z-scrim`），作品页与书库共用同一个组件；顶栏原来的「星尘助手」开关按钮（`PanelRight` 图标）已删除，入口只留悬浮球与展开后的侧栏头。这样正文 / 书库在收起态都是整幅宽度。
+- **首启邀请码激活（所有者指示新增，实施期补记）**：安装后第一次打开先挡一层 `InviteGate`，没有激活标记就不进书库。码表 `INVITE_CODES = ['XCSG','STARDRAFT','写作愉快']`（`src/shared/invite.ts`，比对前去空白 + 大写），校验在**主进程**做（`app:redeemInvite` → `isInviteCodeValid`，错码抛 `VALIDATION_FAILED`），成功后写 settings KV `invite.activated`；`app:inviteStatus` 只读这个标记。**纯本机、不联网**（守住「无网络」红线），也不放行老用户——只认标记不看数据历史。渲染层 `App.tsx` 在 `status === 'ready'` 之后先等 `inviteStatus`（未查到时继续显示启动屏，避免书库闪一下），未激活只渲染 `InviteGate`，不挂载任何书库 / 工作区界面。`STARDRAFT_E2E=1` 时 `app:inviteStatus` 直接回已激活，免得每个用例都要先输码（与既有测试钩子同口径，正常与打包运行不受影响）。窗口内附「关注『星尘手稿』公众号发送『邀请码』」说明与二维码图（`assets/sponsor/invite-qrcode.png`，由 1710×624 物料等比缩到 720 宽，46 KB）。**此项超出 v2.0 PRD 既定范围，PRD 未回写**。
+- **助手开关快捷键（所有者指示新增）**：`Ctrl+J` 打开 / 收起星尘助手，已登记进 `src/core/shortcuts.ts` 的 `SHORTCUT_HELP_ITEMS`（id `assistant`，F1 帮助里可见）。收键只在 App 层做一次——`settingsOpen / searchOpen / shortcutsOpen / batchReplaceOpen` 任一打开时不响应，其余情况广播 `TOGGLE_ASSISTANT_EVENT`（`@core/shortcuts` 导出的事件名），`WorkspacePage` 与 `LibraryPage` 各自监听后翻转自己的助手列并沿用原来的 localStorage 收起态；专注写作模式与页面内 `role="dialog"` 打开时两处监听都直接返回，不抢键。收起态翻转走 `toggleAssistant(!assistantOpen)`，与点击悬浮球同一条路径，不新增状态。
+- **尚未落地**：`CandidateCard` / `CandidatePreviewDialog` / `DiagnoseCard` 三个卡片、`WritingHud` 与创作中心统计的「含 AI 辅助 N 字」、AI 字数口径（`net_chars / ai_chars`）与 `tests/e2e/v20.spec.ts`。
 
 ---
 
