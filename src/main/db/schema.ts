@@ -345,7 +345,8 @@ export const writingSessions = sqliteTable(
     check('writing_sessions_started_positive', sql`${table.startedAt} > 0`),
     check('writing_sessions_ended_after_start', sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`),
     check('writing_sessions_ai_chars_non_negative', sql`${table.aiChars} >= 0`),
-    check('writing_sessions_ai_chars_within_net', sql`${table.aiChars} <= ${table.netChars}`),
+    // 净增字可以是负的（一天里删的比写的多），此时 AI 字数只能是 0，所以上限取 max(net, 0)。
+    check('writing_sessions_ai_chars_within_net', sql`${table.aiChars} <= max(${table.netChars}, 0)`),
   ],
 )
 

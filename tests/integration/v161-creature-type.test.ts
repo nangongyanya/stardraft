@@ -236,7 +236,8 @@ describe('v1.6 生物分类：编辑实体可以改分类', () => {
       { workId, characterAId: hero, characterBId: place, name: '栖身', description: '' },
       NOW + 6,
     )
-    expect(relationship.characterBName).toBe('浅洞')
+    // 关系两端按 id 字典序存 A/B，不保证等于传入顺序，所以只比较两端名字的集合。
+    expect([relationship.characterAName, relationship.characterBName].sort()).toEqual(['燃', '浅洞'].sort())
     testDb.close()
   })
 })

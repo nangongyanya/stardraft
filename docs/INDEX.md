@@ -29,13 +29,15 @@
 
 v0.1–v0.6、v1.0 与 v1.1 均已完成实现、自动化验证、人工验收与发布文档，可作为内部试用版交付（未对外发布）。**v1.2–v1.6 均已人工验收并打包**：最新安装包为 `release/Stardraft-1.6.0-setup.exe`（v1.2.1 / v1.4.0 / v1.5.0 另有独立包，v1.3 无独立包、能力并入 1.4.0/1.5.0），安装包与 SHA-256 见各版 `release-plan.md`。v0.7 同步在候选池。每个版本在 `docs/{version}/` 下维护交付产物，类型和门控规则见 [task-plan](./misc/task-plan.md) §五。
 
-### v2.0 — AI 对话式操作（星尘助手）（PRD 已通过 2026-12-26）
+### v2.0 — AI 对话式操作（星尘助手）（Stage 4 部分实现，已打包 2.0.0 内部试用、**未经人工验收**）
 
 | 文档 | 状态 | 说明 |
 |---|---|---|
 | [v2.0/prd.md](./v2.0/prd.md) | ✅ 已通过（2026-12-26） | Stage 1：右侧常驻助手侧栏，一句人话拆成可执行计划（严格 JSON 计划 + 本地 Zod 校验 + 工具白名单分级 L0/L1/L2），确认后逐步执行并给回执；首批四类任务（建作品+大纲+卷章、批量写章、单章重写、诊断补齐）；正文一律先进候选稿、采用才落稿，任务前自动快照、可整体回滚；缺参走问询卡不猜；AI 字数计入今日字数但**速率排除**（`writing_sessions.ai_chars`）；会话/任务/步骤入库可回溯；迁移 0014 四张表 + 一列；零新依赖、渲染进程仍不联网。P-1…P-8 全部定案（所有者 2026-12-26 回「按推荐执行」+「PRD 通过」），含 US-01…US-10、FR-01…FR-12 |
 | [v2.0/design.md](./v2.0/design.md) | ✅ 已通过（2026-12-26） | Stage 2：右侧第三列 `AssistantPane`（360–480 可拖、可收成竖标签、宽度只记本机、≤1100px 改覆盖抽屉、专注模式不渲染）；**计划卡三态同体**（待确认 → 执行中 → 完成/失败，不换容器）；问询卡逐张问、答完折「已答」；参数白名单四字段可改；L2 走 `ConfirmDialog` 模态；候选稿卡四动作与采用冲突两条路；诊断卡「去补」跳转；历史会话只读回看；未配置/无作品/加载空态；按钮六变体落位、新增类与令牌、状态矩阵 20 行、US-01…US-10 验收映射；D-1…D-9 落定（D-1 右侧三列、D-9 与 v0.6 对话框分工） |
-| [v2.0/tech.md](./v2.0/tech.md) | ✅ 已通过（2026-12-26） | Stage 3：迁移 **0014** 四表（`agent_sessions` / `agent_messages` / `agent_runs` / `agent_steps`）+ `writing_sessions.ai_chars` + `creation_candidates.agent_run_id`（不重建候选稿表）；`core/agent-protocol.ts` 严格 JSON 计划（`.strict()` 拒 risk 字段、12 步上限）+ `core/agent-tools.ts` 15 个工具静态注册表（level 派生风险）+ `core/agent-compensate.ts` 补偿序列；执行器**一步一事务**、失败停步、并发锁、`recoverInterrupted`；回滚用**逐条补偿 + 章节快照兜底**（与 design「整库快照」的偏差已申报）；`streamAiChat` 扩展 `messages`；`agent:invoke` 单通道 18 op + `agent:event` 6 类事件（delta 200ms 合并）；字数 `(net−ai)/有效时长`；七步实施顺序、单测/集成/E2E 清单、风险表；T-1…T-8 定案。实现期补充 §5.3 指代解析 `$step:N` |
+| [v2.0/tech.md](./v2.0/tech.md) | ✅ 已通过（2026-12-26） | Stage 3：迁移 **0014** 四表（`agent_sessions` / `agent_messages` / `agent_runs` / `agent_steps`）+ `writing_sessions.ai_chars` + `creation_candidates.agent_run_id`（不重建候选稿表）；`core/agent-protocol.ts` 严格 JSON 计划（`.strict()` 拒 risk 字段、12 步上限）+ `core/agent-tools.ts` 15 个工具静态注册表（level 派生风险）+ `core/agent-compensate.ts` 补偿序列；执行器**一步一事务**、失败停步、并发锁、`recoverInterrupted`；回滚用**逐条补偿 + 章节快照兜底**（与 design「整库快照」的偏差已申报）；`streamAiChat` 扩展 `messages`；`agent:invoke` 单通道 18 op + `agent:event` 6 类事件（delta 200ms 合并）；字数 `(net−ai)/有效时长`；七步实施顺序、单测/集成/E2E 清单、风险表；T-1…T-8 定案。实现期补充 §5.3 指代解析 `$step:N`、§11.1 实施记录（作用域切换 / 17 条工具 / 结案刷新分流 / 书库与悬浮球入口 / 邀请码 / `Ctrl+J`），并将 `ai_chars` 上限修正为 `max(net_chars, 0)`（迁移 0015） |
+| [v2.0/test-report.md](./v2.0/test-report.md) | ✅ 自动化门禁全绿（2026-12-26） | typecheck / lint / test（563 通过、11 skipped）/ coverage（行 85.35%）/ build / 打包通过；**E2E 未执行**；记录本轮修掉的两个回归（`ai_chars` CHECK、关系 A/B 断言 flaky）与未实现项（候选稿卡 / 诊断卡 / AI 字数标注） |
+| [v2.0/release-plan.md](./v2.0/release-plan.md) | ✅ 已打包（2026-12-26，内部试用） | `release/Stardraft-2.0.0-setup.exe`（140,595,010 字节）+ SHA-256；迁移 0014/0015；未签名、无自动更新、无 E2E、无安装冒烟、无人工验收 |
 
 ### v1.6 — 个性书房与写作节律（已人工验收通过 2026-12-24；已打包 1.6.0）
 

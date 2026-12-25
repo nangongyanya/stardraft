@@ -1,0 +1,71 @@
+# v2.0 测试报告 — AI 对话式操作（星尘助手）
+
+- 版本：`2.0.0`（`package.json` 已 bump）
+- 日期：2026-12-26
+- 结论：**自动化门禁全绿，可内部试用**；E2E 未执行（见 §四），候选稿卡 / 诊断卡 / AI 字数标注未实现（见 §五）。人工验收未做。
+
+## 一、执行环境
+
+| 项 | 值 |
+|---|---|
+| 系统 | Windows 11 x64（本机 PC-XIAPU） |
+| Node / pnpm | Node 24（nvm 目录加入 PATH）/ pnpm 11.28.5 |
+| 数据库 | 迁移 0014（四表 + `ai_chars` + `agent_run_id`）与 0015（修正 `ai_chars` CHECK） |
+| 仓库 | `E:\workspace\stardraft`，分支 `main` |
+
+## 二、自动化门禁
+
+| 命令 | 结果 | 备注 |
+|---|---|---|
+| `pnpm typecheck` | 通过 | `tsc --noEmit`，node + web 两套配置 |
+| `pnpm lint` | 通过 | `eslint .` 全仓无告警 |
+| `pnpm test` | 通过 | **70 个文件通过 / 7 skipped；563 tests 通过 / 11 skipped** |
+| `pnpm test:coverage` | 通过 | 行覆盖 **85.35%**（门槛 80%）；语句 79.97%、分支 65.83%、函数 85.8% |
+| `pnpm build` | 通过 | 主进程 / preload / renderer 产物齐全，二维码等静态资源已打进去 |
+| `pnpm dist:win` | 通过 | 产出 `release/Stardraft-2.0.0-setup.exe` |
+| `pnpm test:e2e` | **未执行** | 见 §四 |
+
+## 三、本轮新增 / 调整的测试
+
+| 文件 | 覆盖内容 |
+|---|---|
+| `tests/unit/agent-schemas.test.ts` | 计划协议严格校验：越权字段、步数上限、工具名与参数白名单 |
+| `tests/unit/invite-code.test.ts` | 邀请码三个合法码、去空白 / 忽略大小写、错码拒绝（3 例） |
+| `tests/unit/v10-core.test.ts` | 快捷键帮助表新增 `Ctrl+J`（`assistant`）与 `TOGGLE_ASSISTANT_EVENT` 断言 |
+| `tests/integration/v20-agent-runtime.test.ts` | 运行时：作用域切换、会话绑定、事件流、崩溃恢复、并发锁（14 例） |
+| `tests/integration/v20-agent-executor.test.ts` | 执行器：一步一事务、失败停步、`setting.update`、`candidate.finalize`、destructive 待确认（17 例） |
+| `tests/integration/v20-agent-compensate.test.ts` | 补偿：`restore_setting`、`undo_candidate_finalize`、章节快照兜底（6 例） |
+
+## 四、E2E 未执行的原因
+
+- `tests/e2e/v20.spec.ts` 本轮未编写（第 7 步剩余项）。
+- 本机 E2E 需要非沙箱父进程（WMI 拉起 `cmd`），且既有 69 例用例与本轮界面改动（邀请码门、助手悬浮球、快捷键）尚未回归。
+- **因此：v2.0 的全部界面行为只做过开发期人工点按与类型/构建校验，没有自动化 E2E 证据。** 打包后的安装冒烟同样未做（见 release-plan §二）。
+
+## 五、本轮修掉的两个回归
+
+| 问题 | 现象 | 处理 |
+|---|---|---|
+| 迁移 0014 的 `writing_sessions_ai_chars_within_net` 写死 `ai_chars <= net_chars` | 净增为负（一天里删字多于写字）的合法会话写不进去，`v16-appearance-stats` 两例稳定失败 | 新增 `0015_spooky_sauron.sql` 重建该表，改为 `ai_chars <= max(net_chars, 0)`；schema 与 `docs/DATABASE.md` §十五、`docs/v2.0/tech.md` §3.5 同步 |
+| `v161-creature-type` 断言 `characterBName === '浅洞'` | 关系两端按 id 字典序存 A/B，不保证等于传入顺序，约 50% 概率失败（既有 flaky，与本版改动无关） | 断言改为比较两端名字集合 `['燃','浅洞']`，不依赖 id 顺序；未改产品行为 |
+
+## 六、未实现 / 已知缺口
+
+1. **候选稿卡 `CandidateCard` 与 `CandidatePreviewDialog`**：候选稿仍只在共创页采用，侧栏里只有 `candidate.finalize` 工具通道，没有可视化卡片。
+2. **诊断卡 `DiagnoseCard`**：「去补」跳转未做。
+3. **AI 字数口径界面标注**：「含 AI 辅助 N 字」未出现在统计页与 `WritingHud`（列与写入已就绪）。
+4. **`tests/e2e/v20.spec.ts`** 未编写；既有 E2E 套件未回归。
+5. **邀请码**属所有者指示新增、超出 PRD 既定范围，PRD 未回写；`STARDRAFT_E2E=1` 时 `app:inviteStatus` 直接回已激活。
+6. **运行时冒烟**：本机 Electron 单实例 / E 盘写盘异常组合下未取得证据（与 v1.5/v1.6 同一环境限制），建议在 C 盘 `STARDRAFT_USER_DATA_DIR` 或干净机器上装包复核。
+
+## 七、证据命令原文
+
+```text
+pnpm typecheck      → 通过
+pnpm lint           → 通过（eslint . 无输出）
+pnpm test           → Test Files 70 passed | 7 skipped (77)
+                      Tests 563 passed | 11 skipped (574)
+pnpm test:coverage  → All files 79.97 stmts / 65.83 branch / 85.8 funcs / 85.35 lines
+pnpm build          → 通过
+pnpm dist:win       → release\Stardraft-2.0.0-setup.exe（140,595,010 字节）
+```

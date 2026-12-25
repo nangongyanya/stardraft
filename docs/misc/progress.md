@@ -2,8 +2,8 @@
 
 > 星尘手稿（Stardraft）· 项目进度说明
 
-**版本：** v1.2 / v1.3 / v1.4 / v1.5 / v1.6 均已人工验收并打包（内部试用；未对外发布）· 最新安装包 **1.6.0** · v0.1–v1.1 已关闭
-**更新：** 2026-12-24
+**版本：** v1.2 / v1.3 / v1.4 / v1.5 / v1.6 均已人工验收并打包（内部试用；未对外发布）· 最新安装包 **2.0.0**（未经人工验收）· v0.1–v1.1 已关闭
+**更新：** 2026-12-26
 
 ---
 
@@ -11,16 +11,17 @@
 
 | 项 | 状态 |
 |---|---|
-| 当前阶段 | **v2.0「AI 对话式操作（星尘助手）」Stage 4 实现进行中**：[v2.0/prd.md](../v2.0/prd.md) 于 2026-12-26 由所有者回「PRD 通过」（P-1…P-8 按「推荐执行」定案：右侧常驻侧栏 / 默认候选稿 / 整份计划一次确认 / 严格 JSON 计划 / 首批四类任务 / 会话入库 / 单作品作用域 / AI 字数计入但不计入速率）；PRD / design / tech 均已通过，七步中的第 1–6 步完成，第 7 步渲染层第一批（侧栏 / 消息流 / 计划卡 / 问询卡）完成并补了「助手改库后按视图刷新」与「建书自动切作用域」；工具表补到 **17 条**（`setting.update`、`candidate.finalize`），侧栏放开到大纲 / 设定 / 共创；另按所有者指示补了「首启邀请码激活」与「助手开关快捷键 `Ctrl+J`」；候选稿卡、诊断卡、AI 字数标注与 E2E 未做。v1.6 仍是最新已打包版本（`release/Stardraft-1.6.0-setup.exe`，SHA-256 见 [v1.6 release-plan](../v1.6/release-plan.md)）；打包后另有未打包增量：头像上传、悬浮条改浮层、设定速查反向关联、生物分类与分类可编辑、会话切视图不清零与 Markdown 预览可调大小、术语统一（见下表 2026-12-25/26 各条） |
-| 整体进度 | v0.1–v0.6、v1.0–**v1.6** 均已关闭并打包（内部试用口径；未对外发布） |
-| 下一个里程碑 | **v2.0 Stage 4 收尾**：第 7 步剩余（候选稿卡 / 诊断卡）、AI 字数口径与「含 AI 辅助 N 字」、`tests/e2e/v20.spec.ts`；完成后再谈 2.0.0 版本号与打包 |
-| 当前版本 | **`package.json` 为 1.6.0**；可用安装包 `release/Stardraft-1.6.0-setup.exe`（未签名、应用内更新默认禁用） |
-| 下一次投入 | ①实机装 1.6.0 复核（本机运行时冒烟未取得证据，见 [v1.6 release-plan](../v1.6/release-plan.md) §二）②v0.7 同步仍在候选池 |
+| 当前阶段 | **v2.0「AI 对话式操作（星尘助手）」已打包 2.0.0（内部试用，未经人工验收）**：PRD / design / tech 均已通过，第 1–6 步完成，第 7 步渲染层第一批（侧栏 / 消息流 / 计划卡 / 问询卡 / 悬浮球 / 首启邀请码 / `Ctrl+J`）完成；工具表 **17 条**，侧栏覆盖写作 / 大纲 / 设定 / 共创 / 书库。自动化门禁全绿（test 563 通过、11 skipped；行覆盖 85.35%），证据在 [v2.0 test-report](../v2.0/test-report.md)。**未做**：候选稿卡、诊断卡、「含 AI 辅助 N 字」标注、`tests/e2e/v20.spec.ts`、E2E 回归、安装冒烟、人工验收 |
+| 整体进度 | v0.1–v0.6、v1.0–**v2.0** 均已打包（内部试用口径；未对外发布） |
+| 下一个里程碑 | **v2.0 验收前置**：①在 C 盘数据目录或干净机器装 `2.0.0` 做安装冒烟 ②补 `tests/e2e/v20.spec.ts` 并回归既有 69 例 ③补候选稿卡 / 诊断卡 / AI 字数标注 ④人工验收后再决定是否对外发布 |
+| 当前版本 | **`package.json` 为 2.0.0**；可用安装包 `release/Stardraft-2.0.0-setup.exe`（140,595,010 字节，SHA-256 `210B0F60…F6EAD9`，未签名、应用内更新默认禁用） |
+| 下一次投入 | ①装 2.0.0 冒烟复核（本机运行时冒烟未取得证据，见 [v2.0 release-plan](../v2.0/release-plan.md) §二）②v0.7 同步仍在候选池 |
 
 **变更摘要（倒序；每次改动的详细证据在对应版本的 `test-report.md`，此表只留一行结论）**
 
 | 日期 | 事项 | 结论 |
 |---|---|---|
+| 2026-12-26 | **v2.0 打包 2.0.0（内部试用，未经人工验收）** | `package.json` bump 到 `2.0.0`；`pnpm dist:win` 产出 `release/Stardraft-2.0.0-setup.exe`（140,595,010 字节，SHA-256 `210B0F6000C7E488297EF509F3C4BE4C0E8668E5B947BB02E372605EE9F6EAD9`）。门禁：typecheck / lint / test（563 通过、11 skipped）/ coverage（行 85.35%）/ build 全绿；**E2E 与安装冒烟未执行，未经人工验收**。修掉两个回归：0014 的 `ai_chars <= net_chars` 让负净增会话写不进（新增 0015 改 `max(net_chars, 0)`）、`v161-creature-type` 关系 A/B 断言 flaky。新增 [v2.0/test-report.md](../v2.0/test-report.md)、[v2.0/release-plan.md](../v2.0/release-plan.md)，回写 DATABASE §三/§十五、INDEX、tech §3.5 |
 | 2026-12-26 | **v2.0 首启邀请码 + 助手快捷键 `Ctrl+J`（所有者指示新增）** | ①安装后第一次打开挡一层 `InviteGate`：码表 `XCSG`/`STARDRAFT`/`写作愉快` 三个都算通过（去空白 + 大写），**校验在主进程**、成功写 settings KV `invite.activated`，错码提示「邀请码不对；没有码可关注『星尘手稿』公众号发送『邀请码』获取」，窗口内直接给公众号二维码图；纯本机不联网，老用户也拦一次（只认标记）。②`Ctrl+J` 打开/收起星尘助手，写进 `SHORTCUT_HELP_ITEMS`（F1 帮助可见）：App 层统一收键、弹窗打开时不响应，广播 `TOGGLE_ASSISTANT_EVENT`，作品页与书库页各自翻转助手列；专注模式与页面内对话框打开时不抢键。新增 `tests/unit/invite-code.test.ts`（3 例）与帮助表断言，typecheck / eslint / build 绿 |
 | 2026-12-26 | **v2.0 作用域切换 + 两条新工具 + 侧栏放开全宽视图** | 修掉真缺陷：`work.create` 成功后 `scope.workId` 未切换，导致「一句话建书」把卷章写进当前作品（与 PRD P-7 冲突）；现返回 `nextWorkId`，运行时同步切 `agent_runs.work_id`，前端 `refreshWorks()` 后跳进新作。补 `setting.update`（设定替换，补偿 `restore_setting`）与 `candidate.finalize`（确认卡里直接采用候选稿，复用 finalize 乐观校验，补偿 `undo_candidate_finalize` 并让候选回到 `active`）。侧栏不再限定写作页，大纲 / 故事圣经 / 设定 / 共创结案后各自按视图刷新，正文 `dirty` 时只提示不覆盖。工具表 15 → **17**；新增 8 例测试（executor 17/17、compensate 6/6、runtime 14/14），typecheck / eslint / build 绿 |
 | 2026-12-26 | **v2.0 design 通过 + tech 起草** | 所有者回「design 通过」；[v2.0/tech.md](../v2.0/tech.md) 首版完成（待评审）：迁移 0014 四表 + `ai_chars` + `agent_run_id`；计划协议 `.strict()` 拒越权字段；15 工具静态注册表 + 执行时二次校验并强制覆盖 `workId`；执行器一步一事务、失败停步、并发锁、崩溃恢复；回滚为逐条补偿 + 章节快照兜底（**与 design「整库快照」的偏差已在 §6.5 申报**）；`streamAiChat` 加 `messages`；`agent:invoke` 18 op、`agent:event` 6 类（delta 200ms 合并）；字数 `(net−ai)/有效时长`；T-1…T-8 定案 |

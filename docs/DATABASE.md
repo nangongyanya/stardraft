@@ -59,6 +59,7 @@
 | `search_index_meta` | 索引格式版本/最近重建时间 | `SearchIndexService` | 单行；缺失或版本不匹配时触发重建 |
 | `search_index_queue` | 待同步的搜索文档队列 | 各写入服务同事务入队；`SearchIndexService` 消费 | 同一文档多次变更合并成一行 |
 | `story_*`（v1.1，13 张） | 故事圣经：条目/证据/修订、候选、运行、报告、发现、摘要、文风/样段、承诺扩展、作品修订号 | `story`/`storyRuntime` 服务、IPC、UI | 详见 §十；AI 仅写候选/草稿/线索；hard/risk 由确定性规则与 CHECK 约束 |
+| `agent_*`（v2.0，4 张） | 星尘助手：会话、消息、任务、步骤 | `agent` 服务（`session`/`planner`/`executor`/`runtime`）、`agent:invoke` / `agent:event` | 详见 §十五；执行以库里的 `plan_json` 为准，一步一事务，逐条补偿 |
 
 ---
 
@@ -450,3 +451,20 @@ v0.6 迁移只新增以下四张表与索引/CHECK，不改旧业务表。备份
 **口径：** 文件名是该头像内容的 sha256 前 32 位 + `.jpg`，落在 `userData/avatars/`；原图只接受 `png/jpg/jpeg/webp/bmp` 且不超过 5 MB，落盘统一为 256×256 JPEG（quality 82，上限 512 KB），由主进程 `nativeImage` 居中裁切。渲染层通过自定义协议 `stardraft-avatar://local/<fileName>` 读取，协议只服务库内实体引用过的文件名（防路径穿越与任意文件读取）；启动时清理无人引用的孤儿文件。
 
 **生命周期：** 头像不进入 `SaveEntity` 请求，走独立通道（`settingLibrary:uploadAvatar` / `clearAvatar`）只更新 `avatar_file` 与 `updated_at`。随 `setting_entities` 级联删除，删除实体时同步删文件；作品本地备份额外带 `<id>.avatars/` 目录（manifest 记 `avatars: {count, bytes}`），恢复时整目录替换；作品包升级为 **v6**（v5 + `avatars: [{entityKey, data(base64)}]`），导入在事务提交后写文件，单张失败只丢该头像。代码：`src/core/avatar.ts`、`src/main/services/{avatars,workPackages,backups}.ts`、`src/renderer/src/components/{SettingLibraryView,SettingGraphView}.tsx`。
+
+## 十五、v2.0 星尘助手表（`0014_thick_shiver_man.sql`、`0015_spooky_sauron.sql`）
+
+| 表 | 关键列 | 用途 |
+|---|---|---|
+| `agent_sessions` | `id` PK、`work_id`（FK `works` cascade，可空=书库模式会话）、`title`、`status`（`active`/`archived`）、`message_count`、`created_at` / `updated_at` / `last_message_at` | 一段助手对话；在书库建的会话 `work_id` 为空，建完作品后绑到新作品 |
+| `agent_messages` | `id` PK、`session_id`（FK cascade）、`seq`（会话内递增，唯一）、`role`（`user`/`assistant`）、`content`（≤20000 字，已脱敏）、`run_id`（可空）、`created_at` | 消息流；问询卡也落成消息（`run_id` 为 null），不改表结构 |
+| `agent_runs` | `id` PK、`session_id`（FK cascade）、`work_id`（FK cascade，可空）、`intent`（`build_work`/`write_chapters`/`rewrite_chapter`/`diagnose`/`chat`）、`plan_json`（**执行以库里的计划为准**）、`status`（`pending`/`running`/`paused`/`completed`/`failed`/`cancelled`/`interrupted`/`rolled_back`）、`risk`（由工具注册表派生）、`total_steps` / `done_steps`、`tokens_in` / `tokens_out`、`error_code`、`created_at` / `started_at` / `ended_at` | 一次任务（一份计划）；执行状态、风险等级与用量都在这里 |
+| `agent_steps` | `id` PK、`run_id`（FK cascade）、`seq`（唯一）、`tool`（注册表名字）、`args_json`（校验后参数）、`level`（`read`/`write`/`destructive`，取自注册表）、`status`（`pending`/`running`/`succeeded`/`failed`/`skipped`/`cancelled`）、`impact_json`、`before_json`（补偿旧值，含 `chapterHash`）、`result_json`、`error_code` / `error_message`、`tokens`、`attempt`、`started_at` / `ended_at` | 逐步执行与逐条补偿的依据；一步一事务，失败停步 |
+
+**既有表增量：** `writing_sessions.ai_chars`（`integer` 默认 0，CHECK `ai_chars >= 0` 与 `ai_chars <= max(net_chars, 0)`）、`creation_candidates.agent_run_id`（`text` 可空，无外键）。
+
+**索引：** `idx_agent_sessions_work (work_id, updated_at)`、`idx_agent_sessions_updated (updated_at)`、`idx_agent_messages_session (session_id, seq)` 唯一、`idx_agent_runs_session (session_id, created_at)`、`idx_agent_runs_work_status (work_id, status)`、`idx_agent_steps_run (run_id, seq)` 唯一。
+
+**0015 的作用：** 0014 把 `writing_sessions.ai_chars` 的 CHECK 写成了 `ai_chars <= net_chars`，净增为负（删字多于写字）时合法会话会写不进去；0015 重建该表把上限改为 `max(net_chars, 0)`，其余列、索引与旧数据不变（`INSERT … SELECT` 原样搬运，`ai_chars` 取旧值）。
+
+**生命周期：** 会话/任务/步骤随 `works` 级联删除；`writing_sessions.ai_chars` 只统计 AI 代写产生的正字数，不计入速率（速率 = `(net − ai) / 有效时长`）。对话与计划只落库、不联网留存。口径见 [v2.0 PRD](./v2.0/prd.md) §2 与 [tech](./v2.0/tech.md) §三。代码：`src/main/services/agent/{session,planner,executor,runtime,compensate,generate,cleanup,ipc}.ts`、`src/core/agent-{protocol,tools,compensate}.ts`。
