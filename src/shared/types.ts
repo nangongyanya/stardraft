@@ -727,6 +727,11 @@ export interface StartupStatus {
   failure: StartupFailure | null
 }
 
+/** 邀请码激活状态（只在本机 settings KV 里，不进作品数据、不上传）。 */
+export interface InviteStatus {
+  activated: boolean
+}
+
 export interface WindowState {
   x: number
   y: number

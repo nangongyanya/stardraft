@@ -8,6 +8,8 @@ export const IPC_CHANNELS = {
   appQuit: 'app:quit',
   appCloseRequested: 'app:closeRequested',
   appStartupStatus: 'app:startupStatus',
+  appInviteStatus: 'app:inviteStatus',
+  appRedeemInvite: 'app:redeemInvite',
   appOpenRepository: 'app:openRepository',
 
   worksList: 'works:list',
@@ -165,6 +167,10 @@ export const IPC_CHANNELS = {
   storyProvidersSetTask: 'story:providers:setTask',
   coCreationInvoke: 'creation:invoke',
   coCreationRunEvent: 'creation:runs:event',
+
+  // v2.0 星尘助手（AI 对话式操作）
+  agentInvoke: 'agent:invoke',
+  agentEvent: 'agent:event',
 
   settingsMarkOnboardingSeen: 'settings:markOnboardingSeen',
   settingsSetWritingRhythm: 'settings:setWritingRhythm',

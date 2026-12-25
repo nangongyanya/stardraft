@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import type { AgentCompensationAction } from '../../../core/agent-compensate'
+import type { SettingEntityType } from '@shared/types'
 import { hashCreationText } from '../creation'
 import { docToText } from '../../../core/document'
 import { plainTextToPmDoc } from '../../../core/creation-text'
@@ -10,7 +11,7 @@ import { deleteCandidate } from '../creation'
 import { undoBatchReplace } from '../batchReplace'
 import { deleteChapter, saveDraft } from '../chapters'
 import { saveChapterOutline, saveWorkOutline } from '../outlines'
-import { deleteSettingEntity } from '../settingLibrary'
+import { deleteSettingEntity, updateSettingEntity } from '../settingLibrary'
 import { deleteVolume } from '../volumes'
 import { deleteWork } from '../works'
 
@@ -143,6 +144,52 @@ async function applyOne(deps: AgentCompensatorDeps, action: AgentCompensationAct
         now,
         { recordSessionChars: () => {} },
       )
+      return null
+    }
+
+    case 'restore_setting': {
+      const snapshot = action.snapshot
+      const row = db
+        .select({ id: schema.settingEntities.id })
+        .from(schema.settingEntities)
+        .where(eq(schema.settingEntities.id, snapshot.entityId))
+        .get()
+      if (row === undefined) return '这条设定已经被删掉了，旧内容无法恢复。'
+      updateSettingEntity(
+        db,
+        {
+          entityId: snapshot.entityId,
+          type: snapshot.type as SettingEntityType,
+          name: snapshot.name,
+          aliases: snapshot.aliases,
+          tags: snapshot.tags,
+          summary: snapshot.summary,
+          details: snapshot.details,
+          chapterIds: snapshot.chapterIds,
+        },
+        now,
+      )
+      return null
+    }
+
+    case 'undo_candidate_finalize': {
+      const content = getChapterContent(db, action.chapterId)
+      if (content === null) return '这一章已经被删掉了，正文无法恢复。'
+      const currentHash = hashCreationText(docToText(content.content))
+      if (action.appliedHash !== null && currentHash !== action.appliedHash) {
+        return '这一章的正文在采用之后又被改过，没有覆盖回去。'
+      }
+      saveDraft(
+        db,
+        { chapterId: action.chapterId, title: content.title, content: plainTextToPmDoc(action.text) },
+        now,
+        { recordSessionChars: () => {} },
+      )
+      // 候选稿回到可再次采用的状态，否则回滚后这份稿子就废了。
+      db.update(schema.creationCandidates)
+        .set({ status: 'active', appliedAt: null, updatedAt: now })
+        .where(eq(schema.creationCandidates.id, action.candidateId))
+        .run()
       return null
     }
 

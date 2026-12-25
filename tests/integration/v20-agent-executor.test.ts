@@ -4,7 +4,8 @@ import * as schema from '../../src/main/db/schema'
 import { getChapterContent, getWorkTree } from '../../src/main/db/repositories'
 import { executeAgentStep, type AgentExecutorDeps } from '../../src/main/services/agent/executor'
 import { createWork } from '../../src/main/services/works'
-import { listSettingEntities } from '../../src/main/services/settingLibrary'
+import { getSettingEntity, listSettingEntities } from '../../src/main/services/settingLibrary'
+import { createManualCandidate } from '../../src/main/services/creation'
 import { createTestDatabase, localTime, type TestDatabase } from './helpers'
 
 /**
@@ -202,5 +203,73 @@ describe('agent executor', () => {
     expect(
       fixture.db.select({ id: schema.works.id }).from(schema.works).all().map((row) => row.id),
     ).toContain(createdId)
+  })
+
+  it('work.create 把新作品 id 放进 nextWorkId，运行时据此切作用域', async () => {
+    const outcome = await run(step(1, 'work.create', { title: '第二本' }), workId)
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    const createdId = outcome.result.workId as string
+    expect(createdId).not.toBe(workId)
+    expect(outcome.nextWorkId).toBe(createdId)
+  })
+
+  it('setting.update 只改点名的那几项，before 留全字段快照', async () => {
+    const created = await run(
+      step(1, 'setting.create', { type: 'creature', name: '黑牙', summary: '缺角的黑色幼兽' }),
+    )
+    expect(created.ok).toBe(true)
+    if (!created.ok) return
+    const entityId = created.result.entityId as string
+
+    const updated = await run(
+      step(2, 'setting.update', { entityId, summary: '缺右耳的黑色幼兽', type: 'creature' }),
+    )
+    expect(updated.ok).toBe(true)
+    if (!updated.ok) return
+    expect(updated.before.summary).toBe('缺角的黑色幼兽')
+    expect(updated.before.type).toBe('creature')
+    expect(updated.result.entityId).toBe(entityId)
+    expect(getSettingEntity(fixture.db, entityId)?.summary).toBe('缺右耳的黑色幼兽')
+    expect(getSettingEntity(fixture.db, entityId)?.name).toBe('黑牙')
+  })
+
+  it('setting.update 改不到别的作品的条目', async () => {
+    const other = createWork(fixture.db, { title: '别的作品', genre: null, synopsis: '', targetWords: null }, NOW)
+    const foreign = await run(
+      step(1, 'setting.create', { type: 'creature', name: '别人的兽' }),
+      other.work.id,
+    )
+    expect(foreign.ok).toBe(true)
+    if (!foreign.ok) return
+    const outcome = await run(
+      step(2, 'setting.update', { entityId: foreign.result.entityId as string, summary: '串台' }),
+    )
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    expect(outcome.code).toBe('NOT_FOUND')
+  })
+
+  it('candidate.finalize 把候选正文写回章节，before 留旧文本', async () => {
+    const candidate = createManualCandidate(fixture.db, chapterId, '初稿', '血腥味先到，声音后到。', NOW)
+    const outcome = await run(
+      step(1, 'candidate.finalize', { candidateId: candidate.id }, 'destructive'),
+    )
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.before.text).toBe('')
+    expect(typeof outcome.result.appliedHash).toBe('string')
+    expect(getChapterContent(fixture.db, chapterId)?.content.content?.[0]?.content?.[0]?.text).toBe(
+      '血腥味先到，声音后到。',
+    )
+  })
+
+  it('candidate.finalize 的候选不存在时明确失败，不误写正文', async () => {
+    const outcome = await run(
+      step(1, 'candidate.finalize', { candidateId: 'missing-candidate' }, 'destructive'),
+    )
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    expect(outcome.code).toBe('target_missing')
   })
 })

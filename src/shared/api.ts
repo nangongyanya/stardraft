@@ -1,4 +1,6 @@
 import type { CreationApi, CreationProviderConfig } from './creation'
+import type { AgentEvent, AgentRunView, AgentSendResult, AgentSessionView } from './agent'
+import type { AgentProviderStatus, AgentSessionDetail } from './agentSchemas'
 import type {
   AiApplyCommitRequest,
   AiCommitRevertRequest,
@@ -69,6 +71,7 @@ import type {
   SettingEntitySummary,
   SettingLibraryChapterLookup,
   StartupStatus,
+  InviteStatus,
   Theme,
   TodayStats,
   TrashItem,
@@ -104,6 +107,36 @@ import type {
   WritingTimeStatsView,
 } from './types'
 import type { SampleWork } from '@core/sample-work'
+
+export interface AgentApi {
+  sessions: {
+    create(input: { workId: string | null; title?: string }): Promise<Result<AgentSessionView>>
+    list(workId: string | null): Promise<Result<AgentSessionView[]>>
+    get(sessionId: string): Promise<Result<AgentSessionDetail>>
+    rename(sessionId: string, title: string): Promise<Result<AgentSessionView>>
+    delete(sessionId: string): Promise<Result<null>>
+    clearAll(workId: string | null): Promise<Result<null>>
+  }
+  messages: {
+    send(input: { sessionId: string; text: string; viewLabel?: string | null }): Promise<Result<AgentSendResult>>
+  }
+  runs: {
+    get(runId: string): Promise<Result<AgentRunView>>
+    list(sessionId: string): Promise<Result<AgentRunView[]>>
+    confirm(runId: string): Promise<Result<AgentRunView>>
+    confirmStep(input: { runId: string; stepId: string; approve: boolean }): Promise<Result<null>>
+    cancel(runId: string): Promise<Result<AgentRunView>>
+    rollback(runId: string): Promise<Result<AgentRunView>>
+    answer(input: { runId: string; field: string; value: string }): Promise<Result<{ planned: boolean }>>
+    revalidate(input: { runId: string; edits: Array<{ seq: number; args: Record<string, unknown> }> }): Promise<Result<AgentRunView>>
+    retryStep(input: { runId: string; stepId: string }): Promise<Result<null>>
+    skipStep(input: { runId: string; stepId: string }): Promise<Result<null>>
+    resume(runId: string): Promise<Result<null>>
+    stop(runId: string): Promise<Result<null>>
+  }
+  providers: { status(): Promise<Result<AgentProviderStatus>> }
+  onEvent(listener: (event: AgentEvent) => void): () => void
+}
 
 export interface StardraftApi {
   bootstrap(): Promise<Result<BootstrapData>>
@@ -377,8 +410,13 @@ export interface StardraftApi {
     }
   }
   coCreation: CreationApi
+  /** v2.0 星尘助手：单通道 `agent:invoke` + 事件流 `agent:event`。 */
+  agent: AgentApi
   app: {
     startupStatus(): Promise<Result<StartupStatus>>
+    /** 邀请码激活（本机校验，通过后写本机 KV，不入作品数据）。 */
+    inviteStatus(): Promise<Result<InviteStatus>>
+    redeemInvite(code: string): Promise<Result<InviteStatus>>
     openDataDir(): Promise<Result<null>>
     copyDataDirPath(): Promise<Result<null>>
     copyText(text: string): Promise<Result<boolean>>

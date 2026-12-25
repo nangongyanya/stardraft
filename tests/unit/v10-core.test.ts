@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cloneSampleWork, SAMPLE_WORK } from '@core/sample-work'
 import { countDoc } from '@core/word-count'
-import { SHORTCUT_HELP_ITEMS } from '@core/shortcuts'
+import { SHORTCUT_HELP_ITEMS, TOGGLE_ASSISTANT_EVENT } from '@core/shortcuts'
 import { contrastRatio, parseHexColor } from '@core/contrast'
 import {
   OPEN_SOURCE_REPOSITORY_URL,
@@ -65,6 +65,12 @@ describe('v1.0 bundled sample and shortcut help data', () => {
     expect(SHORTCUT_HELP_ITEMS.find((item) => item.id === 'save')?.keys).toEqual(['Ctrl', 'S'])
     expect(SHORTCUT_HELP_ITEMS.find((item) => item.id === 'search')?.keys).toEqual(['Ctrl', 'F'])
     expect(SHORTCUT_HELP_ITEMS.find((item) => item.id === 'focus')?.keys).toEqual(['Ctrl', 'Shift', 'F'])
+  })
+
+  it('exposes Ctrl+J for the assistant toggle', () => {
+    const item = SHORTCUT_HELP_ITEMS.find((entry) => entry.id === 'assistant')
+    expect(item?.keys).toEqual(['Ctrl', 'J'])
+    expect(TOGGLE_ASSISTANT_EVENT).toBe('stardraft:toggle-assistant')
   })
 
   it('computes WCAG contrast and rejects malformed colors', () => {

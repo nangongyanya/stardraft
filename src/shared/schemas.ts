@@ -149,6 +149,11 @@ export const copyTextRequestSchema = z.object({ text: z.string().max(5_000_000) 
 
 export const openRepositoryRequestSchema = z.object({ channel: z.enum(['gitee', 'github']) }).strict()
 
+/** 邀请码：允许中文，长度按「去空白后 1–64 字」收，具体对不对交给码表判断。 */
+export const inviteRedeemRequestSchema = z
+  .object({ code: z.string().trim().min(1, '请先填邀请码').max(64) })
+  .strict()
+
 export const workIdRequestSchema = z.object({ workId: idSchema }).strict()
 export const workUpdateRequestSchema = z
   .object({ workId: idSchema, input: workInputSchema })

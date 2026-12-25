@@ -19,10 +19,24 @@ export type AgentCompensationKind =
   | 'delete_chapter'
   | 'restore_outline'
   | 'delete_setting'
+  | 'restore_setting'
   | 'delete_candidate'
   | 'restore_chapter_text'
+  | 'undo_candidate_finalize'
   | 'recreate_chapter'
   | 'undo_batch_replace'
+
+/** `setting.update` 的旧值快照（全字段，更新是整条覆盖）。 */
+export interface AgentSettingSnapshot {
+  entityId: string
+  type: string
+  name: string
+  summary: string
+  details: string
+  aliases: string[]
+  tags: string[]
+  chapterIds: string[]
+}
 
 export interface AgentRecreatedChapter {
   chapterId: string
@@ -49,10 +63,21 @@ export type AgentCompensationAction =
       label: string
     }
   | { seq: number; kind: 'delete_setting'; entityId: string; label: string }
+  | { seq: number; kind: 'restore_setting'; snapshot: AgentSettingSnapshot; label: string }
   | { seq: number; kind: 'delete_candidate'; candidateId: string; label: string }
   | {
       seq: number
       kind: 'restore_chapter_text'
+      chapterId: string
+      title: string
+      text: string
+      appliedHash: string | null
+      label: string
+    }
+  | {
+      seq: number
+      kind: 'undo_candidate_finalize'
+      candidateId: string
       chapterId: string
       title: string
       text: string
@@ -77,6 +102,10 @@ function text(value: unknown): string | null {
 
 function num(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function strArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
 function manual(seq: number, tool: string, reason: string): AgentCompensationAction {
@@ -119,6 +148,38 @@ function compensateOne(step: CompensableStep): AgentCompensationAction | null {
       const entityId = text(result.entityId) ?? text(result.id)
       if (entityId === null) return manual(step.seq, step.tool, '没记住新建设定的 id。')
       return { seq: step.seq, kind: 'delete_setting', entityId, label: '撤销新增设定' }
+    }
+    case 'setting.update': {
+      const entityId = text(before.entityId) ?? text(result.entityId) ?? text(result.id)
+      if (entityId === null) return manual(step.seq, step.tool, '没记住这条设定的 id，无法恢复旧内容。')
+      const snapshot: AgentSettingSnapshot = {
+        entityId,
+        type: text(before.type) ?? 'character',
+        name: text(before.name) ?? '未命名',
+        summary: typeof before.summary === 'string' ? before.summary : '',
+        details: typeof before.details === 'string' ? before.details : '',
+        aliases: strArray(before.aliases),
+        tags: strArray(before.tags),
+        chapterIds: strArray(before.chapterIds),
+      }
+      return { seq: step.seq, kind: 'restore_setting', snapshot, label: '恢复设定旧内容' }
+    }
+    case 'candidate.finalize': {
+      const candidateId = text(before.candidateId) ?? text(result.candidateId) ?? text(result.id)
+      const chapterId = text(before.chapterId) ?? text(result.chapterId)
+      if (candidateId === null || chapterId === null) {
+        return manual(step.seq, step.tool, '没记住候选稿或章节 id，无法撤销采用。')
+      }
+      return {
+        seq: step.seq,
+        kind: 'undo_candidate_finalize',
+        candidateId,
+        chapterId,
+        title: text(before.title) ?? '',
+        text: typeof before.text === 'string' ? before.text : '',
+        appliedHash: text(result.appliedHash),
+        label: '撤销采用候选稿',
+      }
     }
     case 'candidate.create': {
       const candidateId = text(result.candidateId) ?? text(result.id)

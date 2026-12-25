@@ -20,6 +20,7 @@ import type {
   WorkPackagePickResult,
 } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/ipc'
+import { isInviteCodeValid } from '@shared/invite'
 import {
   chapterCreateRequestSchema,
   chapterDeleteRequestSchema,
@@ -33,6 +34,7 @@ import {
   emptyRequestSchema,
   copyTextRequestSchema,
   openRepositoryRequestSchema,
+  inviteRedeemRequestSchema,
   exportRequestSchema,
   exportFilesRequestSchema,
   importPreviewRequestSchema,
@@ -132,9 +134,11 @@ import {
   saveDraft,
 } from '../services/chapters'
 import {
+  getInviteActivated,
   getSettings,
   getTourSettings,
   getWritingRhythm,
+  markInviteActivated,
   setDailyGoal,
   markOnboardingSeen,
   setTheme,
@@ -192,6 +196,8 @@ import type { StoryRunRequest } from '@shared/story'
 import type { StoryBibleRuntime } from '../services/storyRuntime'
 import type { CreationRuntime } from '../services/creationRuntime'
 import { handleCreationRequest } from '../services/creationHandlers'
+import type { AgentRuntime } from '../services/agent/runtime'
+import { handleAgentRequest } from '../services/agent/ipc'
 import {
   adoptStorySummaryDraft, createStoryEntry, deleteStorySummaryDraft, getStoryOverview, listStoryProposals,
   listStoryReports, listStoryEntries, listStorySummaries, listStoryVoiceProfiles, resolveStoryProposals,
@@ -330,6 +336,8 @@ export interface InvokeDependencies {
   updateService?: UpdateService
   storyRuntime?: StoryBibleRuntime
   creationRuntime?: CreationRuntime
+  /** v2.0 星尘助手运行时。 */
+  agentRuntime?: AgentRuntime
   /** v1.6 写作节律运行时（计时唯一真相）。 */
   rhythm?: RhythmRuntime
   /** v1.6 外观：字体目录与文件选择对话框。 */
@@ -378,6 +386,18 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.appStartupStatus:
       parseRequest(emptyRequestSchema, payload)
       return deps.getStartupStatus()
+    case IPC_CHANNELS.appInviteStatus:
+      parseRequest(emptyRequestSchema, payload)
+      // E2E 一律视为已激活，否则每个用例都要先过邀请码；正式运行只看本机标记。
+      return { activated: process.env.STARDRAFT_E2E === '1' || getInviteActivated(deps.db) }
+    case IPC_CHANNELS.appRedeemInvite: {
+      const { code } = parseRequest(inviteRedeemRequestSchema, payload)
+      if (!isInviteCodeValid(code)) {
+        throw new AppError('VALIDATION_FAILED', '邀请码不对，请再核对一下；没有码可以关注「星尘手稿」公众号发送「邀请码」获取。')
+      }
+      markInviteActivated(deps.db, deps.now())
+      return { activated: true }
+    }
     case IPC_CHANNELS.appOpenDataDir:
       parseRequest(emptyRequestSchema, payload)
       await deps.openDataDir()
@@ -1150,6 +1170,10 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
     case IPC_CHANNELS.coCreationInvoke: {
       const request = parseRequest(creationInvokeRequestSchema, payload)
       return handleCreationRequest(deps.db, request, deps.now(), deps.creationRuntime)
+    }
+    case IPC_CHANNELS.agentInvoke: {
+      if (deps.agentRuntime === undefined) throw new AppError('AI_NOT_CONFIGURED', '星尘助手暂不可用。')
+      return handleAgentRequest({ runtime: deps.agentRuntime, db: deps.db }, payload)
     }
     default:
       throw new AppError('VALIDATION_FAILED', `不支持的 IPC 通道：${channel}`)

@@ -1345,3 +1345,7 @@ export type CreationPlanProposalRow = typeof creationPlanProposals.$inferSelect
 export type CreationReviewFindingRow = typeof creationReviewFindings.$inferSelect
 export type CreationMemoryProposalRow = typeof creationMemoryProposals.$inferSelect
 export type CreationCarryPackRow = typeof creationCarryPacks.$inferSelect
+export type AgentSessionRow = typeof agentSessions.$inferSelect
+export type AgentMessageRow = typeof agentMessages.$inferSelect
+export type AgentRunRow = typeof agentRuns.$inferSelect
+export type AgentStepRow = typeof agentSteps.$inferSelect

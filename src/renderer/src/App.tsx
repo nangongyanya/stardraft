@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import type { SearchHit, TourProgressDto } from '@shared/types'
 import { ADVANCED_TOUR_STEPS, BASE_TOUR_STEPS, SAMPLE_WORK_TITLE, shouldPromptResume, type TourAction, type TourId, type TourStep } from '@core/tour-steps'
+import { TOGGLE_ASSISTANT_EVENT } from '@core/shortcuts'
 import { useAppStore } from './stores/appStore'
 import { handleCloseRequested } from './lib/closeBridge'
 import { applyTypographyToDocument, applyImportedFontFaces } from './lib/typography'
 import { applyAppearanceToDocument } from './lib/appearance'
 import { LibraryPage } from './components/LibraryPage'
 import { WorkspacePage } from './components/WorkspacePage'
+import { InviteGate } from './components/InviteGate'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { StartupErrorScreen } from './components/StartupErrorScreen'
 import { SearchDialog } from './components/SearchDialog'
@@ -68,6 +70,37 @@ export function App() {
   const [tourFormClose, setTourFormClose] = useState(0)
   const [tourNav, setTourNav] = useState<TourNavSignal | null>(null)
   const [tourFill, setTourFill] = useState<TourFillSignal | null>(null)
+  /**
+   * 邀请码激活（所有者定案：没输对就进不到书库）。
+   * `checked` 为 false 时先不画书库，避免闪一下内容再被挡住。
+   */
+  const [invite, setInvite] = useState<{ checked: boolean; activated: boolean }>({
+    checked: false,
+    activated: false,
+  })
+
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const result = await window.stardraft.app.inviteStatus()
+        if (!alive) return
+        setInvite({ checked: true, activated: result.ok ? result.data.activated : false })
+      } catch {
+        if (alive) setInvite({ checked: true, activated: false })
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  async function redeemInvite(code: string): Promise<string | null> {
+    const result = await window.stardraft.app.redeemInvite(code)
+    if (!result.ok) return result.error.message
+    setInvite({ checked: true, activated: true })
+    return null
+  }
 
   useEffect(() => {
     void bootstrap()
@@ -120,11 +153,24 @@ export function App() {
         setBatchReplaceQuery('')
         setBatchReplaceWorkId(currentWorkId)
         setBatchReplaceOpen(true)
+        return
+      }
+      // Ctrl+J：打开 / 收起星尘助手；页面各自监听信号，这里只管收键和挡弹窗。
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'j' &&
+        !event.isComposing
+      ) {
+        if (settingsOpen || searchOpen || shortcutsOpen || batchReplaceOpen) return
+        event.preventDefault()
+        window.dispatchEvent(new Event(TOGGLE_ASSISTANT_EVENT))
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [currentWorkId, batchReplaceOpen, settingsOpen, searchOpen])
+  }, [currentWorkId, batchReplaceOpen, settingsOpen, searchOpen, shortcutsOpen])
 
   function openSettings(tab: SettingsTab = 'appearance'): void {
     setSettingsTab(tab)
@@ -289,6 +335,22 @@ export function App() {
 
   if (status === 'error') {
     return <StartupErrorScreen onRetry={() => void bootstrap()} />
+  }
+
+  // 还没查到激活状态：继续显示启动屏，别让书库先闪一下。
+  if (!invite.checked) {
+    return (
+      <div className="boot-screen" role="status">
+        <div className="boot-mark">
+          <Sparkles size={24} strokeWidth={1.5} />
+        </div>
+        <p>正在准备你的书库…</p>
+      </div>
+    )
+  }
+
+  if (!invite.activated) {
+    return <InviteGate onSubmit={redeemInvite} />
   }
 
   return (

@@ -24,6 +24,8 @@ interface OutlineViewProps {
   onPaneChange: (pane: 'chapter' | 'work') => void
   onTreeUpdated: (tree: WorkTree) => void
   onSelectChapter: (chapterId: string) => Promise<void>
+  /** 外部（星尘助手）改过库后 +1：同步已保存文本；本地有未保存改动时不覆盖。 */
+  externalRevision?: number
 }
 
 type SaveState = { status: 'idle' | 'saving' | 'saved' | 'error'; message: string | null }
@@ -37,7 +39,7 @@ function stateLabel(status: SaveState['status'], dirty: boolean): string {
 }
 
 export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(function OutlineView(
-  { tree, activeChapterId, readOnly, pane, onPaneChange, onTreeUpdated, onSelectChapter },
+  { tree, activeChapterId, readOnly, pane, onPaneChange, onTreeUpdated, onSelectChapter, externalRevision },
   ref,
 ) {
   const chapters = tree.volumes.flatMap((volume) =>
@@ -303,6 +305,20 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
     setWorkDraftState(tree.workOutline)
     setWorkSavedState(tree.workOutline)
   }, [tree.workOutline])
+
+  // 助手改过库之后同步当前章的已保存大纲；本地还有未保存改动时保持原样。
+  useEffect(() => {
+    if (externalRevision === undefined || externalRevision === 0) return
+    if (chapterDraftRef.current !== chapterSavedRef.current) return
+    const outline = chapters.find((chapter) => chapter.id === activeChapterId)?.outline ?? ''
+    if (outline === chapterSavedRef.current) return
+    chapterDraftRef.current = outline
+    chapterSavedRef.current = outline
+    setChapterDraftState(outline)
+    setChapterSavedState(outline)
+    // 只在外部信号变化时同步，避免把用户输入判成等值而反复重设。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalRevision])
 
   useEffect(
     () => () => {

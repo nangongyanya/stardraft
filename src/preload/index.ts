@@ -4,10 +4,17 @@ import { IPC_CHANNELS } from '@shared/ipc'
 import type { AiStreamEvent, ExportProgress, Result, RhythmSnapshot, UpdateStatus } from '@shared/types'
 import type { StoryRunEvent } from '@shared/story'
 import type { CreationInvokeRequest, CreationResultMap, CreationRunView } from '@shared/creation'
+import type { AgentEvent } from '@shared/agent'
+import type { AgentInvokeRequest, AgentProviderStatus, AgentSessionDetail } from '@shared/agentSchemas'
+import type { AgentRunView, AgentSendResult, AgentSessionView } from '@shared/agent'
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   const result: unknown = ipcRenderer.invoke(channel, payload)
   return result as Promise<Result<T>>
+}
+
+function invokeAgent<T>(request: AgentInvokeRequest): Promise<Result<T>> {
+  return invoke<T>('agent:invoke', request)
 }
 
 function invokeCreation<K extends CreationInvokeRequest['op']>(request: Extract<CreationInvokeRequest, { op: K }>): Promise<Result<CreationResultMap[K]>> {
@@ -363,8 +370,48 @@ const api: StardraftApi = {
     },
     stats: { tokens: (workId) => invokeCreation({ op: 'stats.tokens', workId }) },
   },
+  agent: {
+    sessions: {
+      create: (input) => invokeAgent<AgentSessionView>({ op: 'sessions.create', workId: input.workId, ...(input.title === undefined ? {} : { title: input.title }) }),
+      list: (workId) => invokeAgent<AgentSessionView[]>({ op: 'sessions.list', workId }),
+      get: (sessionId) => invokeAgent<AgentSessionDetail>({ op: 'sessions.get', sessionId }),
+      rename: (sessionId, title) => invokeAgent<AgentSessionView>({ op: 'sessions.rename', sessionId, title }),
+      delete: (sessionId) => invokeAgent<null>({ op: 'sessions.delete', sessionId }),
+      clearAll: (workId) => invokeAgent<null>({ op: 'sessions.clearAll', workId }),
+    },
+    messages: {
+      send: (input) => invokeAgent<AgentSendResult>({
+        op: 'messages.send',
+        sessionId: input.sessionId,
+        text: input.text,
+        ...(input.viewLabel === undefined ? {} : { viewLabel: input.viewLabel }),
+      }),
+    },
+    runs: {
+      get: (runId) => invokeAgent<AgentRunView>({ op: 'runs.get', runId }),
+      list: (sessionId) => invokeAgent<AgentRunView[]>({ op: 'runs.list', sessionId }),
+      confirm: (runId) => invokeAgent<AgentRunView>({ op: 'runs.confirm', runId }),
+      confirmStep: (input) => invokeAgent<null>({ op: 'runs.confirmStep', runId: input.runId, stepId: input.stepId, approve: input.approve }),
+      cancel: (runId) => invokeAgent<AgentRunView>({ op: 'runs.cancel', runId }),
+      rollback: (runId) => invokeAgent<AgentRunView>({ op: 'runs.rollback', runId }),
+      answer: (input) => invokeAgent<{ planned: boolean }>({ op: 'runs.answer', runId: input.runId, field: input.field, value: input.value }),
+      revalidate: (input) => invokeAgent<AgentRunView>({ op: 'runs.revalidate', runId: input.runId, edits: input.edits }),
+      retryStep: (input) => invokeAgent<null>({ op: 'runs.retryStep', runId: input.runId, stepId: input.stepId }),
+      skipStep: (input) => invokeAgent<null>({ op: 'runs.skipStep', runId: input.runId, stepId: input.stepId }),
+      resume: (runId) => invokeAgent<null>({ op: 'runs.resume', runId }),
+      stop: (runId) => invokeAgent<null>({ op: 'runs.stop', runId }),
+    },
+    providers: { status: () => invokeAgent<AgentProviderStatus>({ op: 'providers.status' }) },
+    onEvent: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, payload: AgentEvent): void => listener(payload)
+      ipcRenderer.on(IPC_CHANNELS.agentEvent, wrapped)
+      return () => { ipcRenderer.removeListener(IPC_CHANNELS.agentEvent, wrapped) }
+    },
+  },
   app: {
     startupStatus: () => invoke('app:startupStatus'),
+    inviteStatus: () => invoke('app:inviteStatus'),
+    redeemInvite: (code: string) => invoke('app:redeemInvite', { code }),
     openDataDir: () => invoke('app:openDataDir'),
     copyDataDirPath: () => invoke('app:copyDataDirPath'),
     copyText: (text: string) => invoke('app:copyText', { text }),

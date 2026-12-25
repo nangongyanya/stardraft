@@ -127,6 +127,27 @@ const candidateCreateArgs = z
   })
   .strict()
 
+const settingUpdateArgs = z
+  .object({
+    entityId: agentIdOrRefSchema,
+    type: settingTypeSchema.optional(),
+    name: trimmed(1, 40).optional(),
+    summary: z.string().max(200).optional(),
+    details: z.string().max(4000).optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.type !== undefined ||
+      value.name !== undefined ||
+      value.summary !== undefined ||
+      value.details !== undefined,
+    { message: '至少要改一处：type / name / summary / details' },
+  )
+
+/** 采用候选稿：把候选正文写回章节（走共创的定稿通道，带乐观并发校验）。 */
+const candidateFinalizeArgs = z.object({ candidateId: agentIdOrRefSchema }).strict()
+
 const chapterOverwriteArgs = z
   .object({
     chapterId: agentIdOrRefSchema,
@@ -280,6 +301,27 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
     describe: (_args, ctx) => `为「${ctx.labels.chapter ?? '指定章节'}」生成候选稿`,
     impact: (_args, ctx) => [
       { kind: 'chapter', label: `候选稿：${ctx.labels.chapter ?? '指定章节'}（不写入正文）` },
+    ],
+  },
+  'candidate.finalize': {
+    name: 'candidate.finalize',
+    argsHint: 'candidateId',
+    level: 'destructive',
+    argsSchema: candidateFinalizeArgs,
+    describe: (_args, ctx) => `采用候选稿写入「${ctx.labels.chapter ?? '指定章节'}」`,
+    impact: (_args, ctx) => [
+      { kind: 'chapter', label: `采用候选稿：${ctx.labels.chapter ?? '指定章节'}（覆盖正文）` },
+    ],
+  },
+  'setting.update': {
+    name: 'setting.update',
+    argsHint: 'entityId; type?; name?; summary?; details?',
+    level: 'write',
+    argsSchema: settingUpdateArgs,
+    describe: (args) =>
+      args['name'] === undefined ? '改一条已有设定' : `改设定「${shortLabel(args['name'], '未命名')}」`,
+    impact: (args) => [
+      { kind: 'setting', label: `更新设定「${shortLabel(args['name'], '已有条目')}」` },
     ],
   },
   'chapter.overwrite': {

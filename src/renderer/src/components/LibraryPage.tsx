@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { WorkPackagePreview, WorkSummary } from '@shared/types'
 import { progressPercent } from '@core/progress'
+import { TOGGLE_ASSISTANT_EVENT } from '@core/shortcuts'
 import { useAppStore } from '../stores/appStore'
 import type { SettingsTab } from './SettingsDialog'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -23,6 +24,9 @@ import { WorkFormDialog, type WorkFormPrefill } from './WorkFormDialog'
 import { TOUR_WORK_PREFILL } from '../lib/tour-fill'
 import { CreativeCenterDialog } from './CreativeCenterDialog'
 import { AiAssistantDialog } from './AiAssistantDialog'
+import { AssistantPane } from './AssistantPane'
+import { AssistantBall } from './AssistantBall'
+import type { AgentRunView } from '@shared/agent'
 import { HomeFooter } from './HomeFooter'
 import { RecycleBinDialog } from './RecycleBinDialog'
 import { WorkPackageImportDialog } from './WorkPackageImportDialog'
@@ -41,6 +45,8 @@ interface LibraryPageProps {
 }
 
 type FormState = { mode: 'create' } | { mode: 'edit'; work: WorkSummary } | null
+
+const LIBRARY_ASSISTANT_KEY = 'stardraft.assistant.libraryCollapsed'
 
 interface DeleteTarget {
   work: WorkSummary
@@ -70,6 +76,42 @@ export function LibraryPage({
   const [deleting, setDeleting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
+  /**
+   * 书库里的星尘助手（v2.0）：没有作品作用域时只能新建作品，进作品后才能改稿。
+   * 第一次进来（本机没记过收起）默认展开，否则新用户根本不知道有这个功能。
+   */
+  const [assistantOpen, setAssistantOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(LIBRARY_ASSISTANT_KEY) !== '1'
+    } catch {
+      return true
+    }
+  })
+  const toggleAssistant = useCallback((next: boolean) => {
+    setAssistantOpen(next)
+    try {
+      window.localStorage.setItem(LIBRARY_ASSISTANT_KEY, next ? '0' : '1')
+    } catch {
+      /* 存不了就只用本次会话的展开态 */
+    }
+  }, [])
+  // Ctrl+J（App 层收键后广播）：书库页同样能翻转助手列。
+  useEffect(() => {
+    function onToggleAssistant(): void {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return
+      toggleAssistant(!assistantOpen)
+    }
+    window.addEventListener(TOGGLE_ASSISTANT_EVENT, onToggleAssistant)
+    return () => window.removeEventListener(TOGGLE_ASSISTANT_EVENT, onToggleAssistant)
+  }, [assistantOpen, toggleAssistant])
+  const handleAgentSettled = (run: AgentRunView): void => {
+    if (run.intent !== 'build_work' || run.workId === null) return
+    const target = run.workId
+    void (async () => {
+      await refreshWorks()
+      onOpenWork(target)
+    })()
+  }
   useEffect(() => {
     if (createSignal <= 0) return
     setActionError(null)
@@ -303,7 +345,8 @@ export function LibraryPage({
         </div>
       ) : null}
 
-      <main className="library-main">
+      <div className="library-body">
+        <main className="library-main">
         <div className="library-content">
           <div className="library-heading">
             <div>
@@ -471,7 +514,20 @@ export function LibraryPage({
           ) : null}
           <HomeFooter />
         </div>
-      </main>
+        </main>
+
+        {assistantOpen ? (
+          <AssistantPane
+            workId={null}
+            workTitle={null}
+            onCollapse={() => toggleAssistant(false)}
+            onOpenAiSettings={() => setAiOpen(true)}
+            onSettled={handleAgentSettled}
+          />
+        ) : (
+          <AssistantBall onOpen={() => toggleAssistant(true)} />
+        )}
+      </div>
 
       <WorkFormDialog
         open={formState !== null}

@@ -8,7 +8,13 @@ import type {
 } from '@shared/story'
 import type { CreationProviderConfig } from '@shared/creation'
 
-interface Props { workId: string; tree: WorkTree; activeChapterId: string | null }
+interface Props {
+  workId: string
+  tree: WorkTree
+  activeChapterId: string | null
+  /** 外部（星尘助手）改过库后 +1：只重拉数据，不重置页签与表单。 */
+  refreshToken?: number
+}
 type Tab = 'overview' | 'pending' | 'entries' | 'timeline' | 'threads' | 'summaries' | 'voice' | 'reports'
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'overview', label: '总览' }, { id: 'pending', label: '待确认' }, { id: 'entries', label: '人物与事实' }, { id: 'timeline', label: '时间线' },
@@ -376,6 +382,7 @@ function TimelineCard({ event, chapters, busy, runAction }: { event: TimelineEve
       <strong>{event.title}</strong>
       <span className="sb-badge">{event.timeLabel.trim() === '' ? '故事时间未定' : event.timeLabel}</span>
       <span className="sb-badge">时间类型：{TIME_KIND_LABEL[event.timeKind]}</span>
+      {event.description.trim().length > 0 ? <MarkdownPreviewButton source={event.description} title="事件描述" className="btn btn-ghost btn-small sb-head-action" /> : null}
     </div>
     <p className="sb-editor-description">{event.description || '暂无描述'}</p>
     <p className="field-help">关联章节 {event.chapterIds.length} 个{event.chapterIds.length > 0 ? '：' + event.chapterIds.map(title).join('、') : ''}</p>
@@ -475,7 +482,7 @@ function ChapterScopePicker({ volumes, selectedIds, activeChapterId, disabled, o
   </section>
 }
 
-export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.JSX.Element {
+export function StoryBibleView({ workId, tree, activeChapterId, refreshToken = 0 }: Props): React.JSX.Element {
   const [tab, setTab] = useState<Tab>('overview')
   const [overview, setOverview] = useState<StoryOverview | null>(null)
   const [entries, setEntries] = useState<StoryEntryView[]>([])
@@ -531,7 +538,7 @@ export function StoryBibleView({ workId, tree, activeChapterId }: Props): React.
     const ent = await window.stardraft.settingLibrary.listEntities(workId)
     if (seq === refreshSeq.current && ent.ok) setEntities(ent.data)
   }, [workId])
-  useEffect(() => { void refresh() }, [refresh, tab])
+  useEffect(() => { void refresh() }, [refresh, tab, refreshToken])
   useEffect(() => {
     // 保存或取消后回到刚改过的那一条，避免列表重新渲染后把读者丢到别处。
     if (showForm) return

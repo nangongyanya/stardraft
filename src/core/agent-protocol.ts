@@ -58,7 +58,7 @@ export const agentStepStatusSchema = z.enum([
 export type AgentStepStatus = z.infer<typeof agentStepStatusSchema>
 
 /** `$step:N` / `$step:N.field`：引用计划里第 N 步（1-based）的产出。 */
-export const AGENT_STEP_REF_PATTERN = /^\$step:([1-9][0-9]*)(?:\.([a-zA-Z][a-zA-Z0-9]*))?$/
+export const AGENT_STEP_REF_PATTERN = /^\$step:([1-9][0-9]*)((?:\.[A-Za-z][A-Za-z0-9]*|\.[0-9]+)*)$/
 
 export const agentIdOrRefSchema = z.union([
   z.uuid(),
@@ -120,7 +120,9 @@ function resolveRefValue(raw: string, seq: number, bySeq: Map<number, AgentStepR
   const match = AGENT_STEP_REF_PATTERN.exec(raw)
   if (match === null) return raw
   const target = Number.parseInt(match[1]!, 10)
-  const field = match[2] ?? 'id'
+  // `$step:2` 默认取 id；`$step:1.volumes.0.id` 按路径逐段走（字段或数组下标）。
+  const segments = match[2] === undefined || match[2].length === 0 ? ['id'] : match[2].slice(1).split('.')
+  const path = segments.join('.')
   if (target >= seq) {
     throw new AgentRefError(`第 ${seq} 步引用了第 ${target} 步，只能引用更早的步骤。`)
   }
@@ -128,15 +130,20 @@ function resolveRefValue(raw: string, seq: number, bySeq: Map<number, AgentStepR
   if (source === undefined) {
     throw new AgentRefError(`第 ${seq} 步引用的第 ${target} 步不存在。`)
   }
-  const result = source.result
-  if (result === null) {
+  if (source.result === null) {
     throw new AgentRefError(`第 ${seq} 步引用的第 ${target} 步没有产出。`)
   }
-  const value = result[field]
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new AgentRefError(`第 ${seq} 步引用的第 ${target} 步缺少「${field}」。`)
+  let cursor: unknown = source.result
+  for (const segment of segments) {
+    if (!isPlainObject(cursor) && !Array.isArray(cursor)) {
+      throw new AgentRefError(`第 ${seq} 步引用的第 ${target} 步里没有「${path}」。`)
+    }
+    cursor = (cursor as Record<string, unknown>)[segment]
   }
-  return value
+  if (typeof cursor !== 'string' || cursor.length === 0) {
+    throw new AgentRefError(`第 ${seq} 步引用的第 ${target} 步缺少「${path}」。`)
+  }
+  return cursor
 }
 
 function resolveValue(

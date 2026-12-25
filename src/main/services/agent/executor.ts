@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { SettingEntityType } from '@shared/types'
 import type { AgentImpactItem, ValidatedAgentPlanStep } from '../../../core/agent-tools'
-import { hashCreationText } from '../creation'
+import { commitFinalize, hashCreationText, previewFinalize } from '../creation'
 import { plainTextToPmDoc } from '../../../core/creation-text'
 import { docToText } from '../../../core/document'
 import * as schema from '../../db/schema'
@@ -16,7 +16,7 @@ import {
 } from '../batchReplace'
 import { createChapter, deleteChapter, renameChapter, saveDraft } from '../chapters'
 import { saveChapterOutline, saveWorkOutline } from '../outlines'
-import { createSettingEntity, listSettingEntities } from '../settingLibrary'
+import { createSettingEntity, getSettingEntity, listSettingEntities, updateSettingEntity } from '../settingLibrary'
 import { listStoryEntries, runLocalStoryAudit } from '../story'
 import { createVolume, renameVolume } from '../volumes'
 import { createWork } from '../works'
@@ -71,6 +71,12 @@ export interface AgentStepSuccess {
   impact: AgentImpactItem[]
   /** 补偿所需的前置快照（无副作用时为空对象）。 */
   before: Record<string, unknown>
+  /**
+   * 本步把作用域切到新作品（只有 `work.create` 会带）：
+   * PRD P-7 —— 建作品属于创建动作，创建后自动把作用域切到新作品，
+   * 后续「建卷 / 建章 / 写大纲」才落在新书上，而不是串到用户当前打开的作品。
+   */
+  nextWorkId?: string
 }
 
 export interface AgentStepFailure {
@@ -303,6 +309,7 @@ function runSyncTool(
         result: { id: tree.work.id, workId: tree.work.id, title: tree.work.title },
         impact: [{ kind: 'work', label: `新建作品《${tree.work.title}》` }],
         before: {},
+        nextWorkId: tree.work.id,
       }
     }
 
@@ -404,6 +411,46 @@ function runSyncTool(
       }
     }
 
+    case 'setting.update': {
+      const workId = requireWorkId(scope)
+      const entityId = requireString(args, 'entityId')
+      const existing = getSettingEntity(db, entityId)
+      if (existing.workId !== workId) throw notFound('这条设定不在当前作品里。')
+      const nextType = optionalString(args, 'type') ?? existing.type
+      const nextName = optionalString(args, 'name') ?? existing.name
+      const nextSummary = typeof args.summary === 'string' ? args.summary : existing.summary
+      const nextDetails = typeof args.details === 'string' ? args.details : existing.details
+      const updated = updateSettingEntity(
+        db,
+        {
+          entityId,
+          type: nextType as SettingEntityType,
+          name: nextName,
+          aliases: existing.aliases,
+          tags: existing.tags,
+          summary: nextSummary,
+          details: nextDetails,
+          chapterIds: existing.chapterIds,
+        },
+        now,
+      )
+      return {
+        ok: true,
+        result: { id: updated.id, entityId: updated.id, name: updated.name, type: updated.type },
+        impact: [{ kind: 'setting', label: `更新设定「${updated.name}」` }],
+        before: {
+          entityId: existing.id,
+          type: existing.type,
+          name: existing.name,
+          summary: existing.summary,
+          details: existing.details,
+          aliases: existing.aliases,
+          tags: existing.tags,
+          chapterIds: existing.chapterIds,
+        },
+      }
+    }
+
     case 'chapter.overwrite': {
       const workId = requireWorkId(scope)
       const chapterId = requireString(args, 'chapterId')
@@ -472,6 +519,7 @@ export async function executeAgentStep(
 ): Promise<AgentStepOutcome> {
   try {
     if (step.tool === 'candidate.create') return await runCandidateCreate(deps, scope, step)
+    if (step.tool === 'candidate.finalize') return runCandidateFinalize(deps, scope, step)
     if (step.tool === 'batchReplace.run') return await runBatchReplace(deps, scope, step)
     return deps.db.transaction((tx) => runSyncTool(tx, scope, step, nowMs))
   } catch (error) {
@@ -508,6 +556,62 @@ async function runCandidateCreate(
     },
     impact: [{ kind: 'chapter', label: `生成候选稿《${generated.title}》（${generated.wordCount} 字）` }],
     before: {},
+  }
+}
+
+/**
+ * 采用候选稿：复用章节共创的定稿通道（`previewFinalize` + `commitFinalize`）。
+ *
+ * 走同步外通道的原因与 `candidate.create` 一样：`commitFinalize` 自己开事务，
+ * 不能套在外层单步事务里。它不重新生成正文，只把候选正文写回章节，
+ * 因此照样带乐观并发校验——正文或候选在你确认后被改过就拒绝写入。
+ */
+function runCandidateFinalize(
+  deps: AgentExecutorDeps,
+  scope: AgentStepScope,
+  step: ValidatedAgentPlanStep,
+): AgentStepOutcome {
+  const workId = requireWorkId(scope)
+  const candidateId = requireString(step.args, 'candidateId')
+  const row = deps.db
+    .select({ id: schema.creationCandidates.id, chapterId: schema.creationCandidates.chapterId })
+    .from(schema.creationCandidates)
+    .where(eq(schema.creationCandidates.id, candidateId))
+    .get()
+  if (row === undefined) return failure('target_missing', '这份候选稿不存在，可能已经被删掉了。')
+  assertChapterInWork(deps.db, workId, row.chapterId)
+  const preview = previewFinalize(deps.db, candidateId)
+  const committed = commitFinalize(
+    deps.db,
+    candidateId,
+    preview.baseChapterHash,
+    preview.baseChapterUpdatedAt,
+    preview.candidateHash,
+    deps.now(),
+  )
+  const after = getChapterContent(deps.db, committed.chapterId)
+  return {
+    ok: true,
+    result: {
+      id: candidateId,
+      candidateId,
+      chapterId: committed.chapterId,
+      wordCount: committed.wordCount,
+      appliedHash: after === null ? null : hashCreationText(docToText(after.content)),
+    },
+    impact: [
+      {
+        kind: 'chapter',
+        label: `采用候选稿写入《${preview.chapterTitle}》（${committed.wordCount} 字）`,
+      },
+    ],
+    before: {
+      candidateId,
+      chapterId: preview.chapterId,
+      title: preview.chapterTitle,
+      text: preview.beforeText,
+      updatedAt: preview.baseChapterUpdatedAt,
+    },
   }
 }
 

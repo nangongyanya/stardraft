@@ -37,6 +37,7 @@ import type {
   WorkTree,
 } from '@shared/types'
 import { chapterTitleSchema, volumeTitleSchema } from '@shared/schemas'
+import { TOGGLE_ASSISTANT_EVENT } from '@core/shortcuts'
 import { countDoc } from '@core/word-count'
 import { dailyProgressPercent, progressPercent } from '@core/progress'
 import { proseMirrorRangeForTextOffset } from '@core/search'
@@ -77,6 +78,9 @@ import {
 } from './CreativeCenterDialog'
 import { PreflightDialog } from './PreflightDialog'
 import { AiAssistantDialog, type AiAssistantContext } from './AiAssistantDialog'
+import { AssistantPane } from './AssistantPane'
+import { AssistantBall } from './AssistantBall'
+import type { AgentRunView } from '@shared/agent'
 import { WritingHud } from './WritingHud'
 import { fillDemoPeople, fillWorkOutline } from '../lib/tour-fill'
 import { useRhythmHeartbeat } from '../lib/use-rhythm-heartbeat'
@@ -206,11 +210,27 @@ export function WorkspacePage({
   const [wordCount, setWordCount] = useState(0)
   const [saveSnapshot, setSaveSnapshot] = useState<SaveSnapshot>(IDLE_SNAPSHOT)
   const [focusMode, setFocusMode] = useState(false)
+  const [assistantOpen, setAssistantOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('stardraft.assistant.collapsed') !== '1'
+    } catch {
+      return true
+    }
+  })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loadToken, setLoadToken] = useState(0)
   const [structureBusy, setStructureBusy] = useState(false)
   const structureLock = useRef(false)
+  /**
+   * 助手任务结案后的视图刷新信号（v2.0）：
+   * 大纲要同步被改过的已保存文本，故事圣经 / 共创要重拉数据。
+   */
+  const [outlineExternalRevision, setOutlineExternalRevision] = useState(0)
+  const [storyRefreshToken, setStoryRefreshToken] = useState(0)
+  const [creationReloadKey, setCreationReloadKey] = useState(0)
+  const saveStatusRef = useRef<SaveSnapshot['status']>('saved')
+  saveStatusRef.current = saveSnapshot.status
   const [actionError, setActionError] = useState<string | null>(null)
   const [workFormOpen, setWorkFormOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
@@ -237,6 +257,25 @@ export function WorkspacePage({
   const pendingTitleFocus = useRef(autoFocusTitle)
   const editorHandleRef = useRef<ChapterEditorHandle | null>(null)
   const reportWritingInput = useRhythmHeartbeat(workId, activeChapterId)
+  /** 助手侧栏的收起态只记本机（与悬浮条同口径），不入库。 */
+  const toggleAssistant = useCallback((next: boolean) => {
+    setAssistantOpen(next)
+    try {
+      window.localStorage.setItem('stardraft.assistant.collapsed', next ? '0' : '1')
+    } catch {
+      /* 存不了就只用本次会话的展开态 */
+    }
+  }, [])
+  // Ctrl+J（App 层收键后广播）：翻转右侧助手列；专注模式没有助手列，弹窗打开时不抢键。
+  useEffect(() => {
+    function onToggleAssistant(): void {
+      if (focusMode) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return
+      toggleAssistant(!assistantOpen)
+    }
+    window.addEventListener(TOGGLE_ASSISTANT_EVENT, onToggleAssistant)
+    return () => window.removeEventListener(TOGGLE_ASSISTANT_EVENT, onToggleAssistant)
+  }, [assistantOpen, focusMode, toggleAssistant])
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [dropKey, setDropKey] = useState<string | null>(null)
   const [view, setView] = useState<WorkspaceView>('write')
@@ -1333,6 +1372,62 @@ export function WorkspacePage({
     void switchWorkNow(nextWorkId)
   }
 
+  /**
+   * 助手任务结案：把库里的改动反映到当前视图。
+   *
+   * - 建了新作品 → 刷新作品列表并切过去（PRD P-7：建完自动切作用域）；
+   * - 当前视图有未保存草稿 → 只提示，绝不覆盖用户正在写的东西；
+   * - 其余情况 → 重读树，并让对应视图重新拉数据。
+   */
+  function handleAgentSettled(run: AgentRunView): void {
+    if (run.intent === 'build_work' && run.workId !== null && run.workId !== workId) {
+      const target = run.workId
+      void (async () => {
+        await useAppStore.getState().refreshWorks()
+        requestSwitchWork(target)
+      })()
+      return
+    }
+    const currentView = viewRef.current
+    if (currentView === 'outline') {
+      void (async () => {
+        const saved = await (outlineRef.current?.flush() ?? Promise.resolve(true))
+        if (!saved) {
+          setActionNotice('助手刚改过大纲；你这边还有没保存的改动，先保存一下再刷新。')
+          return
+        }
+        setOutlineExternalRevision((value) => value + 1)
+        setLoadToken((value) => value + 1)
+      })()
+      return
+    }
+    if (currentView === 'storyBible') {
+      setStoryRefreshToken((value) => value + 1)
+      setLoadToken((value) => value + 1)
+      return
+    }
+    if (currentView === 'settings') {
+      settingsRef.current?.reload()
+      setLoadToken((value) => value + 1)
+      return
+    }
+    if (currentView === 'coCreation') {
+      if (creationRef.current?.hasDirty() === true) {
+        setActionNotice('助手刚写过库；共创页还有没保存的改动，先处理一下再刷新。')
+        return
+      }
+      setCreationReloadKey((value) => value + 1)
+      setLoadToken((value) => value + 1)
+      return
+    }
+    if (saveStatusRef.current === 'dirty' || saveStatusRef.current === 'saving') {
+      setActionNotice('助手刚改过这部作品；本章还有没保存的改动，先把这一章存下来再刷新。')
+      return
+    }
+    setLoadToken((value) => value + 1)
+    setEditorRevision((value) => value + 1)
+  }
+
   function completeWorkSwitch(): void {
     const target = pendingSwitchWork
     setPendingSwitchWork(null)
@@ -2247,6 +2342,7 @@ export function WorkspacePage({
               onPaneChange={setOutlinePane}
               onTreeUpdated={applyTree}
               onSelectChapter={selectChapter}
+              externalRevision={outlineExternalRevision}
             />
           ) : view === 'threads' ? (
             <PlotThreadsView
@@ -2258,14 +2354,27 @@ export function WorkspacePage({
             />
           ) : (
             view === 'coCreation' ? (
-              <ChapterCreationView ref={creationRef} workId={workId} tree={currentTree} activeChapterId={activeChapterId} onDataChanged={() => void reloadAfterCreationChange()} />
+              <ChapterCreationView key={`cc-${creationReloadKey}`} ref={creationRef} workId={workId} tree={currentTree} activeChapterId={activeChapterId} onDataChanged={() => void reloadAfterCreationChange()} />
             ) : view === 'storyBible' ? (
-              <StoryBibleView workId={workId} tree={currentTree} activeChapterId={activeChapterId} />
+              <StoryBibleView workId={workId} tree={currentTree} activeChapterId={activeChapterId} refreshToken={storyRefreshToken} />
             ) : (
               <SettingLibraryView ref={settingsRef} workId={workId} tree={currentTree} />
             )
           )}
         </main>
+        {!focusMode ? (
+          assistantOpen ? (
+            <AssistantPane
+              workId={workId}
+              workTitle={works.find((item) => item.id === workId)?.title ?? null}
+              onCollapse={() => toggleAssistant(false)}
+              onOpenAiSettings={() => setAiOpen(true)}
+              onSettled={handleAgentSettled}
+            />
+          ) : (
+            <AssistantBall onOpen={() => toggleAssistant(true)} />
+          )
+        ) : null}
       </div>
 
       <footer className={`statusbar${focusMode ? ' focus-hidden' : ''}`}>

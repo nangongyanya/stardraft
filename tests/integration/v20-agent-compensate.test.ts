@@ -5,7 +5,8 @@ import * as schema from '../../src/main/db/schema'
 import { getChapterContent, getWorkTree } from '../../src/main/db/repositories'
 import { applyCompensation } from '../../src/main/services/agent/compensate'
 import { executeAgentStep, type AgentExecutorDeps } from '../../src/main/services/agent/executor'
-import { listSettingEntities } from '../../src/main/services/settingLibrary'
+import { listSettingEntities, getSettingEntity } from '../../src/main/services/settingLibrary'
+import { createManualCandidate, getCandidateDetail } from '../../src/main/services/creation'
 import { saveDraft } from '../../src/main/services/chapters'
 import { plainTextToPmDoc } from '../../src/core/creation-text'
 import { createWork } from '../../src/main/services/works'
@@ -19,9 +20,9 @@ import { createTestDatabase, localTime, type TestDatabase } from './helpers'
 const NOW = localTime(2026, 11, 26, 11, 0)
 
 function step(seq: number, tool: string, args: Record<string, unknown>): ValidatedAgentPlanStep {
-  const level = tool === 'work.create' || tool === 'volume.create' || tool === 'chapter.create' || tool === 'outline.save' || tool === 'setting.create'
+  const level = tool === 'work.create' || tool === 'volume.create' || tool === 'chapter.create' || tool === 'outline.save' || tool === 'setting.create' || tool === 'setting.update'
     ? 'write'
-    : tool === 'chapter.overwrite' || tool === 'chapter.delete'
+    : tool === 'chapter.overwrite' || tool === 'chapter.delete' || tool === 'candidate.finalize'
       ? 'destructive'
       : 'read'
   return { seq, tool, level, args, why: '' }
@@ -145,5 +146,43 @@ describe('agent compensation execution', () => {
     expect(restored?.title).toBe(beforeDelete?.title)
     expect(restored?.wordCount).toBe(beforeDelete?.wordCount)
     expect(getChapterContent(fixture.db, chapterId)?.content.content?.[0]?.content?.[0]?.text).toBe('要保留的正文。')
+  })
+
+  it('改设定后回滚：摘要与类型回到改之前', async () => {
+    const tree = createWork(fixture.db, { title: '荒野回声', genre: '玄幻', synopsis: '', targetWords: null }, NOW)
+    const workId = tree.work.id
+    const created = await run(step(1, 'setting.create', { type: 'creature', name: '黑牙', summary: '缺角的黑色幼兽' }), workId)
+    expect(created.ok).toBe(true)
+    if (!created.ok) return
+    const entityId = created.result.entityId as string
+
+    const updated = await run(step(2, 'setting.update', { entityId, summary: '改过的摘要', type: 'character' }), workId)
+    expect(updated.ok).toBe(true)
+    expect(getSettingEntity(fixture.db, entityId)?.summary).toBe('改过的摘要')
+
+    const outcome = await applyCompensation(deps, planCompensation([journal[1]]))
+    expect(outcome.applied).toBe(1)
+    expect(outcome.skipped).toEqual([])
+    expect(getSettingEntity(fixture.db, entityId)?.summary).toBe('缺角的黑色幼兽')
+    expect(getSettingEntity(fixture.db, entityId)?.type).toBe('creature')
+  })
+
+  it('采用候选稿后回滚：正文回到采用前，候选重新变成可用', async () => {
+    const tree = createWork(fixture.db, { title: '荒野回声', genre: '玄幻', synopsis: '', targetWords: null }, NOW)
+    const workId = tree.work.id
+    const chapterId = tree.volumes[0].chapters[0].id
+    await run(step(1, 'chapter.overwrite', { chapterId, text: '作者的原稿。' }), workId)
+    const candidate = createManualCandidate(fixture.db, chapterId, '候选', 'AI 写成的一版。', NOW)
+
+    const finalized = await run(step(2, 'candidate.finalize', { candidateId: candidate.id }), workId)
+    expect(finalized.ok).toBe(true)
+    expect(getChapterContent(fixture.db, chapterId)?.content.content?.[0]?.content?.[0]?.text).toBe('AI 写成的一版。')
+    expect(getCandidateDetail(fixture.db, candidate.id).candidate.status).toBe('applied')
+
+    const outcome = await applyCompensation(deps, planCompensation([journal[1]]))
+    expect(outcome.applied).toBe(1)
+    expect(outcome.skipped).toEqual([])
+    expect(getChapterContent(fixture.db, chapterId)?.content.content?.[0]?.content?.[0]?.text).toBe('作者的原稿。')
+    expect(getCandidateDetail(fixture.db, candidate.id).candidate.status).toBe('active')
   })
 })

@@ -103,6 +103,7 @@ import { FakeUpdaterAdapter } from './services/testUpdaterAdapter'
 import { AiRuntime } from './services/ai/generation'
 import { StoryBibleRuntime } from './services/storyRuntime'
 import { CreationRuntime } from './services/creationRuntime'
+import { AgentRuntime } from './services/agent/runtime'
 import { RhythmRuntime } from './services/rhythm'
 import { fontsDirFor, getAppearance, resolveFontFile } from './services/appearance'
 import {
@@ -127,6 +128,8 @@ let storyRuntime: StoryBibleRuntime | null = null
 let storyRuntimeDb: Db | null = null
 let creationRuntime: CreationRuntime | null = null
 let creationRuntimeDb: Db | null = null
+let agentRuntime: AgentRuntime | null = null
+let agentRuntimeDb: Db | null = null
 let updateService: UpdateService | null = null
 let pendingUpdateInstall = false
 /** v1.6 写作节律运行时（计时唯一真相，tech §4）。 */
@@ -890,6 +893,28 @@ function ensureCreationRuntime(db: Db): CreationRuntime {
   return creationRuntime
 }
 
+/** v2.0：星尘助手运行时；事件走 `agent:event`。 */
+function ensureAgentRuntime(db: Db): AgentRuntime {
+  if (agentRuntime === null || agentRuntimeDb !== db) {
+    agentRuntime?.dispose()
+    agentRuntime = new AgentRuntime({
+      db,
+      dataDir: userDataDir,
+      host: {
+        send: (event) => {
+          if (mainWindow !== null && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send(IPC_CHANNELS.agentEvent, event)
+          }
+        },
+      },
+      fetchImpl: (url, init) => net.fetch(url, init),
+    })
+    agentRuntime.recoverInterrupted()
+    agentRuntimeDb = db
+  }
+  return agentRuntime
+}
+
 /** v1.6：唯一放行的权限，只有本机字体枚举（tech §5.1）。其余一律拒绝。 */
 const ALLOWED_PERMISSION = 'local-fonts'
 const FONT_PROTOCOL = 'stardraft-font'
@@ -1022,6 +1047,7 @@ async function pickAvatarImageFile(): Promise<string | null> {
 function makeDependencies(db: Db): InvokeDependencies {  const runtime = mainWindow !== null ? ensureAiRuntime(db) : null
   const stories = mainWindow !== null ? ensureStoryRuntime(db) : null
   const creations = mainWindow !== null ? ensureCreationRuntime(db) : null
+  const agents = mainWindow !== null ? ensureAgentRuntime(db) : null
   return {
     db,
     now: () => Date.now(),
@@ -1062,6 +1088,7 @@ function makeDependencies(db: Db): InvokeDependencies {  const runtime = mainWin
     ...(runtime === null ? {} : { aiRuntime: runtime }),
     ...(stories === null ? {} : { storyRuntime: stories }),
     ...(creations === null ? {} : { creationRuntime: creations }),
+    ...(agents === null ? {} : { agentRuntime: agents }),
     ...(updateService === null ? {} : { updateService }),
     rhythm: ensureRhythmRuntime(db),
     appearance: {
@@ -1206,6 +1233,9 @@ async function startup(): Promise<void> {
     creationRuntime?.dispose()
     creationRuntime = null
     creationRuntimeDb = null
+    agentRuntime?.dispose()
+    agentRuntime = null
+    agentRuntimeDb = null
     mainWindow = null
     coordinator = null
   })
@@ -1220,6 +1250,9 @@ async function startup(): Promise<void> {
       creationRuntime?.dispose()
       creationRuntime = null
       creationRuntimeDb = null
+      agentRuntime?.dispose()
+      agentRuntime = null
+      agentRuntimeDb = null
     }
   })
 

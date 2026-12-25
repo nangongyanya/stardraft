@@ -6,6 +6,8 @@ import { failureResult } from './envelope'
 const INVOKE_CHANNELS = [
   IPC_CHANNELS.appBootstrap,
   IPC_CHANNELS.appStartupStatus,
+  IPC_CHANNELS.appInviteStatus,
+  IPC_CHANNELS.appRedeemInvite,
   IPC_CHANNELS.appOpenDataDir,
   IPC_CHANNELS.appCopyDataDirPath,
   IPC_CHANNELS.appCopyText,
@@ -174,6 +176,7 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.storyProvidersGet,
   IPC_CHANNELS.storyProvidersSetTask,
   IPC_CHANNELS.coCreationInvoke,
+  IPC_CHANNELS.agentInvoke,
 ] as const
 
 const UNAUTHORIZED: Result<never> = failureResult({

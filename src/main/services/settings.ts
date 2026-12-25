@@ -32,6 +32,7 @@ export const SETTING_KEYS = {
   writingRhythm: 'writingRhythm',
   tourBase: 'tour.base',
   tourAdvanced: 'tour.advanced',
+  inviteActivated: 'invite.activated',
 } as const
 
 function parseJson(value: string): unknown {
@@ -81,6 +82,21 @@ export function getSettings(db: Db): SettingsDto {
 
 export function markOnboardingSeen(db: Db, nowMs: number): boolean {
   asPersistence(() => upsert(db, SETTING_KEYS.onboardingSeen, true, nowMs))
+  return true
+}
+
+/** 邀请码激活标记：只在本机 settings KV 里，不进作品数据、不上传。 */
+export function getInviteActivated(db: Db): boolean {
+  const row = db
+    .select({ valueJson: schema.settings.valueJson })
+    .from(schema.settings)
+    .where(eq(schema.settings.key, SETTING_KEYS.inviteActivated))
+    .get()
+  return row !== undefined && parseJson(row.valueJson) === true
+}
+
+export function markInviteActivated(db: Db, nowMs: number): boolean {
+  asPersistence(() => upsert(db, SETTING_KEYS.inviteActivated, true, nowMs))
   return true
 }
 
