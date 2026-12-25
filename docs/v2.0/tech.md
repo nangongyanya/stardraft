@@ -466,6 +466,10 @@ type AgentEvent =
 1. **迁移 0014 + 数据层**（四表、`ai_chars`、`agent_run_id`）+ 集成测试。
 2. **协议与注册表**（`core/agent-protocol.ts`、`core/agent-tools.ts`）+ 单测。
 3. **planner**（prompt、校验、重试、问询、降级）。
+   - 实现注记（2026-12-26）：`prompt.ts` 把工具目录由注册表的 `argsHint` 生成；`context.ts` 的卷章树按 `AGENT_CONTEXT_BUDGET_CHARS` 一半截断并回报 `truncated`。
+   - 「一次重试」的落法是：第一次 `responseFormat: 'json_object'`，失败后把上一份输出（截 4000 字）当 `assistant` 消息 + 一条纠错 `user` 消息再要一次纯 JSON。
+   - `extractAgentPlanJson` 在「整段话找不到 JSON」时抛 `AgentRefError`，planner 统一按 `bad_json` 处理（不向 UI 冒泡）。
+   - 模型同时给 `blockers` 与 `steps` 时**以 blockers 为准**并清空 steps（少做比错做安全），不视为 schema 失败、不重试。
 4. **executor**（单步执行、事务、失败、取消、预算、并发）。
 5. **补偿回滚**（`core/agent-compensate.ts` + `executor.rollback`）+ 集成测试。
 6. **IPC/事件 + preload**（`agent:invoke` / `agent:event`）。

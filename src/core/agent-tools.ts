@@ -27,6 +27,8 @@ export interface AgentToolCallContext {
 
 export interface AgentToolSpec {
   name: string
+  /** 一行参数摘要，只用于拼系统提示（tech §十四 第 3 步），不参与校验。 */
+  argsHint: string
   level: AgentToolLevel
   argsSchema: z.ZodType<Record<string, unknown>>
   describe: (args: Record<string, unknown>, ctx: AgentToolCallContext) => string
@@ -158,6 +160,7 @@ const readOnly = (text: string): AgentToolSpec['impact'] => () => [{ kind: 'text
 export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   'work.tree.get': {
     name: 'work.tree.get',
+    argsHint: '无参数',
     level: 'read',
     argsSchema: workTreeArgs,
     describe: () => '读取作品树（卷与章）',
@@ -165,6 +168,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'outline.get': {
     name: 'outline.get',
+    argsHint: 'target="work"|"chapter"; 读章节大纲时必给 chapterId',
     level: 'read',
     argsSchema: outlineGetArgs,
     describe: (args) => (args['target'] === 'work' ? '读取作品大纲' : '读取章节大纲'),
@@ -172,6 +176,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'chapter.get': {
     name: 'chapter.get',
+    argsHint: 'chapterId',
     level: 'read',
     argsSchema: chapterGetArgs,
     describe: () => '读取章节正文',
@@ -179,6 +184,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'setting.list': {
     name: 'setting.list',
+    argsHint: 'type?（character/creature/location/faction/item/rule）',
     level: 'read',
     argsSchema: settingListArgs,
     describe: (args) => {
@@ -191,6 +197,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'story.list': {
     name: 'story.list',
+    argsHint: 'kind?（fact/state/rule/knowledge/observation）; status?（confirmed/locked/void）',
     level: 'read',
     argsSchema: storyListArgs,
     describe: () => '读取故事圣经条目',
@@ -198,6 +205,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'story.audit': {
     name: 'story.audit',
+    argsHint: '无参数',
     level: 'read',
     argsSchema: storyAuditArgs,
     describe: () => '运行本地连续性与伏笔审计',
@@ -205,6 +213,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'work.create': {
     name: 'work.create',
+    argsHint: 'title(1–60); genre?; synopsis?; targetWords?; outline?',
     level: 'write',
     argsSchema: workCreateArgs,
     describe: (args) => `建作品「${shortLabel(args['title'], '未命名作品')}」`,
@@ -214,6 +223,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'volume.create': {
     name: 'volume.create',
+    argsHint: 'title(1–40)',
     level: 'write',
     argsSchema: volumeCreateArgs,
     describe: (args) => `建 1 卷「${shortLabel(args['title'], '未命名卷')}」`,
@@ -221,6 +231,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'chapter.create': {
     name: 'chapter.create',
+    argsHint: 'volumeId; title(1–60); outline?',
     level: 'write',
     argsSchema: chapterCreateArgs,
     describe: (args) => `建章「${shortLabel(args['title'], '未命名章')}」`,
@@ -230,6 +241,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'outline.save': {
     name: 'outline.save',
+    argsHint: 'target="work"|"chapter"; 写章节大纲时必给 chapterId; text',
     level: 'write',
     argsSchema: outlineSaveArgs,
     describe: (args) => (args['target'] === 'work' ? '写作品大纲' : '写章节大纲'),
@@ -245,6 +257,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'setting.create': {
     name: 'setting.create',
+    argsHint: 'type; name(1–40); summary?; details?',
     level: 'write',
     argsSchema: settingCreateArgs,
     describe: (args) => {
@@ -261,6 +274,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'candidate.create': {
     name: 'candidate.create',
+    argsHint: 'chapterId; instruction?',
     level: 'write',
     argsSchema: candidateCreateArgs,
     describe: (_args, ctx) => `为「${ctx.labels.chapter ?? '指定章节'}」生成候选稿`,
@@ -270,6 +284,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'chapter.overwrite': {
     name: 'chapter.overwrite',
+    argsHint: 'chapterId; text; expectedHash?',
     level: 'destructive',
     argsSchema: chapterOverwriteArgs,
     describe: (_args, ctx) => `覆盖「${ctx.labels.chapter ?? '指定章节'}」正文`,
@@ -279,6 +294,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'chapter.delete': {
     name: 'chapter.delete',
+    argsHint: 'chapterId',
     level: 'destructive',
     argsSchema: chapterDeleteArgs,
     describe: (_args, ctx) => `删除章节「${ctx.labels.chapter ?? '指定章节'}」`,
@@ -288,6 +304,7 @@ export const AGENT_TOOLS: Record<string, AgentToolSpec> = {
   },
   'batchReplace.run': {
     name: 'batchReplace.run',
+    argsHint: 'find; replace; scope="work"|"volume"|"chapter"; 按卷/章时给 volumeId/chapterId',
     level: 'destructive',
     argsSchema: batchReplaceArgs,
     describe: (args) => `批量替换「${shortLabel(args['find'], '')}」→「${shortLabel(args['replace'], '')}」`,
@@ -311,10 +328,19 @@ export function getAgentTool(name: string): AgentToolSpec | null {
   return Object.prototype.hasOwnProperty.call(AGENT_TOOLS, name) ? AGENT_TOOLS[name]! : null
 }
 
+/** 校验通过的一步：level 由注册表给出（模型无权声明风险等级）。 */
+export interface ValidatedAgentPlanStep {
+  seq: number
+  tool: string
+  level: AgentToolLevel
+  args: Record<string, unknown>
+  why: string
+}
+
 export type AgentPlanValidation =
   | {
       ok: true
-      steps: Array<{ seq: number; tool: string; level: AgentToolLevel; args: Record<string, unknown>; why: string }>
+      steps: ValidatedAgentPlanStep[]
     }
   | { ok: false; reason: 'unknown_tool' | 'invalid_args'; seq: number; message: string }
 

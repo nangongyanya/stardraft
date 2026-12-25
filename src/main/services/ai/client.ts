@@ -74,6 +74,11 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
 }
 
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
 export interface StreamChatOptions {
   signal: AbortSignal
   onDelta: (text: string) => void
@@ -82,6 +87,11 @@ export interface StreamChatOptions {
   responseFormat?: 'text' | 'json_object'
   /** Per-request override for empty-output recovery; omit to use the provider setting. */
   reasoningEnabledOverride?: boolean
+  /**
+   * 多轮对话消息（v2.0）。传入时**忽略** `prompt` 参数，直接用它作为 messages；
+   * 单轮调用（v0.6 / v1.2 等）继续用 `prompt` 即可，行为不变。
+   */
+  messages?: ChatMessage[]
 }
 
 export async function streamAiChat(
@@ -137,7 +147,7 @@ export async function streamAiChat(
         headers: headersFor(provider, true),
         body: JSON.stringify({
           model: provider.model,
-          messages: [{ role: 'user', content: prompt }],
+          messages: options.messages ?? [{ role: 'user', content: prompt }],
           ...(options.reasoningEnabledOverride === undefined ? providerThinkingFields(provider) : aiReasoningRequestFields(provider.baseUrl, provider.model, options.reasoningEnabledOverride)),
           ...(options.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
           stream: true,
