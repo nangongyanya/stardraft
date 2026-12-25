@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
-import { ArrowLeft, BookOpenText, ChevronRight, Clock3, Search, X } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronRight, Clock3, Link2, Search, X } from 'lucide-react'
 import type {
   SettingEntityDetail,
   SettingEntitySummary,
@@ -238,7 +238,9 @@ export function SettingQuickLookup({ workId, chapterId, tree, onClose }: Setting
       return (
         <div className="threads-empty">
           <p className="threads-list-empty">本章尚未关联设定或时间线</p>
-          <button type="button" className="btn btn-ghost btn-small" onClick={() => setTab('link')}>关联本章设定</button>
+          <button type="button" className="btn btn-primary btn-small" onClick={() => setTab('link')}>
+            <Link2 size={14} strokeWidth={1.6} /> 关联本章设定
+          </button>
         </div>
       )
     }
@@ -293,7 +295,9 @@ export function SettingQuickLookup({ workId, chapterId, tree, onClose }: Setting
             ))}
           </div>
         ) : null}
-        <button type="button" className="btn btn-ghost btn-small settings-lookup-switch" onClick={() => setTab('link')}>关联本章设定</button>
+        <button type="button" className="btn btn-primary btn-small settings-lookup-switch" onClick={() => setTab('link')}>
+          <Link2 size={14} strokeWidth={1.6} /> 关联本章设定
+        </button>
       </>
     )
   }
