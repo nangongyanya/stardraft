@@ -397,6 +397,7 @@ export const searchQueryRequestSchema = z
     }),
     workId: idSchema.optional(),
     volumeId: idSchema.optional(),
+    chapterId: idSchema.optional(),
     offset: z.number().int().min(0).optional(),
     limit: z.number().int().min(1).max(50).optional(),
   })
@@ -404,6 +405,9 @@ export const searchQueryRequestSchema = z
   .superRefine((value, ctx) => {
     if (value.volumeId !== undefined && value.workId === undefined) {
       ctx.addIssue({ code: 'custom', path: ['volumeId'], message: '按卷筛选前请先选择作品' })
+    }
+    if (value.chapterId !== undefined && value.workId === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['chapterId'], message: '按章筛选前请先选择作品' })
     }
   })
 
@@ -1198,6 +1202,14 @@ export const batchReplaceScopeSchema = z
     chapterIds: z.array(idSchema).optional(),
   })
   .strict()
+  .superRefine((scope, ctx) => {
+    if (scope.chapterBody === 'volume' && scope.volumeId === undefined) {
+      ctx.addIssue({ code: 'custom', message: '按卷替换时需要指定卷。', path: ['volumeId'] })
+    }
+    if (scope.chapterBody === 'selected' && (scope.chapterIds === undefined || scope.chapterIds.length === 0)) {
+      ctx.addIssue({ code: 'custom', message: '按章节替换时至少要包含一章。', path: ['chapterIds'] })
+    }
+  })
 
 export const batchReplacePreviewRequestSchema = z
   .object({

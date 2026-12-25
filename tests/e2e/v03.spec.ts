@@ -1,6 +1,12 @@
 /// <reference lib="dom" />
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from './fixtures'
+
+/** 章节筛选默认落在当前章、卷也落在当前卷；这里的断言要覆盖全作品，先显式切回「全部卷 / 全部章节」。 */
+async function searchAllChapters(dialog: Locator): Promise<void> {
+  await dialog.getByLabel('筛选章节').selectOption({ label: '全部章节' })
+  await dialog.getByLabel('筛选卷').selectOption({ label: '全部卷' })
+}
 
 async function createWork(window: Page, title: string): Promise<void> {
   await expect(window.getByRole('heading', { name: '我的作品' })).toBeVisible()
@@ -47,6 +53,7 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
   const dialog = window.getByRole('dialog', { name: '搜索作品' })
   await expect(dialog).toBeVisible()
   const searchInput = dialog.getByLabel('搜索内容')
+  await searchAllChapters(dialog)
   await searchInput.fill('雪落')
   await expect(dialog.locator('.search-result').first()).toBeVisible()
   const sourceLabels = await dialog.locator('.search-result-source').allTextContents()
@@ -60,6 +67,7 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
   // Search from the outline view. The result jumps into the chapter outline and selects the match.
   await window.getByRole('tab', { name: '作品大纲', exact: true }).click()
   await window.locator('.workspace-view-bar').getByRole('button', { name: '搜索', exact: true }).click()
+  await searchAllChapters(dialog)
   await searchInput.fill('脚印伏笔')
   const chapterOutlineHit = dialog.locator('.search-result').filter({ hasText: '脚印伏笔' }).first()
   await expect(chapterOutlineHit).toContainText('章节大纲')
@@ -77,6 +85,7 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
     .toEqual({ value: '雪落埋下脚印伏笔', start: 4, end: 8 })
 
   await window.locator('.workspace-view-bar').getByRole('button', { name: '搜索', exact: true }).click()
+  await searchAllChapters(dialog)
   await searchInput.fill('秘密主线')
   const workOutlineHit = dialog.locator('.search-result').filter({ hasText: '作品大纲' }).first()
   await expect(workOutlineHit).toBeVisible()
@@ -92,6 +101,7 @@ test('searches 2-char and long queries, shows all sources, and jumps to chapter/
 
   // Long Latin query goes through FTS; body hit jumps to the saved chapter and selects the text.
   await window.locator('.workspace-view-bar').getByRole('button', { name: '搜索', exact: true }).click()
+  await searchAllChapters(dialog)
   await searchInput.fill('ABC')
   const bodyHit = dialog.locator('.search-result').filter({ hasText: '正文' }).first()
   await expect(bodyHit).toBeVisible()

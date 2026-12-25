@@ -8,6 +8,7 @@ import type {
 } from '@shared/types'
 import { codePointLength } from '@shared/schemas'
 import { ConfirmDialog } from './ConfirmDialog'
+import { MarkdownPreviewButton } from './MarkdownFieldPreview'
 import {
   PLOT_THREAD_STATUS_LABELS,
   PLOT_THREAD_STATUS_OPTIONS,
@@ -527,18 +528,21 @@ export const PlotThreadsView = forwardRef<PlotThreadsViewHandle, PlotThreadsView
                 ) : null}
               </div>
 
-              <label className="threads-form-field">
-                <span>备注（可选）</span>
+              <div className="threads-form-field">
+                <div className="threads-field-label-row">
+                  <span>备注（可选）</span>
+                  <MarkdownPreviewButton source={form?.notes ?? ''} title="备注" />
+                </div>
                 <textarea
                   aria-label="条目备注"
                   rows={5}
-                  placeholder="记录设定、推进节奏或回收计划……"
+                  placeholder="记录设定、推进节奏或回收计划……支持 Markdown"
                   value={form.notes}
                   onChange={(event) => {
                     if (form !== null) updateForm({ ...form, notes: event.target.value })
                   }}
                 />
-              </label>
+              </div>
 
               <div className="threads-form-actions">
                 <button

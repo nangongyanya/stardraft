@@ -2,8 +2,8 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { PmDoc } from '@shared/types'
-import { saveDraft } from '../../src/main/services/chapters'
-import { saveWorkOutline } from '../../src/main/services/outlines'
+import { saveDraft, createChapter } from '../../src/main/services/chapters'
+import { saveChapterOutline, saveWorkOutline } from '../../src/main/services/outlines'
 import { createWork } from '../../src/main/services/works'
 import { getTodayStats } from '../../src/main/services/stats'
 import {
@@ -126,6 +126,78 @@ describe('batch replace service', () => {
 
     const workRow = testDb.db.select().from(schema.works).all()[0]!
     expect(workRow.outline).toBe('石牙子的来历')
+  })
+
+  it('limits the scope to one chapter: only its body and chapter outline change', async () => {
+    const tree = createWork(
+      testDb.db,
+      { title: '长夜行', genre: null, synopsis: '', targetWords: null },
+      localTime(2026, 12, 23, 9),
+    )
+    const workId = tree.work.id
+    const volumeId = tree.volumes[0]!.id
+    const firstId = tree.volumes[0]!.chapters[0]!.id
+    saveDraft(
+      testDb.db,
+      { chapterId: firstId, title: '雪落', content: doc('石牙站在雪里。') },
+      localTime(2026, 12, 23, 9, 1),
+    )
+    saveChapterOutline(testDb.db, firstId, '石牙登场', localTime(2026, 12, 23, 9, 2))
+    const second = createChapter(testDb.db, volumeId, localTime(2026, 12, 23, 9, 3))
+    const secondId = second.activeChapterId!
+    saveDraft(
+      testDb.db,
+      { chapterId: secondId, title: '归人', content: doc('石牙没有回头。') },
+      localTime(2026, 12, 23, 9, 4),
+    )
+    saveChapterOutline(testDb.db, secondId, '石牙离开', localTime(2026, 12, 23, 9, 5))
+    saveWorkOutline(testDb.db, workId, '石牙的来历', localTime(2026, 12, 23, 9, 6))
+
+    const preview = previewBatchReplace(testDb.db, {
+      workId,
+      query: '石牙',
+      replacement: '石牙子',
+      options,
+      scope: {
+        workOutline: false,
+        chapterOutlines: true,
+        settingLibrary: null,
+        storyBible: null,
+        materials: false,
+        chapterBody: 'selected',
+        chapterIds: [secondId],
+      },
+    })
+
+    // 只有当前章：正文 1 处 + 章节大纲 1 处；作品大纲和另一章都不在命中里。
+    expect(preview.totalHits).toBe(2)
+    expect(preview.chapterIds).toEqual([secondId])
+    expect(preview.textTargets.map((target) => target.id)).toEqual([secondId])
+
+    const { batchId } = await prepareBatchReplace(testDb.dir, localTime(2026, 12, 23, 10, 1))
+    await applyBatchReplaceChunk(
+      testDb.db,
+      testDb.dir,
+      {
+        workId,
+        batchId,
+        query: '石牙',
+        replacement: '石牙子',
+        options,
+        chapterIds: preview.chapterIds,
+        textTargets: preview.textTargets,
+      },
+      localTime(2026, 12, 23, 10, 2),
+    )
+
+    const rows = testDb.db.select().from(schema.chapters).all()
+    const firstRow = rows.find((row) => row.id === firstId)!
+    const secondRow = rows.find((row) => row.id === secondId)!
+    expect(firstRow.outline).toBe('石牙登场')
+    expect(firstRow.contentJson).toContain('石牙站在雪里。')
+    expect(secondRow.outline).toBe('石牙子离开')
+    expect(secondRow.contentJson).toContain('石牙子没有回头。')
+    expect(testDb.db.select().from(schema.works).all()[0]!.outline).toBe('石牙的来历')
   })
 
   it('undoes the batch: chapters and text fields come back byte-for-byte', async () => {

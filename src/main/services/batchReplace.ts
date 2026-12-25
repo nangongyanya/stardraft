@@ -200,15 +200,20 @@ function textSlots(db: Db, workId: string, scope: BatchReplaceScope): TextSlot[]
   }
 
   if (scope.chapterOutlines) {
+    // 位置限定到某卷 / 某一章时，章节大纲跟着一起收窄，避免只替换了正文却改到全书大纲。
+    const outlineFilter =
+      scope.chapterBody === 'volume' || scope.chapterBody === 'selected' ? bodyChapterFilter(scope) : null
     slots.push({
       kind: 'chapter_outline',
       field: 'outline',
       rows: () =>
-        workChapters(db, workId).map((chapter) => ({
-          id: chapter.id,
-          label: `${chapter.title} · 章节大纲`,
-          value: chapter.outline,
-        })),
+        workChapters(db, workId)
+          .filter((chapter) => outlineFilter === null || outlineFilter(chapter))
+          .map((chapter) => ({
+            id: chapter.id,
+            label: `${chapter.title} · 章节大纲`,
+            value: chapter.outline,
+          })),
       write: (t, id, value, nowMs) => {
         t.update(schema.chapters)
           .set({ outline: value, updatedAt: nowMs })

@@ -14,6 +14,7 @@ export const SHORTCUT_HELP_ITEMS: readonly ShortcutHelpItem[] = Object.freeze([
   { id: 'help', keys: ['F1'], action: '打开快捷键帮助', scope: '全应用', note: '输入法组合输入时不触发' },
   { id: 'save', keys: ['Ctrl', 'S'], action: '立即保存当前内容', scope: '写作 / 大纲 / 设定视图' },
   { id: 'search', keys: ['Ctrl', 'F'], action: '打开全文搜索', scope: '作品工作区', note: '专注模式或对话框打开时不可用' },
+  { id: 'batch-replace', keys: ['Ctrl', 'R'], action: '打开批量替换', scope: '作品工作区', note: '范围默认整个作品，可切到当前章' },
   { id: 'focus', keys: ['Ctrl', 'Shift', 'F'], action: '进入或退出专注写作模式', scope: '写作视图' },
   { id: 'escape-focus', keys: ['Esc'], action: '退出专注模式', scope: '专注写作模式', note: '章节标题输入框中不会误触发' },
   { id: 'escape-dialog', keys: ['Esc'], action: '关闭最上层弹窗', scope: '对话框 / 弹窗' },

@@ -196,6 +196,42 @@ describe('v0.3 search index and query', () => {
     expect(restored.phase === 'ready' && restored.total).toBeGreaterThanOrEqual(1)
   })
 
+  it('filters by chapter, drops the work outline, and rejects chapters from another work', async () => {
+    const ids = createSearchableWork()
+    index = new SearchIndexService(testDb.db, testDb.handle.sqlite)
+    index.start()
+    await index.whenIdle()
+
+    const onlySecond = await index.query({ query: '雪落', workId: ids.workId, chapterId: ids.secondId })
+    if (onlySecond.phase !== 'ready') throw new Error('index not ready')
+    expect(onlySecond.total).toBeGreaterThanOrEqual(1)
+    expect(onlySecond.hits.every((hit) => hit.chapterId === ids.secondId)).toBe(true)
+    // 按章筛选时作品大纲不属于任何一章，不应出现。
+    expect(onlySecond.hits.some((hit) => hit.field === 'work_outline')).toBe(false)
+
+    const onlyFirst = await index.query({ query: '雪落', workId: ids.workId, chapterId: ids.firstId })
+    if (onlyFirst.phase !== 'ready') throw new Error('index not ready')
+    expect(onlyFirst.hits.every((hit) => hit.chapterId === ids.firstId)).toBe(true)
+    expect(onlyFirst.hits.some((hit) => hit.field === 'chapter_title')).toBe(true)
+
+    // 章节和卷同时给：两者一致时仍只出这一章。
+    const withVolume = await index.query({
+      query: '雪落',
+      workId: ids.workId,
+      volumeId: ids.volumeId,
+      chapterId: ids.secondId,
+    })
+    if (withVolume.phase !== 'ready') throw new Error('index not ready')
+    expect(withVolume.hits.every((hit) => hit.chapterId === ids.secondId)).toBe(true)
+
+    await expect(
+      index.query({ query: '雪落', workId: ids.workId, chapterId: ids.otherChapterId }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(index.query({ query: '雪落', chapterId: ids.firstId })).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+    })
+  })
+
   it('rebuilds the derived index and still serves queries', async () => {
     createSearchableWork()
     index = new SearchIndexService(testDb.db, testDb.handle.sqlite, { batchSize: 1 })

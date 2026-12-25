@@ -418,6 +418,7 @@ export interface SearchQueryRequest {
   query: string
   workId?: string
   volumeId?: string
+  chapterId?: string
   offset?: number
   limit?: number
 }

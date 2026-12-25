@@ -24,6 +24,8 @@ const EMPTY_GROUP_LABEL: Record<string, string> = {
 interface BatchReplaceDialogProps {
   open: boolean
   workId: string
+  /** 当前正在写的章节；有值时范围可以收窄到「当前章」。 */
+  currentChapterId?: string | null
   bulkChapterBody?: boolean
   initialQuery?: string
   onClose: () => void
@@ -32,17 +34,22 @@ interface BatchReplaceDialogProps {
 
 type Step = 1 | 2 | 3 | 4
 
+/** 范围位置：整个作品（默认）或当前章。 */
+type Position = 'work' | 'currentChapter'
+
 const STEP_LABELS = ['范围与选项', '试运行结果', '执行', '结果'] as const
 
 export function BatchReplaceDialog({
   open,
   workId,
+  currentChapterId = null,
   bulkChapterBody = true,
   initialQuery = '',
   onClose,
   onApplied,
 }: BatchReplaceDialogProps): React.JSX.Element {
   const [step, setStep] = useState<Step>(1)
+  const [position, setPosition] = useState<Position>('work')
   const [query, setQuery] = useState(initialQuery)
   const [replacement, setReplacement] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
@@ -68,6 +75,7 @@ export function BatchReplaceDialog({
   useEffect(() => {
     if (!open) return
     setStep(1)
+    setPosition('work')
     setQuery(initialQuery)
     setReplacement('')
     setCaseSensitive(false)
@@ -82,6 +90,18 @@ export function BatchReplaceDialog({
   }, [open, initialQuery])
 
   function buildScope(): BatchReplaceScope {
+    if (position === 'currentChapter' && currentChapterId !== null) {
+      // 当前章：只碰这一章的正文与章节大纲；作品大纲、设定库、故事圣经、素材都不属于章，不参与。
+      return {
+        workOutline: false,
+        chapterOutlines: true,
+        settingLibrary: null,
+        storyBible: null,
+        materials: false,
+        chapterBody: 'selected',
+        chapterIds: [currentChapterId],
+      }
+    }
     return {
       workOutline: includeWorkOutline,
       chapterOutlines: includeChapterOutlines,
@@ -98,6 +118,10 @@ export function BatchReplaceDialog({
     if (busy) return
     if (query.trim() === '') {
       setError('查找内容不能为空。')
+      return
+    }
+    if (position === 'currentChapter' && currentChapterId === null) {
+      setError('当前没有打开的章节，请先选中一章再按「当前章」替换。')
       return
     }
     setBusy(true)
@@ -150,10 +174,11 @@ export function BatchReplaceDialog({
       let batches = 0
       let failure: string | null = null
 
-      for (let index = 0; index < preview.chapterIds.length; index += CHUNK_SIZE) {
+      for (let batch = 0; batch < totalBatches; batch += 1) {
         if (stopRef.current) break
-        const chunk = preview.chapterIds.slice(index, index + CHUNK_SIZE)
-        const isFirst = index === 0
+        const chunk = preview.chapterIds.slice(batch * CHUNK_SIZE, (batch + 1) * CHUNK_SIZE)
+        // 只有文本字段命中（正文没命中任何一章）时 chapterIds 为空，也要提交一次，否则文本字段永远写不进去。
+        const isFirst = batch === 0
         const request = {
           workId,
           batchId: activeBatchId,
@@ -272,35 +297,79 @@ export function BatchReplaceDialog({
               {regex ? <p className="batch-hint">正则语法错误会导致试运行失败，不会写入任何数据。</p> : null}
 
               <h3 className="settings-section-title">范围</h3>
-              <label className="export-checkbox-row">
-                <input type="checkbox" className="checkbox-input" checked={includeWorkOutline} onChange={(event) => setIncludeWorkOutline(event.currentTarget.checked)} />
-                <span>作品大纲</span>
-              </label>
-              <label className="export-checkbox-row">
-                <input type="checkbox" className="checkbox-input" checked={includeChapterOutlines} onChange={(event) => setIncludeChapterOutlines(event.currentTarget.checked)} />
-                <span>章节大纲</span>
-              </label>
-              <label className="export-checkbox-row">
-                <input type="checkbox" className="checkbox-input" checked={includeSettings} onChange={(event) => setIncludeSettings(event.currentTarget.checked)} />
-                <span>设定库（摘要 / 详细描述 / 关系说明 / 事件描述）</span>
-              </label>
-              <label className="export-checkbox-row">
-                <input type="checkbox" className="checkbox-input" checked={includeStory} onChange={(event) => setIncludeStory(event.currentTarget.checked)} />
-                <span>故事圣经（可读陈述 / 摘要 / 文风说明）</span>
-              </label>
-              <label className="export-checkbox-row">
-                <input type="checkbox" className="checkbox-input" checked={includeMaterials} onChange={(event) => setIncludeMaterials(event.currentTarget.checked)} />
-                <span>素材正文</span>
-              </label>
-              {bulkChapterBody ? (
-                <label className="export-checkbox-row">
-                  <input type="checkbox" className="checkbox-input" checked={includeBody} onChange={(event) => setIncludeBody(event.currentTarget.checked)} />
+              <fieldset className="export-radio-group">
+                <legend className="export-section-title">替换位置</legend>
+                <label className="export-radio-row">
+                  <input
+                    type="radio"
+                    name="batch-position"
+                    checked={position === 'work'}
+                    onChange={() => setPosition('work')}
+                  />
                   <span>
-                    章节正文（全部卷）
-                    <small>数量大时按每 40 章一批提交，中途停止不会留下半章修改。</small>
+                    整个作品
+                    <small>按下面勾选的项替换全书，包括所有卷的章节正文。</small>
                   </span>
                 </label>
-              ) : null}
+                <label className="export-radio-row">
+                  <input
+                    type="radio"
+                    name="batch-position"
+                    checked={position === 'currentChapter'}
+                    disabled={currentChapterId === null}
+                    onChange={() => setPosition('currentChapter')}
+                  />
+                  <span>
+                    当前章
+                    <small>
+                      {currentChapterId === null
+                        ? '先打开一章才能按当前章替换。'
+                        : '只替换当前这一章的正文与章节大纲，其他项不参与。'}
+                    </small>
+                  </span>
+                </label>
+              </fieldset>
+              {position === 'currentChapter' ? (
+                <>
+                  <label className="export-checkbox-row">
+                    <input type="checkbox" className="checkbox-input" checked disabled />
+                    <span>章节正文 + 章节大纲（仅当前章）</span>
+                  </label>
+                  <p className="batch-hint">作品大纲、设定库、故事圣经、素材不在章节内，按当前章替换时不会改动。</p>
+                </>
+              ) : (
+                <>
+                  <label className="export-checkbox-row">
+                    <input type="checkbox" className="checkbox-input" checked={includeWorkOutline} onChange={(event) => setIncludeWorkOutline(event.currentTarget.checked)} />
+                    <span>作品大纲</span>
+                  </label>
+                  <label className="export-checkbox-row">
+                    <input type="checkbox" className="checkbox-input" checked={includeChapterOutlines} onChange={(event) => setIncludeChapterOutlines(event.currentTarget.checked)} />
+                    <span>章节大纲</span>
+                  </label>
+                  <label className="export-checkbox-row">
+                    <input type="checkbox" className="checkbox-input" checked={includeSettings} onChange={(event) => setIncludeSettings(event.currentTarget.checked)} />
+                    <span>设定库（摘要 / 详细描述 / 关系说明 / 事件描述）</span>
+                  </label>
+                  <label className="export-checkbox-row">
+                    <input type="checkbox" className="checkbox-input" checked={includeStory} onChange={(event) => setIncludeStory(event.currentTarget.checked)} />
+                    <span>故事圣经（可读陈述 / 摘要 / 文风说明）</span>
+                  </label>
+                  <label className="export-checkbox-row">
+                    <input type="checkbox" className="checkbox-input" checked={includeMaterials} onChange={(event) => setIncludeMaterials(event.currentTarget.checked)} />
+                    <span>素材正文</span>
+                  </label>
+                  {bulkChapterBody ? (
+                    <label className="export-checkbox-row">
+                      <input type="checkbox" className="checkbox-input" checked={includeBody} onChange={(event) => setIncludeBody(event.currentTarget.checked)} />
+                      <span>
+                        章节正文（全部卷）
+                        <small>数量大时按每 40 章一批提交，中途停止不会留下半章修改。</small>
+                      </span>
+                    </label>
+                  ) : null}
+                </>
+              )}
 
               {error !== null ? <p className="inline-error" role="alert">{error}</p> : null}
               <div className="dialog-actions">

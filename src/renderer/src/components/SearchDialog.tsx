@@ -7,6 +7,8 @@ import { useAppStore } from '../stores/appStore'
 interface SearchDialogProps {
   open: boolean
   initialWorkId: string | null
+  /** 当前正在编辑的章节：打开面板时章节筛选默认选中并定位到它。 */
+  initialChapterId?: string | null
   onClose: () => void
   onSelectHit: (hit: SearchHit) => void
   /** Opens the batch-replace dialog, carrying the current query and work filter. */
@@ -20,12 +22,14 @@ const FIELD_LABELS: Record<SearchField, string> = {
   work_outline: '作品大纲',
 }
 
-export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpenBatchReplace }: SearchDialogProps) {
+export function SearchDialog({ open, initialWorkId, initialChapterId = null, onClose, onSelectHit, onOpenBatchReplace }: SearchDialogProps) {
   const works = useAppStore((state) => state.works)
   const [query, setQuery] = useState('')
   const [workFilter, setWorkFilter] = useState('')
   const [volumeFilter, setVolumeFilter] = useState('')
+  const [chapterFilter, setChapterFilter] = useState('')
   const [volumes, setVolumes] = useState<Array<{ id: string; title: string }>>([])
+  const [chapters, setChapters] = useState<Array<{ id: string; title: string; volumeId: string }>>([])
   const [phase, setPhase] = useState<'idle' | 'searching' | 'ready' | 'building' | 'error'>('idle')
   const [hits, setHits] = useState<SearchHit[]>([])
   const [total, setTotal] = useState(0)
@@ -44,6 +48,7 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
     setQuery('')
     setWorkFilter(initialWorkId ?? '')
     setVolumeFilter('')
+    setChapterFilter(initialChapterId ?? '')
     setPhase('idle')
     setHits([])
     setTotal(0)
@@ -52,23 +57,40 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
     requestToken.current += 1
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)
-  }, [open, initialWorkId])
+  }, [open, initialWorkId, initialChapterId])
 
   useEffect(() => {
     if (!open || workFilter === '') {
       setVolumes([])
+      setChapters([])
+      setChapterFilter('')
+      setVolumeFilter('')
       return
     }
     let cancelled = false
     void window.stardraft.workspace.get(workFilter).then((result) => {
       if (cancelled) return
-      if (result.ok) setVolumes(result.data.volumes.map((volume) => ({ id: volume.id, title: volume.title })))
-      else setVolumes([])
+      if (result.ok) {
+        setVolumes(result.data.volumes.map((volume) => ({ id: volume.id, title: volume.title })))
+        const nextChapters = result.data.volumes.flatMap((volume) =>
+          volume.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, volumeId: volume.id })),
+        )
+        setChapters(nextChapters)
+        // 默认落到「当前章 + 它所在的那一卷」；章不属于这个作品（切了作品 / 章节被删）就都退回全部。
+        const targetChapter = nextChapters.find((chapter) => chapter.id === initialChapterId) ?? null
+        setChapterFilter(targetChapter?.id ?? '')
+        setVolumeFilter(targetChapter?.volumeId ?? '')
+      } else {
+        setVolumes([])
+        setChapters([])
+        setChapterFilter('')
+        setVolumeFilter('')
+      }
     })
     return () => {
       cancelled = true
     }
-  }, [open, workFilter])
+  }, [open, workFilter, initialChapterId])
 
   useEffect(() => {
     if (!open) return
@@ -89,6 +111,7 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
     const token = ++requestToken.current
     const workId = workFilter
     const volumeId = volumeFilter
+    const chapterId = chapterFilter
     setHits([])
     setTotal(0)
     setHasMore(false)
@@ -103,6 +126,7 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
           query: trimmed,
           ...(workId === '' ? {} : { workId }),
           ...(volumeId === '' ? {} : { volumeId }),
+          ...(chapterId === '' ? {} : { chapterId }),
           offset,
           limit: 50,
         })
@@ -140,7 +164,7 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
         retryTimer.current = null
       }
     }
-  }, [open, query, workFilter, volumeFilter, retryVersion, compositionVersion])
+  }, [open, query, workFilter, volumeFilter, chapterFilter, retryVersion, compositionVersion])
 
   useEffect(() => {
     if (!open) return
@@ -173,6 +197,7 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
         query: trimmed,
         ...(workFilter === '' ? {} : { workId: workFilter }),
         ...(volumeFilter === '' ? {} : { volumeId: volumeFilter }),
+        ...(chapterFilter === '' ? {} : { chapterId: chapterFilter }),
         offset,
         limit: 50,
       })
@@ -202,6 +227,8 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
 
   const trimmed = query.trim()
   const validQuery = Array.from(trimmed).length >= 2
+  // 章节列表按卷分组；选了某一卷就只列这一卷的章。
+  const visibleVolumes = volumeFilter === '' ? volumes : volumes.filter((volume) => volume.id === volumeFilter)
 
   return (
     <Dialog.Root
@@ -268,6 +295,7 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
                 onChange={(event) => {
                   setWorkFilter(event.target.value)
                   setVolumeFilter('')
+                  setChapterFilter('')
                 }}
               >
                 <option value="">全部作品</option>
@@ -284,7 +312,16 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
                 aria-label="筛选卷"
                 value={volumeFilter}
                 disabled={workFilter === ''}
-                onChange={(event) => setVolumeFilter(event.target.value)}
+                onChange={(event) => {
+                  const nextVolume = event.target.value
+                  setVolumeFilter(nextVolume)
+                  setChapterFilter((current) => {
+                    if (current === '') return current
+                    const chapter = chapters.find((item) => item.id === current)
+                    if (chapter === undefined) return ''
+                    return nextVolume === '' || chapter.volumeId === nextVolume ? current : ''
+                  })
+                }}
               >
                 <option value="">全部卷</option>
                 {volumes.map((volume) => (
@@ -292,6 +329,30 @@ export function SearchDialog({ open, initialWorkId, onClose, onSelectHit, onOpen
                     {volume.title}
                   </option>
                 ))}
+              </select>
+            </label>
+            <label className="search-filter">
+              <span>章节</span>
+              <select
+                aria-label="筛选章节"
+                value={chapterFilter}
+                disabled={workFilter === '' || chapters.length === 0}
+                onChange={(event) => setChapterFilter(event.target.value)}
+              >
+                <option value="">全部章节</option>
+                {visibleVolumes.map((volume) => {
+                  const items = chapters.filter((chapter) => chapter.volumeId === volume.id)
+                  if (items.length === 0) return null
+                  return (
+                    <optgroup key={volume.id} label={volume.title}>
+                      {items.map((chapter) => (
+                        <option key={chapter.id} value={chapter.id}>
+                          {chapter.title}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                })}
               </select>
             </label>
           </div>

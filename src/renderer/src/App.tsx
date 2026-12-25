@@ -54,6 +54,7 @@ export function App() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('appearance')
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchInitialWorkId, setSearchInitialWorkId] = useState<string | null>(null)
+  const [currentChapterId, setCurrentChapterId] = useState<string | null>(null)
   const [pendingSearchHit, setPendingSearchHit] = useState<SearchHit | null>(null)
   const [tourRun, setTourRun] = useState<TourId | null>(null)
   const [resumeAsk, setResumeAsk] = useState(false)
@@ -104,11 +105,26 @@ export function App() {
       if (event.key === 'F1' && !event.isComposing) {
         event.preventDefault()
         setShortcutsOpen(true)
+        return
+      }
+      // Ctrl+R：直接打开批量替换（Electron 默认菜单已移除，不会触发重载）。
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'r' &&
+        !event.isComposing
+      ) {
+        if (currentWorkId === null || batchReplaceOpen || settingsOpen || searchOpen) return
+        event.preventDefault()
+        setBatchReplaceQuery('')
+        setBatchReplaceWorkId(currentWorkId)
+        setBatchReplaceOpen(true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [currentWorkId, batchReplaceOpen, settingsOpen, searchOpen])
 
   function openSettings(tab: SettingsTab = 'appearance'): void {
     setSettingsTab(tab)
@@ -120,6 +136,7 @@ export function App() {
     setCreateSignal(0)
     setTourNav(null)
     setCurrentWorkId(workId)
+    setCurrentChapterId(null)
     setFocusTitleOnOpen(options?.focusTitle === true)
     setPage('workspace')
   }
@@ -127,6 +144,7 @@ export function App() {
   function backToLibrary(): void {
     setPage('library')
     setCurrentWorkId(null)
+    setCurrentChapterId(null)
     setFocusTitleOnOpen(false)
     setPendingSearchHit(null)
     void useAppStore.getState().refreshWorks()
@@ -311,6 +329,7 @@ export function App() {
           onOpenSearch={() => openSearch(currentWorkId)}
           pendingSearchHit={pendingSearchHit}
           onSearchHitHandled={() => setPendingSearchHit(null)}
+          onActiveChapterChange={setCurrentChapterId}
           externalChangeSignal={externalChangeSignal}
           tourFill={tourFill}
           tourNav={tourNav}
@@ -319,6 +338,7 @@ export function App() {
       <SearchDialog
         open={searchOpen}
         initialWorkId={searchInitialWorkId}
+        initialChapterId={searchInitialWorkId !== null ? currentChapterId : null}
         onClose={() => setSearchOpen(false)}
         onSelectHit={selectSearchHit}
         onOpenBatchReplace={(query, workId) => {
@@ -332,6 +352,7 @@ export function App() {
         <BatchReplaceDialog
           open={batchReplaceOpen}
           workId={batchReplaceWorkId}
+          currentChapterId={batchReplaceWorkId === currentWorkId ? currentChapterId : null}
           initialQuery={batchReplaceQuery}
           onClose={() => setBatchReplaceOpen(false)}
           onApplied={() => setExternalChangeSignal((value) => value + 1)}

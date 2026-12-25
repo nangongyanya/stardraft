@@ -299,7 +299,7 @@ export class SearchIndexService {
     throw new AppError('SEARCH_FAILED', '搜索索引暂时不可用，请重试重建。', { cause: error })
   }
 
-  private readCandidates(query: string, workId?: string, volumeId?: string): SearchDocRow[] {
+  private readCandidates(query: string, workId?: string, volumeId?: string, chapterId?: string): SearchDocRow[] {
     const conditions: string[] = []
     const params: unknown[] = []
     if (isFtsEligible(query)) {
@@ -313,6 +313,10 @@ export class SearchIndexService {
     if (volumeId !== undefined) {
       conditions.push('volume_id = ?')
       params.push(volumeId)
+    }
+    if (chapterId !== undefined) {
+      conditions.push('chapter_id = ?')
+      params.push(chapterId)
     }
     const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
     return this.sqlite
@@ -331,6 +335,9 @@ export class SearchIndexService {
     }
     if (request.volumeId !== undefined && request.workId === undefined) {
       throw new AppError('VALIDATION_FAILED', '按卷筛选前请先选择作品。')
+    }
+    if (request.chapterId !== undefined && request.workId === undefined) {
+      throw new AppError('VALIDATION_FAILED', '按章筛选前请先选择作品。')
     }
     const offset = request.offset ?? 0
     const limit = request.limit ?? 50
@@ -372,8 +379,24 @@ export class SearchIndexService {
           .get()
         if (volume === undefined) throw notFound('筛选的卷不存在或不属于该作品。')
       }
+      if (request.chapterId !== undefined && request.workId !== undefined) {
+        const chapter = this.db
+          .select({ id: schema.chapters.id })
+          .from(schema.chapters)
+          .innerJoin(schema.volumes, eq(schema.volumes.id, schema.chapters.volumeId))
+          .where(
+            and(
+              eq(schema.chapters.id, request.chapterId),
+              eq(schema.volumes.workId, request.workId),
+              isNull(schema.chapters.deletedAt),
+              isNull(schema.volumes.deletedAt),
+            ),
+          )
+          .get()
+        if (chapter === undefined) throw notFound('筛选的章节不存在或不属于该作品。')
+      }
 
-      const rows = this.readCandidates(query, request.workId, request.volumeId)
+      const rows = this.readCandidates(query, request.workId, request.volumeId, request.chapterId)
       const candidates = new Map<string, SearchDocRow>()
       for (const row of rows) {
         if (row.doc_type === 'work_outline' && row.work_id !== null) {
@@ -430,7 +453,7 @@ export class SearchIndexService {
       }
 
       for (const work of workRows) {
-        if (request.volumeId === undefined) {
+        if (request.volumeId === undefined && request.chapterId === undefined) {
           const workDoc = candidates.get(`wo:${work.id}`)
           if (workDoc !== undefined) {
             addMatches(workDoc.work_outline ?? '', 'work_outline', {

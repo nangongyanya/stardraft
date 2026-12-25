@@ -90,6 +90,8 @@ interface WorkspacePageProps {
   onOpenSearch?: () => void
   pendingSearchHit?: SearchHit | null
   onSearchHitHandled?: () => void
+  /** 上报当前编辑的章节，供外壳的搜索面板默认选中「这一章」。 */
+  onActiveChapterChange?: (chapterId: string | null) => void
   /** Incremented by the shell after an outside write (e.g. batch replace) that should reload the open chapter. */
   externalChangeSignal?: number
   /** 新手引导「帮我填好」：由上层递增 token 触发。 */
@@ -185,6 +187,7 @@ export function WorkspacePage({
   pendingSearchHit = null,
   externalChangeSignal,
   onSearchHitHandled,
+  onActiveChapterChange,
   tourFill = null,
   tourNav = null,
 }: WorkspacePageProps) {
@@ -251,6 +254,9 @@ export function WorkspacePage({
     if (activeVolume === undefined) return
     setCollapsedVolumes((current) => { if (!current.has(activeVolume.id)) return current; const next = new Set(current); next.delete(activeVolume.id); return next })
   }, [activeChapterId])
+  useEffect(() => {
+    onActiveChapterChange?.(activeChapterId)
+  }, [activeChapterId, onActiveChapterChange])
   const [closeThreadGuard, setCloseThreadGuard] = useState(false)
   const outlineRef = useRef<OutlineViewHandle | null>(null)
   const [outlinePane, setOutlinePane] = useState<'chapter' | 'work'>('work')
