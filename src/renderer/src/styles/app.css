@@ -4453,6 +4453,94 @@ button:focus-visible,
 .settings-lookup-switch {
   margin-top: 8px;
 }
+/* 速查 · 本章列表：整行可点开详情，右侧单独的 × 只负责摘掉本章关联 */
+.settings-lookup-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.settings-lookup-row .settings-lookup-item {
+  flex: 1;
+  min-width: 0;
+}
+.settings-lookup-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-lookup-unlink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.settings-lookup-unlink:hover:not(:disabled) {
+  background: var(--color-bg-hover);
+  color: var(--color-danger);
+}
+.settings-lookup-unlink:disabled,
+.settings-lookup-open:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.settings-lookup-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.settings-lookup-open:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+/* 速查 · 关联页：勾选即存 */
+.settings-link-hint {
+  margin: 0 0 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.settings-link-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+}
+.settings-link-row:hover {
+  background: var(--color-bg-hover);
+}
+.settings-link-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.settings-link-check input[type='checkbox'] {
+  flex: 0 0 auto;
+  margin: 0;
+  cursor: pointer;
+}
+.settings-link-check input[type='checkbox']:disabled {
+  cursor: default;
+}
 .settings-lookup-filters {
   display: flex;
   flex-direction: column;

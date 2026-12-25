@@ -518,6 +518,12 @@ export const updateSettingEntityRequestSchema = z
 export const settingEntityIdRequestSchema = z.object({ entityId: idSchema }).strict()
 export const settingLibraryWorkRequestSchema = z.object({ workId: idSchema }).strict()
 export const settingLibraryChapterRequestSchema = z.object({ chapterId: idSchema }).strict()
+export const setEntityChapterLinkRequestSchema = z
+  .object({ entityId: idSchema, chapterId: idSchema, linked: z.boolean() })
+  .strict()
+export const setTimelineChapterLinkRequestSchema = z
+  .object({ eventId: idSchema, chapterId: idSchema, linked: z.boolean() })
+  .strict()
 
 export const createCharacterRelationshipRequestSchema = z
   .object({

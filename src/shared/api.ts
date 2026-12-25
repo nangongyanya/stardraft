@@ -266,6 +266,16 @@ export interface StardraftApi {
     listForChapter(chapterId: string): Promise<Result<SettingLibraryChapterLookup>>
     uploadAvatar(entityId: string): Promise<Result<SettingEntityDetail | null>>
     clearAvatar(entityId: string): Promise<Result<SettingEntityDetail>>
+    setEntityChapterLink(request: {
+      entityId: string
+      chapterId: string
+      linked: boolean
+    }): Promise<Result<SettingEntityDetail>>
+    setTimelineChapterLink(request: {
+      eventId: string
+      chapterId: string
+      linked: boolean
+    }): Promise<Result<TimelineEvent>>
   }
   materials: {
     list(request?: MaterialListRequest): Promise<Result<MaterialListResult>>

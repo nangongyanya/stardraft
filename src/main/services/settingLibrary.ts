@@ -761,6 +761,83 @@ export function reorderTimelineEvents(
   return listTimelineEvents(db, workId)
 }
 
+/**
+ * 章节速查里的「单条关联」：把某个设定实体挂到本章 / 从本章摘掉。
+ *
+ * 只碰 `setting_entity_chapters` 一张表，不动实体字段，也不推 `updatedAt` ——
+ * 关联是附属信息，改它不该让设定列表的排序跳动。
+ */
+export function setEntityChapterLink(
+  db: Db,
+  request: { entityId: string; chapterId: string; linked: boolean },
+): SettingEntityDetail {
+  const existing = findEntityRow(db, request.entityId)
+  ensureActiveWork(db, existing.workId)
+  validateChapterIds(db, existing.workId, [request.chapterId])
+  asPersistence(() => {
+    db.transaction((tx) => {
+      tx.delete(schema.settingEntityChapters)
+        .where(
+          and(
+            eq(schema.settingEntityChapters.entityId, request.entityId),
+            eq(schema.settingEntityChapters.chapterId, request.chapterId),
+          ),
+        )
+        .run()
+      if (request.linked) {
+        tx.insert(schema.settingEntityChapters)
+          .values({ entityId: request.entityId, chapterId: request.chapterId })
+          .run()
+      }
+    })
+  })
+  return getSettingEntity(db, request.entityId)
+}
+
+/**
+ * 时间线事件的单条关联。新插入的章节默认叙述角色是「现在」，已有角色在重挂时保留；
+ * `timeKind` 不动（它属于事件本身，不属于某一章的关联）。
+ */
+export function setTimelineChapterLink(
+  db: Db,
+  request: { eventId: string; chapterId: string; linked: boolean },
+  nowMs: number,
+): TimelineEvent {
+  const existing = findTimelineRow(db, request.eventId)
+  ensureActiveWork(db, existing.workId)
+  validateChapterIds(db, existing.workId, [request.chapterId])
+  const previousRole = (loadEventChapterRoles(db, [request.eventId]).get(request.eventId) ?? []).find(
+    (role) => role.chapterId === request.chapterId,
+  )?.narrativeRole
+  asPersistence(() => {
+    db.transaction((tx) => {
+      tx.delete(schema.timelineEventChapters)
+        .where(
+          and(
+            eq(schema.timelineEventChapters.eventId, request.eventId),
+            eq(schema.timelineEventChapters.chapterId, request.chapterId),
+          ),
+        )
+        .run()
+      if (request.linked) {
+        tx.insert(schema.timelineEventChapters)
+          .values({
+            eventId: request.eventId,
+            chapterId: request.chapterId,
+            narrativeRole: previousRole ?? 'present',
+          })
+          .run()
+      }
+      tx.update(schema.timelineEvents)
+        .set({ updatedAt: nowMs })
+        .where(eq(schema.timelineEvents.id, request.eventId))
+        .run()
+      bumpStoryRevision(tx as unknown as Db, existing.workId, nowMs)
+    })
+  })
+  return getTimelineEventById(db, request.eventId)
+}
+
 export function listSettingLibraryForChapter(
   db: Db,
   chapterId: string,

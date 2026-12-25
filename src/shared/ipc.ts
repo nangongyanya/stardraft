@@ -95,6 +95,8 @@ export const IPC_CHANNELS = {
   settingLibraryListForChapter: 'settingLibrary:listForChapter',
   settingLibraryUploadAvatar: 'settingLibrary:uploadAvatar',
   settingLibraryClearAvatar: 'settingLibrary:clearAvatar',
+  settingLibrarySetEntityChapterLink: 'settingLibrary:setEntityChapterLink',
+  settingLibrarySetTimelineChapterLink: 'settingLibrary:setTimelineChapterLink',
 
   materialsList: 'materials:list',
   materialsGet: 'materials:get',

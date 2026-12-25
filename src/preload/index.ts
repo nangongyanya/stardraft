@@ -195,6 +195,8 @@ const api: StardraftApi = {
     listForChapter: (chapterId) => invoke('settingLibrary:listForChapter', { chapterId }),
     uploadAvatar: (entityId) => invoke('settingLibrary:uploadAvatar', { entityId }),
     clearAvatar: (entityId) => invoke('settingLibrary:clearAvatar', { entityId }),
+    setEntityChapterLink: (request) => invoke('settingLibrary:setEntityChapterLink', request),
+    setTimelineChapterLink: (request) => invoke('settingLibrary:setTimelineChapterLink', request),
   },
   materials: {
     list: (request = {}) => invoke('materials:list', request),

@@ -70,6 +70,8 @@ import {
   settingEntityIdRequestSchema,
   settingLibraryWorkRequestSchema,
   settingLibraryChapterRequestSchema,
+  setEntityChapterLinkRequestSchema,
+  setTimelineChapterLinkRequestSchema,
   createCharacterRelationshipRequestSchema,
   updateCharacterRelationshipRequestSchema,
   relationshipIdRequestSchema,
@@ -258,6 +260,8 @@ import {
   listSettingLibraryForChapter,
   listTimelineEvents,
   reorderTimelineEvents,
+  setEntityChapterLink,
+  setTimelineChapterLink,
   updateCharacterRelationship,
   updateSettingEntity,
   updateTimelineEvent,
@@ -888,6 +892,14 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
         throw new AppError('IO_FAILED', '当前环境不支持头像操作。')
       }
       return clearAvatar(deps.db, deps.avatars.dir(), entityId, deps.now())
+    }
+    case IPC_CHANNELS.settingLibrarySetEntityChapterLink: {
+      const request = parseRequest(setEntityChapterLinkRequestSchema, payload)
+      return setEntityChapterLink(deps.db, request)
+    }
+    case IPC_CHANNELS.settingLibrarySetTimelineChapterLink: {
+      const request = parseRequest(setTimelineChapterLinkRequestSchema, payload)
+      return setTimelineChapterLink(deps.db, request, deps.now())
     }
     case IPC_CHANNELS.materialsList: {
       const request = parseRequest(materialsListRequestSchema, payload)

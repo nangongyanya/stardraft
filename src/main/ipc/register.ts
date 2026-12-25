@@ -101,6 +101,8 @@ const INVOKE_CHANNELS = [
   IPC_CHANNELS.settingLibraryListForChapter,
   IPC_CHANNELS.settingLibraryUploadAvatar,
   IPC_CHANNELS.settingLibraryClearAvatar,
+  IPC_CHANNELS.settingLibrarySetEntityChapterLink,
+  IPC_CHANNELS.settingLibrarySetTimelineChapterLink,
   IPC_CHANNELS.worksCreateFromTemplate,
   IPC_CHANNELS.materialsList,
   IPC_CHANNELS.materialsGet,
