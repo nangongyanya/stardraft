@@ -7091,7 +7091,17 @@ button:focus-visible,
   color: var(--color-accent);
   box-shadow: var(--shadow-dialog);
   cursor: pointer;
+  /* 悬浮球可拖动：按下即接管指针，别让浏览器当成滚动/选择文本。 */
+  touch-action: none;
+  user-select: none;
   transition: transform 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+/* 拖动中：不跟手时不做 hover 上浮，否则落点会跳。 */
+.agent-ball.is-dragging {
+  cursor: grabbing;
+  transform: none;
+  transition: none;
 }
 
 .agent-ball:hover {
