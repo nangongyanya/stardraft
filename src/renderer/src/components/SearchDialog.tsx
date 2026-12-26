@@ -71,9 +71,13 @@ export function SearchDialog({ open, initialWorkId, initialChapterId = null, onC
     void window.stardraft.workspace.get(workFilter).then((result) => {
       if (cancelled) return
       if (result.ok) {
-        setVolumes(result.data.volumes.map((volume) => ({ id: volume.id, title: volume.title })))
-        const nextChapters = result.data.volumes.flatMap((volume) =>
-          volume.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, volumeId: volume.id })),
+        // 卷与章一律倒序：最近写的卷 / 章排在最前，和目录树里「往下写」的直觉一致。
+        const reversedVolumes = [...result.data.volumes].reverse()
+        setVolumes(reversedVolumes.map((volume) => ({ id: volume.id, title: volume.title })))
+        const nextChapters = reversedVolumes.flatMap((volume) =>
+          [...volume.chapters]
+            .reverse()
+            .map((chapter) => ({ id: chapter.id, title: chapter.title, volumeId: volume.id })),
         )
         setChapters(nextChapters)
         // 默认落到「当前章 + 它所在的那一卷」；章不属于这个作品（切了作品 / 章节被删）就都退回全部。

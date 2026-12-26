@@ -571,9 +571,10 @@ export const OutlineView = forwardRef<OutlineViewHandle, OutlineViewProps>(funct
             onChange={(event) => void chooseChapter(event.target.value)}
           >
             {chapters.length === 0 ? <option value="">暂无可选章节</option> : null}
-            {tree.volumes.map((volume) => (
+            {/* 卷与章倒序：最近写的排在前面，和「往下接着写」的习惯一致。 */}
+            {[...tree.volumes].reverse().map((volume) => (
               <optgroup key={volume.id} label={volume.title}>
-                {volume.chapters.map((chapter) => (
+                {[...volume.chapters].reverse().map((chapter) => (
                   <option key={chapter.id} value={chapter.id}>
                     {chapter.title}
                   </option>

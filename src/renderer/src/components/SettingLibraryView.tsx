@@ -383,9 +383,10 @@ export const SettingLibraryView = forwardRef<SettingLibraryViewHandle, SettingLi
     const [draggingId, setDraggingId] = useState<string | null>(null)
 
     const chapters = useMemo(
+      // 卷与章倒序：选择章节时最近写的排在前面，和筛选下拉的顺序一致。
       () =>
-        tree.volumes.flatMap((volume) =>
-          volume.chapters.map((chapter) => ({
+        [...tree.volumes].reverse().flatMap((volume) =>
+          [...volume.chapters].reverse().map((chapter) => ({
             id: chapter.id,
             title: chapter.title,
             volumeId: volume.id,

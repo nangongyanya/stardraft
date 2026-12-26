@@ -72,9 +72,12 @@ export const PlotThreadsView = forwardRef<PlotThreadsViewHandle, PlotThreadsView
   ref,
 ) {
   const chapters = useMemo(
+    // 卷与章倒序：关联章节时最近写的排在前面，和筛选下拉的顺序一致。
     () =>
-      tree.volumes.flatMap((volume) =>
-        volume.chapters.map((chapter) => ({ ...chapter, volumeId: volume.id, volumeTitle: volume.title })),
+      [...tree.volumes].reverse().flatMap((volume) =>
+        [...volume.chapters]
+          .reverse()
+          .map((chapter) => ({ ...chapter, volumeId: volume.id, volumeTitle: volume.title })),
       ),
     [tree],
   )
@@ -281,7 +284,8 @@ export const PlotThreadsView = forwardRef<PlotThreadsViewHandle, PlotThreadsView
   const visibleChapters = chapters.filter((chapter) =>
     chapter.title.toLowerCase().includes(chapterSearch.trim().toLowerCase()),
   )
-  const chapterGroups = tree.volumes
+  const chapterGroups = [...tree.volumes]
+    .reverse()
     .map((volume) => ({
       id: volume.id,
       title: volume.title,
