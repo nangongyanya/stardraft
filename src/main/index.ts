@@ -86,6 +86,7 @@ import {
   schemaVersionOf,
 } from './services/startup'
 import {
+  buildReadablePackageForExport,
   buildWorkPackageForExport,
   createWorkPackageBatchFromFile,
 } from './services/workPackages'
@@ -445,31 +446,34 @@ async function exportWithDialog(db: Db, request: ExportRequest): Promise<ExportO
   return { canceled: false, path: filePath }
 }
 
-async function workPackageExportWithDialog(db: Db, workId: string): Promise<ExportOutcome> {
+async function workPackageExportWithDialog(
+  db: Db,
+  workId: string,
+  readable: boolean,
+): Promise<ExportOutcome> {
   if (isE2E && testState.failNextExport) {
     testState.failNextExport = false
     throw new AppError('EXPORT_FAILED', '模拟导出失败：无法写入测试文件。')
   }
-  const prepared = buildWorkPackageForExport(
-    db,
-    workId,
-    Date.now(),
-    app.getVersion(),
-    avatarsDirFor(userDataDir),
-  )
+  const now = Date.now()
+  const appVersion = app.getVersion()
+  const avatarsDir = avatarsDirFor(userDataDir)
+  const prepared = readable
+    ? buildReadablePackageForExport(db, workId, now, appVersion, avatarsDir)
+    : buildWorkPackageForExport(db, workId, now, appVersion, avatarsDir)
   let filePath: string
   if (isE2E && testState.nextExportPath !== null) {
     filePath = testState.nextExportPath
     testState.nextExportPath = null
   } else {
     const chosen = await showSaveDialog(
-      '导出作品包',
+      readable ? '导出可读包' : '导出作品包',
       prepared.defaultFileName,
-      'Stardraft 作品包',
-      ['stardraft'],
+      readable ? 'ZIP 压缩包' : 'Stardraft 作品包',
+      readable ? ['zip'] : ['stardraft'],
     )
     if (chosen === null) return { canceled: true }
-    filePath = withExtension(chosen, 'stardraft')
+    filePath = withExtension(chosen, readable ? 'zip' : 'stardraft')
   }
   await writeFileAtomically(filePath, prepared.data)
   lastExportPath = filePath
@@ -1055,7 +1059,8 @@ function makeDependencies(db: Db): InvokeDependencies {  const runtime = mainWin
     applyTheme,
     exportWithDialog: (request) => exportWithDialog(db, request),
     exportFilesWithDialog: (request) => exportFilesWithDialog(db, request),
-    workPackageExportWithDialog: (workId) => workPackageExportWithDialog(db, workId),
+    workPackageExportWithDialog: (workId, format) =>
+      workPackageExportWithDialog(db, workId, format === 'readable'),
     revealLast: revealLastExport,
     openDataDir,
     copyDataDirPath,

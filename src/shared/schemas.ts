@@ -326,7 +326,9 @@ export const textImportCommitRequestSchema = z
   .strict()
 
 export const batchRequestSchema = z.object({ batchId: z.uuid() }).strict()
-export const workPackageExportRequestSchema = z.object({ workId: idSchema }).strict()
+export const workPackageExportRequestSchema = z
+  .object({ workId: idSchema, format: z.enum(['package', 'readable']).optional() })
+  .strict()
 
 export const plotThreadTypeSchema = z.enum(['plot_thread', 'foreshadowing'])
 export const plotThreadStatusSchema = z.enum([

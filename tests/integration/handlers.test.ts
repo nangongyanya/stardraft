@@ -510,7 +510,12 @@ describe('IPC dispatch: v0.2 safety and transfer channels', () => {
       await dispatchInvoke(deps, IPC_CHANNELS.workPackagesExport, { workId }),
     )
     expect(exported).toEqual({ canceled: false, path: 'C:/draft.stardraft' })
-    expect(deps.workPackageExportWithDialog).toHaveBeenCalledWith(workId)
+    expect(deps.workPackageExportWithDialog).toHaveBeenCalledWith(workId, 'package')
+    const exportedReadable = unwrap<{ canceled: boolean; path?: string }>(
+      await dispatchInvoke(deps, IPC_CHANNELS.workPackagesExport, { workId, format: 'readable' }),
+    )
+    expect(exportedReadable).toEqual({ canceled: false, path: 'C:/draft.stardraft' })
+    expect(deps.workPackageExportWithDialog).toHaveBeenCalledWith(workId, 'readable')
     unwrap<null>(
       await dispatchInvoke(deps, IPC_CHANNELS.workPackagesCancel, { batchId: randomUUID() }),
     )

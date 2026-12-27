@@ -6,6 +6,7 @@ import type { PmDoc, WorkPackagePreview, WorkSummary } from '@shared/types'
 import { pmDocSchema } from '@shared/schemas'
 import { sanitizeWindowsFilename } from '@core/filename'
 import { countDoc } from '@core/word-count'
+import { buildReadableWorkPackage } from '@core/readable-package'
 import {
   WORK_PACKAGE_EXTENSION,
   WORK_PACKAGE_MAX_BYTES,
@@ -52,13 +53,11 @@ function readStoredDoc(contentJson: string, title: string): PmDoc {
   return result.data
 }
 
-export function buildWorkPackageForExport(
+export function collectWorkPackageForExport(
   db: Db,
   workId: string,
-  nowMs: number,
-  appVersion: string,
   avatarsDir: string | null = null,
-): { data: Uint8Array; defaultFileName: string } {
+): { payload: WorkPackageV6Payload; title: string } {
   const tree = getWorkTree(db, workId)
   if (tree === null) throw notFound('作品不存在或已被删除。')
   const volumeIds = new Set(tree.volumes.map((volume) => volume.id))
@@ -238,10 +237,34 @@ export function buildWorkPackageForExport(
     },
     avatars: avatarsDir === null ? [] : readWorkAvatarEntries(db, avatarsDir, workId),
   }
+  return { payload, title: tree.work.title }
+}
+
+export function buildWorkPackageForExport(
+  db: Db,
+  workId: string,
+  nowMs: number,
+  appVersion: string,
+  avatarsDir: string | null = null,
+): { data: Uint8Array; defaultFileName: string } {
+  const { payload, title } = collectWorkPackageForExport(db, workId, avatarsDir)
   return {
     data: buildWorkPackage(payload, nowMs, appVersion),
-    defaultFileName: `${sanitizeWindowsFilename(tree.work.title)}${WORK_PACKAGE_EXTENSION}`,
+    defaultFileName: `${sanitizeWindowsFilename(title)}${WORK_PACKAGE_EXTENSION}`,
   }
+}
+
+/** 可读包：同一份作品数据摊成 Markdown 再压 zip，供作者直接打开阅读。 */
+export function buildReadablePackageForExport(
+  db: Db,
+  workId: string,
+  nowMs: number,
+  appVersion: string,
+  avatarsDir: string | null = null,
+): { data: Uint8Array; defaultFileName: string } {
+  const { payload } = collectWorkPackageForExport(db, workId, avatarsDir)
+  const readable = buildReadableWorkPackage(payload, { exportedAt: nowMs, appVersion })
+  return { data: readable.data, defaultFileName: readable.defaultFileName }
 }
 
 function previewOf(

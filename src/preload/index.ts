@@ -165,7 +165,7 @@ const api: StardraftApi = {
     cancel: (batchId) => invoke('imports:cancel', { batchId }),
   },
   workPackages: {
-    export: (workId) => invoke('workPackages:export', { workId }),
+    export: (workId, format) => invoke('workPackages:export', { workId, format }),
     pick: () => invoke('workPackages:pick'),
     commit: (batchId) => invoke('workPackages:commit', { batchId }),
     cancel: (batchId) => invoke('workPackages:cancel', { batchId }),

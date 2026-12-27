@@ -312,7 +312,7 @@ export interface InvokeDependencies {
   applyTheme: (theme: Theme) => void
   exportWithDialog: (request: ExportRequest) => Promise<ExportOutcome>
   exportFilesWithDialog: (request: ExportFilesRequest) => Promise<ExportFilesOutcome>
-  workPackageExportWithDialog: (workId: string) => Promise<ExportOutcome>
+  workPackageExportWithDialog: (workId: string, format: 'package' | 'readable') => Promise<ExportOutcome>
   revealLast: () => void
   openDataDir: () => Promise<void>
   copyDataDirPath: () => Promise<void>
@@ -769,8 +769,8 @@ async function invoke(deps: InvokeDependencies, channel: string, payload: unknow
       return null
     }
     case IPC_CHANNELS.workPackagesExport: {
-      const { workId } = parseRequest(workPackageExportRequestSchema, payload)
-      return deps.workPackageExportWithDialog(workId)
+      const { workId, format } = parseRequest(workPackageExportRequestSchema, payload)
+      return deps.workPackageExportWithDialog(workId, format ?? 'package')
     }
     case IPC_CHANNELS.workPackagesPick:
       parseRequest(emptyRequestSchema, payload)

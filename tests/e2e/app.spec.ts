@@ -739,7 +739,7 @@ test('exports a work package and imports it as a new work without overwriting th
   const packagePath = join(dataDir, '作品包测试.stardraft')
   await callTestHook(app, 'setNextExportPath', packagePath)
   await window.getByRole('button', { name: '作品操作：作品包测试' }).click()
-  await window.getByRole('menuitem', { name: '导出作品包…' }).click()
+  await window.getByRole('menuitem', { name: '导出作品包' }).click()
   await expect.poll(() => existsSync(packagePath)).toBe(true)
   await expect(window.getByRole('status').filter({ hasText: '作品包已导出' })).toBeVisible()
 

@@ -264,7 +264,7 @@ export interface StardraftApi {
     cancel(batchId: string): Promise<Result<null>>
   }
   workPackages: {
-    export(workId: string): Promise<Result<ExportOutcome>>
+    export(workId: string, format?: 'package' | 'readable'): Promise<Result<ExportOutcome>>
     pick(): Promise<Result<WorkPackagePickResult>>
     commit(batchId: string): Promise<Result<WorkSummary>>
     cancel(batchId: string): Promise<Result<null>>

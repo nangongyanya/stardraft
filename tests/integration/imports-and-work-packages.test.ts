@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { strFromU8, unzipSync } from 'fflate'
 import { workInputSchema } from '@shared/schemas'
 import { getWorkTree, listWorkSummaries } from '../../src/main/db/repositories'
 import { createWork, listWorks } from '../../src/main/services/works'
@@ -13,6 +14,7 @@ import {
 } from '../../src/main/services/imports'
 import type { ImportSplitRules } from '@shared/types'
 import {
+  buildReadablePackageForExport,
   buildWorkPackageForExport,
   cancelWorkPackageBatch,
   commitWorkPackageImport,
@@ -229,6 +231,23 @@ describe('work package import/export', () => {
     } finally {
       freshDb.close()
     }
+  })
+
+  it('exports the same data as a readable zip of plain Markdown files', () => {
+    const { workId } = seedForPackage()
+    const exported = buildReadablePackageForExport(testDb.db, workId, 5000, '2.0.1')
+    expect(exported.defaultFileName).toBe('长夜行 可读包.zip')
+    const entries = unzipSync(exported.data)
+    expect(Object.keys(entries)).toEqual(
+      expect.arrayContaining([
+        '长夜行/说明.txt',
+        '长夜行/作品信息.md',
+        '长夜行/正文/01 第一卷/0001 雪落.md',
+      ]),
+    )
+    const chapter = strFromU8(entries['长夜行/正文/01 第一卷/0001 雪落.md']!)
+    expect(chapter).toContain('# 雪落')
+    expect(chapter).toContain('> 草稿')
   })
 
   it('rejects a corrupt package without creating any work and lets a preview be cancelled', async () => {

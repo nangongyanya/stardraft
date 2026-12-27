@@ -1,4 +1,4 @@
-import type { PmParagraph, PmText } from '@shared/types'
+import type { PmDoc, PmParagraph, PmText } from '@shared/types'
 import { formattedChapterTitle, type ExportChapter, type ExportOptions, type ExportWorkInfo } from './export-common'
 
 function escapeMarkdown(text: string): string {
@@ -24,6 +24,16 @@ function renderInline(nodes: PmText[] | undefined): string {
 
 function renderParagraph(paragraph: PmParagraph): string {
   return renderInline(paragraph.content)
+}
+
+/** 把一个章节正文文档渲染成 Markdown 正文（不含标题），供可读包与单章导出复用。 */
+export function renderDocMarkdown(content: PmDoc): string {
+  const blocks: string[] = []
+  for (const paragraph of content.content ?? []) {
+    const line = renderParagraph(paragraph)
+    if (line.length > 0) blocks.push(line)
+  }
+  return blocks.join('\n\n')
 }
 
 export function buildMarkdownExport(
@@ -54,10 +64,8 @@ export function buildMarkdownExport(
     currentVolumeId = chapter.volumeId
     ordinal += 1
     blocks.push(`### ${escapeMarkdown(formattedChapterTitle(chapter.title, ordinal, options.titleFormat))}`)
-    for (const paragraph of chapter.content.content ?? []) {
-      const line = renderParagraph(paragraph)
-      if (line.length > 0) blocks.push(line)
-    }
+    const body = renderDocMarkdown(chapter.content)
+    if (body.length > 0) blocks.push(body)
   }
 
   return blocks.length === 0 ? '' : `${blocks.join('\n\n')}\n`

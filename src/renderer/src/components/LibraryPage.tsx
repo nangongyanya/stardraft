@@ -268,6 +268,22 @@ export function LibraryPage({
     }
   }
 
+  /** 可读包：解压后是按卷分目录的 Markdown 正文与大纲、设定等文本，不能再用 Stardraft 导入。 */
+  async function requestExportReadable(workId: string): Promise<void> {
+    setActionError(null)
+    setActionNotice(null)
+    try {
+      const result = await window.stardraft.workPackages.export(workId, 'readable')
+      if (!result.ok) {
+        setActionError(result.error.message)
+        return
+      }
+      if (!result.data.canceled) setActionNotice(`可读包已导出：${result.data.path}`)
+    } catch {
+      setActionError('导出可读包失败，请重试。')
+    }
+  }
+
   function openFromKeyboard(event: KeyboardEvent<HTMLDivElement>, workId: string): void {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
@@ -495,7 +511,10 @@ export function LibraryPage({
                             导出
                           </DropdownMenu.Item>
                           <DropdownMenu.Item className="menu-item" onSelect={() => void requestExportPackage(work.id)}>
-                            导出作品包…
+                            导出作品包
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item className="menu-item" onSelect={() => void requestExportReadable(work.id)}>
+                            导出可读包
                           </DropdownMenu.Item>
                           <DropdownMenu.Separator className="menu-separator" />
                           <DropdownMenu.Item
