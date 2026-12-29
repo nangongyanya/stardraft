@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
-import { Bold, BookMarked, BookOpen, BookOpenText, History, Italic, Maximize2, Waypoints } from 'lucide-react'
+import { Bold, BookMarked, BookOpen, BookOpenText, History, Italic, Maximize2, PanelLeftClose, PanelLeftOpen, Waypoints } from 'lucide-react'
 import type { ChapterStatus, PmDoc } from '@shared/types'
 import { plainTextToParagraphs } from '@core/material-insert'
 import { CHAPTER_STATUS_OPTIONS } from '../lib/statusLabels'
@@ -56,6 +56,9 @@ interface ChapterEditorProps {
   onToggleSettingLookup?: () => void
   onOpenMaterialLibrary?: () => void
   settingLookupActive?: boolean
+  /** 左侧目录栏是否收起（写作页可隐藏，只记在本机）。 */
+  sidebarCollapsed?: boolean
+  onToggleSidebar?: () => void
   onToggleFocusMode: () => void
 }
 
@@ -82,6 +85,8 @@ export function ChapterEditor({
   onToggleSettingLookup,
   onOpenMaterialLibrary,
   settingLookupActive = false,
+  sidebarCollapsed = false,
+  onToggleSidebar,
   onToggleFocusMode,
 }: ChapterEditorProps) {
   const titleRef = useRef<HTMLInputElement>(null)
@@ -302,6 +307,22 @@ export function ChapterEditor({
             ))}
           </select>
           <span className="toolbar-spacer" />
+          {onToggleSidebar !== undefined ? (
+            <button
+              type="button"
+              className={`toolbar-button${sidebarCollapsed ? '' : ' toolbar-toggle-active'}`}
+              aria-pressed={!sidebarCollapsed}
+              aria-label={sidebarCollapsed ? '显示目录栏' : '隐藏目录栏'}
+              title={sidebarCollapsed ? '显示目录栏' : '隐藏目录栏'}
+              onClick={onToggleSidebar}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen size={16} strokeWidth={1.5} />
+              ) : (
+                <PanelLeftClose size={16} strokeWidth={1.5} />
+              )}
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn-ghost toolbar-focus-button"

@@ -10,6 +10,7 @@ import {
   Library,
   LoaderCircle,
   MoreHorizontal,
+  PanelLeftClose,
   Plus,
   Settings,
   Sparkles,
@@ -303,6 +304,29 @@ export function WorkspacePage({
   const settingsRef = useRef<SettingLibraryViewHandle | null>(null)
   const creationRef = useRef<ChapterCreationViewHandle | null>(null)
   const [quickLookupOpen, setQuickLookupOpen] = useState(false)
+  /** 写作页左侧目录栏是否收起：只记在本机，换作品/重启都沿用上次的选择。 */
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('stardraft.workspace.sidebarCollapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+
+  function applySidebarCollapsed(next: boolean): void {
+    setSidebarCollapsed(next)
+    if (next) setQuickLookupOpen(false)
+    try {
+      window.localStorage.setItem('stardraft.workspace.sidebarCollapsed', next ? '1' : '0')
+    } catch {
+      // 本机偏好写不进去不影响本次使用
+    }
+  }
+
+  function toggleSidebar(): void {
+    applySidebarCollapsed(!sidebarCollapsed)
+  }
+
   const [creatorCenter, setCreatorCenter] = useState<{
     open: boolean
     tab: CreativeCenterTab
@@ -1913,7 +1937,7 @@ export function WorkspacePage({
       ) : null}
 
       <div className={`workspace-body${view !== 'write' ? ' workspace-body-wide' : ''}`}>
-        {view === 'write' ? (
+        {view === 'write' && !sidebarCollapsed ? (
         <aside className={`sidebar${focusMode ? ' focus-hidden' : ''}`} aria-label="目录">
           {quickLookupOpen ? (
             <SettingQuickLookup
@@ -1957,6 +1981,15 @@ export function WorkspacePage({
               >
                 <Plus size={14} strokeWidth={1.75} />
                 新建卷
+              </button>
+              <button
+                type="button"
+                className="icon-button sidebar-collapse-button"
+                title="隐藏目录栏"
+                aria-label="隐藏目录栏"
+                onClick={toggleSidebar}
+              >
+                <PanelLeftClose size={15} strokeWidth={1.5} />
               </button>
             </div>
           </div>
@@ -2297,8 +2330,17 @@ export function WorkspacePage({
                   }}
                   onOpenClues={() => openCluesForChapter(chapter.id)}
                   onOpenMaterialLibrary={() => openCreativeCenter('materials')}
-                  onToggleSettingLookup={() => setQuickLookupOpen((value) => !value)}
+                  onToggleSettingLookup={() => {
+                    if (sidebarCollapsed) {
+                      applySidebarCollapsed(false)
+                      setQuickLookupOpen(true)
+                      return
+                    }
+                    setQuickLookupOpen((value) => !value)
+                  }}
                   settingLookupActive={quickLookupOpen}
+                  sidebarCollapsed={sidebarCollapsed}
+                  onToggleSidebar={toggleSidebar}
                   onToggleFocusMode={() => { setQuickLookupOpen(false); setFocusMode(true) }}
                 />
                 </>
