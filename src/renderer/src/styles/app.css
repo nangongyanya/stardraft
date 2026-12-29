@@ -1072,9 +1072,40 @@ button:focus-visible,
 }
 
 .workspace-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+/* 目录栏收起/展开把手：压在目录栏右缘的垂直中线上，不占布局宽度。 */
+.sidebar-handle {
+  position: absolute;
+  top: 50%;
+  left: var(--sidebar-width);
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.sidebar-handle:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+/* 收起时目录栏整块不渲染，把手贴到窗口左缘，仍能从同一位置展开。 */
+.sidebar-handle-collapsed {
+  left: 0;
+  transform: translate(0, -50%);
 }
 
 .sidebar {
@@ -2214,12 +2245,6 @@ button:focus-visible,
 
 .sidebar-title-actions {
   margin-left: auto;
-}
-
-/* 目录栏收起按钮：挤在「新建卷」后面，压到和按钮同高，避免把标题行撑高。 */
-.sidebar-collapse-button {
-  width: 24px;
-  height: 24px;
 }
 
 .inline-notice {

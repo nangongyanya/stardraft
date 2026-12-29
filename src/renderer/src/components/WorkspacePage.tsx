@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   MoreHorizontal,
   PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Settings,
   Sparkles,
@@ -1982,15 +1983,6 @@ export function WorkspacePage({
                 <Plus size={14} strokeWidth={1.75} />
                 新建卷
               </button>
-              <button
-                type="button"
-                className="icon-button sidebar-collapse-button"
-                title="隐藏目录栏"
-                aria-label="隐藏目录栏"
-                onClick={toggleSidebar}
-              >
-                <PanelLeftClose size={15} strokeWidth={1.5} />
-              </button>
             </div>
           </div>
           {selectionMode ? (
@@ -2286,6 +2278,23 @@ export function WorkspacePage({
         </aside>
         ) : null}
 
+        {view === 'write' ? (
+          <button
+            type="button"
+            className={`sidebar-handle${sidebarCollapsed ? ' sidebar-handle-collapsed' : ''}${focusMode ? ' focus-hidden' : ''}`}
+            title={sidebarCollapsed ? '显示目录栏' : '隐藏目录栏'}
+            aria-label={sidebarCollapsed ? '显示目录栏' : '隐藏目录栏'}
+            aria-pressed={!sidebarCollapsed}
+            onClick={toggleSidebar}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen size={13} strokeWidth={1.75} />
+            ) : (
+              <PanelLeftClose size={13} strokeWidth={1.75} />
+            )}
+          </button>
+        ) : null}
+
         <main className={`workspace-main${view === 'write' ? '' : ' workspace-main-wide'}`}>
           {view === 'write' ? (
             <>
@@ -2339,8 +2348,6 @@ export function WorkspacePage({
                     setQuickLookupOpen((value) => !value)
                   }}
                   settingLookupActive={quickLookupOpen}
-                  sidebarCollapsed={sidebarCollapsed}
-                  onToggleSidebar={toggleSidebar}
                   onToggleFocusMode={() => { setQuickLookupOpen(false); setFocusMode(true) }}
                 />
                 </>
