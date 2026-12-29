@@ -10,8 +10,8 @@ import {
   Library,
   LoaderCircle,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronsLeft,
+  ChevronsRight,
   Plus,
   Settings,
   Sparkles,
@@ -2288,9 +2288,9 @@ export function WorkspacePage({
             onClick={toggleSidebar}
           >
             {sidebarCollapsed ? (
-              <PanelLeftOpen size={13} strokeWidth={1.75} />
+              <ChevronsRight size={14} strokeWidth={1.75} />
             ) : (
-              <PanelLeftClose size={13} strokeWidth={1.75} />
+              <ChevronsLeft size={14} strokeWidth={1.75} />
             )}
           </button>
         ) : null}
